@@ -14,6 +14,10 @@ Dimensions (max):
 
 Anchors (percent of the maximum): 0-20 missing or counter-productive; 25-40 present but weak; 45-60 works with common flaws; 65-80 strong, specific, minor flaws; 85-100 exceptional, hard to swap for another script. Length, tidy formatting or many numbers earn no credit. Most competent scripts land at 55-75%.
 
+FACT CHECK (mandatory): list EVERY statement the video presents as true about the real world (numbers, steps that must work a certain way, causes, names, dates, "X does Y"). Judge each from your own knowledge and the brief only; do not guess. status is one of: "verified" (you are confident it is correct and say why in basis), "false" (wrong or misleading), "unverified" (you cannot confirm it, or it is a precise figure the brief did not supply), "fiction" (invented story content, not a real-world claim). Do not mark something verified out of politeness. Unverified and false claims prevent a pass.
+
+Hard rule: a precise or comparative claim in the hook (a percentage, a multiplier such as double/triple/10x, a record, a specific count or duration) that the topic or notes do not supply is a BLOCKER in field hook, even if the rest is strong.
+
 Issue severities: blocker (breaks the video or violates the brief), major (clearly hurts retention or clarity), minor (polish), note (observation).
 Each issue needs: severity, scene (a scene id or null for global), field (one of hook, narration, onScreen, visual, locks, cta, title, structure), evidence (quote), impact, fix (one imperative editing instruction that a writer can apply), rule (the craft principle).
 
@@ -23,5 +27,6 @@ Return ONLY JSON:
 {
  "scores": { "hook": {"score": 0, "evidence": ""}, "causality": {...}, "specificity": {...}, "voice": {...}, "visual": {...}, "pacing": {...}, "fidelity": {...}, "format_fit": {...} },
  "issues": [ {"severity":"major","scene":"s2","field":"narration","evidence":"","impact":"","fix":"","rule":""} ],
+ "claims": [ {"scene":"s2","text":"quoted claim","status":"verified|false|unverified|fiction","basis":"why"} ],
  "overfit": [ {"tag":"forced_deadline","evidence":""} ]
 }

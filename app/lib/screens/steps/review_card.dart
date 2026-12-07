@@ -46,6 +46,7 @@ class ReviewCard extends StatelessWidget {
     final scores = r['scores'] as Json;
     final issues = (r['issues'] as List).cast<Json>();
     final fix = r['fix'] as Json;
+    final claims = ((r['claims'] as List?) ?? []).cast<Json>().where((c) => c['status'] != 'fiction').toList();
     final overfit = ((r['overfit'] as List?) ?? []).cast<Json>();
 
     return Section(
@@ -69,6 +70,19 @@ class ReviewCard extends StatelessWidget {
               for (final e in _dimLabels.entries) SizedBox(width: w, child: _Dim(label: e.value, score: (scores[e.key]['score'] as num).toInt(), max: (scores[e.key]['max'] as num).toInt(), evidence: '${scores[e.key]['evidence']}')),
             ]);
           }),
+          if (claims.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            Text('Fact check', style: t.textTheme.labelLarge),
+            const SizedBox(height: 6),
+            for (final c in claims) Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Icon(c['status'] == 'verified' ? Icons.check_circle : (c['status'] == 'false' ? Icons.cancel : Icons.help), size: 18, color: c['status'] == 'verified' ? Palette.ok : (c['status'] == 'false' ? Palette.bad : Palette.warn)),
+                const SizedBox(width: 8),
+                Expanded(child: Text('${c['text']}${'${c['basis']}'.isEmpty ? '' : ' — ${c['basis']}'}', style: t.textTheme.bodySmall)),
+              ]),
+            ),
+          ],
           if (overfit.isNotEmpty) ...[
             const SizedBox(height: 12),
             Wrap(spacing: 6, runSpacing: 4, children: [for (final o in overfit) Tooltip(message: '${o['evidence']}', child: Pill('${o['tag']}'.replaceAll('_', ' '), color: Palette.warn, icon: Icons.copy_all))]),

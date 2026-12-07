@@ -16,7 +16,9 @@ export const DIMENSIONS = { hook: 15, causality: 15, specificity: 15, voice: 10,
 export type Dim = keyof typeof DIMENSIONS;
 export type Severity = "blocker" | "major" | "minor" | "note";
 export interface ReviewIssue { severity: Severity; scene: string | null; field: string; evidence: string; impact: string; fix: string; rule: string }
+export interface Claim { scene: string | null; text: string; status: "verified" | "false" | "unverified" | "fiction"; basis: string }
 export interface Review {
+  claims: Claim[];
   at: string; scriptHash: string; provider: string;
   scores: Record<Dim, { score: number; max: number; evidence: string }>;
   total: number; verdict: "PASS" | "REVISE"; issues: ReviewIssue[]; overfit: { tag: string; evidence: string }[];
@@ -25,8 +27,17 @@ export interface Review {
 const SEV: Severity[] = ["blocker", "major", "minor", "note"];
 const FIELDS = ["hook", "narration", "onScreen", "visual", "locks", "cta", "title", "structure"];
 
+const CLAIM = /\d|\b(percent|double[sd]?|triple[sd]?|(?:two|three|four|five|six|seven|eight|nine|ten|hundred|thousand|million)(?:\s+times)?)\b/i;
+
+/** Mechanical guard: numeric/comparative claims in the hook that the brief did not supply are blockers. */
+export function unsupportedHookClaim(hook: string, brief: string): string | null {
+  const m = hook.match(CLAIM);
+  if (!m) return null;
+  return brief.toLowerCase().includes(m[0].toLowerCase()) ? null : m[0];
+}
+
 /** Normalise whatever the model returned. Totals and verdict are computed here, never trusted from the model. */
-export function parseReview(raw: any, script: Script, provider: string): Review {
+export function parseReview(raw: any, script: Script, provider: string, brief = ""): Review {
   if (!raw || typeof raw !== "object" || !raw.scores) throw new Error("Invalid review JSON: missing scores");
   const ids = new Set(script.scenes.map(s => s.id));
   const scores = {} as Review["scores"];
@@ -46,10 +57,27 @@ export function parseReview(raw: any, script: Script, provider: string): Review 
     evidence: String(i?.evidence ?? "").slice(0, 400), impact: String(i?.impact ?? "").slice(0, 400),
     fix: String(i?.fix ?? "").slice(0, 500), rule: String(i?.rule ?? "").slice(0, 200),
   })).filter((i: ReviewIssue) => i.fix);
+  const ST = ["verified", "false", "unverified", "fiction"];
+  const claims: Claim[] = (Array.isArray(raw.claims) ? raw.claims : []).slice(0, 40).map((c: any) => ({
+    scene: typeof c?.scene === "string" && ids.has(c.scene) ? c.scene : null,
+    text: String(c?.text ?? "").slice(0, 300), status: ST.includes(c?.status) ? c.status : "unverified", basis: String(c?.basis ?? "").slice(0, 300),
+  })).filter((c: Claim) => c.text);
+  // Facts are checked before anything passes: every false or unverified claim becomes a blocker.
+  for (const c of claims) {
+    if (c.status !== "false" && c.status !== "unverified") continue;
+    issues.push({ severity: "blocker", scene: c.scene, field: "narration", evidence: c.text,
+      impact: c.status === "false" ? `Factually wrong: ${c.basis}` : `Could not be verified: ${c.basis || "no basis given"}`,
+      fix: c.status === "false" ? `Correct or remove this claim: "${c.text}"` : `Remove "${c.text}" or restate it as something you can stand behind, without the unverifiable detail.`, rule: "facts are checked before posting" });
+  }
+  if (script.format === "howto" && !claims.length && !issues.some(i => i.rule === "facts are checked before posting"))
+    issues.push({ severity: "blocker", scene: null, field: "structure", evidence: "no fact check returned", impact: "The reviewer did not list or check any factual claims, so nothing here is verified.", fix: "Run the review again and check each factual claim.", rule: "facts are checked before posting" });
+  const claim = script.format === "howto" ? unsupportedHookClaim(script.hook, brief) : null;
+  if (claim && !issues.some(i => i.severity === "blocker" && i.field === "hook"))
+    issues.push({ severity: "blocker", scene: script.scenes[0]?.id ?? null, field: "hook", evidence: script.hook, impact: `The hook states "${claim}" without a source in the topic or notes; viewers who check will not trust the rest.`, fix: `Rewrite the hook without the unsupported claim "${claim}". Promise the result or tension instead of a number.`, rule: "no invented numbers" });
   issues.sort((a, b) => SEV.indexOf(a.severity) - SEV.indexOf(b.severity));
   const overfit = (Array.isArray(raw.overfit) ? raw.overfit : []).filter((o: any) => o?.tag && o?.evidence).map((o: any) => ({ tag: String(o.tag), evidence: String(o.evidence).slice(0, 300) }));
   const verdict = total >= 75 && !issues.some(i => i.severity === "blocker") ? "PASS" : "REVISE";
-  return { at: new Date().toISOString(), scriptHash: hashOf(script), provider, scores, total, verdict, issues, overfit };
+  return { at: new Date().toISOString(), scriptHash: hashOf(script), provider, scores, total, verdict, issues, overfit, claims };
 }
 
 /** Prefer a provider other than the one that wrote the script, so the judge is not grading its own homework. */
@@ -65,7 +93,7 @@ export async function judgeScript(pr: Project, script: Script, setting = judgeSe
   const rubric = readFileSync(join(ROOT, "formats", "rubric.md"), "utf8");
   const brief = existsSync(pr.p("brief.json")) ? readJson<{ topic: string; notes?: string }>(pr.p("brief.json")) : { topic: "" };
   const user = `FORMAT: ${pr.format.label} (target ${pr.format.targetSeconds[0]}-${pr.format.targetSeconds[1]}s)\nTOPIC: ${brief.topic}\n${brief.notes ? `NOTES: ${brief.notes}\n` : ""}\nSCRIPT:\n${JSON.stringify(script, null, 2)}\n\nReturn ONLY the review JSON.`;
-  const r = await completeJson(setting, { system: rubric, user, mock: () => mockReview(script) }, raw => parseReview(raw, script, "?"));
+  const r = await completeJson(setting, { system: rubric, user, mock: () => mockReview(script) }, raw => parseReview(raw, script, "?", `${brief.topic} ${brief.notes ?? ""}`));
   return { ...r.value, provider: r.provider };
 }
 
@@ -80,6 +108,8 @@ export async function reviewStage(pr: Project) {
   const r = await judgeScript(pr, script);
   writeJson(pr.p("review.json"), r);
   log.ok(`${r.total}/100 · ${r.verdict} · ${r.issues.length} issue(s) · judged by ${r.provider}`);
+  const cl = r.claims.filter(c => c.status !== "fiction");
+  if (cl.length) log.info(`fact check: ${cl.filter(c => c.status === "verified").length} verified, ${cl.filter(c => c.status === "false").length} false, ${cl.filter(c => c.status === "unverified").length} unverified`);
   for (const i of r.issues.slice(0, 6)) log.info(`${i.severity.toUpperCase().padEnd(7)} ${i.scene ?? "global"} ${i.field}: ${i.fix}`);
   return r;
 }

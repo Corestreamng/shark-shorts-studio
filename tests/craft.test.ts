@@ -30,6 +30,7 @@ const story = () => ({
 });
 const goodReview = (n = 8) => ({
   scores: Object.fromEntries(["hook", "causality", "specificity", "voice", "visual", "pacing", "fidelity", "format_fit"].map(d => [d, { score: n, evidence: "q" }])),
+  claims: [{ scene: "s2", text: "a claim", status: "fiction", basis: "story" }],
   issues: [{ severity: "major", scene: "s2", field: "narration", evidence: "e", impact: "i", fix: "Make s2 concrete.", rule: "r" }, { severity: "minor", scene: null, field: "cta", evidence: "e", impact: "i", fix: "Sharpen the ending.", rule: "r" }],
 });
 
@@ -93,6 +94,29 @@ test("review: totals and verdict are computed locally, scores are clamped, bad s
   const blocked = goodReview(11) as any; blocked.issues.push({ severity: "blocker", scene: "s1", field: "hook", fix: "x" });
   assert.equal(parseReview(blocked, s, "x").verdict, "REVISE", "a blocker always means REVISE");
   assert.throws(() => parseReview({ scores: {} }, s, "x"), /not a number/);
+});
+
+test("an unsupported number in the hook is a mechanical blocker unless the brief supplied it", () => {
+  const s = validateScript({ ...story(), format: "howto", hook: "Dark mode can double your battery life." });
+  const r = parseReview(goodReview(11), s, "x", "phone battery tips");
+  assert.equal(r.verdict, "REVISE");
+  assert.ok(r.issues.some(i => i.severity === "blocker" && i.field === "hook" && /double/.test(i.fix)));
+  assert.equal(parseReview(goodReview(11), s, "x", "make battery life double").verdict, "PASS");
+  assert.equal(parseReview(goodReview(11), validateScript(story()), "x", "").verdict, "PASS", "fiction hooks like 'crossed twice' are not factual claims");
+});
+
+test("fact check: false or unverified claims block a pass; verified and fiction do not; howto needs a fact check at all", () => {
+  const s = validateScript(story());
+  const withClaims = (claims: any[]) => ({ ...goodReview(11), claims });
+  assert.equal(parseReview(withClaims([{ scene: "s2", text: "Water boils at 100C at sea level", status: "verified", basis: "standard" }]), s, "x").verdict, "PASS");
+  const bad = parseReview(withClaims([{ scene: "s2", text: "Dark mode saves 20 percent", status: "unverified", basis: "no source" }]), s, "x");
+  assert.equal(bad.verdict, "REVISE");
+  assert.ok(bad.issues.some(i => i.severity === "blocker" && /Remove "Dark mode saves 20 percent"/.test(i.fix)));
+  const wrong = parseReview(withClaims([{ scene: "s9", text: "x", status: "false", basis: "wrong" }]), s, "x");
+  assert.equal(wrong.verdict, "REVISE"); assert.equal(wrong.issues[0].scene, null);
+  assert.equal(parseReview(withClaims([{ text: "y", status: "maybe" }]), s, "x").verdict, "REVISE", "unknown status counts as unverified");
+  const howto = validateScript({ ...story(), format: "howto" });
+  assert.equal(parseReview(withClaims([]), howto, "x").verdict, "REVISE", "howto with no fact check cannot pass");
 });
 
 test("review stage persists, goes stale when the script changes, and fixPlan collects scoped instructions", async () => {
