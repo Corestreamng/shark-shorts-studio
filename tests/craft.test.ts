@@ -170,16 +170,51 @@ test("diffScripts reports lock and uses changes", () => {
 
 test("web fact check: verified needs an https source; otherwise it is unverified", () => {
   const r = parseChecked({ results: [
-    { index: 0, status: "verified", basis: "doc", sources: ["https://support.example.com/a", "javascript:alert(1)"] },
+    { index: 0, status: "verified", basis: "doc", quote: "Dark mode reduces power on OLED displays.", sources: ["https://support.example.com/a", "javascript:alert(1)"] },
+    { index: 3, status: "verified", basis: "no quote", quote: "", sources: ["https://x.org"] },
     { index: 1, status: "verified", basis: "trust me", sources: [] },
     { index: 2, status: "false", basis: "myth", sources: ["https://x.org"] },
     { index: 9, status: "verified", sources: ["https://x.org"] },
-  ] }, 3);
-  assert.deepEqual(r.map(x => x.status), ["verified", "unverified", "false"]);
+  ] }, 4);
+  assert.deepEqual(r.map(x => x.status), ["verified", "unverified", "unverified", "false"], "a quote is required too");
   assert.deepEqual(r[0].sources, ["https://support.example.com/a"]);
   assert.throws(() => parseChecked({}, 1), /missing results/);
   const s = validateScript(story());
-  const claim = [{ scene: "s2", text: "t", status: "verified", basis: "b" }];
-  assert.equal(parseReview({ ...goodReview(11), claims: claim }, s, "x", "", "web").issues.some(i => i.severity === "blocker"), true, "web mode: verified without sources is rejected");
+  const claim = [{ scene: "s2", text: "t", status: "verified", basis: "b", sources: ["https://x.org"], audited: false }];
+  assert.equal(parseReview({ ...goodReview(11), claims: claim }, s, "x", "", "web").issues.some(i => i.severity === "blocker"), true, "web mode: a verified claim the audit did not confirm is rejected");
   assert.equal(parseReview({ ...goodReview(11), claims: claim }, s, "x", "", "knowledge").verdict, "PASS");
+});
+
+test("anthropic and gemini providers send their web-search tool only for web requests (request shape)", async () => {
+  const { listProviders } = await import("../src/providers/llm.ts");
+  process.env.ANTHROPIC_API_KEY = "k"; process.env.GEMINI_API_KEY = "k";
+  const { resolveChain } = await import("../src/providers/llm.ts");
+  const bodies: Record<string, any>[] = [];
+  const real = globalThis.fetch;
+  globalThis.fetch = (async (url: string, init: any) => {
+    bodies.push({ url: String(url), body: JSON.parse(init.body) });
+    return new Response(JSON.stringify(String(url).includes("anthropic") ? { content: [{ type: "text", text: "{}" }] } : { candidates: [{ content: { parts: [{ text: "{}" }] } }] }), { status: 200 });
+  }) as any;
+  try {
+    const chain = resolveChain("anthropic,gemini");
+    for (const p of chain) { await p.complete({ system: "s", user: "u", web: true }); await p.complete({ system: "s", user: "u" }); }
+  } finally { globalThis.fetch = real; delete process.env.ANTHROPIC_API_KEY; delete process.env.GEMINI_API_KEY; }
+  const [aw, ap, gw, gp] = bodies.map(b => b.body);
+  assert.equal(aw.tools[0].name, "web_search"); assert.equal(ap.tools, undefined);
+  assert.deepEqual(gw.tools, [{ google_search: {} }]); assert.equal(gw.generationConfig, undefined);
+  assert.equal(gp.tools, undefined); assert.equal(gp.generationConfig.responseMimeType, "application/json");
+  assert.ok(listProviders("auto").find(p => p.id === "claude-cli"));
+});
+
+test("source audit: unconfirmed citations are downgraded; confirmed ones keep their status", async () => {
+  const { auditSources } = await import("../src/engine/factcheck.ts");
+  registerProvider({ id: "auditfake", label: "a", web: true, available: () => true, async complete() {
+    return JSON.stringify({ results: [{ index: 0, supports: true, quote: "Battery lasts longer with it on." }, { index: 1, supports: false, note: "page is about something else" }] });
+  } });
+  const claims = [0, 1, 2].map(i => ({ scene: "s2", text: `claim ${i}`, status: "verified" as const, basis: "b", sources: ["https://a.org/x"] }));
+  const out = await auditSources("auditfake", claims);
+  assert.deepEqual(out.map(c => c.status), ["verified", "unverified", "unverified"]);
+  assert.equal(out[0].audited, true);
+  assert.match(out[1].basis, /does not clearly state/);
+  assert.match(out[2].basis, /returned no result/);
 });

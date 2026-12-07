@@ -28,6 +28,7 @@ WRITE & IMPROVE
   variants <slug> [--n 3]               write several versions, score them blind, rank them
   use <slug> <v1|v2|…>                  use one of the ranked versions
   review <slug>                         independent 100-point review with fixable issues
+  polish <slug> [--rounds 3]            review → fix → re-review until it passes (every round is saved in History)
   fix <slug> [--minor] [--apply]        propose edits for review issues (shows a diff; --apply saves it)
   revise <slug> "<instruction>" [--scene s2,s3] [--global] [--apply]
   history <slug>   |   restore <slug> <rev>
@@ -50,7 +51,7 @@ Paid steps (ElevenLabs, OpenAI images) ask for --yes the first time they would r
 
 const argv = process.argv.slice(2);
 const cmd = argv[0];
-const VALUE_FLAGS = new Set(["--notes", "--scene", "--n", "--format", "--limit"]);
+const VALUE_FLAGS = new Set(["--notes", "--scene", "--n", "--rounds", "--format", "--limit"]);
 const opts: Record<string, string | true> = {};
 const pos: string[] = [];
 for (let i = 1; i < argv.length; i++) {
@@ -110,6 +111,7 @@ async function main() {
       if (r && r.ok === false) process.exitCode = 2;
       return;
     }
+    case "polish": { await paidRun(pos[0], "polish", { n: Number(opts["--rounds"]) || 3 }); return; }
     case "variants": { await paidRun(pos[0], "variants", { n: Number(opts["--n"]) || 3 }); return; }
     case "use": {
       const r = applyVariant(openProject(pos[0]), pos[1]);

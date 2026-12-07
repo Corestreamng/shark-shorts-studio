@@ -35,12 +35,12 @@ registerProvider({
 });
 
 registerProvider({
-  id: "anthropic", label: "Anthropic API", available: () => !!process.env.ANTHROPIC_API_KEY,
-  async complete({ system, user }) {
+  id: "anthropic", label: "Anthropic API", web: true, available: () => !!process.env.ANTHROPIC_API_KEY,
+  async complete({ system, user, web }) {
     const res = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
       headers: { "x-api-key": process.env.ANTHROPIC_API_KEY!, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-      body: JSON.stringify({ model: process.env.SCRIPT_MODEL ?? "claude-sonnet-5-5", max_tokens: 4000, system, messages: [{ role: "user", content: user }] }),
+      body: JSON.stringify({ model: process.env.SCRIPT_MODEL ?? "claude-sonnet-5-5", max_tokens: web ? 8000 : 4000, system, messages: [{ role: "user", content: user }], ...(web ? { tools: [{ type: "web_search_20250305", name: "web_search", max_uses: 8 }] } : {}) }),
     });
     if (!res.ok) throw new Error(`Anthropic API ${res.status}: ${(await res.text()).slice(0, 300)}`);
     const b = await res.json() as { content: { type: string; text?: string }[] };
@@ -49,13 +49,14 @@ registerProvider({
 });
 
 registerProvider({
-  id: "gemini", label: "Gemini API", available: () => !!(process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY),
-  async complete({ system, user }) {
+  id: "gemini", label: "Gemini API", web: true, available: () => !!(process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY),
+  async complete({ system, user, web }) {
     const key = (process.env.GEMINI_API_KEY ?? process.env.GOOGLE_API_KEY)!;
     const model = process.env.GEMINI_MODEL ?? "gemini-flash-latest";
     const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
       method: "POST", headers: { "x-goog-api-key": key, "content-type": "application/json" },
-      body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: [{ role: "user", parts: [{ text: user }] }], generationConfig: { responseMimeType: "application/json" } }),
+      body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: [{ role: "user", parts: [{ text: user }] }], // Google Search grounding cannot be combined with forced JSON output, so JSON is requested in the prompt instead.
+      ...(web ? { tools: [{ google_search: {} }] } : { generationConfig: { responseMimeType: "application/json" } }) }),
     });
     if (!res.ok) throw new Error(`Gemini API ${res.status}: ${(await res.text()).slice(0, 300)}`);
     const j = await res.json() as { candidates?: { content?: { parts?: { text?: string }[] } }[] };

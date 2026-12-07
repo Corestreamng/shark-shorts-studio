@@ -17,7 +17,7 @@ export const DIMENSIONS = { hook: 15, causality: 15, specificity: 15, voice: 10,
 export type Dim = keyof typeof DIMENSIONS;
 export type Severity = "blocker" | "major" | "minor" | "note";
 export interface ReviewIssue { severity: Severity; scene: string | null; field: string; evidence: string; impact: string; fix: string; rule: string }
-export interface Claim { scene: string | null; text: string; status: "verified" | "false" | "unverified" | "fiction"; basis: string; sources?: string[] }
+export interface Claim { scene: string | null; text: string; status: "verified" | "false" | "unverified" | "fiction"; basis: string; sources?: string[]; quote?: string; audited?: boolean }
 export interface Review {
   claims: Claim[];
   /** how facts were checked: live web sources, or the model's own knowledge only */
@@ -64,8 +64,9 @@ export function parseReview(raw: any, script: Script, provider: string, brief = 
   const claims: Claim[] = (Array.isArray(raw.claims) ? raw.claims : []).slice(0, 40).map((c: any) => ({
     scene: typeof c?.scene === "string" && ids.has(c.scene) ? c.scene : null,
     text: String(c?.text ?? "").slice(0, 300), status: ST.includes(c?.status) ? c.status : "unverified", basis: String(c?.basis ?? "").slice(0, 300),
+    quote: String(c?.quote ?? "").slice(0, 400), audited: c?.audited === true,
     sources: (Array.isArray(c?.sources) ? c.sources : []).map(String).filter((u: string) => /^https:\/\//.test(u)).slice(0, 3),
-  })).map((c: Claim) => (c.status === "verified" && checkedWith === "web" && !c.sources?.length ? { ...c, status: "unverified" as const, basis: "no source cited" } : c)).filter((c: Claim) => c.text);
+  })).map((c: Claim) => (c.status === "verified" && checkedWith === "web" && (!c.sources?.length || !c.audited) ? { ...c, status: "unverified" as const, basis: c.sources?.length ? "source was not confirmed by the audit" : "no source cited" } : c)).filter((c: Claim) => c.text);
   // Facts are checked before anything passes: every false or unverified claim becomes a blocker.
   for (const c of claims) {
     if (c.status !== "false" && c.status !== "unverified") continue;

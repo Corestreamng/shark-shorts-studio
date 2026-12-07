@@ -102,6 +102,7 @@ class ReviewCard extends StatelessWidget {
                 icon: const Icon(Icons.auto_fix_high),
                 label: Text('Fix ${fix['count']} main issue${fix['count'] == 1 ? '' : 's'}'),
               ),
+            if (!pass) FilledButton.tonalIcon(onPressed: s.busy ? null : () => runStage(context, 'polish', n: 3), icon: const Icon(Icons.auto_mode), label: const Text('Make it pass')),
             OutlinedButton.icon(onPressed: s.busy ? null : () => runStage(context, 'review'), icon: const Icon(Icons.refresh), label: Text(fresh ? 'Review again' : 'Run review')),
             OutlinedButton.icon(onPressed: s.busy ? null : () => runStage(context, 'variants', n: 3), icon: const Icon(Icons.auto_awesome_motion), label: const Text('Try 3 versions')),
           ]),

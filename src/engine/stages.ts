@@ -3,6 +3,7 @@ import { build } from "./build.ts";
 import { estimate, type Estimate } from "./estimate.ts";
 import { benchmarkStage } from "./benchmark.ts";
 import { loadReview, reviewStage, fixPlan, type Severity } from "./review.ts";
+import { polishStage } from "./polish.ts";
 import { variantsStage } from "./variants.ts";
 import { commitScript } from "./history.ts";
 import { reviseScript, type Proposal } from "./revise.ts";
@@ -16,7 +17,7 @@ import { qaStage } from "../pipeline/qa.ts";
 import { metaStage } from "../pipeline/meta.ts";
 import type { Project } from "../project.ts";
 
-export const STAGES = ["build", "draft", "script", "review", "variants", "voice", "visuals", "compose", "render", "qa", "meta", "benchmark"] as const;
+export const STAGES = ["build", "draft", "script", "review", "polish", "variants", "voice", "visuals", "compose", "render", "qa", "meta", "benchmark"] as const;
 export type Stage = (typeof STAGES)[number];
 const PAID_STAGES = new Set(["build", "draft", "voice", "visuals"]);
 
@@ -39,6 +40,7 @@ export async function runStage(pr: Project, stage: string, o: { force?: boolean;
     case "draft": return { ok: (await build(pr, { force, noRender: true })).ok };
     case "script": await scriptStage(pr, true); return {};
     case "review": await reviewStage(pr); return {};
+    case "polish": await polishStage(pr, o.n ?? 3); return {};
     case "variants": await variantsStage(pr, o.n ?? 3); return {};
     case "voice": await voiceStage(pr, force); return {};
     case "visuals": await visualsStage(pr, force); return {};
