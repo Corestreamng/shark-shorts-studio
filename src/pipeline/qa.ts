@@ -78,6 +78,8 @@ export function qaStage(pr: Project, force = false): boolean {
   if (!rv) add("review-run", false, "run the quality review before posting", "warn", { field: "pipeline" });
   else if (!rv.fresh) add("review-fresh", false, "the script changed since the last quality review — run it again", "warn", { field: "pipeline" });
   else {
+    if (rv.claims.some(c => c.status !== "fiction") && rv.factCheck !== "web")
+      add("facts-web-checked", false, "facts were judged from the AI's memory only, not checked against sources — re-run the review with Claude Code available", "warn", { field: "pipeline" });
     const fp = fixPlan(rv);
     add("review-verdict", rv.verdict === "PASS", `${rv.total}/100 · ${rv.issues.filter(i => i.severity === "blocker").length} blocker(s) · ${fp.count} major+ issue(s)`, "warn", { field: "narration", scenes: fp.scenes, ...(fp.count ? {} : {}) });
     if (rv.verdict !== "PASS" && fp.count) checks[checks.length - 1].fix = fp.instruction;

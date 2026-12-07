@@ -8,8 +8,8 @@ import { tmpdir } from "node:os";
 import { hasBin, runAsync } from "../lib/util.ts";
 import { extractJson } from "../pipeline/validate.ts";
 
-export interface LlmRequest { system: string; user: string; /** offline stand-in for the "mock" provider */ mock?: () => unknown }
-export interface LlmProvider { id: string; label: string; available(): boolean; complete(r: LlmRequest): Promise<string> }
+export interface LlmRequest { system: string; user: string; /** needs live web search/fetch (only providers with `web` are used) */ web?: boolean; /** offline stand-in for the "mock" provider */ mock?: () => unknown }
+export interface LlmProvider { id: string; label: string; /** can search and read the web */ web?: boolean; available(): boolean; complete(r: LlmRequest): Promise<string> }
 
 const registry = new Map<string, LlmProvider>();
 export const registerProvider = (p: LlmProvider) => registry.set(p.id, p);
@@ -21,9 +21,12 @@ const fail = (what: string, r: { status: number | null; stderr?: string; stdout?
 
 // ---- primary: Claude Code CLI (uses your Claude login; no API key)
 registerProvider({
-  id: "claude-cli", label: "Claude Code", available: () => hasBin("claude"),
-  async complete({ system, user }) {
+  id: "claude-cli", label: "Claude Code", web: true, available: () => hasBin("claude"),
+  async complete({ system, user, web }) {
     const args = ["-p", "--no-session-persistence", "--system-prompt", system];
+    // Plain calls get no tools at all; fact checks get web search/fetch only (never files or shell).
+    args.push("--tools", web ? "WebSearch,WebFetch" : "");
+    if (web) args.push("--allowedTools", "WebSearch", "WebFetch");
     if (process.env.CLAUDE_CLI_MODEL) args.push("--model", process.env.CLAUDE_CLI_MODEL);
     const r = await runAsync("claude", args, { input: user, cwd: tmpdir(), timeout: TIMEOUT });
     if (r.status !== 0) throw fail("claude CLI", r);
@@ -127,7 +130,8 @@ export interface Attempt { provider: string; ok: boolean; error?: string }
  * validation error; if it still fails we move to the next provider.
  */
 export async function completeJson<T>(setting: string, req: LlmRequest, validate: (x: unknown) => T) {
-  const chain = resolveChain(setting);
+  const chain = resolveChain(setting).filter(p => !req.web || p.web);
+  if (req.web && !chain.length) throw new Error("No web-capable AI is available (needs Claude Code).");
   if (!chain.length) throw new Error("No LLM is available. Install/login to Claude Code (`claude`), or add a key in Settings.");
   const attempts: Attempt[] = [];
   for (const p of chain) {

@@ -71,4 +71,6 @@ batch topic queue · analytics log feeding back into prompts.
 | Pacing benchmark against a reference | `reference`, `benchmark` | Publish → Pacing benchmark |
 | Prompt regression eval | `npm run eval` | — |
 
+Facts: every real-world claim is checked on the live web (Claude Code with search); "verified" requires a cited https source, and any false or unverified claim blocks a pass. Without a web-capable AI the review falls back to memory and QA warns.
+
 Rules the writer follows live in `formats/craft.md`; the judge's rubric is `formats/rubric.md`.

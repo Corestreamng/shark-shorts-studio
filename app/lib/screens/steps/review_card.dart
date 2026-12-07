@@ -72,14 +72,17 @@ class ReviewCard extends StatelessWidget {
           }),
           if (claims.isNotEmpty) ...[
             const SizedBox(height: 14),
-            Text('Fact check', style: t.textTheme.labelLarge),
+            Row(children: [Text('Fact check', style: t.textTheme.labelLarge), const SizedBox(width: 8), r['factCheck'] == 'web' ? const Pill('checked on the web', color: Palette.ok, icon: Icons.public) : const Pill('memory only', color: Palette.warn, icon: Icons.memory)]),
             const SizedBox(height: 6),
             for (final c in claims) Padding(
               padding: const EdgeInsets.only(bottom: 6),
               child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Icon(c['status'] == 'verified' ? Icons.check_circle : (c['status'] == 'false' ? Icons.cancel : Icons.help), size: 18, color: c['status'] == 'verified' ? Palette.ok : (c['status'] == 'false' ? Palette.bad : Palette.warn)),
                 const SizedBox(width: 8),
-                Expanded(child: Text('${c['text']}${'${c['basis']}'.isEmpty ? '' : ' — ${c['basis']}'}', style: t.textTheme.bodySmall)),
+                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('${c['text']}${'${c['basis']}'.isEmpty ? '' : ' — ${c['basis']}'}', style: t.textTheme.bodySmall),
+                  for (final u in ((c['sources'] as List?) ?? []).take(2)) SelectableText('$u', style: t.textTheme.labelSmall?.copyWith(color: t.colorScheme.primary)),
+                ])),
               ]),
             ),
           ],

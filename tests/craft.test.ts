@@ -16,6 +16,7 @@ const { plan, readScript, record, nodeInputs } = await import("../src/engine/gra
 const { commitScript, diffScripts } = await import("../src/engine/history.ts");
 const { parseReview, fixPlan, loadReview, reviewStage } = await import("../src/engine/review.ts");
 const { variantsStage, listVariants, applyVariant } = await import("../src/engine/variants.ts");
+const { parseChecked } = await import("../src/engine/factcheck.ts");
 const { compareMetrics, metricsFromCuts } = await import("../src/engine/benchmark.ts");
 const { estimate } = await import("../src/engine/estimate.ts");
 const { guardPaid, PaidConfirmRequired } = await import("../src/engine/stages.ts");
@@ -165,4 +166,20 @@ test("diffScripts reports lock and uses changes", () => {
   const f = diffScripts(a, b).map(c => c.field);
   assert.ok(f.includes("lock Mira") && f.includes("visual.uses"));
   assert.ok(existsSync(dir));
+});
+
+test("web fact check: verified needs an https source; otherwise it is unverified", () => {
+  const r = parseChecked({ results: [
+    { index: 0, status: "verified", basis: "doc", sources: ["https://support.example.com/a", "javascript:alert(1)"] },
+    { index: 1, status: "verified", basis: "trust me", sources: [] },
+    { index: 2, status: "false", basis: "myth", sources: ["https://x.org"] },
+    { index: 9, status: "verified", sources: ["https://x.org"] },
+  ] }, 3);
+  assert.deepEqual(r.map(x => x.status), ["verified", "unverified", "false"]);
+  assert.deepEqual(r[0].sources, ["https://support.example.com/a"]);
+  assert.throws(() => parseChecked({}, 1), /missing results/);
+  const s = validateScript(story());
+  const claim = [{ scene: "s2", text: "t", status: "verified", basis: "b" }];
+  assert.equal(parseReview({ ...goodReview(11), claims: claim }, s, "x", "", "web").issues.some(i => i.severity === "blocker"), true, "web mode: verified without sources is rejected");
+  assert.equal(parseReview({ ...goodReview(11), claims: claim }, s, "x", "", "knowledge").verdict, "PASS");
 });

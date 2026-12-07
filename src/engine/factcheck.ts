@@ -1,0 +1,46 @@
+/**
+ * Web fact check. Takes the factual claims a review extracted and checks each one against sources found on the live web.
+ * A claim only counts as verified when at least one https source is cited. Needs a web-capable AI (Claude Code).
+ */
+import { completeJson, resolveChain } from "../providers/llm.ts";
+import type { Claim } from "./review.ts";
+
+export const canCheckWeb = (setting: string) => resolveChain(setting).some(p => p.web);
+
+const SYSTEM = `You are a fact checker for short videos. For EACH numbered claim, search the web and read at least one authoritative source (official documentation, manufacturer, government, standards body, peer-reviewed or well-established reference). Do not rely on memory alone.
+Status:
+- "verified": a source you actually opened supports the claim as worded, including any number. Put the source URL(s) in sources.
+- "false": sources contradict it, or it is a common myth. Say what is actually true in basis.
+- "unverified": you could not find a source for the exact wording, or sources disagree, or it varies by device/context in a way the claim ignores. Say what is missing.
+Never mark "verified" without a URL you used. Prefer "unverified" over a guess.
+Return ONLY JSON: {"results":[{"index":0,"status":"verified|false|unverified","basis":"one sentence","sources":["https://..."]}]}`;
+
+export interface Checked { index: number; status: Claim["status"]; basis: string; sources: string[] }
+
+export function parseChecked(raw: any, n: number): Checked[] {
+  const rs = raw?.results;
+  if (!Array.isArray(rs)) throw new Error("Invalid fact check JSON: missing results");
+  return rs.map((r: any) => {
+    const sources = (Array.isArray(r?.sources) ? r.sources : []).map(String).filter((u: string) => /^https:\/\/[^\s]+$/.test(u)).slice(0, 3);
+    let status = ["verified", "false", "unverified"].includes(r?.status) ? r.status : "unverified";
+    if (status === "verified" && !sources.length) status = "unverified"; // no source, no verification
+    return { index: Number(r?.index), status, basis: String(r?.basis ?? "").slice(0, 300), sources };
+  }).filter((r: Checked) => Number.isInteger(r.index) && r.index >= 0 && r.index < n);
+}
+
+/** Checks claims in small batches; returns the claims with web-backed status and sources. */
+export async function factCheck(setting: string, claims: Claim[], context: string): Promise<Claim[]> {
+  const out = claims.map(c => ({ ...c }));
+  const todo = out.map((c, i) => ({ c, i })).filter(x => x.c.status !== "fiction");
+  for (let k = 0; k < todo.length; k += 5) {
+    const batch = todo.slice(k, k + 5);
+    const user = `Context: ${context}\n\nClaims:\n${batch.map((x, n) => `${n}. ${x.c.text}`).join("\n")}\n\nReturn ONLY the JSON.`;
+    const r = await completeJson(setting, { system: SYSTEM, user, web: true }, raw => parseChecked(raw, batch.length));
+    for (const res of r.value) {
+      const target = batch[res.index].c;
+      target.status = res.status; target.basis = res.basis || target.basis; target.sources = res.sources;
+    }
+    for (const x of batch) if (!x.c.sources) { x.c.status = "unverified"; x.c.basis = x.c.basis || "the fact checker returned no result for this claim"; }
+  }
+  return out;
+}

@@ -28,7 +28,7 @@ export async function runEval(o: { format?: string; limit?: number } = {}) {
       system: systemPrompt(format), user: `Topic: ${t.topic}\nChannel niche: general\nReturn ONLY the JSON script.`,
       mock: () => mockScript(t.topic, format),
     }, validateScript);
-    const r = await judgeScript(fake, w.value);
+    const r = await judgeScript(fake, w.value, undefined, { web: false });
     rows.push({ id: t.id, format: t.format, hook: w.value.hook, total: r.total, verdict: r.verdict, overfit: r.overfit.map(x => x.tag), provider: w.provider });
     log.info(`${t.id.padEnd(8)} ${String(r.total).padStart(3)}/100 ${r.verdict.padEnd(6)} "${w.value.hook}"`);
   }

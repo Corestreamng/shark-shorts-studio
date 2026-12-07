@@ -46,7 +46,7 @@ export async function variantsStage(pr: Project, n = 3) {
   }));
 
   // Judge each independently (fresh sessions, no knowledge of which angle or version it is).
-  const judged = await Promise.all(made.map(async m => ({ ...m, review: await judgeScript(pr, m.script, judgeSetting(pr, m.script)) })));
+  const judged = await Promise.all(made.map(async m => ({ ...m, review: await judgeScript(pr, m.script, judgeSetting(pr, m.script), { web: false }) })));
   for (const j of judged) {
     const id = `v${j.i + 1}`;
     writeJson(`${dir(pr)}/${id}.json`, { id, angle: j.angle, provider: j.provider, at: new Date().toISOString(), script: j.script, review: j.review } satisfies VariantFile);
