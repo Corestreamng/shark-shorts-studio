@@ -43,6 +43,22 @@ void main() {
     });
   }
 
+  for (final size in const [Size(390, 844), Size(1280, 800)]) {
+    testWidgets('script step shows review, versions and locks at $size', (t) async {
+      await pumpAt(t, size, () => const ProjectScreen(), seeded());
+      final tab = find.textContaining('Script').evaluate().isNotEmpty ? find.textContaining('Script') : find.text('Script');
+      if (tab.evaluate().isNotEmpty) await t.tap(tab.last);
+      await t.pump(const Duration(milliseconds: 300));
+      expect(find.text('Quality review'), findsOneWidget);
+      expect(find.text('62'), findsOneWidget);
+      expect(find.textContaining('Fix 1 main issue'), findsOneWidget);
+      await t.scrollUntilVisible(find.text('Other versions'), 300, scrollable: find.byType(Scrollable).first);
+      expect(find.text('Use'), findsWidgets);
+      await t.scrollUntilVisible(find.text('Keep the look consistent'), 300, scrollable: find.byType(Scrollable).first);
+      expect(t.takeException(), isNull);
+    });
+  }
+
   testWidgets('home lists projects', (t) async {
     await pumpAt(t, const Size(1280, 800), () => const HomeScreen(), seeded());
     expect(find.text('Your shorts'), findsOneWidget);

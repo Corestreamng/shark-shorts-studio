@@ -1,0 +1,201 @@
+import 'package:flutter/material.dart';
+import '../../api.dart';
+import '../../main.dart';
+import '../../widgets/common.dart';
+import '../sheets.dart';
+
+const _dimLabels = {
+  'hook': 'Hook',
+  'causality': 'Logic',
+  'specificity': 'Specific',
+  'voice': 'Voice',
+  'visual': 'Visual',
+  'pacing': 'Pacing',
+  'fidelity': 'Honest',
+  'format_fit': 'Format fit',
+};
+
+Color _sev(String s) => switch (s) { 'blocker' => Palette.bad, 'major' => Palette.warn, _ => Colors.blueGrey };
+
+/// Independent 100-point review: score, 8 dimensions, and fixable issues.
+class ReviewCard extends StatelessWidget {
+  const ReviewCard({super.key, required this.onFix});
+  final Future<void> Function(List<String> scenes, String instruction, bool allowGlobal, String title) onFix;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = Scope.of(context);
+    final t = Theme.of(context);
+    final r = s.review;
+
+    if (r == null) {
+      return Section(
+        title: 'Quality review',
+        help: 'A second AI that did not write the script scores it on hook, logic, specificity, voice, visuals, pacing, honesty and format fit — and lists exactly what to fix.',
+        child: Wrap(spacing: 10, runSpacing: 10, children: [
+          FilledButton.icon(onPressed: s.busy ? null : () => runStage(context, 'review'), icon: const Icon(Icons.fact_check_outlined), label: const Text('Review my script')),
+          OutlinedButton.icon(onPressed: s.busy ? null : () => runStage(context, 'variants', n: 3), icon: const Icon(Icons.auto_awesome_motion), label: const Text('Try 3 versions')),
+        ]),
+      );
+    }
+
+    final fresh = r['fresh'] == true;
+    final total = r['total'] as int;
+    final pass = r['verdict'] == 'PASS';
+    final color = pass ? Palette.ok : (total >= 60 ? Palette.warn : Palette.bad);
+    final scores = r['scores'] as Json;
+    final issues = (r['issues'] as List).cast<Json>();
+    final fix = r['fix'] as Json;
+    final overfit = ((r['overfit'] as List?) ?? []).cast<Json>();
+
+    return Section(
+      title: 'Quality review',
+      help: fresh ? 'Judged by ${r['provider']}. Edits are always shown as a before/after before they are saved.' : 'The script changed since this review. Run it again to refresh.',
+      trailing: fresh ? Pill(pass ? 'ready' : 'needs work', color: color) : const Pill('out of date', color: Palette.warn, icon: Icons.sync_problem),
+      child: Opacity(
+        opacity: fresh ? 1 : .55,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Wrap(crossAxisAlignment: WrapCrossAlignment.end, spacing: 4, runSpacing: 4, children: [
+            Text('$total', style: t.textTheme.displaySmall?.copyWith(fontWeight: FontWeight.w800, color: color, height: 1)),
+            Text('/ 100', style: t.textTheme.titleMedium?.copyWith(color: t.colorScheme.onSurfaceVariant)),
+            const SizedBox(width: 12),
+            Text('${issues.length} suggestion${issues.length == 1 ? '' : 's'}', style: t.textTheme.bodySmall),
+          ]),
+          const SizedBox(height: 14),
+          LayoutBuilder(builder: (c, box) {
+            final cols = box.maxWidth > 560 ? 4 : 2;
+            final w = (box.maxWidth - (cols - 1) * 12) / cols;
+            return Wrap(spacing: 12, runSpacing: 10, children: [
+              for (final e in _dimLabels.entries) SizedBox(width: w, child: _Dim(label: e.value, score: (scores[e.key]['score'] as num).toInt(), max: (scores[e.key]['max'] as num).toInt(), evidence: '${scores[e.key]['evidence']}')),
+            ]);
+          }),
+          if (overfit.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Wrap(spacing: 6, runSpacing: 4, children: [for (final o in overfit) Tooltip(message: '${o['evidence']}', child: Pill('${o['tag']}'.replaceAll('_', ' '), color: Palette.warn, icon: Icons.copy_all))]),
+          ],
+          if (issues.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            for (final i in issues.take(8)) _Issue(i, onFix: () => onFix(i['scene'] == null ? [] : ['${i['scene']}'], '${i['fix']}', i['scene'] == null, 'Fix: ${i['field']}${i['scene'] != null ? ' · scene ${i['scene']}' : ''}')),
+          ],
+          const SizedBox(height: 14),
+          Wrap(spacing: 10, runSpacing: 10, children: [
+            if (fresh && (fix['count'] as int) > 0)
+              FilledButton.icon(
+                onPressed: s.busy ? null : () => onFix(((fix['scenes'] as List?) ?? []).cast<String>(), '${fix['instruction']}', fix['allowGlobal'] == true, 'Fix ${fix['count']} review issue${fix['count'] == 1 ? '' : 's'}'),
+                icon: const Icon(Icons.auto_fix_high),
+                label: Text('Fix ${fix['count']} main issue${fix['count'] == 1 ? '' : 's'}'),
+              ),
+            OutlinedButton.icon(onPressed: s.busy ? null : () => runStage(context, 'review'), icon: const Icon(Icons.refresh), label: Text(fresh ? 'Review again' : 'Run review')),
+            OutlinedButton.icon(onPressed: s.busy ? null : () => runStage(context, 'variants', n: 3), icon: const Icon(Icons.auto_awesome_motion), label: const Text('Try 3 versions')),
+          ]),
+        ]),
+      ),
+    );
+  }
+}
+
+class _Dim extends StatelessWidget {
+  const _Dim({required this.label, required this.score, required this.max, required this.evidence});
+  final String label, evidence;
+  final int score, max;
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context);
+    final f = score / max;
+    final c = f >= .7 ? Palette.ok : (f >= .5 ? Palette.warn : Palette.bad);
+    return Tooltip(
+      message: evidence,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [Expanded(child: Text(label, style: t.textTheme.labelMedium)), Text('$score/$max', style: t.textTheme.labelSmall?.copyWith(color: t.colorScheme.onSurfaceVariant))]),
+        const SizedBox(height: 4),
+        ClipRRect(borderRadius: BorderRadius.circular(4), child: LinearProgressIndicator(value: f, minHeight: 6, color: c, backgroundColor: c.withValues(alpha: .15))),
+      ]),
+    );
+  }
+}
+
+class _Issue extends StatelessWidget {
+  const _Issue(this.i, {required this.onFix});
+  final Json i;
+  final VoidCallback onFix;
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context);
+    final c = _sev('${i['severity']}');
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(color: c.withValues(alpha: .07), border: Border.all(color: c.withValues(alpha: .3)), borderRadius: BorderRadius.circular(12)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Wrap(spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+          Pill('${i['severity']}', color: c),
+          Pill(i['scene'] == null ? 'whole script' : 'scene ${i['scene']}', color: t.colorScheme.outline),
+          Text('${i['field']}', style: t.textTheme.labelSmall?.copyWith(color: t.colorScheme.onSurfaceVariant)),
+        ]),
+        const SizedBox(height: 8),
+        Text('${i['fix']}', style: t.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600)),
+        if ('${i['impact']}'.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text('${i['impact']}', style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant))),
+        Align(alignment: Alignment.centerRight, child: TextButton.icon(onPressed: onFix, icon: const Icon(Icons.auto_fix_high, size: 16), label: const Text('Fix this'))),
+      ]),
+    );
+  }
+}
+
+/// The ranked alternatives from "Try 3 versions".
+class VersionsCard extends StatefulWidget {
+  const VersionsCard({super.key});
+  @override
+  State<VersionsCard> createState() => _VersionsCardState();
+}
+
+class _VersionsCardState extends State<VersionsCard> {
+  String? busy;
+  Future<void> use(String id) async {
+    final s = Scope.read(context);
+    setState(() => busy = id);
+    try {
+      await s.api!.applyVariant(s.slug!, id);
+      await s.reload();
+      if (mounted) toast(context, 'Now using $id. Changed steps are marked for rebuild.');
+    } on ApiException catch (e) {
+      if (mounted) toast(context, e.message, error: true);
+    } finally {
+      if (mounted) setState(() => busy = null);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = Scope.of(context);
+    final t = Theme.of(context);
+    final vs = s.variants;
+    return Section(
+      title: 'Other versions',
+      help: 'Each was written from a different opening angle and scored blind. Using one replaces your script — the current one stays in History.',
+      child: Column(children: [
+        for (var n = 0; n < vs.length; n++)
+          Container(
+            margin: const EdgeInsets.only(bottom: 10),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(border: Border.all(color: n == 0 ? Palette.ok.withValues(alpha: .5) : t.colorScheme.outlineVariant), borderRadius: BorderRadius.circular(14)),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Column(children: [
+                Text('${vs[n]['total']}', style: t.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
+                Text('/100', style: t.textTheme.labelSmall),
+              ]),
+              const SizedBox(width: 14),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [Text('${vs[n]['id']}'.toUpperCase(), style: t.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700)), if (n == 0) const Pill('top score', color: Palette.ok)]),
+                const SizedBox(height: 4),
+                Text('“${vs[n]['hook']}”', style: t.textTheme.bodyMedium),
+                const SizedBox(height: 4),
+                Text('${vs[n]['angle']}', style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant)),
+              ])),
+              const SizedBox(width: 8),
+              FilledButton.tonal(onPressed: busy != null ? null : () => use('${vs[n]['id']}'), child: busy == vs[n]['id'] ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('Use')),
+            ]),
+          ),
+      ]),
+    );
+  }
+}

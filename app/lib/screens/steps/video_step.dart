@@ -38,13 +38,13 @@ class VideoStep extends StatelessWidget {
               const SizedBox(height: 12),
               Row(children: [
                 Expanded(child: FilledButton.icon(
-                  onPressed: s.busy ? null : () => s.run('build'),
+                  onPressed: s.busy ? null : () => runStage(context, 'build'),
                   icon: const Icon(Icons.movie_creation_outlined),
                   label: Text(s.busy ? 'Building…' : todo.isEmpty ? (hasVideo ? 'Everything is up to date' : 'Build video') : 'Build (${todo.length} step${todo.length == 1 ? '' : 's'})'),
                 )),
                 if (todo.isNotEmpty && hasVideo) ...[const SizedBox(width: 8), OutlinedButton(onPressed: () => showSheet(context, (_) => const WhySheet()), child: const Text('Why?'))],
               ]),
-              if (hasVideo && todo.isEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: TextButton(onPressed: s.busy ? null : () => s.run('build', force: true), child: const Text('Rebuild everything from scratch'))),
+              if (hasVideo && todo.isEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: TextButton(onPressed: s.busy ? null : () => runStage(context, 'build', force: true), child: const Text('Rebuild everything from scratch'))),
             ],
             if (log.isNotEmpty) ...[
               const SizedBox(height: 14),

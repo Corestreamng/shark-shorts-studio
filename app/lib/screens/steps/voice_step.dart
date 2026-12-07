@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../api.dart';
 import '../../main.dart';
 import '../../widgets/common.dart';
+import '../sheets.dart';
 import '../project_screen.dart';
 import '../settings_screen.dart';
 
@@ -42,7 +43,7 @@ class VoiceStep extends StatelessWidget {
                 _SceneRow(sc: sc, node: node('voice:${sc['id']}'), seconds: ((timing?['scenes'] as List?)?.cast<Json>().cast<Json?>().firstWhere((x) => x!['id'] == sc['id'], orElse: () => null)?['duration'] as num?)?.toDouble()),
               const SizedBox(height: 12),
               Row(children: [
-                Expanded(child: FilledButton.icon(onPressed: s.busy ? null : () => s.run('voice'), icon: const Icon(Icons.record_voice_over), label: Text(s.busy ? 'Working…' : 'Voice what changed'))),
+                Expanded(child: FilledButton.icon(onPressed: s.busy ? null : () => runStage(context, 'voice'), icon: const Icon(Icons.record_voice_over), label: Text(s.busy ? 'Working…' : 'Voice what changed'))),
                 const SizedBox(width: 8),
                 Text('Engine: $tts', style: t.textTheme.bodySmall),
               ]),

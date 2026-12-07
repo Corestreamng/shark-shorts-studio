@@ -1,3 +1,4 @@
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import '../../main.dart';
 import '../../widgets/common.dart';
@@ -45,6 +46,7 @@ class PublishStep extends StatelessWidget {
               ),
             ]),
           ),
+        if (qa != null) ...[const SizedBox(height: 12), const _BenchmarkCard()],
         if (kit != null) ...[
           const SizedBox(height: 12),
           Section(
@@ -88,9 +90,9 @@ class _Issue extends StatelessWidget {
 
     final actions = <Widget>[];
     if (name == 'mock-script') {
-      actions.add(FilledButton.tonal(onPressed: () => s.run('script'), child: const Text('Write a real script')));
+      actions.add(FilledButton.tonal(onPressed: () => runStage(context, 'script'), child: const Text('Write a real script')));
     } else if (field == 'pipeline') {
-      actions.add(FilledButton.tonal(onPressed: s.busy ? null : () => s.run('build'), child: const Text('Rebuild')));
+      actions.add(FilledButton.tonal(onPressed: s.busy ? null : () => runStage(context, 'build'), child: const Text('Rebuild')));
     } else {
       if (fix != null) {
         actions.add(FilledButton.tonal(
@@ -169,6 +171,58 @@ class _Copy extends StatelessWidget {
           IconButton(tooltip: 'Copy', onPressed: () => copyText(context, text, '$label copied'), icon: const Icon(Icons.copy_outlined, size: 20)),
         ]),
       ),
+    );
+  }
+}
+
+/// Compare pacing with a video the user admires. Rhythm only; nothing is copied.
+class _BenchmarkCard extends StatelessWidget {
+  const _BenchmarkCard();
+
+  Future<void> pick(BuildContext context) async {
+    final s = Scope.read(context);
+    final f = await FilePicker.pickFile(type: FileType.custom, allowedExtensions: ['mp4', 'mov', 'webm']);
+    if (f == null) return;
+    final ext = (f.extension ?? 'mp4').toLowerCase();
+    try {
+      await s.api!.uploadReference(s.slug!, await f.readAsBytes(), ext == 'mov' ? 'video/quicktime' : 'video/$ext');
+      await s.reload();
+      if (context.mounted) await runStage(context, 'benchmark');
+    } on ApiException catch (e) {
+      if (context.mounted) toast(context, e.message, error: true);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = Scope.of(context);
+    final t = Theme.of(context);
+    final b = s.project?['benchmark'] as Json?;
+    final has = s.project?['hasReference'] == true;
+    Widget row(String label, Json m) => Padding(
+          padding: const EdgeInsets.only(bottom: 6),
+          child: Row(children: [
+            SizedBox(width: 90, child: Text(label, style: t.textTheme.labelLarge)),
+            Expanded(child: Text('${m['shots']} shots · ${m['avgShot']}s each · ${m['duration']}s total${m['lufs'] != null ? ' · ${m['lufs']} LUFS' : ''}', style: t.textTheme.bodySmall)),
+          ]),
+        );
+    return Section(
+      title: 'Pacing benchmark',
+      help: 'Optional. Add a short you admire and see how your cut rate and length compare. Only the rhythm is measured; none of its content is used.',
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        if (b != null) ...[
+          row('Reference', b['reference'] as Json),
+          row('Yours', b['ours'] as Json),
+          const SizedBox(height: 6),
+          for (final a in (b['advice'] as List).cast<String>()) Padding(padding: const EdgeInsets.only(bottom: 6), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [const Icon(Icons.tips_and_updates_outlined, size: 18, color: Palette.warn), const SizedBox(width: 8), Expanded(child: Text(a))])),
+          const SizedBox(height: 8),
+        ],
+        Wrap(spacing: 10, runSpacing: 10, children: [
+          OutlinedButton.icon(onPressed: s.busy ? null : () => pick(context), icon: const Icon(Icons.upload_file), label: Text(has ? 'Replace reference video' : 'Add reference video')),
+          if (has) FilledButton.tonalIcon(onPressed: s.busy ? null : () => runStage(context, 'benchmark'), icon: const Icon(Icons.speed), label: const Text('Compare')),
+          if (has) TextButton(onPressed: s.busy ? null : () async { await s.api!.removeReference(s.slug!); await s.reload(); }, child: const Text('Remove')),
+        ]),
+      ]),
     );
   }
 }

@@ -252,3 +252,61 @@ class _HistorySheetState extends State<HistorySheet> {
     return m < 1 ? 'just now' : m < 60 ? '$m min ago' : m < 1440 ? '${m ~/ 60} h ago' : '${m ~/ 1440} d ago';
   }
 }
+
+/// Run a pipeline stage. If it would spend money, show exactly what and ask first.
+Future<void> runStage(BuildContext context, String stage, {bool force = false, int? n}) async {
+  final s = Scope.read(context);
+  try {
+    await s.run(stage, force: force, n: n);
+  } on ApiException catch (e) {
+    if (e.status == 402 && e.data?['estimate'] != null && context.mounted) {
+      final ok = await showSheet<bool>(context, (_) => EstimateSheet(estimate: e.data!['estimate'] as Json));
+      if (ok == true) {
+        try {
+          await s.run(stage, force: force, confirm: true, n: n);
+        } on ApiException catch (e2) {
+          if (context.mounted) toast(context, e2.message, error: true);
+        }
+      }
+    } else if (context.mounted) {
+      toast(context, e.message, error: true);
+    }
+  }
+}
+
+class EstimateSheet extends StatelessWidget {
+  const EstimateSheet({super.key, required this.estimate});
+  final Json estimate;
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context);
+    final items = (estimate['items'] as List).cast<Json>();
+    final prompts = ((estimate['prompts'] as List?) ?? []).cast<Json>();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [const Icon(Icons.payments_outlined, color: Palette.warn), const SizedBox(width: 10), Text('This uses paid services', style: t.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800))]),
+        const SizedBox(height: 6),
+        Text('Nothing has been spent yet. Check the list, then continue.', style: t.textTheme.bodyMedium?.copyWith(color: t.colorScheme.onSurfaceVariant)),
+        const SizedBox(height: 14),
+        for (final i in items)
+          ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.bolt, color: Palette.warn), title: Text('${i['label']} · ${i['count']}'), subtitle: Text('${i['detail']}')),
+        if (prompts.isNotEmpty) ...[
+          const SizedBox(height: 4),
+          Text('Picture prompts that will be sent', style: t.textTheme.labelLarge),
+          const SizedBox(height: 6),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 180),
+            child: ListView(shrinkWrap: true, children: [for (final p in prompts) Padding(padding: const EdgeInsets.only(bottom: 6), child: Text('${p['scene']}: ${p['prompt']}', style: t.textTheme.bodySmall))]),
+          ),
+        ],
+        const SizedBox(height: 16),
+        Row(children: [
+          Expanded(child: OutlinedButton(onPressed: () => Navigator.pop(context, false), child: const Text('Not now'))),
+          const SizedBox(width: 10),
+          Expanded(child: FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Continue'))),
+        ]),
+      ]),
+    );
+  }
+}

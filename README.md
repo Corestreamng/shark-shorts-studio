@@ -58,3 +58,17 @@ begging CTAs, long scenes, loudness off -14 LUFS, runtime outside the format's t
 ## Roadmap
 Kokoro TTS provider · image-to-video provider for the mythic format · Whisper alignment for non-ElevenLabs word timings ·
 batch topic queue · analytics log feeding back into prompts.
+
+## Quality tools (CLI and app share one engine)
+
+| Capability | CLI | App |
+|---|---|---|
+| Independent 100-point review (8 dimensions, fixable issues) | `review <slug>` | Script → Quality review |
+| Apply review fixes as a reviewed diff | `fix <slug> [--apply]` | "Fix N main issues" / "Fix this" |
+| Best-of-N versions, blind-scored | `variants <slug> --n 3`, `use <slug> v2` | "Try 3 versions" → Use |
+| Continuity locks (identical look across scenes) | `locks <slug>` | Script → Keep the look consistent |
+| Paid-run confirmation (ElevenLabs/OpenAI) | `--yes`, `estimate <slug>` | Confirm sheet before any spend |
+| Pacing benchmark against a reference | `reference`, `benchmark` | Publish → Pacing benchmark |
+| Prompt regression eval | `npm run eval` | — |
+
+Rules the writer follows live in `formats/craft.md`; the judge's rubric is `formats/rubric.md`.

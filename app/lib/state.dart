@@ -19,6 +19,8 @@ class AppState extends ChangeNotifier {
   Timer? _poll;
 
   bool get connected => api != null;
+  Json? get review => project?['review'] as Json?;
+  List<Json> get variants => ((project?['variants'] as List?) ?? []).cast<Json>();
   Json get plan => (project?['plan'] as Json?) ?? {};
   List<Json> get nodes => ((plan['nodes'] as List?) ?? []).cast<Json>();
   bool get busy => job != null && job!['state'] == 'running';
@@ -105,8 +107,8 @@ class AppState extends ChangeNotifier {
   }
 
   /// Start a pipeline job and follow it until it ends.
-  Future<void> run(String stage, {bool force = false}) async {
-    job = await api!.run(slug!, stage, force: force);
+  Future<void> run(String stage, {bool force = false, bool confirm = false, int? n}) async {
+    job = await api!.run(slug!, stage, force: force, confirm: confirm, n: n);
     notifyListeners();
     _startPolling();
   }

@@ -216,11 +216,11 @@ class NextUp extends StatelessWidget {
       title = 'Working…'; body = 'You can keep reading — the studio will update when it finishes.'; cta = ''; act = null; icon = Icons.autorenew;
     } else if (!hasScript) {
       title = 'Next: write the script'; body = 'The AI writes a hook, scenes and narration for your topic. You can edit every word afterwards.'; cta = 'Write my script';
-      act = () => s.run('script'); icon = Icons.auto_awesome;
+      act = () => runStage(context, 'script'); icon = Icons.auto_awesome;
     } else if (stale > 0 && p['hasVideo'] != true) {
-      title = 'Next: build your video'; body = 'Voices, layout and the video render in one go. About a minute.'; cta = 'Build video'; act = () => s.run('build'); icon = Icons.movie_creation_outlined;
+      title = 'Next: build your video'; body = 'Voices, layout and the video render in one go. About a minute.'; cta = 'Build video'; act = () => runStage(context, 'build'); icon = Icons.movie_creation_outlined;
     } else if (stale > 0) {
-      title = 'You made changes — $stale step${stale == 1 ? '' : 's'} to rebuild'; body = 'Only what your edit touched will run again. The rest is reused.'; cta = 'Rebuild now'; act = () => s.run('build'); icon = Icons.sync; color = Palette.warn;
+      title = 'You made changes — $stale step${stale == 1 ? '' : 's'} to rebuild'; body = 'Only what your edit touched will run again. The rest is reused.'; cta = 'Rebuild now'; act = () => runStage(context, 'build'); icon = Icons.sync; color = Palette.warn;
     } else if (fails > 0) {
       title = '$fails thing${fails == 1 ? '' : 's'} to fix before posting'; body = 'Each issue links to the exact line to change.'; cta = 'Review issues'; act = () => go(StepId.publish); icon = Icons.flag; color = Palette.bad;
     } else {

@@ -5,9 +5,10 @@ import 'package:http/http.dart' as http;
 typedef Json = Map<String, dynamic>;
 
 class ApiException implements Exception {
-  ApiException(this.message, [this.status]);
+  ApiException(this.message, [this.status, this.data]);
   final String message;
   final int? status;
+  final Json? data;
   @override
   String toString() => message;
 }
@@ -44,7 +45,7 @@ class Api {
     }
     if (streamed.statusCode >= 400) {
       final msg = data is Map && data['error'] != null ? '${data['error']}' : 'Server error ${streamed.statusCode}';
-      throw ApiException(streamed.statusCode == 401 ? 'Wrong token. Copy it from the terminal where the server runs.' : msg, streamed.statusCode);
+      throw ApiException(streamed.statusCode == 401 ? 'Wrong token. Copy it from the terminal where the server runs.' : msg, streamed.statusCode, data is Map<String, dynamic> ? data : null);
     }
     return data;
   }
@@ -63,8 +64,12 @@ class Api {
   Future<Json> history(String slug, int rev) async => (await _send('GET', '/projects/$slug/history/$rev')) as Json;
   Future<Json> plan(String slug, {String? trace}) async =>
       (await _send('GET', '/projects/$slug/plan${trace != null ? '/${Uri.encodeComponent(trace)}' : ''}')) as Json;
-  Future<Json> run(String slug, String stage, {bool force = false}) async =>
-      (await _send('POST', '/projects/$slug/run', body: {'stage': stage, 'force': force})) as Json;
+  Future<Json> run(String slug, String stage, {bool force = false, bool confirm = false, int? n}) async =>
+      (await _send('POST', '/projects/$slug/run', body: {'stage': stage, 'force': force, 'confirm': confirm, 'n': ?n})) as Json;
+  Future<Json> applyVariant(String slug, String id) async => (await _send('POST', '/projects/$slug/variants/$id/apply', body: {})) as Json;
+  Future<void> uploadReference(String slug, Uint8List bytes, String mime) =>
+      _send('PUT', '/projects/$slug/reference', bytes: bytes, headers: {'Content-Type': mime});
+  Future<void> removeReference(String slug) => _send('DELETE', '/projects/$slug/reference');
   Future<Json?> job(String slug) async => (await _send('GET', '/projects/$slug/job')) as Json?;
   Future<void> uploadAsset(String slug, String scene, Uint8List bytes, String mime) =>
       _send('PUT', '/projects/$slug/assets/$scene', bytes: bytes, headers: {'Content-Type': mime});

@@ -6,6 +6,7 @@ import '../../state.dart';
 import '../../widgets/common.dart';
 import '../project_screen.dart';
 import '../sheets.dart';
+import 'review_card.dart';
 
 const motions = ['push-in', 'pull-out', 'pan-left', 'pan-right', 'rise', 'static'];
 
@@ -20,6 +21,8 @@ class _ScriptStepState extends State<ScriptStep> {
   final Map<String, TextEditingController> c = {};
   final Map<String, String> motion = {};
   String sig = '';
+  final List<String> lockIds = [];
+  final Map<String, Set<String>> uses = {};
   Json? server;
   bool saving = false;
 
@@ -30,8 +33,23 @@ class _ScriptStepState extends State<ScriptStep> {
     for (final x in c.values) { x.dispose(); }
     c.clear();
     motion.clear();
+    lockIds.clear();
+    uses.clear();
     server = jsonDecode(jsonEncode(script)) as Json;
     sig = jsonEncode(script);
+    final locks = ((script['locks'] as List?) ?? []).cast<Json>();
+    for (final l in locks) {
+      lockIds.add('${l['id']}');
+      ctl('lock.${l['id']}.label', '${l['label']}');
+      ctl('lock.${l['id']}.phrase', '${l['phrase']}');
+    }
+    // Normalise `uses` to lock order so reordering by the model never looks like an edit.
+    for (final sc in (server!['scenes'] as List).cast<Json>()) {
+      final u = (((sc['visual'] as Json)['uses'] as List?) ?? []).map((e) => '$e').toSet();
+      uses['${sc['id']}'] = u;
+      final ordered = lockIds.where(u.contains).toList();
+      if (ordered.isEmpty) { (sc['visual'] as Json).remove('uses'); } else { (sc['visual'] as Json)['uses'] = ordered; }
+    }
     ctl('title', '${script['title']}');
     ctl('hook', '${script['hook']}');
     ctl('cta', '${script['cta']}');
@@ -49,8 +67,15 @@ class _ScriptStepState extends State<ScriptStep> {
     d['title'] = c['title']!.text.trim();
     d['hook'] = c['hook']!.text.trim();
     d['cta'] = c['cta']!.text.trim();
+    if (lockIds.isEmpty) {
+      d.remove('locks');
+    } else {
+      d['locks'] = [for (final id in lockIds) {'id': id, 'label': c['lock.$id.label']!.text.trim(), 'phrase': c['lock.$id.phrase']!.text.trim()}];
+    }
     for (final sc in (d['scenes'] as List).cast<Json>()) {
       final id = sc['id'];
+      final used = lockIds.where((l) => uses['$id']?.contains(l) ?? false).toList();
+      if (used.isEmpty) { (sc['visual'] as Json).remove('uses'); } else { (sc['visual'] as Json)['uses'] = used; }
       sc['narration'] = c['$id.narration']!.text.trim();
       final os = c['$id.onScreen']!.text.trim();
       if (os.isEmpty) { sc.remove('onScreen'); } else { sc['onScreen'] = os; }
@@ -83,8 +108,27 @@ class _ScriptStepState extends State<ScriptStep> {
   Future<void> aiEdit({List<String> scenes = const [], String initial = '', bool allowGlobal = false, String? title}) async {
     if (dirty && !await save()) return;
     if (!mounted) return;
+    // ignore: use_build_context_synchronously
     await showSheet(context, (_) => ReviseSheet(scenes: scenes, initial: initial, allowGlobal: allowGlobal, title: title ?? 'Edit with AI'));
   }
+
+  void addLock() {
+    var n = lockIds.length + 1;
+    while (lockIds.contains('lock$n')) { n++; }
+    final id = 'lock$n';
+    setState(() {
+      lockIds.add(id);
+      ctl('lock.$id.label', 'New character');
+      ctl('lock.$id.phrase', '');
+    });
+  }
+
+  void removeLock(String id) => setState(() {
+        lockIds.remove(id);
+        c.remove('lock.$id.label')?.dispose();
+        c.remove('lock.$id.phrase')?.dispose();
+        for (final u in uses.values) { u.remove(id); }
+      });
 
   Json? node(String id) => Scope.read(context).nodes.cast<Json?>().firstWhere((n) => n!['id'] == id, orElse: () => null);
 
@@ -120,7 +164,10 @@ class _ScriptStepState extends State<ScriptStep> {
         const SizedBox(width: 8),
         OutlinedButton.icon(onPressed: () => showSheet(context, (_) => const HistorySheet()), icon: const Icon(Icons.history), label: Text(hist > 1 ? 'History ($hist)' : 'History')),
       ]),
-      const SizedBox(height: 14),
+      const SizedBox(height: 12),
+      ReviewCard(onFix: (scenes, instruction, allowGlobal, title) => aiEdit(scenes: scenes, initial: instruction, allowGlobal: allowGlobal, title: title)),
+      if (s.variants.isNotEmpty) ...[const SizedBox(height: 12), const VersionsCard()],
+      const SizedBox(height: 12),
       Section(
         title: 'Hook & title',
         help: 'The first 3 seconds decide whether people stay. State the payoff or a surprise — never "hey guys".',
@@ -132,9 +179,16 @@ class _ScriptStepState extends State<ScriptStep> {
         ]),
       ),
       const SizedBox(height: 12),
+      _LocksSection(
+        ids: lockIds, c: c,
+        needed: (server?['format'] ?? '') != 'howto',
+        onAdd: addLock, onRemove: removeLock,
+      ),
+      const SizedBox(height: 12),
       for (final sc in scenes) ...[
         _SceneCard(
-          sc: sc, c: c, motion: motion, node: node,
+          sc: sc, c: c, motion: motion, node: node, lockIds: lockIds, uses: uses['${sc['id']}'] ?? <String>{},
+          onToggleLock: (l, on) => setState(() { final u = uses.putIfAbsent('${sc['id']}', () => <String>{}); on ? u.add(l) : u.remove(l); }),
           onMotion: (v) => setState(() => motion['${sc['id']}'] = v),
           onAi: () => aiEdit(scenes: ['${sc['id']}'], title: 'Edit scene ${sc['id']}'),
         ),
@@ -153,7 +207,7 @@ class _ScriptStepState extends State<ScriptStep> {
             content: const Text('The AI writes a fresh script for this topic. Your current script stays in History.'),
             actions: [TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Rewrite'))],
           ));
-          if (ok == true) s.run('script');
+          if (ok == true && context.mounted) runStage(context, 'script');
         },
         icon: const Icon(Icons.refresh), label: const Text('Rewrite whole script'),
       )),
@@ -179,7 +233,7 @@ class _Write extends StatelessWidget {
         Text(topic, style: t.textTheme.titleMedium),
         const SizedBox(height: 14),
         if (s.busy) ...[const Text('Writing…'), const SizedBox(height: 10), LogPanel(((s.job?['log'] as List?) ?? []).cast<String>())]
-        else FilledButton.icon(onPressed: () => s.run('script'), icon: const Icon(Icons.auto_awesome), label: const Text('Write my script')),
+        else FilledButton.icon(onPressed: () => runStage(context, 'script'), icon: const Icon(Icons.auto_awesome), label: const Text('Write my script')),
         const SizedBox(height: 10),
         Text(llm == 'none' ? 'No AI connected yet — open Settings to connect Claude Code, Gemini or an API key.' : 'Writer: $llm', style: t.textTheme.bodySmall?.copyWith(color: llm == 'none' ? Palette.bad : t.colorScheme.onSurfaceVariant)),
       ]),
@@ -188,7 +242,10 @@ class _Write extends StatelessWidget {
 }
 
 class _SceneCard extends StatelessWidget {
-  const _SceneCard({required this.sc, required this.c, required this.motion, required this.node, required this.onMotion, required this.onAi});
+  const _SceneCard({required this.sc, required this.c, required this.motion, required this.node, required this.onMotion, required this.onAi, required this.lockIds, required this.uses, required this.onToggleLock});
+  final List<String> lockIds;
+  final Set<String> uses;
+  final void Function(String, bool) onToggleLock;
   final Json sc;
   final Map<String, TextEditingController> c;
   final Map<String, String> motion;
@@ -221,6 +278,14 @@ class _SceneCard extends StatelessWidget {
         const SizedBox(height: 12),
         TextField(controller: c['$id.prompt'], maxLines: null, decoration: const InputDecoration(labelText: 'Picture — what the viewer sees')),
         const SizedBox(height: 12),
+        if (lockIds.isNotEmpty) ...[
+          Align(alignment: Alignment.centerLeft, child: Text('Who/what is in this picture', style: t.textTheme.labelMedium?.copyWith(color: t.colorScheme.onSurfaceVariant))),
+          const SizedBox(height: 4),
+          Align(alignment: Alignment.centerLeft, child: Wrap(spacing: 8, runSpacing: 4, children: [
+            for (final l in lockIds) FilterChip(label: Text(c['lock.$l.label']?.text ?? l), selected: uses.contains(l), onSelected: (v) => onToggleLock(l, v)),
+          ])),
+          const SizedBox(height: 12),
+        ],
         DropdownButtonFormField<String>(
           initialValue: motions.contains(motion[id]) ? motion[id] : 'push-in',
           decoration: const InputDecoration(labelText: 'Camera motion'),
@@ -255,6 +320,43 @@ class _SaveBar extends StatelessWidget {
           FilledButton(onPressed: saving ? null : () => onSave(), child: saving ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('Save')),
         ]),
       )),
+    );
+  }
+}
+
+class _LocksSection extends StatelessWidget {
+  const _LocksSection({required this.ids, required this.c, required this.needed, required this.onAdd, required this.onRemove});
+  final List<String> ids;
+  final Map<String, TextEditingController> c;
+  final bool needed;
+  final VoidCallback onAdd;
+  final void Function(String) onRemove;
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context);
+    return Section(
+      title: 'Keep the look consistent',
+      help: 'Describe each recurring character, creature or place once. The exact words are pasted into every picture that shows it, so it never changes between scenes.',
+      trailing: ids.isEmpty && needed ? const Pill('recommended', color: Palette.warn) : null,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        for (final id in ids) ...[
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(border: Border.all(color: t.colorScheme.outlineVariant), borderRadius: BorderRadius.circular(14)),
+            child: Column(children: [
+              Row(children: [
+                Expanded(child: TextField(controller: c['lock.$id.label'], decoration: const InputDecoration(labelText: 'Name'))),
+                IconButton(tooltip: 'Remove', onPressed: () => onRemove(id), icon: const Icon(Icons.delete_outline)),
+              ]),
+              const SizedBox(height: 10),
+              TextField(controller: c['lock.$id.phrase'], maxLines: null, decoration: const InputDecoration(labelText: 'Exact look', hintText: 'a tall traveler in a patched indigo cloak, small glowing paper lantern')),
+            ]),
+          ),
+          const SizedBox(height: 10),
+        ],
+        OutlinedButton.icon(onPressed: onAdd, icon: const Icon(Icons.add), label: const Text('Add character / place')),
+        if (ids.isEmpty && needed) Padding(padding: const EdgeInsets.only(top: 8), child: Text('Tip: ask “Edit with AI” to “add continuity locks for every recurring character”.', style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant))),
+      ]),
     );
   }
 }
