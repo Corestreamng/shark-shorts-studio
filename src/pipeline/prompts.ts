@@ -6,7 +6,8 @@ import type { FormatConfig, Script } from "../types.ts";
 export function systemPrompt(format: FormatConfig) {
   const fmt = readFileSync(join(ROOT, "formats", format.id, "prompt.md"), "utf8");
   const schema = readFileSync(join(ROOT, "formats", "schema.md"), "utf8");
-  return `${fmt}\n\nTarget length: ${format.targetSeconds[0]}-${format.targetSeconds[1]} seconds at ~2.7 words/second of narration.\n\n${schema}`;
+  const craft = readFileSync(join(ROOT, "formats", "craft.md"), "utf8");
+  return `${fmt}\n\n${craft}\n\nTarget length: ${format.targetSeconds[0]}-${format.targetSeconds[1]} seconds at ~2.7 words/second of narration.\n\n${schema}`;
 }
 
 export function reviseSystemPrompt(format: FormatConfig) {
@@ -26,7 +27,7 @@ export function mockScript(topic: string, format: FormatConfig): Script {
     id: `s${i + 1}`, narration, onScreen, visual: { prompt, motion: motions[i % motions.length] as any },
   });
   const hook = f === "howto" ? `Stop doing ${topic} the hard way.` : f === "mythic" ? `Nobody spoke of ${topic} twice.` : `The day ${topic} went wrong.`;
-  const scenes = f === "howto"
+  const scenes0 = f === "howto"
     ? [
       mk(0, `${hook} Here is the fast way, in three steps.`, `Close-up, clean desk, ${topic}`, "The fast way"),
       mk(1, "Step one: set up the one thing everyone skips, before you start.", "Top-down shot of a tidy workspace", "Step 1: Prep"),
@@ -41,10 +42,25 @@ export function mockScript(topic: string, format: FormatConfig): Script {
       mk(3, "By morning the lantern was gone, and so was the road behind her.", "Empty road dissolving into mist"),
       mk(4, "They say the light still waits for someone to ask the right question.", "Close-up of a distant light in fog"),
     ];
+  const scenes = scenes0.map((sc: any, i: number) => (f !== "howto" && i >= 1 && i <= 3 ? { ...sc, visual: { ...sc.visual, uses: ["traveler"] } } : sc));
   return {
     title: `[mock] ${topic}`, format: f, hook, scenes,
     cta: f === "howto" ? "Which step do you skip?" : "Would you have asked?",
     styleBible: f === "howto" ? undefined : "Soft painterly look, deep blues and amber light, wide lens, gentle film grain.",
+    locks: f === "howto" ? undefined : [{ id: "traveler", label: "Traveler", phrase: "a tall traveler in a patched indigo cloak carrying a small glowing paper lantern" }],
     realisticAI: format.requiresAIDisclosure,
   };
+}
+
+/** The exact text sent to an image generator: style + each used lock phrase VERBATIM + the scene's own framing. */
+export function buildImagePrompt(script: Script, sceneId: string): string {
+  const sc = script.scenes.find(s => s.id === sceneId);
+  if (!sc) throw new Error(`No scene ${sceneId}`);
+  const locks = (sc.visual.uses ?? []).map(id => script.locks?.find(l => l.id === id)?.phrase).filter(Boolean) as string[];
+  return [script.styleBible, ...locks, sc.visual.prompt, "vertical 9:16 composition, no text, no watermark"].filter(Boolean).join(". ");
+}
+
+export function usedLockPhrases(script: Script, sceneId: string): string[] {
+  const sc = script.scenes.find(s => s.id === sceneId);
+  return (sc?.visual.uses ?? []).map(id => script.locks?.find(l => l.id === id)?.phrase ?? `?${id}`);
 }

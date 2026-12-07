@@ -4,9 +4,8 @@
  *
  * providers.llm in config:  "auto" (default chain) | "claude-cli" | "claude-cli,gemini" (explicit chain)
  */
-import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
-import { hasBin } from "../lib/util.ts";
+import { hasBin, runAsync } from "../lib/util.ts";
 import { extractJson } from "../pipeline/validate.ts";
 
 export interface LlmRequest { system: string; user: string; /** offline stand-in for the "mock" provider */ mock?: () => unknown }
@@ -26,7 +25,7 @@ registerProvider({
   async complete({ system, user }) {
     const args = ["-p", "--no-session-persistence", "--system-prompt", system];
     if (process.env.CLAUDE_CLI_MODEL) args.push("--model", process.env.CLAUDE_CLI_MODEL);
-    const r = spawnSync("claude", args, { input: user, encoding: "utf8", cwd: tmpdir(), maxBuffer: 32 << 20, timeout: TIMEOUT });
+    const r = await runAsync("claude", args, { input: user, cwd: tmpdir(), timeout: TIMEOUT });
     if (r.status !== 0) throw fail("claude CLI", r);
     return r.stdout;
   },
@@ -64,7 +63,7 @@ registerProvider({
 registerProvider({
   id: "gemini-cli", label: "Gemini CLI", available: () => hasBin("gemini"),
   async complete({ system, user }) {
-    const r = spawnSync("gemini", ["-p", `${system}\n\n---\n${user}`], { encoding: "utf8", cwd: tmpdir(), maxBuffer: 32 << 20, timeout: TIMEOUT });
+    const r = await runAsync("gemini", ["-p", `${system}\n\n---\n${user}`], { cwd: tmpdir(), timeout: TIMEOUT });
     if (r.status !== 0) throw fail("gemini CLI", r);
     return r.stdout;
   },
@@ -91,7 +90,7 @@ registerProvider({
   id: "command", label: "Custom command", available: () => !!process.env.LLM_COMMAND,
   async complete({ system, user }) {
     const [bin, ...args] = process.env.LLM_COMMAND!.trim().split(/\s+/);
-    const r = spawnSync(bin, args, { input: `${system}\n\n---\n${user}`, encoding: "utf8", cwd: tmpdir(), maxBuffer: 32 << 20, timeout: TIMEOUT });
+    const r = await runAsync(bin, args, { input: `${system}\n\n---\n${user}`, cwd: tmpdir(), timeout: TIMEOUT });
     if (r.status !== 0) throw fail(bin, r);
     return r.stdout;
   },

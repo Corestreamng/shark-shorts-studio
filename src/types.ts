@@ -10,9 +10,14 @@ export interface Scene {
   visual: {
     prompt: string;
     motion?: "push-in" | "pull-out" | "pan-left" | "pan-right" | "rise" | "static";
+    /** Lock ids visible in this scene. */
+    uses?: string[];
   };
   sfx?: string;
 }
+
+/** A look that must stay identical across scenes. `phrase` is pasted verbatim into every picture prompt that uses it. */
+export interface Lock { id: string; label: string; phrase: string }
 
 export interface Script {
   title: string;
@@ -24,6 +29,7 @@ export interface Script {
   cta: string;
   /** Characters / style bible so every keyframe stays consistent. */
   styleBible?: string;
+  locks?: Lock[];
   /** True when visuals are photoreal AI of things that don't exist (needs platform disclosure). */
   realisticAI?: boolean;
 }

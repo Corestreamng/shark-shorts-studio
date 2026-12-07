@@ -15,6 +15,15 @@ export function validateScript(s: any): Script {
     if (ids.has(sc?.id)) errs.push(`duplicate scene id ${sc?.id}`); ids.add(sc?.id);
     if (sc?.visual?.motion && !MOTIONS.includes(sc.visual.motion)) errs.push(`scenes[${i}].visual.motion invalid`);
   });
+  const lockIds = new Set<string>();
+  (s?.locks ?? []).forEach((l: any, i: number) => {
+    if (typeof l?.id !== "string" || !/^[a-z0-9_-]{1,24}$/i.test(l.id)) errs.push(`locks[${i}].id must be letters/digits/-/_`);
+    else if (lockIds.has(l.id)) errs.push(`duplicate lock id ${l.id}`); else lockIds.add(l.id);
+    str(l?.label, `locks[${i}].label`); str(l?.phrase, `locks[${i}].phrase`);
+  });
+  (s?.scenes ?? []).forEach((sc: any, i: number) => {
+    for (const u of sc?.visual?.uses ?? []) if (!lockIds.has(u)) errs.push(`scenes[${i}].visual.uses references unknown lock "${u}"`);
+  });
   if (errs.length) throw new Error("Invalid script.json:\n - " + errs.join("\n - "));
   return s as Script;
 }

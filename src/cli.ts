@@ -1,60 +1,145 @@
-import { existsSync, readdirSync } from "node:fs";
-import { join } from "node:path";
-import { ROOT, hasBin, loadEnv, log, readJson, slugify, writeJson, ensureDir } from "./lib/util.ts";
-import { loadConfig, loadFormat, openProject } from "./project.ts";
+import { copyFileSync, existsSync, mkdirSync, readdirSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { ROOT, loadEnv, readJson, slugify, writeJson, ensureDir } from "./lib/util.ts";
+import { loadFormat, openProject } from "./project.ts";
 import { runDoctor } from "./lib/doctor.ts";
-import { build } from "./engine/build.ts";
-import { plan, backtrace } from "./engine/graph.ts";
-import { listHistory, restoreRevision } from "./engine/history.ts";
-import { scriptStage } from "./pipeline/script.ts";
-import { voiceStage } from "./pipeline/voice.ts";
-import { visualsStage } from "./pipeline/visuals.ts";
-import { composeStage } from "./pipeline/compose.ts";
-import { renderStage } from "./pipeline/render.ts";
-import { qaStage } from "./pipeline/qa.ts";
-import { metaStage } from "./pipeline/meta.ts";
+import { plan, backtrace, readScript } from "./engine/graph.ts";
+import { listHistory, restoreRevision, commitScript, type Change } from "./engine/history.ts";
+import { reviseScript } from "./engine/revise.ts";
+import { PaidConfirmRequired, STAGES, applyProposal, guardPaid, proposeFixes, runStage } from "./engine/stages.ts";
+import { applyVariant, listVariants } from "./engine/variants.ts";
+import { loadReview } from "./engine/review.ts";
+import { referencePath } from "./engine/benchmark.ts";
+import { runEval } from "./eval.ts";
 import type { FormatId } from "./types.ts";
 
 loadEnv();
 
-const HELP = `shorts-studio — script → voice → visuals → HyperFrames → MP4 → QA → publish kit
+const HELP = `shorts-studio — idea → script → review → voice → pictures → video → quality gate → publish kit
+Everything here is also in the app (npm run serve). Same engine, same results.
 
-  npm run new -- <howto|animated-story|mythic> "<topic>" [--notes "..."]   create a project
-  npm run run -- <slug> [--force] [--no-render]        run every stage
-  npm run studio -- <stage> <slug> [--force]           stage: script|voice|visuals|compose|render|qa|meta
-  npm run studio -- plan <slug>                        what is fresh / stale and why
-  npm run studio -- trace <slug> [node]                backtrace a node to the edits that made it stale
-  npm run studio -- history <slug> | restore <slug> <rev>   script revisions
-  npm run studio -- list                               list projects and their progress
-  npm run doctor                                       check the toolchain and providers
+MAKE
+  new <howto|animated-story|mythic> "<topic>" [--notes "…"]   create a short
+  run <slug> [--force] [--no-render] [--yes]                 do everything that is out of date
+  list                                                       your shorts and their progress
+
+WRITE & IMPROVE
+  script <slug>                         write (or rewrite) the script
+  variants <slug> [--n 3]               write several versions, score them blind, rank them
+  use <slug> <v1|v2|…>                  use one of the ranked versions
+  review <slug>                         independent 100-point review with fixable issues
+  fix <slug> [--minor] [--apply]        propose edits for review issues (shows a diff; --apply saves it)
+  revise <slug> "<instruction>" [--scene s2,s3] [--global] [--apply]
+  history <slug>   |   restore <slug> <rev>
+
+BUILD
+  voice | visuals | compose | render | qa | meta <slug> [--force] [--yes]
+  plan <slug>                           what is up to date, what will run, and why
+  trace <slug> [node]                   follow a stale step back to the edit that caused it
+  estimate <slug> [stage]               what paid services a run would use
+
+STUDY & CHECK
+  reference <slug> <video file>   then   benchmark <slug>      compare your pacing with a video you admire
+  locks <slug>                          list continuity locks and where they're used
+  eval [--format howto] [--limit 3]     score a fixed set of topics to catch prompt regressions
+  doctor                                check tools and AI/voice connections
+  serve [--lan]                         start the app server
+
+Paid steps (ElevenLabs, OpenAI images) ask for --yes the first time they would run.
 `;
 
-const [cmd, ...rest] = process.argv.slice(2);
-const flags = new Set(rest.filter(a => a.startsWith("--")));
-const pos = rest.filter(a => !a.startsWith("--"));
-const notesIdx = rest.indexOf("--notes");
-const notes = notesIdx >= 0 ? rest[notesIdx + 1] : undefined;
-const force = flags.has("--force");
+const argv = process.argv.slice(2);
+const cmd = argv[0];
+const VALUE_FLAGS = new Set(["--notes", "--scene", "--n", "--format", "--limit"]);
+const opts: Record<string, string | true> = {};
+const pos: string[] = [];
+for (let i = 1; i < argv.length; i++) {
+  const a = argv[i];
+  if (a.startsWith("--")) { if (VALUE_FLAGS.has(a)) opts[a] = argv[++i] ?? ""; else opts[a] = true; } else pos.push(a);
+}
+const force = !!opts["--force"], yes = !!opts["--yes"];
+
+const fmtVal = (v: unknown) => (v === null || v === undefined ? "—" : String(v));
+function printChanges(changes: Change[]) {
+  if (!changes.length) return console.log("  (no changes)");
+  for (const c of changes) {
+    console.log(`  ${c.scene ? `scene ${c.scene} · ` : ""}${c.field}`);
+    console.log(`    - ${fmtVal(c.from)}`);
+    console.log(`    + ${fmtVal(c.to)}`);
+  }
+}
+
+async function paidRun(slug: string, stage: string, o: { n?: number } = {}) {
+  const pr = openProject(slug);
+  try { guardPaid(pr, stage, { force, confirm: yes }); }
+  catch (e) {
+    if (e instanceof PaidConfirmRequired) {
+      console.log("\nThis run will use paid services:");
+      for (const i of e.estimate.items) console.log(`  • ${i.label}: ${i.count} (${i.detail})`);
+      console.log("\nRe-run with --yes to continue.");
+      process.exitCode = 3;
+      return null;
+    }
+    throw e;
+  }
+  return runStage(pr, stage, { force, n: o.n });
+}
 
 async function main() {
   switch (cmd) {
     case "new": {
-      const [format, ...topicParts] = pos.filter(p => p !== notes);
+      const [format, ...topicParts] = pos;
       const topic = topicParts.join(" ").trim();
       if (!format || !topic) return console.log(HELP);
-      loadFormat(format as FormatId); // validates
+      loadFormat(format as FormatId);
       const slug = `${new Date().toISOString().slice(0, 10)}-${slugify(topic)}`;
       const dir = join(ROOT, "projects", slug);
       if (existsSync(dir)) throw new Error(`${slug} already exists`);
       ensureDir(dir);
-      writeJson(join(dir, "brief.json"), { format, topic, notes, createdAt: new Date().toISOString() });
-      log.ok(`created projects/${slug}`);
-      console.log(`next: npm run run -- ${slug}`);
+      writeJson(join(dir, "brief.json"), { format, topic, notes: opts["--notes"] || undefined, createdAt: new Date().toISOString() });
+      console.log(`created ${slug}\nnext: npm run run -- ${slug}`);
       return;
     }
     case "run": {
-      const r = await build(openProject(pos[0]), { force, noRender: flags.has("--no-render") });
-      if (!r.ok) process.exitCode = 2;
+      const r = await paidRun(pos[0], opts["--no-render"] ? "draft" : "build");
+      if (r && r.ok === false) process.exitCode = 2;
+      return;
+    }
+    case "script": case "review": case "voice": case "visuals": case "compose": case "render": case "qa": case "meta": case "benchmark": {
+      const r = await paidRun(pos[0], cmd);
+      if (r && r.ok === false) process.exitCode = 2;
+      return;
+    }
+    case "variants": { await paidRun(pos[0], "variants", { n: Number(opts["--n"]) || 3 }); return; }
+    case "use": {
+      const r = applyVariant(openProject(pos[0]), pos[1]);
+      console.log(`using ${pos[1]} → revision ${r.rev}`);
+      printChanges(r.changes);
+      return;
+    }
+    case "revise": {
+      const pr = openProject(pos[0]);
+      const instruction = pos.slice(1).join(" ").trim();
+      if (!instruction) return console.log('usage: revise <slug> "<instruction>" [--scene s2,s3] [--global] [--apply]');
+      const scenes = typeof opts["--scene"] === "string" ? (opts["--scene"] as string).split(",").map(s => s.trim()).filter(Boolean) : [];
+      const p = await reviseScript(pr, readScript(pr)!, { instruction, scenes, allowGlobal: !!opts["--global"] });
+      console.log(`proposal via ${p.provider}${p.repaired ? " (self-repaired)" : ""}:`);
+      printChanges(p.changes);
+      for (const w of p.warnings) console.log(`  ! ${w}`);
+      if (p.reverted.length) console.log(`  kept unchanged (out of scope): ${p.reverted.join(", ")}`);
+      if (opts["--apply"] && p.changes.length) { const r = applyProposal(pr, p, `AI edit: ${instruction.slice(0, 80)}`); console.log(`applied → revision ${r.rev}`); }
+      else if (p.changes.length) console.log("\nnot saved. add --apply to keep it.");
+      return;
+    }
+    case "fix": {
+      const pr = openProject(pos[0]);
+      const p = await proposeFixes(pr, opts["--minor"] ? "minor" : "major");
+      if (!p) return console.log("nothing to fix: the review found no major issues.");
+      console.log(`proposed fixes via ${p.provider}:`);
+      printChanges(p.changes);
+      for (const w of p.warnings) console.log(`  ! ${w}`);
+      if (opts["--apply"] && p.changes.length) { const r = applyProposal(pr, p, "AI fixes from review"); console.log(`applied → revision ${r.rev}. run \`review\` again to re-score.`); }
+      else console.log("\nnot saved. add --apply to keep it.");
       return;
     }
     case "plan": {
@@ -68,32 +153,53 @@ async function main() {
       for (const t of backtrace(plan(pr), pos[1] ?? "render")) console.log(`${t.status.padEnd(8)} ${t.label.padEnd(26)} ${t.reasons.join(" ")}`);
       return;
     }
+    case "estimate": {
+      const { estimate } = await import("./engine/estimate.ts");
+      const e = estimate(openProject(pos[0]), pos[1] ?? "build", force);
+      if (!e.items.length) return console.log("no paid services would be used.");
+      for (const i of e.items) console.log(`• ${i.label}: ${i.count} (${i.detail})`);
+      for (const p of e.prompts) console.log(`  ${p.scene}: ${p.prompt.slice(0, 110)}…`);
+      return;
+    }
     case "history": { for (const r of listHistory(openProject(pos[0]))) console.log(`#${r.rev}  ${r.at}  ${r.reason}`); return; }
-    case "restore": { const r = restoreRevision(openProject(pos[0]), Number(pos[1])); console.log(`restored → revision ${r.rev}; ${r.changes.length} field(s) changed`); return; }
-    case "script": return scriptStage(openProject(pos[0]), force);
-    case "voice": return voiceStage(openProject(pos[0]), force);
-    case "visuals": return visualsStage(openProject(pos[0]), force);
-    case "compose": return composeStage(openProject(pos[0]), force);
-    case "render": return renderStage(openProject(pos[0]), force);
-    case "qa": { if (!qaStage(openProject(pos[0]), force)) process.exitCode = 2; return; }
-    case "meta": return metaStage(openProject(pos[0]), force);
+    case "restore": { const r = restoreRevision(openProject(pos[0]), Number(pos[1])); console.log(`restored → revision ${r.rev}`); printChanges(r.changes); return; }
+    case "locks": {
+      const pr = openProject(pos[0]); const s = readScript(pr);
+      if (!s?.locks?.length) return console.log("no continuity locks. Locks keep a character/place looking identical across scenes. Ask for them with: revise <slug> \"add continuity locks for every recurring character\" --global --apply");
+      for (const l of s.locks) {
+        const used = s.scenes.filter(sc => sc.visual.uses?.includes(l.id)).map(sc => sc.id);
+        console.log(`${l.id.padEnd(12)} ${l.label.padEnd(14)} used in: ${used.join(", ") || "(none)"}\n             ${l.phrase}`);
+      }
+      return;
+    }
+    case "reference": {
+      const pr = openProject(pos[0]);
+      if (!pos[1] || !existsSync(pos[1])) throw new Error("usage: reference <slug> <video file>");
+      mkdirSync(dirname(referencePath(pr)), { recursive: true });
+      copyFileSync(pos[1], referencePath(pr));
+      console.log(`reference saved. run: benchmark ${pos[0]}`);
+      return;
+    }
+    case "eval": { await runEval({ format: typeof opts["--format"] === "string" ? (opts["--format"] as string) : undefined, limit: Number(opts["--limit"]) || undefined }); return; }
     case "list": {
       const base = join(ROOT, "projects");
       for (const s of readdirSync(base).filter(n => existsSync(join(base, n, "brief.json")))) {
         const has = (f: string) => existsSync(join(base, s, f)) ? "✓" : "·";
-        console.log(`${s.padEnd(48)} script${has("script.json")} voice${has("timing.json")} compose${has("video/index.html")} render${has(`out/${s}.mp4`)} qa${has("qa.json")}`);
+        const rv = loadReview(openProject(s));
+        console.log(`${s.padEnd(48)} script${has("script.json")} review${rv ? (rv.fresh ? rv.total : `(${rv.total} old)`) : "·"} voice${has("timing.json")} video${has(`out/${s}.mp4`)} qa${has("qa.json")}`);
       }
       return;
     }
-    case "doctor": return doctor();
+    case "doctor": {
+      const d = runDoctor();
+      for (const c of d.checks) console.log(`${c.ok ? "✓" : "✗"} ${c.label}${!c.ok && c.hint ? `  → ${c.hint}` : ""}`);
+      console.log(`\nllm=${d.resolved.llm} tts=${d.resolved.tts} image=${d.resolved.image} · ${d.ready ? "ready for real videos" : "dry-run only until the ✗ items are fixed"}`);
+      return;
+    }
+    case "serve": { await import("./server.ts"); return; }
     default: console.log(HELP);
   }
 }
 
-function doctor() {
-  const d = runDoctor();
-  for (const c of d.checks) console.log(`${c.ok ? "✓" : "✗"} ${c.label}${!c.ok && c.hint ? `  → ${c.hint}` : ""}`);
-  console.log(`\nllm=${d.resolved.llm} tts=${d.resolved.tts} image=${d.resolved.image} · ${d.ready ? "ready to publish-quality runs" : "dry-run only until the ✗ items are fixed"}`);
-}
-
 main().catch(e => { console.error(`\n✗ ${e.message}`); process.exit(1); });
+export { STAGES, readJson, commitScript };

@@ -1,6 +1,6 @@
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -55,3 +55,18 @@ export function escapeHtml(s: string) {
 }
 
 export function round(n: number, d = 3) { const f = 10 ** d; return Math.round(n * f) / f; }
+
+/** Non-blocking subprocess (keeps the API server responsive during long LLM calls). Optional stdin. */
+export function runAsync(cmd: string, args: string[], o: { input?: string; cwd?: string; timeout?: number } = {}): Promise<{ status: number | null; stdout: string; stderr: string }> {
+  return new Promise(resolve => {
+    const p = spawn(cmd, args, { cwd: o.cwd, stdio: ["pipe", "pipe", "pipe"] });
+    let stdout = "", stderr = "", done = false;
+    const finish = (status: number | null) => { if (!done) { done = true; clearTimeout(t); resolve({ status, stdout, stderr }); } };
+    const t = setTimeout(() => { p.kill("SIGKILL"); stderr += "\n(timed out)"; finish(null); }, o.timeout ?? 240_000);
+    p.stdout.on("data", d => (stdout += d)); p.stderr.on("data", d => (stderr += d));
+    p.on("error", e => { stderr += String(e); finish(null); });
+    p.on("close", c => finish(c));
+    p.stdin.on("error", () => {});
+    p.stdin.end(o.input ?? "");
+  });
+}

@@ -2,6 +2,7 @@ import { existsSync, statSync } from "node:fs";
 import { hasAudioStream, measureLufs, probeDuration, probeVideo } from "../lib/media.ts";
 import { ensureDir, log, readJson, round, run, writeJson } from "../lib/util.ts";
 import { isFresh, nodeInputs, plan, record } from "../engine/graph.ts";
+import { fixPlan, loadReview } from "../engine/review.ts";
 import type { Project } from "../project.ts";
 import type { Script, Timing } from "../types.ts";
 
@@ -29,6 +30,17 @@ export function scriptChecks(script: Script, timing: Timing | null, maxHook: num
   add("motion-variety", motions.size >= 2 || script.scenes.length < 3, "vary camera motion across scenes", { target: { field: "visual" } });
   add("cta-not-begging", !/(like and subscribe|smash that|don't forget to)/i.test(script.cta), "CTA should be a question or loop, not a plea", { target: { field: "cta" }, fix: "Replace the call to action with one short question or a line that loops back to the hook." });
   add("mock-script", !script.title.startsWith("[mock]"), "script is a [mock] placeholder — not publishable", { level: "fail", target: { field: "title" } });
+  // Continuity locks: looks that must stay identical across scenes.
+  const locks = script.locks ?? [];
+  if (script.format !== "howto") add("locks-declared", locks.length > 0, locks.length ? `${locks.length} continuity lock(s) declared` : "no continuity locks — characters and places may change look between scenes",
+    { target: { field: "locks" }, fix: "Add a lock (id, label, fixed look phrase) for every recurring character, creature and the main location, and list each lock id in visual.uses for the scenes that show it." });
+  if (locks.length) {
+    const missing = script.scenes.filter(sc => locks.some(l => new RegExp(`\\b${l.label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(sc.visual.prompt) && !(sc.visual.uses ?? []).includes(l.id))).map(sc => sc.id);
+    add("locks-attached", missing.length === 0, missing.length ? `scene(s) ${missing.join(", ")} mention a locked name but don't attach its lock` : "every mention of a locked name has its lock attached",
+      { target: { field: "locks", scenes: missing }, fix: "In the listed scenes, add the matching lock id to visual.uses and remove any re-description of that look from visual.prompt." });
+    const unused = locks.filter(l => !script.scenes.some(sc => (sc.visual.uses ?? []).includes(l.id))).map(l => l.label);
+    add("locks-used", unused.length === 0, unused.length ? `lock(s) never used: ${unused.join(", ")}` : "all locks are used", { target: { field: "locks" }, fix: `Attach the unused lock(s) (${unused.join(", ")}) to the scenes that show them, or remove them.` });
+  }
   if (script.realisticAI) add("ai-disclosure-flagged", true, "realistic AI content → set the 'altered or synthetic' toggle on upload");
   if (timing) {
     add("duration-range", timing.total >= range[0] && timing.total <= range[1], `${timing.total.toFixed(1)}s (target ${range[0]}-${range[1]}s)`,
@@ -60,6 +72,16 @@ export function qaStage(pr: Project, force = false): boolean {
   const mp4 = pr.p("out", `${pr.slug}.mp4`);
   const add = (name: string, ok: boolean, detail: string, level: "warn" | "fail" = "fail", target?: Target) =>
     checks.push({ name, level: ok ? "pass" : level, detail, ...(ok ? {} : { target }) });
+
+  // Independent quality review (optional but recommended before posting).
+  const rv = loadReview(pr);
+  if (!rv) add("review-run", false, "run the quality review before posting", "warn", { field: "pipeline" });
+  else if (!rv.fresh) add("review-fresh", false, "the script changed since the last quality review — run it again", "warn", { field: "pipeline" });
+  else {
+    const fp = fixPlan(rv);
+    add("review-verdict", rv.verdict === "PASS", `${rv.total}/100 · ${rv.issues.filter(i => i.severity === "blocker").length} blocker(s) · ${fp.count} major+ issue(s)`, "warn", { field: "narration", scenes: fp.scenes, ...(fp.count ? {} : {}) });
+    if (rv.verdict !== "PASS" && fp.count) checks[checks.length - 1].fix = fp.instruction;
+  }
 
   // The rendered video must reflect the current script: nothing upstream of render may be stale.
   const upstream = plan(pr).nodes.filter(n => ["voice", "mix", "visual", "compose", "render"].includes(n.kind) && (n.status === "stale" || n.status === "missing"));

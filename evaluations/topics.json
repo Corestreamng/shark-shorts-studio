@@ -1,0 +1,11 @@
+[
+  { "id": "howto-1", "format": "howto", "topic": "how to stop your phone battery draining overnight" },
+  { "id": "howto-2", "format": "howto", "topic": "fold a fitted sheet so it lies flat" },
+  { "id": "howto-3", "format": "howto", "topic": "make a one-pan pasta with pantry ingredients" },
+  { "id": "story-1", "format": "animated-story", "topic": "a lighthouse keeper who has never seen the sea" },
+  { "id": "story-2", "format": "animated-story", "topic": "a robot that learns why people laugh" },
+  { "id": "story-3", "format": "animated-story", "topic": "the last bus on a snowy night" },
+  { "id": "myth-1", "format": "mythic", "topic": "the ferryman of the silent river" },
+  { "id": "myth-2", "format": "mythic", "topic": "a village that trades its shadows" },
+  { "id": "myth-3", "format": "mythic", "topic": "the mountain that answers questions" }
+]

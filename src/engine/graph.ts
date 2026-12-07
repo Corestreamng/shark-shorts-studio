@@ -13,6 +13,7 @@ import { existsSync, readFileSync, readdirSync, writeFileSync, mkdirSync } from 
 import { join, dirname } from "node:path";
 import { ROOT, readJson } from "../lib/util.ts";
 import { fileHash, hashOf, sha } from "./hash.ts";
+import { usedLockPhrases } from "../pipeline/prompts.ts";
 import type { Project } from "../project.ts";
 import type { Script } from "../types.ts";
 
@@ -105,6 +106,7 @@ export function nodeInputs(pr: Project, id: string): Record<string, string> {
     case "voice": return { narration: hashOf(scene?.narration ?? null), engine: voiceEngine(pr) };
     case "visual": return {
       prompt: hashOf(scene?.visual.prompt ?? null), style: hashOf(s?.styleBible ?? null), provider: pr.config.providers.image,
+      locks: hashOf(s && sid ? usedLockPhrases(s, sid) : null),
     };
     case "mix": {
       const o: Record<string, string> = { music: musicFile(pr) ? fileHash(musicFile(pr)!) : "none", audioCfg: hashOf(pr.config.audio) };
@@ -214,7 +216,7 @@ export function plan(pr: Project): Plan {
 function describeChange(id: string, key: string): string {
   const kind = kindOf(id);
   if (kind === "voice") return key === "narration" ? "The narration for this scene was edited." : "The voice engine or voice model changed.";
-  if (kind === "visual") return key === "prompt" ? "The picture prompt was edited." : key === "style" ? "The style guide changed." : "The image provider changed.";
+  if (kind === "visual") return key === "prompt" ? "The picture prompt was edited." : key === "style" ? "The style guide changed." : key === "locks" ? "A character/look lock used in this scene changed." : "The image provider changed.";
   if (kind === "mix") return key.startsWith("voice:") ? `Voice for scene ${key.slice(6)} changed.` : key === "music" ? "The music bed changed." : "Audio settings changed.";
   if (kind === "compose") return key.startsWith("visual:") ? `Picture for scene ${key.slice(7)} changed.` : key === "mix" ? "Audio changed." : key === "look" ? "On-screen text or camera motion was edited." : key === "theme" ? "Theme, size or channel settings changed." : "The layout engine was updated.";
   if (kind === "render") return "The layout changed.";

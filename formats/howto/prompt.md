@@ -8,3 +8,4 @@ Rules that drive retention and monetization:
 - Teach something true and specific. No filler, no padding, no stock facts everyone knows. Original phrasing only; do not copy another creator's script.
 - `cta`: one line that loops back to the hook or asks one question. Not "like and subscribe".
 - `visual.prompt`: describe the picture literally (subject, setting, framing). Screens/UI are described, not invented brand logos.
+- If a host, product or screen must look the same in several scenes, declare it in `locks` and list it in `visual.uses`.

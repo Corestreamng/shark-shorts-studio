@@ -13,18 +13,15 @@ import { networkInterfaces } from "node:os";
 import { ROOT, loadEnv, logSink, readJson, slugify, writeJson, ensureDir } from "./lib/util.ts";
 import { loadConfig, loadFormat, openProject } from "./project.ts";
 import { runDoctor } from "./lib/doctor.ts";
-import { build } from "./engine/build.ts";
 import { assetFile, assetMetaPath, assetSource, backtrace, plan, readScript } from "./engine/graph.ts";
 import { commitScript, getRevision, listHistory, restoreRevision } from "./engine/history.ts";
 import { reviseScript } from "./engine/revise.ts";
 import { listProviders } from "./providers/llm.ts";
-import { scriptStage } from "./pipeline/script.ts";
-import { voiceStage } from "./pipeline/voice.ts";
-import { visualsStage } from "./pipeline/visuals.ts";
-import { composeStage } from "./pipeline/compose.ts";
-import { renderStage } from "./pipeline/render.ts";
-import { qaStage } from "./pipeline/qa.ts";
-import { metaStage } from "./pipeline/meta.ts";
+import { PaidConfirmRequired, guardPaid, proposeFixes, runStage } from "./engine/stages.ts";
+import { loadReview, fixPlan } from "./engine/review.ts";
+import { applyVariant, listVariants } from "./engine/variants.ts";
+import { estimate } from "./engine/estimate.ts";
+import { referencePath } from "./engine/benchmark.ts";
 import type { FormatId } from "./types.ts";
 
 loadEnv();
@@ -36,7 +33,7 @@ const WEB = join(ROOT, "app", "build", "web");
 const SLUG = /^[a-z0-9][a-z0-9-]{0,80}$/, SCENE = /^[A-Za-z0-9_-]{1,32}$/;
 const KEYS = ["ANTHROPIC_API_KEY", "GEMINI_API_KEY", "OPENAI_API_KEY", "OPENAI_BASE_URL", "OPENAI_MODEL", "ELEVENLABS_API_KEY", "LLM_COMMAND"];
 
-class HttpError extends Error { status: number; constructor(status: number, msg: string) { super(msg); this.status = status; } }
+class HttpError extends Error { status: number; data?: unknown; constructor(status: number, msg: string, data?: unknown) { super(msg); this.status = status; this.data = data; } }
 const MIME: Record<string, string> = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".json": "application/json", ".css": "text/css", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".mp4": "video/mp4", ".mov": "video/quicktime", ".webm": "video/webm", ".svg": "image/svg+xml", ".wasm": "application/wasm", ".ico": "image/x-icon", ".otf": "font/otf", ".ttf": "font/ttf" };
 
 // ---------- jobs (one at a time: renders are heavy and stages share process state)
@@ -44,28 +41,16 @@ interface Job { id: string; slug: string; stage: string; state: "running" | "don
 let job: Job | null = null;
 const jobView = (slug?: string) => (job && (!slug || job.slug === slug) ? job : null);
 
-function startJob(slug: string, stage: string, force: boolean): Job {
+function startJob(slug: string, stage: string, o: { force: boolean; confirm: boolean; n?: number }): Job {
   if (job?.state === "running") throw new HttpError(409, `Busy: "${job.stage}" is running on ${job.slug}.`);
   const pr = openProject(slug);
+  try { guardPaid(pr, stage, o); } catch (e) { if (e instanceof PaidConfirmRequired) throw new HttpError(402, e.message, { estimate: e.estimate }); throw e; }
   const j: Job = { id: randomBytes(4).toString("hex"), slug, stage, state: "running", log: [], startedAt: new Date().toISOString() };
   job = j;
   logSink.fn = l => { if (l) { j.log.push(l); if (j.log.length > 400) j.log.shift(); } };
   (async () => {
-    try {
-      switch (stage) {
-        case "build": j.ok = (await build(pr, { force })).ok; break;
-        case "draft": j.ok = (await build(pr, { force, noRender: true })).ok; break;
-        case "script": await scriptStage(pr, true); break;
-        case "voice": await voiceStage(pr, force); break;
-        case "visuals": await visualsStage(pr, force); break;
-        case "compose": composeStage(pr, force); break;
-        case "render": composeStage(pr); renderStage(pr, force); break;
-        case "qa": j.ok = qaStage(pr, force); break;
-        case "meta": metaStage(pr, force); break;
-        default: throw new Error(`Unknown stage "${stage}"`);
-      }
-      j.state = "done";
-    } catch (e: any) { j.state = "error"; j.error = String(e.message ?? e); j.log.push(`✗ ${j.error}`); }
+    try { j.ok = (await runStage(pr, stage, { force: o.force, n: o.n })).ok; j.state = "done"; }
+    catch (e: any) { j.state = "error"; j.error = String(e.message ?? e); j.log.push(`✗ ${j.error}`); }
     finally { j.endedAt = new Date().toISOString(); logSink.fn = null; }
   })();
   return j;
@@ -131,6 +116,10 @@ function projectDetail(slug: string) {
   return {
     ...projectSummary(slug), brief: readJson(pr.p("brief.json")), script, timing: existsSync(tj) ? readJson(tj) : null,
     qa, publish: pub, assets, plan: pl, history: listHistory(pr), job: jobView(slug),
+    review: (() => { const r = loadReview(pr); return r ? { ...r, fix: fixPlan(r) } : null; })(),
+    variants: listVariants(pr),
+    benchmark: existsSync(pr.p("benchmark.json")) ? readJson(pr.p("benchmark.json")) : null,
+    hasReference: existsSync(referencePath(pr)),
     frames: qa ? (qa.frames as { scene: string }[]).filter(f => existsSync(pr.p("out", "frames", `${f.scene}.jpg`))).map(f => f.scene) : [],
     format: loadFormat(pr.format.id),
   };
@@ -236,9 +225,33 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL) {
     case "run": {
       if (m !== "POST") break;
       const b = await readJsonBody(req);
-      return send(res, 202, startJob(slug, String(b.stage ?? "build"), !!b.force));
+      return send(res, 202, startJob(slug, String(b.stage ?? "build"), { force: !!b.force, confirm: !!b.confirm, n: Number(b.n) || undefined }));
     }
     case "job": return send(res, 200, jobView(slug));
+    case "estimate": return send(res, 200, estimate(pr, url.searchParams.get("stage") ?? "build", url.searchParams.get("force") === "1"));
+    case "variants": {
+      if (m === "POST" && seg[4] === "apply") {
+        try { const r = applyVariant(pr, seg[3]); return send(res, 200, { changes: r.changes, rev: r.rev, plan: plan(pr) }); } catch (e: any) { throw new HttpError(404, e.message); }
+      }
+      if (m === "GET") return send(res, 200, listVariants(pr));
+      break;
+    }
+    case "fixes": {
+      if (m !== "POST") break;
+      const b = await readJsonBody(req);
+      try { return send(res, 200, (await proposeFixes(pr, b.severity === "minor" ? "minor" : "major")) ?? { changes: [], proposal: null }); }
+      catch (e: any) { throw new HttpError(502, e.message); }
+    }
+    case "reference": {
+      if (m === "DELETE") { rmSync(referencePath(pr), { force: true }); rmSync(pr.p("benchmark.json"), { force: true }); return send(res, 200, { ok: true }); }
+      if (m !== "PUT") break;
+      const type = String(req.headers["content-type"] ?? "").split(";")[0];
+      if (!/^video\//.test(type)) throw new HttpError(415, "Upload a video file (MP4, MOV or WebM).");
+      const body = await readBody(req, 300 << 20);
+      mkdirSync(pr.p("reference"), { recursive: true });
+      writeFileSync(referencePath(pr), body);
+      return send(res, 200, { ok: true });
+    }
     case "assets": {
       const sid = seg[3];
       if (!sid || !SCENE.test(sid) || !readScript(pr)?.scenes.some(s => s.id === sid)) throw new HttpError(404, "No such scene");
@@ -281,7 +294,7 @@ const server = createServer(async (req, res) => {
     sendFile(req, res, p);
   } catch (e: any) {
     if (res.headersSent) return res.end();
-    if (e instanceof HttpError) return send(res, e.status, { error: e.message });
+    if (e instanceof HttpError) return send(res, e.status, { error: e.message, ...(e.data as object ?? {}) });
     if (e instanceof SyntaxError) return send(res, 400, { error: "Invalid JSON" });
     console.error(e); send(res, 500, { error: String(e.message ?? e) });
   }
