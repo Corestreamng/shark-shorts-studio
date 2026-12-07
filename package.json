@@ -1,0 +1,21 @@
+{
+  "name": "shorts-studio",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Script-to-MP4 pipeline for monetizable YouTube Shorts / TikTok / Reels (how-to, animated stories, mythic realistic).",
+  "engines": { "node": ">=22.19" },
+  "scripts": {
+    "studio": "node src/cli.ts",
+    "doctor": "node src/cli.ts doctor",
+    "new": "node src/cli.ts new",
+    "run": "node src/cli.ts run",
+    "test": "node --test tests/*.test.ts"
+  },
+  "dependencies": {
+    "gsap": "3.13.0"
+  },
+  "devDependencies": {
+    "hyperframes": "0.10.20"
+  }
+}

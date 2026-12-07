@@ -1,0 +1,4 @@
+{
+  "channel": { "name": "Your Channel", "handle": "@yourchannel", "niche": "productivity" },
+  "providers": { "llm": "anthropic", "tts": "elevenlabs", "image": "openai" }
+}

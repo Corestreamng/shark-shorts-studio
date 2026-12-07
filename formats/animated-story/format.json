@@ -1,0 +1,7 @@
+{
+  "id": "animated-story", "label": "Animated story",
+  "targetSeconds": [30, 58], "maxHookSeconds": 3,
+  "motionPool": ["push-in", "pull-out", "pan-left", "pan-right", "rise"],
+  "theme": { "ground": "#14091f", "ink": "#fff7e6", "accent": "#ff7ab6", "accent2": "#7aa2ff", "font": "'Baloo 2', 'Comic Neue', 'Trebuchet MS', sans-serif", "captionStyle": "pop" },
+  "requiresAIDisclosure": false, "captionChunk": 3
+}
