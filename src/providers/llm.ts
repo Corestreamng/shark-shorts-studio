@@ -13,6 +13,8 @@ export function resolveLlm(provider: string): string {
   if (provider !== "auto") return provider;
   if (process.env.ANTHROPIC_API_KEY) return "anthropic";
   if (hasBin("claude")) return "claude-cli";
+  if (process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY) return "gemini";
+  if (hasBin("gemini")) return "gemini-cli";
   return "mock";
 }
 
@@ -20,8 +22,10 @@ export async function generateScript(provider: string, req: ScriptRequest): Prom
   switch (resolveLlm(provider)) {
     case "anthropic": return anthropic(req);
     case "claude-cli": return claudeCli(req);
+    case "gemini": return gemini(req);
+    case "gemini-cli": return geminiCli(req);
     case "mock": return mock(req);
-    default: throw new Error(`Unknown llm provider "${provider}" (auto | claude-cli | anthropic | mock | manual)`);
+    default: throw new Error(`Unknown llm provider "${provider}" (auto | claude-cli | gemini | gemini-cli | anthropic | mock | manual)`);
   }
 }
 
@@ -38,6 +42,35 @@ async function claudeCli(req: ScriptRequest) {
     { input: user, encoding: "utf8", cwd: tmpdir(), maxBuffer: 16 * 1024 * 1024, timeout: 240_000 });
   if (r.status !== 0) throw new Error(`claude CLI failed (${r.status}): ${(r.stderr || r.stdout).slice(-400)}`);
   return extractJson(r.stdout);
+}
+
+/** Gemini CLI, headless. Free tier with a Google login. */
+async function geminiCli(req: ScriptRequest) {
+  const prompt = `${systemPrompt(req)}\n\n---\nTopic: ${req.topic}\nChannel niche: ${req.channelNiche}\n${req.notes ? `Notes: ${req.notes}\n` : ""}Return ONLY the JSON script.`;
+  const r = spawnSync("gemini", ["-p", prompt], { encoding: "utf8", cwd: tmpdir(), maxBuffer: 16 * 1024 * 1024, timeout: 240_000 });
+  if (r.status !== 0) throw new Error(`gemini CLI failed (${r.status}): ${(r.stderr || r.stdout).slice(-400)}`);
+  return extractJson(r.stdout);
+}
+
+/** Gemini API (GEMINI_API_KEY from aistudio.google.com; has a free tier). */
+async function gemini(req: ScriptRequest) {
+  const key = process.env.GEMINI_API_KEY ?? process.env.GOOGLE_API_KEY;
+  if (!key) throw new Error("GEMINI_API_KEY is not set.");
+  const model = process.env.GEMINI_MODEL ?? "gemini-flash-latest";
+  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+    method: "POST",
+    headers: { "x-goog-api-key": key, "content-type": "application/json" },
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: systemPrompt(req) }] },
+      contents: [{ role: "user", parts: [{ text: `Topic: ${req.topic}\nChannel niche: ${req.channelNiche}\n${req.notes ? `Notes: ${req.notes}\n` : ""}Return the JSON script now.` }] }],
+      generationConfig: { responseMimeType: "application/json" },
+    }),
+  });
+  if (!res.ok) throw new Error(`Gemini API ${res.status}: ${(await res.text()).slice(0, 400)}`);
+  const j = await res.json() as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
+  const text = j.candidates?.[0]?.content?.parts?.map(p => p.text ?? "").join("") ?? "";
+  if (!text) throw new Error("Gemini returned no text");
+  return extractJson(text);
 }
 
 async function anthropic(req: ScriptRequest) {

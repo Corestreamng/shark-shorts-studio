@@ -19,7 +19,7 @@ Edit any intermediate file (e.g. rewrite a line in `script.json`) and rerun from
 
 | Slot | Free / cheap | Paid |
 |---|---|---|
-| llm | `auto` (default: API key → logged-in `claude` CLI → mock), `claude-cli` (uses your Claude plan, no key), `manual`, `mock` | `anthropic` (API key) |
+| llm | `auto` (default: API key → `claude` CLI → Gemini key → `gemini` CLI → mock), `claude-cli` (your Claude plan), `gemini` (API key) / `gemini-cli`, `manual`, `mock` | `anthropic` (API key) |
 | tts | `piper` (free, offline), `espeak` | `elevenlabs` (exact word timings) |
 | image | `placeholder` (generated art) or drop `assets/<sceneId>.png\|mp4` | `openai` |
 
