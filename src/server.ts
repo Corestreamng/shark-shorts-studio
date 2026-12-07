@@ -1,0 +1,295 @@
+/**
+ * Local API for the Flutter studio. Zero dependencies.
+ *   npm run serve            → http://127.0.0.1:8787 (this machine only)
+ *   npm run serve -- --lan   → reachable from your phone on the same Wi-Fi
+ * Every /api call needs the token printed at startup (Authorization: Bearer … or ?token=…).
+ * If app/build/web exists it is served at "/", so the phone can simply open the printed URL.
+ */
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { createReadStream, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { extname, join, normalize } from "node:path";
+import { randomBytes, timingSafeEqual } from "node:crypto";
+import { networkInterfaces } from "node:os";
+import { ROOT, loadEnv, logSink, readJson, slugify, writeJson, ensureDir } from "./lib/util.ts";
+import { loadConfig, loadFormat, openProject } from "./project.ts";
+import { runDoctor } from "./lib/doctor.ts";
+import { build } from "./engine/build.ts";
+import { assetFile, assetMetaPath, assetSource, backtrace, plan, readScript } from "./engine/graph.ts";
+import { commitScript, getRevision, listHistory, restoreRevision } from "./engine/history.ts";
+import { reviseScript } from "./engine/revise.ts";
+import { listProviders } from "./providers/llm.ts";
+import { scriptStage } from "./pipeline/script.ts";
+import { voiceStage } from "./pipeline/voice.ts";
+import { visualsStage } from "./pipeline/visuals.ts";
+import { composeStage } from "./pipeline/compose.ts";
+import { renderStage } from "./pipeline/render.ts";
+import { qaStage } from "./pipeline/qa.ts";
+import { metaStage } from "./pipeline/meta.ts";
+import type { FormatId } from "./types.ts";
+
+loadEnv();
+const PORT = Number(process.env.PORT ?? 8787);
+const LAN = process.argv.includes("--lan");
+const TOKEN_FILE = join(ROOT, ".server-token");
+const TOKEN = process.env.STUDIO_TOKEN ?? (existsSync(TOKEN_FILE) ? readFileSync(TOKEN_FILE, "utf8").trim() : (() => { const t = randomBytes(18).toString("base64url"); writeFileSync(TOKEN_FILE, t, { mode: 0o600 }); return t; })());
+const WEB = join(ROOT, "app", "build", "web");
+const SLUG = /^[a-z0-9][a-z0-9-]{0,80}$/, SCENE = /^[A-Za-z0-9_-]{1,32}$/;
+const KEYS = ["ANTHROPIC_API_KEY", "GEMINI_API_KEY", "OPENAI_API_KEY", "OPENAI_BASE_URL", "OPENAI_MODEL", "ELEVENLABS_API_KEY", "LLM_COMMAND"];
+
+class HttpError extends Error { status: number; constructor(status: number, msg: string) { super(msg); this.status = status; } }
+const MIME: Record<string, string> = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".json": "application/json", ".css": "text/css", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".mp4": "video/mp4", ".mov": "video/quicktime", ".webm": "video/webm", ".svg": "image/svg+xml", ".wasm": "application/wasm", ".ico": "image/x-icon", ".otf": "font/otf", ".ttf": "font/ttf" };
+
+// ---------- jobs (one at a time: renders are heavy and stages share process state)
+interface Job { id: string; slug: string; stage: string; state: "running" | "done" | "error"; log: string[]; error?: string; ok?: boolean; startedAt: string; endedAt?: string }
+let job: Job | null = null;
+const jobView = (slug?: string) => (job && (!slug || job.slug === slug) ? job : null);
+
+function startJob(slug: string, stage: string, force: boolean): Job {
+  if (job?.state === "running") throw new HttpError(409, `Busy: "${job.stage}" is running on ${job.slug}.`);
+  const pr = openProject(slug);
+  const j: Job = { id: randomBytes(4).toString("hex"), slug, stage, state: "running", log: [], startedAt: new Date().toISOString() };
+  job = j;
+  logSink.fn = l => { if (l) { j.log.push(l); if (j.log.length > 400) j.log.shift(); } };
+  (async () => {
+    try {
+      switch (stage) {
+        case "build": j.ok = (await build(pr, { force })).ok; break;
+        case "draft": j.ok = (await build(pr, { force, noRender: true })).ok; break;
+        case "script": await scriptStage(pr, true); break;
+        case "voice": await voiceStage(pr, force); break;
+        case "visuals": await visualsStage(pr, force); break;
+        case "compose": composeStage(pr, force); break;
+        case "render": composeStage(pr); renderStage(pr, force); break;
+        case "qa": j.ok = qaStage(pr, force); break;
+        case "meta": metaStage(pr, force); break;
+        default: throw new Error(`Unknown stage "${stage}"`);
+      }
+      j.state = "done";
+    } catch (e: any) { j.state = "error"; j.error = String(e.message ?? e); j.log.push(`✗ ${j.error}`); }
+    finally { j.endedAt = new Date().toISOString(); logSink.fn = null; }
+  })();
+  return j;
+}
+
+// ---------- helpers
+function send(res: ServerResponse, status: number, body: unknown) {
+  const s = JSON.stringify(body);
+  res.writeHead(status, { "content-type": "application/json", "content-length": Buffer.byteLength(s) });
+  res.end(s);
+}
+async function readBody(req: IncomingMessage, limit: number): Promise<Buffer> {
+  const chunks: Buffer[] = []; let n = 0;
+  for await (const c of req) { n += (c as Buffer).length; if (n > limit) throw new HttpError(413, "Body too large"); chunks.push(c as Buffer); }
+  return Buffer.concat(chunks);
+}
+const readJsonBody = async (req: IncomingMessage) => { const b = await readBody(req, 2 << 20); return b.length ? JSON.parse(b.toString("utf8")) : {}; };
+
+function sendFile(req: IncomingMessage, res: ServerResponse, file: string) {
+  if (!existsSync(file) || !statSync(file).isFile()) throw new HttpError(404, "Not found");
+  const size = statSync(file).size, type = MIME[extname(file).toLowerCase()] ?? "application/octet-stream";
+  const range = /bytes=(\d*)-(\d*)/.exec(req.headers.range ?? "");
+  if (range) {
+    const start = range[1] ? Number(range[1]) : Math.max(0, size - Number(range[2]));
+    const end = range[1] && range[2] ? Math.min(Number(range[2]), size - 1) : size - 1;
+    if (start > end || start >= size) { res.writeHead(416, { "content-range": `bytes */${size}` }); return res.end(); }
+    res.writeHead(206, { "content-type": type, "content-range": `bytes ${start}-${end}/${size}`, "accept-ranges": "bytes", "content-length": end - start + 1 });
+    return createReadStream(file, { start, end }).pipe(res);
+  }
+  res.writeHead(200, { "content-type": type, "content-length": size, "accept-ranges": "bytes", "cache-control": "no-cache" });
+  createReadStream(file).pipe(res);
+}
+
+const authed = (req: IncomingMessage, url: URL) => {
+  const got = (req.headers.authorization?.replace(/^Bearer\s+/i, "") ?? url.searchParams.get("token") ?? "");
+  const a = Buffer.from(got), b = Buffer.from(TOKEN);
+  return a.length === b.length && timingSafeEqual(a, b);
+};
+
+function projectSummary(slug: string) {
+  const dir = join(ROOT, "projects", slug);
+  const brief = readJson<{ format: string; topic: string; createdAt?: string }>(join(dir, "brief.json"));
+  const pr = openProject(slug);
+  const script = readScript(pr);
+  const p = script ? plan(pr) : null;
+  return {
+    slug, topic: brief.topic, format: brief.format, createdAt: brief.createdAt, title: script?.title ?? null,
+    hasScript: !!script, upToDate: p?.upToDate ?? false, staleCount: p?.stale.length ?? 0,
+    hasVideo: existsSync(join(dir, "out", `${slug}.mp4`)),
+    qaPassed: existsSync(join(dir, "qa.json")) ? !(readJson<{ checks: { level: string }[] }>(join(dir, "qa.json")).checks.some(c => c.level === "fail")) : null,
+  };
+}
+
+function projectDetail(slug: string) {
+  const pr = openProject(slug);
+  const script = readScript(pr);
+  const tj = pr.p("timing.json");
+  const qa = existsSync(pr.p("qa.json")) ? readJson<any>(pr.p("qa.json")) : null;
+  const pub = existsSync(pr.p("out", "publish.json")) ? readJson<any>(pr.p("out", "publish.json")) : null;
+  const assets: Record<string, { source: string; ext: string } | null> = {};
+  for (const sc of script?.scenes ?? []) { const f = assetFile(pr, sc.id); assets[sc.id] = f ? { source: assetSource(pr, sc.id)!, ext: extname(f).slice(1) } : null; }
+  const pl = script ? plan(pr) : null;
+  return {
+    ...projectSummary(slug), brief: readJson(pr.p("brief.json")), script, timing: existsSync(tj) ? readJson(tj) : null,
+    qa, publish: pub, assets, plan: pl, history: listHistory(pr), job: jobView(slug),
+    frames: qa ? (qa.frames as { scene: string }[]).filter(f => existsSync(pr.p("out", "frames", `${f.scene}.jpg`))).map(f => f.scene) : [],
+    format: loadFormat(pr.format.id),
+  };
+}
+
+function settingsView() {
+  const cfg = loadConfig();
+  const home = process.env.HOME ?? "";
+  const piperDir = join(home, ".local/share/piper");
+  const voices = existsSync(piperDir) ? readdirSync(piperDir).filter(f => f.endsWith(".onnx")).map(f => ({ name: f.replace(/\.onnx$/, ""), path: join(piperDir, f) })) : [];
+  return {
+    config: cfg, keys: Object.fromEntries(KEYS.map(k => [k, k === "OPENAI_BASE_URL" || k === "OPENAI_MODEL" || k === "LLM_COMMAND" ? (process.env[k] ?? "") : !!process.env[k]])),
+    llmProviders: listProviders(cfg.providers.llm), piperVoices: voices, doctor: runDoctor(),
+    formats: (["howto", "animated-story", "mythic"] as FormatId[]).map(loadFormat),
+  };
+}
+
+function saveSettings(b: any) {
+  const p = join(ROOT, "config", "studio.local.json");
+  const cur = existsSync(p) ? readJson<any>(p) : {};
+  for (const sec of ["channel", "providers", "voice", "audio"]) if (b[sec] && typeof b[sec] === "object") cur[sec] = { ...cur[sec], ...b[sec] };
+  writeJson(p, cur);
+}
+function saveKeys(b: Record<string, string>) {
+  const p = join(ROOT, ".env");
+  const lines = existsSync(p) ? readFileSync(p, "utf8").split("\n") : [];
+  for (const [k, v] of Object.entries(b)) {
+    if (!KEYS.includes(k) || typeof v !== "string" || /[\r\n]/.test(v)) continue;
+    const i = lines.findIndex(l => l.startsWith(`${k}=`));
+    if (!v) { if (i >= 0) lines.splice(i, 1); delete process.env[k]; continue; }
+    if (i >= 0) lines[i] = `${k}=${v}`; else lines.push(`${k}=${v}`);
+    process.env[k] = v;
+  }
+  writeFileSync(p, lines.filter((l, i, a) => l || i < a.length - 1).join("\n") + "\n", { mode: 0o600 });
+}
+
+// ---------- routing
+async function api(req: IncomingMessage, res: ServerResponse, url: URL) {
+  const seg = url.pathname.replace(/^\/api\/?/, "").split("/").filter(Boolean);
+  const m = req.method ?? "GET";
+  const slugOf = (s?: string) => { if (!s || !SLUG.test(s)) throw new HttpError(400, "Bad project id"); return s; };
+  const need = (slug: string) => { if (!existsSync(join(ROOT, "projects", slug, "brief.json"))) throw new HttpError(404, "No such project"); return slug; };
+
+  if (seg[0] === "health" && m === "GET") return send(res, 200, { ok: true, doctor: runDoctor(), job: jobView() });
+  if (seg[0] === "settings" && !seg[1]) {
+    if (m === "PUT") { saveSettings(await readJsonBody(req)); }
+    return send(res, 200, settingsView());
+  }
+  if (seg[0] === "settings" && seg[1] === "keys" && m === "PUT") { saveKeys(await readJsonBody(req)); return send(res, 200, settingsView()); }
+
+  if (seg[0] !== "projects") throw new HttpError(404, "Unknown route");
+  if (!seg[1]) {
+    if (m === "GET") {
+      const base = join(ROOT, "projects");
+      const list = readdirSync(base).filter(n => existsSync(join(base, n, "brief.json"))).map(projectSummary)
+        .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+      return send(res, 200, list);
+    }
+    if (m === "POST") {
+      const b = await readJsonBody(req);
+      const topic = String(b.topic ?? "").trim();
+      if (!topic || topic.length > 200) throw new HttpError(400, "Give a topic (up to 200 characters).");
+      loadFormat(b.format);
+      const slug = `${new Date().toISOString().slice(0, 10)}-${slugify(topic)}`;
+      let final = slug, n = 2;
+      while (existsSync(join(ROOT, "projects", final))) final = `${slug}-${n++}`;
+      ensureDir(join(ROOT, "projects", final));
+      writeJson(join(ROOT, "projects", final, "brief.json"), { format: b.format, topic, notes: b.notes ? String(b.notes).slice(0, 1000) : undefined, createdAt: new Date().toISOString() });
+      return send(res, 201, projectSummary(final));
+    }
+  }
+  const slug = need(slugOf(seg[1]));
+  const sub = seg[2];
+  if (!sub) {
+    if (m === "GET") return send(res, 200, projectDetail(slug));
+    if (m === "DELETE") { if (job?.state === "running" && job.slug === slug) throw new HttpError(409, "A job is running on this project."); rmSync(join(ROOT, "projects", slug), { recursive: true, force: true }); return send(res, 200, { ok: true }); }
+  }
+  const pr = openProject(slug);
+  switch (sub) {
+    case "script": {
+      if (m === "PUT") {
+        const b = await readJsonBody(req);
+        try { const r = commitScript(pr, b.script, String(b.reason ?? "edited in app").slice(0, 120)); return send(res, 200, { changes: r.changes, rev: r.rev, plan: plan(pr) }); }
+        catch (e: any) { throw new HttpError(422, e.message); }
+      }
+      break;
+    }
+    case "revise": {
+      if (m !== "POST") break;
+      const b = await readJsonBody(req);
+      const cur = readScript(pr); if (!cur) throw new HttpError(409, "No script yet.");
+      if (!String(b.instruction ?? "").trim()) throw new HttpError(400, "Say what to change.");
+      try { return send(res, 200, await reviseScript(pr, cur, { instruction: String(b.instruction).slice(0, 1000), scenes: Array.isArray(b.scenes) ? b.scenes.filter((x: unknown) => typeof x === "string" && SCENE.test(x)) : [], allowGlobal: !!b.allowGlobal })); }
+      catch (e: any) { throw new HttpError(502, e.message); }
+    }
+    case "plan": return send(res, 200, { plan: plan(pr), trace: seg[3] ? backtrace(plan(pr), decodeURIComponent(seg[3])) : null });
+    case "history": {
+      if (m === "GET" && !seg[3]) return send(res, 200, listHistory(pr));
+      if (m === "GET") return send(res, 200, getRevision(pr, Number(seg[3])));
+      if (m === "POST" && seg[4] === "restore") { try { const r = restoreRevision(pr, Number(seg[3])); return send(res, 200, { changes: r.changes, rev: r.rev, plan: plan(pr) }); } catch (e: any) { throw new HttpError(404, e.message); } }
+      break;
+    }
+    case "run": {
+      if (m !== "POST") break;
+      const b = await readJsonBody(req);
+      return send(res, 202, startJob(slug, String(b.stage ?? "build"), !!b.force));
+    }
+    case "job": return send(res, 200, jobView(slug));
+    case "assets": {
+      const sid = seg[3];
+      if (!sid || !SCENE.test(sid) || !readScript(pr)?.scenes.some(s => s.id === sid)) throw new HttpError(404, "No such scene");
+      if (m === "GET") { const f = assetFile(pr, sid); if (!f) throw new HttpError(404, "No asset"); return sendFile(req, res, f); }
+      if (m === "DELETE") { const f = assetFile(pr, sid); if (f) rmSync(f); rmSync(assetMetaPath(pr, sid), { force: true }); return send(res, 200, { plan: plan(pr) }); }
+      if (m === "PUT") {
+        const type = String(req.headers["content-type"] ?? "").split(";")[0];
+        const ext = ({ "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "video/mp4": "mp4", "video/webm": "webm", "video/quicktime": "mov" } as Record<string, string>)[type];
+        if (!ext) throw new HttpError(415, "Use PNG, JPG, WebP, MP4, WebM or MOV.");
+        const body = await readBody(req, 300 << 20);
+        const old = assetFile(pr, sid); if (old) rmSync(old);
+        mkdirSync(pr.p("assets"), { recursive: true });
+        writeFileSync(pr.p("assets", `${sid}.${ext}`), body);
+        writeFileSync(assetMetaPath(pr, sid), JSON.stringify({ source: "upload" }));
+        return send(res, 200, { plan: plan(pr) });
+      }
+      break;
+    }
+    case "frame": { if (!SCENE.test(seg[3] ?? "")) throw new HttpError(400, "Bad scene"); return sendFile(req, res, pr.p("out", "frames", `${seg[3]}.jpg`)); }
+    case "video": return sendFile(req, res, pr.p("out", `${slug}.mp4`));
+  }
+  throw new HttpError(404, "Unknown route");
+}
+
+const server = createServer(async (req, res) => {
+  const url = new URL(req.url ?? "/", "http://x");
+  res.setHeader("access-control-allow-origin", "*");
+  res.setHeader("access-control-allow-headers", "authorization, content-type");
+  res.setHeader("access-control-allow-methods", "GET, POST, PUT, DELETE, OPTIONS");
+  if (req.method === "OPTIONS") { res.writeHead(204); return res.end(); }
+  try {
+    if (url.pathname.startsWith("/api")) {
+      if (!authed(req, url)) throw new HttpError(401, "Missing or wrong token");
+      return await api(req, res, url);
+    }
+    if (!existsSync(WEB)) { res.writeHead(200, { "content-type": "text/plain" }); return res.end("shorts-studio API is running. Build the app: cd app && flutter build web\n"); }
+    let p = normalize(join(WEB, decodeURIComponent(url.pathname)));
+    if (!p.startsWith(WEB)) throw new HttpError(403, "Forbidden");
+    if (!existsSync(p) || statSync(p).isDirectory()) p = join(WEB, "index.html");
+    sendFile(req, res, p);
+  } catch (e: any) {
+    if (res.headersSent) return res.end();
+    if (e instanceof HttpError) return send(res, e.status, { error: e.message });
+    if (e instanceof SyntaxError) return send(res, 400, { error: "Invalid JSON" });
+    console.error(e); send(res, 500, { error: String(e.message ?? e) });
+  }
+});
+server.requestTimeout = 0;
+server.listen(PORT, LAN ? "0.0.0.0" : "127.0.0.1", () => {
+  const lan = Object.values(networkInterfaces()).flat().find(i => i && i.family === "IPv4" && !i.internal)?.address;
+  console.log(`\nshorts-studio server\n  token: ${TOKEN}\n  open:  http://127.0.0.1:${PORT}/?token=${TOKEN}`);
+  if (LAN && lan) console.log(`  phone: http://${lan}:${PORT}/?token=${TOKEN}   (same Wi-Fi; anyone with this link can use the server)`);
+  console.log(existsSync(WEB) ? "  web app: served at /" : "  web app: not built yet (cd app && flutter build web)");
+});

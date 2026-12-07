@@ -10,6 +10,7 @@
     "doctor": "node src/cli.ts doctor",
     "new": "node src/cli.ts new",
     "run": "node src/cli.ts run",
+    "serve": "node src/server.ts",
     "test": "node --test tests/*.test.ts"
   },
   "dependencies": {

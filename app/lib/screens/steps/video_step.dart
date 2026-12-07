@@ -1,0 +1,144 @@
+import 'package:flutter/material.dart';
+import 'package:video_player/video_player.dart';
+import '../../api.dart';
+import '../../main.dart';
+import '../../widgets/common.dart';
+import '../project_screen.dart';
+import '../sheets.dart';
+
+class VideoStep extends StatelessWidget {
+  const VideoStep({super.key, required this.go});
+  final void Function(StepId) go;
+  @override
+  Widget build(BuildContext context) {
+    final s = Scope.of(context);
+    final p = s.project;
+    if (p == null) return const SizedBox.shrink();
+    final t = Theme.of(context);
+    final nodes = s.nodes;
+    final todo = nodes.where((n) => n['status'] == 'stale' || n['status'] == 'missing').toList();
+    final hasVideo = p['hasVideo'] == true;
+    final frames = ((p['frames'] as List?) ?? []).cast<String>();
+    final log = ((s.job?['log'] as List?) ?? []).cast<String>();
+    final failed = s.job?['state'] == 'error';
+
+    return ListView(padding: const EdgeInsets.only(bottom: 40), children: [
+      Constrained(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        NextUp(go: go),
+        const SizedBox(height: 14),
+        Section(
+          title: 'Build',
+          help: 'Builds only what changed: new voices, layout and captions, then the video, a quality check and the publish kit.',
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            if (p['hasScript'] != true) const Text('Write the script first.') else ...[
+              Wrap(spacing: 8, runSpacing: 8, children: [
+                for (final n in nodes.where((n) => n['kind'] != 'script' && n['kind'] != 'visual' && n['kind'] != 'voice' || n['id'] == 'mix' || n['kind'] != 'script' && false))
+                  _NodeChip(n),
+              ]),
+              const SizedBox(height: 12),
+              Row(children: [
+                Expanded(child: FilledButton.icon(
+                  onPressed: s.busy ? null : () => s.run('build'),
+                  icon: const Icon(Icons.movie_creation_outlined),
+                  label: Text(s.busy ? 'Building…' : todo.isEmpty ? (hasVideo ? 'Everything is up to date' : 'Build video') : 'Build (${todo.length} step${todo.length == 1 ? '' : 's'})'),
+                )),
+                if (todo.isNotEmpty && hasVideo) ...[const SizedBox(width: 8), OutlinedButton(onPressed: () => showSheet(context, (_) => const WhySheet()), child: const Text('Why?'))],
+              ]),
+              if (hasVideo && todo.isEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: TextButton(onPressed: s.busy ? null : () => s.run('build', force: true), child: const Text('Rebuild everything from scratch'))),
+            ],
+            if (log.isNotEmpty) ...[
+              const SizedBox(height: 14),
+              if (failed) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text('The build stopped: ${s.job?['error']}', style: const TextStyle(color: Palette.bad, fontWeight: FontWeight.w600))),
+              LogPanel(log, height: 160),
+            ],
+          ]),
+        ),
+        if (hasVideo) ...[
+          const SizedBox(height: 12),
+          Section(
+            title: 'Preview',
+            trailing: s.busy ? const Pill('updating…', color: Palette.warn) : (todo.isEmpty ? const Pill('matches your script', color: Palette.ok, icon: Icons.check) : const Pill('out of date', color: Palette.warn)),
+            child: Column(children: [
+              Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 300), child: _Player(key: ValueKey('${s.slug}-${s.mediaVersion}'), url: s.api!.videoUrl(s.slug!, s.mediaVersion)))),
+              if (frames.isNotEmpty) ...[
+                const SizedBox(height: 14),
+                Align(alignment: Alignment.centerLeft, child: Text('Frame → script line', style: t.textTheme.labelLarge)),
+                const SizedBox(height: 8),
+                SizedBox(height: 120, child: ListView(scrollDirection: Axis.horizontal, children: [
+                  for (final f in frames)
+                    Padding(padding: const EdgeInsets.only(right: 10), child: InkWell(
+                      borderRadius: BorderRadius.circular(10),
+                      onTap: () { go(StepId.script); toast(context, 'Scene $f — edit its narration, picture or text in the script'); },
+                      child: ClipRRect(borderRadius: BorderRadius.circular(10), child: Stack(children: [
+                        Image.network(s.api!.frameUrl(s.slug!, f, s.mediaVersion), height: 120, errorBuilder: (_, _, _) => const SizedBox(width: 68, height: 120)),
+                        Positioned(left: 4, bottom: 4, child: Pill(f, color: Colors.white)),
+                      ])),
+                    )),
+                ])),
+              ],
+            ]),
+          ),
+        ],
+      ])),
+    ]);
+  }
+}
+
+class _NodeChip extends StatelessWidget {
+  const _NodeChip(this.n);
+  final Json n;
+  @override
+  Widget build(BuildContext context) {
+    final st = n['status'];
+    final ok = st == 'fresh' || st == 'source' || st == 'pinned';
+    return Tooltip(
+      message: ok ? 'Up to date' : ((n['reasons'] as List?)?.join(' ') ?? ''),
+      child: Pill('${n['label']}', color: ok ? Palette.ok : Palette.warn, icon: ok ? Icons.check : Icons.schedule),
+    );
+  }
+}
+
+class _Player extends StatefulWidget {
+  const _Player({super.key, required this.url});
+  final String url;
+  @override
+  State<_Player> createState() => _PlayerState();
+}
+
+class _PlayerState extends State<_Player> {
+  late final VideoPlayerController c;
+  bool ready = false;
+  bool failed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    c = VideoPlayerController.networkUrl(Uri.parse(widget.url))
+      ..setLooping(true)
+      ..initialize().then((_) { if (mounted) setState(() => ready = true); }).catchError((_) { if (mounted) setState(() => failed = true); });
+    c.addListener(() { if (mounted) setState(() {}); });
+  }
+
+  @override
+  void dispose() {
+    c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (failed) return const AspectRatio(aspectRatio: 9 / 16, child: Center(child: Text("Couldn't load the video")));
+    if (!ready) return const AspectRatio(aspectRatio: 9 / 16, child: Center(child: CircularProgressIndicator()));
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(16),
+      child: AspectRatio(
+        aspectRatio: c.value.aspectRatio,
+        child: Stack(alignment: Alignment.bottomCenter, children: [
+          GestureDetector(onTap: () => c.value.isPlaying ? c.pause() : c.play(), child: VideoPlayer(c)),
+          if (!c.value.isPlaying) IgnorePointer(child: Center(child: Container(padding: const EdgeInsets.all(14), decoration: const BoxDecoration(color: Colors.black54, shape: BoxShape.circle), child: const Icon(Icons.play_arrow, color: Colors.white, size: 38)))),
+          VideoProgressIndicator(c, allowScrubbing: true, padding: EdgeInsets.zero),
+        ]),
+      ),
+    );
+  }
+}

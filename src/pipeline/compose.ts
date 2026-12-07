@@ -72,8 +72,11 @@ export function composeStage(pr: Project, force = false) {
     };
     const [a, b] = mv[m] ?? mv["push-in"];
     motionTween.push(`tl.fromTo("#m-${sc.id}", ${a}, Object.assign(${b}, {duration:${d}, ease:"none"}), ${s});`);
-    motionTween.push(`tl.fromTo("#sc-${sc.id}", {opacity:0}, {opacity:1, duration:0.12, ease:"power1.out"}, ${s});`);
-    if (label) motionTween.push(`tl.fromTo("#lb-${sc.id}", {y:46,opacity:0,scale:.92}, {y:0,opacity:1,scale:1,duration:0.32,ease:"back.out(1.8)"}, ${round(s + 0.08)});`);
+    // Scene 1 must be fully visible on frame 0 (platforms use it as the thumbnail); later scenes cross-fade in.
+    if (i > 0) motionTween.push(`tl.fromTo("#sc-${sc.id}", {opacity:0}, {opacity:1, duration:0.12, ease:"power1.out"}, ${s});`);
+    if (label) motionTween.push(i === 0
+      ? `tl.fromTo("#lb-${sc.id}", {y:0,opacity:1,scale:1}, {y:0,opacity:1,scale:1,duration:0.01}, 0);`
+      : `tl.fromTo("#lb-${sc.id}", {y:46,opacity:0,scale:.92}, {y:0,opacity:1,scale:1,duration:0.32,ease:"back.out(1.8)"}, ${round(s + 0.08)});`);
     return `<div class="clip scene" id="sc-${sc.id}" data-start="${s}" data-duration="${d}" data-track-index="0">
       <div class="frame">${media}</div><div class="shade"></div>
       ${label ? `<div class="label" id="lb-${sc.id}">${escapeHtml(label)}</div>` : ""}

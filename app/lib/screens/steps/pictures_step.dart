@@ -1,0 +1,121 @@
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/material.dart';
+import '../../api.dart';
+import '../../main.dart';
+import '../../widgets/common.dart';
+import '../project_screen.dart';
+
+const _mime = {'png': 'image/png', 'jpg': 'image/jpeg', 'jpeg': 'image/jpeg', 'webp': 'image/webp', 'mp4': 'video/mp4', 'webm': 'video/webm', 'mov': 'video/quicktime'};
+
+class PicturesStep extends StatelessWidget {
+  const PicturesStep({super.key, required this.go});
+  final void Function(StepId) go;
+
+  Future<void> upload(BuildContext context, String scene) async {
+    final s = Scope.read(context);
+    final f = await FilePicker.pickFile(type: FileType.custom, allowedExtensions: _mime.keys.toList());
+    if (f == null) return;
+    final mime = _mime[(f.extension ?? '').toLowerCase()];
+    if (mime == null) return;
+    try {
+      await s.api!.uploadAsset(s.slug!, scene, await f.readAsBytes(), mime);
+      s.mediaVersion++;
+      await s.reload();
+      if (context.mounted) toast(context, 'Pinned your file to scene $scene');
+    } on ApiException catch (e) {
+      if (context.mounted) toast(context, e.message, error: true);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = Scope.of(context);
+    final p = s.project;
+    if (p == null) return const SizedBox.shrink();
+    final t = Theme.of(context);
+    final script = p['script'] as Json?;
+    final assets = (p['assets'] as Json?) ?? {};
+    return ListView(padding: const EdgeInsets.only(bottom: 40), children: [
+      Constrained(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        NextUp(go: go),
+        const SizedBox(height: 14),
+        if (script == null)
+          const Section(title: 'Pictures', help: 'Write the script first — each scene gets a picture.', child: SizedBox.shrink())
+        else
+          Section(
+            title: 'Pictures per scene',
+            help: 'Placeholder art is fine for a draft. For the real thing, make an image or short clip anywhere (any free generator, your phone, stock you have rights to) and upload it. Uploads are pinned: the studio never overwrites them.',
+            child: LayoutBuilder(builder: (c, box) {
+              final cols = box.maxWidth > 640 ? 3 : 2;
+              final w = (box.maxWidth - (cols - 1) * 12) / cols;
+              return Wrap(spacing: 12, runSpacing: 12, children: [
+                for (final sc in (script['scenes'] as List).cast<Json>())
+                  SizedBox(width: w, child: _Tile(
+                    sc: sc,
+                    asset: assets['${sc['id']}'] as Json?,
+                    url: s.api!.assetUrl(s.slug!, '${sc['id']}', s.mediaVersion),
+                    onUpload: () => upload(context, '${sc['id']}'),
+                    onRemove: () async {
+                      await s.api!.removeAsset(s.slug!, '${sc['id']}');
+                      s.mediaVersion++;
+                      await s.reload();
+                    },
+                  )),
+              ]);
+            }),
+          ),
+        const SizedBox(height: 8),
+        Text('Tip: 9:16 portrait images (1080×1920) look best.', style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant)),
+      ])),
+    ]);
+  }
+}
+
+class _Tile extends StatelessWidget {
+  const _Tile({required this.sc, required this.asset, required this.url, required this.onUpload, required this.onRemove});
+  final Json sc;
+  final Json? asset;
+  final String url;
+  final VoidCallback onUpload;
+  final Future<void> Function() onRemove;
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context);
+    final cs = t.colorScheme;
+    final ext = asset?['ext'] as String?;
+    final isVideo = ext != null && {'mp4', 'webm', 'mov'}.contains(ext);
+    final prompt = '${(sc['visual'] as Json)['prompt']}';
+    Widget pic;
+    if (asset == null) {
+      pic = Container(
+        decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [cs.primaryContainer, cs.tertiaryContainer])),
+        padding: const EdgeInsets.all(10),
+        child: Center(child: Text(prompt, maxLines: 6, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: t.textTheme.bodySmall?.copyWith(fontStyle: FontStyle.italic))),
+      );
+    } else if (isVideo) {
+      pic = Container(color: cs.surfaceContainerHighest, child: const Center(child: Icon(Icons.videocam, size: 36)));
+    } else {
+      pic = Image.network(url, fit: BoxFit.cover, errorBuilder: (_, _, _) => const Center(child: Icon(Icons.broken_image_outlined)));
+    }
+    final pinned = asset?['source'] == 'upload';
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      ClipRRect(borderRadius: BorderRadius.circular(14), child: AspectRatio(aspectRatio: 9 / 14, child: Stack(fit: StackFit.expand, children: [
+        pic,
+        Positioned(left: 8, top: 8, child: Pill('Scene ${sc['id']}', color: Colors.white)),
+        if (pinned) const Positioned(right: 8, top: 8, child: Pill('Pinned', color: Palette.ok, icon: Icons.push_pin)),
+      ]))),
+      const SizedBox(height: 8),
+      Row(children: [
+        Expanded(child: OutlinedButton(onPressed: onUpload, child: Text(asset == null ? 'Upload' : 'Replace'))),
+        PopupMenuButton<String>(
+          tooltip: 'More',
+          onSelected: (v) { if (v == 'copy') { copyText(context, prompt, 'Prompt copied'); } else { onRemove(); } },
+          itemBuilder: (_) => [
+            const PopupMenuItem(value: 'copy', child: Text('Copy picture prompt')),
+            if (asset != null) const PopupMenuItem(value: 'remove', child: Text('Remove my file')),
+          ],
+        ),
+      ]),
+    ]);
+  }
+}

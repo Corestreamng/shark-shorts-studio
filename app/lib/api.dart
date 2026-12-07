@@ -1,0 +1,80 @@
+import 'dart:convert';
+import 'dart:typed_data';
+import 'package:http/http.dart' as http;
+
+typedef Json = Map<String, dynamic>;
+
+class ApiException implements Exception {
+  ApiException(this.message, [this.status]);
+  final String message;
+  final int? status;
+  @override
+  String toString() => message;
+}
+
+/// Thin client for the shorts-studio server. Media URLs carry the token as a query param
+/// because browsers can't attach headers to <img>/<video>.
+class Api {
+  Api(String baseUrl, this.token) : base = baseUrl.replaceAll(RegExp(r'/+$'), '');
+  final String base;
+  final String token;
+
+  Map<String, String> get _h => {'Authorization': 'Bearer $token', 'Content-Type': 'application/json'};
+
+  Future<dynamic> _send(String method, String path, {Object? body, Map<String, String>? headers, Uint8List? bytes}) async {
+    final req = http.Request(method, Uri.parse('$base/api$path'));
+    req.headers.addAll({..._h, ...?headers});
+    if (bytes != null) {
+      req.bodyBytes = bytes;
+    } else if (body != null) {
+      req.body = jsonEncode(body);
+    }
+    http.StreamedResponse streamed;
+    try {
+      streamed = await req.send().timeout(const Duration(minutes: 5));
+    } catch (_) {
+      throw ApiException("Can't reach the studio server at $base. Is `npm run serve` running?");
+    }
+    final text = await streamed.stream.bytesToString();
+    dynamic data;
+    try {
+      data = text.isEmpty ? null : jsonDecode(text);
+    } catch (_) {
+      data = null;
+    }
+    if (streamed.statusCode >= 400) {
+      final msg = data is Map && data['error'] != null ? '${data['error']}' : 'Server error ${streamed.statusCode}';
+      throw ApiException(streamed.statusCode == 401 ? 'Wrong token. Copy it from the terminal where the server runs.' : msg, streamed.statusCode);
+    }
+    return data;
+  }
+
+  Future<Json> health() async => (await _send('GET', '/health')) as Json;
+  Future<List<Json>> projects() async => ((await _send('GET', '/projects')) as List).cast<Json>();
+  Future<Json> createProject(String format, String topic, String? notes) async =>
+      (await _send('POST', '/projects', body: {'format': format, 'topic': topic, 'notes': notes})) as Json;
+  Future<Json> project(String slug) async => (await _send('GET', '/projects/$slug')) as Json;
+  Future<void> deleteProject(String slug) => _send('DELETE', '/projects/$slug');
+  Future<Json> saveScript(String slug, Json script, String reason) async =>
+      (await _send('PUT', '/projects/$slug/script', body: {'script': script, 'reason': reason})) as Json;
+  Future<Json> revise(String slug, String instruction, {List<String> scenes = const [], bool allowGlobal = false}) async =>
+      (await _send('POST', '/projects/$slug/revise', body: {'instruction': instruction, 'scenes': scenes, 'allowGlobal': allowGlobal})) as Json;
+  Future<Json> restore(String slug, int rev) async => (await _send('POST', '/projects/$slug/history/$rev/restore', body: {})) as Json;
+  Future<Json> history(String slug, int rev) async => (await _send('GET', '/projects/$slug/history/$rev')) as Json;
+  Future<Json> plan(String slug, {String? trace}) async =>
+      (await _send('GET', '/projects/$slug/plan${trace != null ? '/${Uri.encodeComponent(trace)}' : ''}')) as Json;
+  Future<Json> run(String slug, String stage, {bool force = false}) async =>
+      (await _send('POST', '/projects/$slug/run', body: {'stage': stage, 'force': force})) as Json;
+  Future<Json?> job(String slug) async => (await _send('GET', '/projects/$slug/job')) as Json?;
+  Future<void> uploadAsset(String slug, String scene, Uint8List bytes, String mime) =>
+      _send('PUT', '/projects/$slug/assets/$scene', bytes: bytes, headers: {'Content-Type': mime});
+  Future<void> removeAsset(String slug, String scene) => _send('DELETE', '/projects/$slug/assets/$scene');
+  Future<Json> settings() async => (await _send('GET', '/settings')) as Json;
+  Future<Json> saveSettings(Json body) async => (await _send('PUT', '/settings', body: body)) as Json;
+  Future<Json> saveKeys(Map<String, String> keys) async => (await _send('PUT', '/settings/keys', body: keys)) as Json;
+
+  String mediaUrl(String path, [int bust = 0]) => '$base/api$path?token=${Uri.encodeComponent(token)}${bust > 0 ? '&v=$bust' : ''}';
+  String videoUrl(String slug, int bust) => mediaUrl('/projects/$slug/video', bust);
+  String frameUrl(String slug, String scene, int bust) => mediaUrl('/projects/$slug/frame/$scene', bust);
+  String assetUrl(String slug, String scene, int bust) => mediaUrl('/projects/$slug/assets/$scene', bust);
+}

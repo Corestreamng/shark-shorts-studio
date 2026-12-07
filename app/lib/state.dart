@@ -1,0 +1,138 @@
+import 'dart:async';
+import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'api.dart';
+
+/// App-wide state: connection, project list, and the open project with its running job.
+class AppState extends ChangeNotifier {
+  Api? api;
+  String? connectError;
+  List<Json> projects = [];
+  Json? health;
+  bool loading = false;
+
+  // open project
+  Json? project;
+  String? slug;
+  Json? job;
+  int mediaVersion = 1;
+  Timer? _poll;
+
+  bool get connected => api != null;
+  Json get plan => (project?['plan'] as Json?) ?? {};
+  List<Json> get nodes => ((plan['nodes'] as List?) ?? []).cast<Json>();
+  bool get busy => job != null && job!['state'] == 'running';
+
+  Future<void> restore() async {
+    final p = await SharedPreferences.getInstance();
+    var url = p.getString('url');
+    var token = p.getString('token');
+    // Served by the studio server itself (phone opens http://ip:8787/?token=…): same origin, token in the URL.
+    if (kIsWeb) {
+      final q = Uri.base.queryParameters['token'];
+      if (q != null && q.isNotEmpty) {
+        token = q;
+        url = Uri.base.origin;
+      } else if (url == null && Uri.base.host.isNotEmpty && Uri.base.port != 0) {
+        url = Uri.base.origin;
+      }
+    }
+    if (url != null && token != null) await connect(url, token, quiet: true);
+    notifyListeners();
+  }
+
+  Future<bool> connect(String url, String token, {bool quiet = false}) async {
+    final a = Api(url.trim(), token.trim());
+    try {
+      health = await a.health();
+      api = a;
+      connectError = null;
+      final p = await SharedPreferences.getInstance();
+      await p.setString('url', a.base);
+      await p.setString('token', a.token);
+      await refreshProjects();
+      notifyListeners();
+      return true;
+    } on ApiException catch (e) {
+      if (!quiet) connectError = e.message;
+      api = null;
+      notifyListeners();
+      return false;
+    }
+  }
+
+  Future<void> disconnect() async {
+    final p = await SharedPreferences.getInstance();
+    await p.remove('token');
+    api = null;
+    projects = [];
+    notifyListeners();
+  }
+
+  Future<void> refreshProjects() async {
+    loading = true;
+    notifyListeners();
+    try {
+      projects = await api!.projects();
+      health = await api!.health();
+    } finally {
+      loading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> open(String s) async {
+    slug = s;
+    project = null;
+    job = null;
+    notifyListeners();
+    await reload();
+    if (project?['job'] != null && (project!['job'] as Json)['state'] == 'running') _startPolling();
+  }
+
+  void close() {
+    _poll?.cancel();
+    slug = null;
+    project = null;
+    job = null;
+  }
+
+  Future<void> reload() async {
+    if (slug == null) return;
+    project = await api!.project(slug!);
+    job = project!['job'] as Json?;
+    notifyListeners();
+  }
+
+  /// Start a pipeline job and follow it until it ends.
+  Future<void> run(String stage, {bool force = false}) async {
+    job = await api!.run(slug!, stage, force: force);
+    notifyListeners();
+    _startPolling();
+  }
+
+  void _startPolling() {
+    _poll?.cancel();
+    _poll = Timer.periodic(const Duration(milliseconds: 1200), (t) async {
+      try {
+        final j = await api!.job(slug!);
+        job = j;
+        if (j == null || j['state'] != 'running') {
+          t.cancel();
+          mediaVersion++;
+          await reload();
+          await refreshProjects();
+        }
+        notifyListeners();
+      } catch (_) {
+        t.cancel();
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _poll?.cancel();
+    super.dispose();
+  }
+}

@@ -85,6 +85,8 @@ export function qaStage(pr: Project, force = false): boolean {
       const l = frameLuma(mp4, mid);
       if (l !== null && l < 6) dark.push(sc.id);
     }
+    const first = frameLuma(mp4, 0.05);
+    add("first-frame", first !== null && first >= 6, first === null ? "could not read frame 0" : first < 6 ? "frame 0 is black — platforms use it as the thumbnail" : "frame 0 is visible (good thumbnail)", "warn", { field: "pipeline" });
     add("scene-frames", dark.length === 0, dark.length ? `scene(s) render black: ${dark.join(", ")}` : `checked ${timing.scenes.length} scene frames`, "fail", { field: "visual", scenes: dark });
   }
   writeJson(pr.p("qa.json"), { at: new Date().toISOString(), checks, frames: timing.scenes.map(s => ({ scene: s.id, start: round(s.start), duration: round(s.duration) })) });

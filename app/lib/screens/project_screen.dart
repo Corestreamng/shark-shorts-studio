@@ -1,0 +1,264 @@
+import 'package:flutter/material.dart';
+import '../api.dart';
+import '../main.dart';
+import '../widgets/common.dart';
+import 'sheets.dart';
+import 'steps/script_step.dart';
+import 'steps/voice_step.dart';
+import 'steps/pictures_step.dart';
+import 'steps/video_step.dart';
+import 'steps/publish_step.dart';
+
+enum StepId { script, voice, pictures, video, publish }
+
+extension StepInfo on StepId {
+  String get label => const ['Script', 'Voice', 'Pictures', 'Video', 'Publish'][index];
+  IconData get icon => const [Icons.edit_note, Icons.record_voice_over_outlined, Icons.image_outlined, Icons.movie_outlined, Icons.rocket_launch_outlined][index];
+}
+
+/// done | todo | stale — derived purely from the server's dependency graph.
+String stepStatus(List<Json> nodes, Json? qa, StepId s) {
+  bool ok(Json n) => n['status'] == 'fresh' || n['status'] == 'pinned' || n['status'] == 'source';
+  List<Json> of(Set<String> kinds) => nodes.where((n) => kinds.contains(n['kind'])).toList();
+  String agg(List<Json> ns) {
+    if (ns.isEmpty) return 'todo';
+    if (ns.every(ok)) return 'done';
+    return ns.any(ok) || ns.any((n) => n['status'] == 'stale') ? 'stale' : 'todo';
+  }
+  switch (s) {
+    case StepId.script:
+      return nodes.any((n) => n['kind'] == 'script' && n['status'] == 'source') ? 'done' : 'todo';
+    case StepId.voice:
+      return agg(of({'voice', 'mix'}));
+    case StepId.pictures:
+      return agg(of({'visual'}));
+    case StepId.video:
+      return agg(of({'compose', 'render'}));
+    case StepId.publish:
+      final qaOk = qa != null && !((qa['checks'] as List).cast<Json>().any((c) => c['level'] == 'fail'));
+      return agg(of({'qa', 'meta'})) == 'done' && qaOk ? 'done' : (agg(of({'qa', 'meta'})) == 'done' ? 'stale' : 'todo');
+  }
+}
+
+class ProjectScreen extends StatefulWidget {
+  const ProjectScreen({super.key});
+  @override
+  State<ProjectScreen> createState() => _ProjectScreenState();
+}
+
+class _ProjectScreenState extends State<ProjectScreen> {
+  StepId step = StepId.script;
+  bool _picked = false;
+
+  @override
+  void dispose() {
+    // leave state clean for the next project
+    super.dispose();
+  }
+
+  void go(StepId s) => setState(() { step = s; _picked = true; });
+
+  @override
+  Widget build(BuildContext context) {
+    final s = Scope.of(context);
+    final p = s.project;
+    final wide = MediaQuery.of(context).size.width >= 900;
+    final qa = p?['qa'] as Json?;
+    final statuses = {for (final id in StepId.values) id: stepStatus(s.nodes, qa, id)};
+
+    // Land on the first unfinished step the first time the project loads.
+    if (p != null && !_picked) {
+      final next = StepId.values.firstWhere((id) => statuses[id] != 'done', orElse: () => StepId.publish);
+      WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted && !_picked) setState(() { step = next; _picked = true; }); });
+    }
+
+    final body = p == null
+        ? const Center(child: CircularProgressIndicator())
+        : Column(children: [
+            if (s.busy) _JobBar(job: s.job!),
+            Expanded(child: IndexedStack(index: step.index, children: [
+              ScriptStep(go: go),
+              VoiceStep(go: go),
+              PicturesStep(go: go),
+              VideoStep(go: go),
+              PublishStep(go: go),
+            ])),
+          ]);
+
+    final title = '${p?['title'] ?? p?['brief']?['topic'] ?? 'Loading…'}';
+    final menu = PopupMenuButton<String>(
+      onSelected: (v) async {
+        if (v == 'delete') {
+          final ok = await showDialog<bool>(context: context, builder: (c) => AlertDialog(
+            title: const Text('Delete this short?'),
+            content: const Text('The script, voice, pictures and video files for this project will be removed from the server.'),
+            actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')), FilledButton(style: FilledButton.styleFrom(backgroundColor: Palette.bad), onPressed: () => Navigator.pop(c, true), child: const Text('Delete'))],
+          ));
+          if (ok == true && context.mounted) {
+            try {
+              await s.api!.deleteProject(s.slug!);
+              s.close();
+              await s.refreshProjects();
+              if (context.mounted) Navigator.pop(context);
+            } on ApiException catch (e) {
+              if (context.mounted) toast(context, e.message, error: true);
+            }
+          }
+        }
+      },
+      itemBuilder: (_) => const [PopupMenuItem(value: 'delete', child: Text('Delete short'))],
+    );
+
+    if (wide) {
+      return Scaffold(
+        appBar: AppBar(
+          leading: BackButton(onPressed: () { s.close(); Navigator.pop(context); s.refreshProjects(); }),
+          title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis), actions: [menu],
+        ),
+        body: Row(children: [
+          SizedBox(width: 250, child: _Sidebar(step: step, statuses: statuses, onTap: go)),
+          const VerticalDivider(width: 1),
+          Expanded(child: body),
+        ]),
+      );
+    }
+    return PopScope(
+      onPopInvokedWithResult: (_, _) { s.close(); s.refreshProjects(); },
+      child: Scaffold(
+        appBar: AppBar(title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis), actions: [menu]),
+        body: body,
+        bottomNavigationBar: NavigationBar(
+          selectedIndex: step.index,
+          onDestinationSelected: (i) => go(StepId.values[i]),
+          destinations: [
+            for (final id in StepId.values)
+              NavigationDestination(
+                icon: Badge(isLabelVisible: statuses[id] != 'todo', backgroundColor: statuses[id] == 'done' ? Palette.ok : Palette.warn, smallSize: 8, child: Icon(id.icon)),
+                label: id.label,
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Sidebar extends StatelessWidget {
+  const _Sidebar({required this.step, required this.statuses, required this.onTap});
+  final StepId step;
+  final Map<StepId, String> statuses;
+  final void Function(StepId) onTap;
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return ListView(padding: const EdgeInsets.all(12), children: [
+      for (final id in StepId.values)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 4),
+          child: ListTile(
+            selected: step == id,
+            selectedTileColor: cs.primaryContainer.withValues(alpha: .6),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            leading: Icon(id.icon),
+            title: Text('${id.index + 1}. ${id.label}', style: const TextStyle(fontWeight: FontWeight.w600)),
+            trailing: switch (statuses[id]) {
+              'done' => const Icon(Icons.check_circle, color: Palette.ok, size: 20),
+              'stale' => const Icon(Icons.sync_problem, color: Palette.warn, size: 20),
+              _ => Icon(Icons.radio_button_unchecked, color: cs.outline, size: 20),
+            },
+            onTap: () => onTap(id),
+          ),
+        ),
+    ]);
+  }
+}
+
+class _JobBar extends StatelessWidget {
+  const _JobBar({required this.job});
+  final Json job;
+  @override
+  Widget build(BuildContext context) {
+    final log = ((job['log'] as List?) ?? []).cast<String>().where((l) => l.trim().isNotEmpty).toList();
+    final last = log.isEmpty ? 'Starting…' : log.last.replaceAll(RegExp(r'^[▶✓!\s]+'), '');
+    return Material(
+      color: Theme.of(context).colorScheme.primaryContainer.withValues(alpha: .5),
+      child: Column(children: [
+        const LinearProgressIndicator(minHeight: 3),
+        Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8), child: Row(children: [
+          const Icon(Icons.autorenew, size: 16),
+          const SizedBox(width: 8),
+          Expanded(child: Text('Working · $last', maxLines: 1, overflow: TextOverflow.ellipsis)),
+        ])),
+      ]),
+    );
+  }
+}
+
+/// The guide: one sentence on what to do next and one button to do it.
+class NextUp extends StatelessWidget {
+  const NextUp({super.key, required this.go});
+  final void Function(StepId) go;
+  @override
+  Widget build(BuildContext context) {
+    final s = Scope.of(context);
+    final p = s.project!;
+    final t = Theme.of(context);
+    final qa = p['qa'] as Json?;
+    final fails = qa == null ? 0 : (qa['checks'] as List).cast<Json>().where((c) => c['level'] == 'fail').length;
+    final stale = ((s.plan['stale'] as List?) ?? []).length;
+    final hasScript = p['hasScript'] == true;
+
+    String title, body, cta;
+    VoidCallback? act;
+    IconData icon = Icons.flag_outlined;
+    Color color = t.colorScheme.primary;
+    if (s.busy) {
+      title = 'Working…'; body = 'You can keep reading — the studio will update when it finishes.'; cta = ''; act = null; icon = Icons.autorenew;
+    } else if (!hasScript) {
+      title = 'Next: write the script'; body = 'The AI writes a hook, scenes and narration for your topic. You can edit every word afterwards.'; cta = 'Write my script';
+      act = () => s.run('script'); icon = Icons.auto_awesome;
+    } else if (stale > 0 && p['hasVideo'] != true) {
+      title = 'Next: build your video'; body = 'Voices, layout and the video render in one go. About a minute.'; cta = 'Build video'; act = () => s.run('build'); icon = Icons.movie_creation_outlined;
+    } else if (stale > 0) {
+      title = 'You made changes — $stale step${stale == 1 ? '' : 's'} to rebuild'; body = 'Only what your edit touched will run again. The rest is reused.'; cta = 'Rebuild now'; act = () => s.run('build'); icon = Icons.sync; color = Palette.warn;
+    } else if (fails > 0) {
+      title = '$fails thing${fails == 1 ? '' : 's'} to fix before posting'; body = 'Each issue links to the exact line to change.'; cta = 'Review issues'; act = () => go(StepId.publish); icon = Icons.flag; color = Palette.bad;
+    } else {
+      title = 'Ready to post'; body = 'Watch it once, then copy the title, description and pinned comment.'; cta = 'Open publish kit'; act = () => go(StepId.publish); icon = Icons.check_circle; color = Palette.ok;
+    }
+    final text = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(title, style: t.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
+      const SizedBox(height: 2),
+      Text(body, style: t.textTheme.bodySmall),
+      if (stale > 0 && hasScript && !s.busy)
+        TextButton.icon(
+          style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(0, 32), alignment: Alignment.centerLeft),
+          onPressed: () => showSheet(context, (_) => const WhySheet()),
+          icon: const Icon(Icons.account_tree_outlined, size: 16),
+          label: const Text('Why?'),
+        ),
+    ]);
+    return Card(
+      color: color.withValues(alpha: .09),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: LayoutBuilder(builder: (context, box) {
+          final narrow = box.maxWidth < 520;
+          final button = act == null ? null : FilledButton(onPressed: act, child: Text(cta));
+          if (narrow) {
+            return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Icon(icon, color: color), const SizedBox(width: 12), Expanded(child: text)]),
+              if (button != null) ...[const SizedBox(height: 12), button],
+            ]);
+          }
+          return Row(children: [
+            Icon(icon, color: color),
+            const SizedBox(width: 14),
+            Expanded(child: text),
+            if (button != null) ...[const SizedBox(width: 12), button],
+          ]);
+        }),
+      ),
+    );
+  }
+}

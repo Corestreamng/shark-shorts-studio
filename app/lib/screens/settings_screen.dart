@@ -1,0 +1,255 @@
+import 'package:flutter/material.dart';
+import '../api.dart';
+import '../main.dart';
+import '../widgets/common.dart';
+
+class SettingsScreen extends StatefulWidget {
+  const SettingsScreen({super.key});
+  @override
+  State<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends State<SettingsScreen> {
+  Json? st;
+  String? error;
+  final k = {for (final n in ['ANTHROPIC_API_KEY', 'GEMINI_API_KEY', 'OPENAI_API_KEY', 'OPENAI_BASE_URL', 'OPENAI_MODEL', 'ELEVENLABS_API_KEY', 'LLM_COMMAND']) n: TextEditingController()};
+  final name = TextEditingController(), handle = TextEditingController(), niche = TextEditingController();
+  String llm = 'auto', tts = 'silent', image = 'placeholder', piperModel = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final r = await Scope.read(context).api!.settings();
+      _apply(r);
+    } on ApiException catch (e) {
+      setState(() => error = e.message);
+    }
+  }
+
+  void _apply(Json r) {
+    final cfg = r['config'] as Json;
+    final pv = cfg['providers'] as Json, ch = cfg['channel'] as Json, vo = cfg['voice'] as Json;
+    final keys = r['keys'] as Json;
+    setState(() {
+      st = r;
+      llm = '${pv['llm']}';
+      tts = '${pv['tts']}';
+      image = '${pv['image']}';
+      piperModel = '${vo['piperModel'] ?? ''}';
+      name.text = '${ch['name']}';
+      handle.text = '${ch['handle']}';
+      niche.text = '${ch['niche']}';
+      for (final n in ['OPENAI_BASE_URL', 'OPENAI_MODEL', 'LLM_COMMAND']) { k[n]!.text = '${keys[n] ?? ''}'; }
+    });
+  }
+
+  Future<void> _save(Future<Json> Function(Api) f, String ok) async {
+    try {
+      final state = Scope.read(context);
+      final r = await f(state.api!);
+      _apply(r);
+      await state.refreshProjects();
+      if (mounted) toast(context, ok);
+    } on ApiException catch (e) {
+      if (mounted) toast(context, e.message, error: true);
+    }
+  }
+
+  Future<void> _saveKeys(List<String> names) {
+    final body = <String, String>{};
+    for (final n in names) {
+      final v = k[n]!.text.trim();
+      final isSecret = n.endsWith('_KEY');
+      if (isSecret && v.isEmpty) continue; // blank secret = leave as is
+      body[n] = v;
+    }
+    return _save((a) => a.saveKeys(body), 'Saved').whenComplete(() { for (final n in names) { if (n.endsWith('_KEY')) k[n]!.clear(); } });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = Scope.of(context);
+    final t = Theme.of(context);
+    return Scaffold(
+      appBar: AppBar(title: const Text('Settings')),
+      body: st == null
+          ? Center(child: error != null ? Padding(padding: const EdgeInsets.all(24), child: Text(error!)) : const CircularProgressIndicator())
+          : ListView(children: [
+              Constrained(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                _health(t),
+                const SizedBox(height: 12),
+                _writer(t),
+                const SizedBox(height: 12),
+                _voice(t),
+                const SizedBox(height: 12),
+                _images(t),
+                const SizedBox(height: 12),
+                Section(
+                  title: 'Your channel',
+                  help: 'Used for the watermark and hashtags.',
+                  child: Column(children: [
+                    TextField(controller: name, decoration: const InputDecoration(labelText: 'Channel name')),
+                    const SizedBox(height: 10),
+                    TextField(controller: handle, decoration: const InputDecoration(labelText: 'Handle', hintText: '@yourchannel')),
+                    const SizedBox(height: 10),
+                    TextField(controller: niche, decoration: const InputDecoration(labelText: 'Niche', hintText: 'productivity, mythology…')),
+                    const SizedBox(height: 12),
+                    Align(alignment: Alignment.centerRight, child: FilledButton(onPressed: () => _save((a) => a.saveSettings({'channel': {'name': name.text.trim(), 'handle': handle.text.trim(), 'niche': niche.text.trim()}}), 'Saved'), child: const Text('Save'))),
+                  ]),
+                ),
+                const SizedBox(height: 12),
+                Section(
+                  title: 'Connection',
+                  help: s.api!.base,
+                  child: OutlinedButton.icon(onPressed: () async { await s.disconnect(); if (context.mounted) Navigator.of(context).popUntil((r) => r.isFirst); }, icon: const Icon(Icons.link_off), label: const Text('Disconnect')),
+                ),
+              ])),
+            ]),
+    );
+  }
+
+  Widget _health(ThemeData t) {
+    final d = st!['doctor'] as Json;
+    final checks = (d['checks'] as List).cast<Json>();
+    return Section(
+      title: 'Setup check',
+      help: d['ready'] == true ? 'Everything needed for real videos is in place.' : 'Fix the items marked below to make real, voiced videos.',
+      trailing: Pill(d['ready'] == true ? 'ready' : 'needs setup', color: d['ready'] == true ? Palette.ok : Palette.warn),
+      child: Column(children: [
+        for (final c in checks)
+          ListTile(
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            leading: Icon(c['ok'] == true ? Icons.check_circle : (c['required'] == true ? Icons.error_outline : Icons.info_outline), color: c['ok'] == true ? Palette.ok : (c['required'] == true ? Palette.warn : t.colorScheme.outline)),
+            title: Text('${c['label']}'),
+            subtitle: c['ok'] == true || c['hint'] == null ? null : Text('${c['hint']}'),
+          ),
+      ]),
+    );
+  }
+
+  Widget _writer(ThemeData t) {
+    final provs = (st!['llmProviders'] as List).cast<Json>();
+    final keys = st!['keys'] as Json;
+    return Section(
+      title: 'Script writer (AI)',
+      help: 'Any of these works. “Automatic” tries them in order, Claude Code first, and falls back if one fails.',
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        DropdownButtonFormField<String>(
+          initialValue: ['auto', ...provs.map((p) => '${p['id']}')].contains(llm) ? llm : 'auto',
+          decoration: const InputDecoration(labelText: 'Use'),
+          items: [
+            const DropdownMenuItem(value: 'auto', child: Text('Automatic (Claude Code first)')),
+            for (final p in provs) DropdownMenuItem(value: '${p['id']}', child: Text('${p['label']}${p['available'] == true ? '' : ' — not connected'}')),
+          ],
+          onChanged: (v) => setState(() => llm = v ?? 'auto'),
+        ),
+        const SizedBox(height: 10),
+        Wrap(spacing: 8, runSpacing: 6, children: [for (final p in provs) Pill('${p['label']}', color: p['available'] == true ? Palette.ok : t.colorScheme.outline, icon: p['available'] == true ? Icons.check : Icons.remove)]),
+        const SizedBox(height: 10),
+        FilledButton.tonal(onPressed: () => _save((a) => a.saveSettings({'providers': {'llm': llm}}), 'Saved'), child: const Text('Save choice')),
+        const SizedBox(height: 4),
+        ExpansionTile(
+          tilePadding: EdgeInsets.zero,
+          title: const Text('Connect another AI'),
+          subtitle: const Text('Claude Code needs no key — just be logged in on the computer.'),
+          children: [
+            _secret('Anthropic API key', 'ANTHROPIC_API_KEY', keys),
+            _secret('Gemini API key (free at aistudio.google.com)', 'GEMINI_API_KEY', keys),
+            const Divider(),
+            Text('OpenAI or any compatible server (Ollama, LM Studio, OpenRouter…)', style: t.textTheme.labelLarge),
+            const SizedBox(height: 8),
+            _secret('API key (optional for local servers)', 'OPENAI_API_KEY', keys),
+            TextField(controller: k['OPENAI_BASE_URL'], decoration: const InputDecoration(labelText: 'Base URL', hintText: 'http://localhost:11434/v1')),
+            const SizedBox(height: 10),
+            TextField(controller: k['OPENAI_MODEL'], decoration: const InputDecoration(labelText: 'Model', hintText: 'llama3.1')),
+            const SizedBox(height: 10),
+            TextField(controller: k['LLM_COMMAND'], decoration: const InputDecoration(labelText: 'Or a custom command', hintText: 'ollama run llama3', helperText: 'The prompt goes to stdin, the answer comes from stdout.')),
+            const SizedBox(height: 12),
+            Align(alignment: Alignment.centerRight, child: FilledButton(onPressed: () => _saveKeys(['ANTHROPIC_API_KEY', 'GEMINI_API_KEY', 'OPENAI_API_KEY', 'OPENAI_BASE_URL', 'OPENAI_MODEL', 'LLM_COMMAND']), child: const Text('Save connections'))),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ]),
+    );
+  }
+
+  Widget _secret(String label, String key, Json keys) {
+    final set = keys[key] == true;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: TextField(controller: k[key], obscureText: true, decoration: InputDecoration(labelText: label, helperText: set ? 'Saved ✓ — type to replace, or leave blank to keep' : null, suffixIcon: set ? IconButton(tooltip: 'Remove saved key', icon: const Icon(Icons.delete_outline), onPressed: () => _save((a) => a.saveKeys({key: ''}), 'Removed')) : null)),
+    );
+  }
+
+  Widget _voice(ThemeData t) {
+    final voices = (st!['piperVoices'] as List).cast<Json>();
+    final keys = st!['keys'] as Json;
+    return Section(
+      title: 'Voice',
+      help: 'Piper is free and runs on your computer. ElevenLabs sounds best and costs money.',
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        DropdownButtonFormField<String>(
+          initialValue: const ['silent', 'piper', 'espeak', 'elevenlabs'].contains(tts) ? tts : 'silent',
+          decoration: const InputDecoration(labelText: 'Voice engine'),
+          items: const [
+            DropdownMenuItem(value: 'piper', child: Text('Piper — free, offline')),
+            DropdownMenuItem(value: 'elevenlabs', child: Text('ElevenLabs — paid, best quality')),
+            DropdownMenuItem(value: 'espeak', child: Text('eSpeak — free, robotic')),
+            DropdownMenuItem(value: 'silent', child: Text('No voice (drafts only)')),
+          ],
+          onChanged: (v) => setState(() => tts = v ?? 'silent'),
+        ),
+        if (tts == 'piper') ...[
+          const SizedBox(height: 10),
+          if (voices.isEmpty) Text('No Piper voice found in ~/.local/share/piper. See the README for the 2-minute setup.', style: t.textTheme.bodySmall?.copyWith(color: Palette.warn))
+          else DropdownButtonFormField<String>(
+            initialValue: voices.any((v) => v['path'] == piperModel) ? piperModel : null,
+            decoration: const InputDecoration(labelText: 'Piper voice'),
+            items: [for (final v in voices) DropdownMenuItem(value: '${v['path']}', child: Text('${v['name']}'))],
+            onChanged: (v) => setState(() => piperModel = v ?? ''),
+          ),
+        ],
+        if (tts == 'elevenlabs') ...[const SizedBox(height: 10), _secret('ElevenLabs API key', 'ELEVENLABS_API_KEY', keys)],
+        const SizedBox(height: 10),
+        Align(alignment: Alignment.centerRight, child: FilledButton(
+          onPressed: () async {
+            if (tts == 'elevenlabs') await _saveKeys(['ELEVENLABS_API_KEY']);
+            await _save((a) => a.saveSettings({'providers': {'tts': tts}, if (piperModel.isNotEmpty) 'voice': {'piperModel': piperModel}}), 'Voice saved');
+          },
+          child: const Text('Save voice'),
+        )),
+      ]),
+    );
+  }
+
+  Widget _images(ThemeData t) {
+    final keys = st!['keys'] as Json;
+    return Section(
+      title: 'Pictures',
+      help: 'Placeholder art is free and fine for drafts. Upload your own per scene, or connect an image generator.',
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        DropdownButtonFormField<String>(
+          initialValue: const ['placeholder', 'openai'].contains(image) ? image : 'placeholder',
+          decoration: const InputDecoration(labelText: 'Image source'),
+          items: const [DropdownMenuItem(value: 'placeholder', child: Text('Placeholder art / my uploads')), DropdownMenuItem(value: 'openai', child: Text('OpenAI image generation (paid)'))],
+          onChanged: (v) => setState(() => image = v ?? 'placeholder'),
+        ),
+        if (image == 'openai') ...[const SizedBox(height: 10), _secret('OpenAI API key', 'OPENAI_API_KEY', keys)],
+        const SizedBox(height: 10),
+        Align(alignment: Alignment.centerRight, child: FilledButton(
+          onPressed: () async {
+            if (image == 'openai') await _saveKeys(['OPENAI_API_KEY']);
+            await _save((a) => a.saveSettings({'providers': {'image': image}}), 'Saved');
+          },
+          child: const Text('Save'),
+        )),
+      ]),
+    );
+  }
+}

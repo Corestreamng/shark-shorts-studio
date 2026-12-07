@@ -6,3 +6,4 @@ projects/*/
 *.wav
 .DS_Store
 config/studio.local.json
+.server-token

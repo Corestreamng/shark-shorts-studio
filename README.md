@@ -15,6 +15,21 @@ Stages run individually with `npm run studio -- <script|voice|visuals|compose|re
 Each project is a folder: `brief.json → script.json → timing.json + audio/ → assets/ → video/ (HyperFrames project) → out/`.
 Edit any intermediate file (e.g. rewrite a line in `script.json`) and rerun from that stage with `--force`.
 
+## The studio app (web + Android)
+```bash
+cd app && flutter build web --release --no-web-resources-cdn   # once; bundles CanvasKit + fonts so it works offline
+cd .. && npm run serve -- --lan                                  # prints a link with your token
+```
+Open the printed link on this computer or on a phone on the same Wi-Fi. The app guides you Script, Voice, Pictures, Video, Publish,
+always showing the next action. Edit any scene and only the affected steps rebuild; "Why?" shows the chain from your edit to each stale step;
+"Edit with AI" proposes a reviewed diff scoped to the scenes you pick; History restores any earlier script.
+Android: `cd app && flutter build apk`, then enter the server address and token on the connect screen.
+
+## How the flow stays correct
+Every step records a content hash of each of its inputs (`projects/<slug>/manifest.json`). A step is fresh only if all current input hashes match,
+so nothing runs twice and nothing stays stale. `npm run studio -- plan <slug>` and `trace <slug> <node>` expose this from the terminal.
+The QA gate also decodes real frames (every scene, plus frame 0 for the thumbnail) and verifies the voice was built from the current script.
+
 ## Providers (config/studio.local.json, git-ignored)
 
 | Slot | Free / cheap | Paid |
