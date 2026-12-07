@@ -1,6 +1,6 @@
 {
   "channel": { "name": "My Channel", "handle": "@mychannel", "niche": "general", "watermark": true },
-  "providers": { "llm": "mock", "tts": "silent", "image": "placeholder" },
+  "providers": { "llm": "auto", "tts": "silent", "image": "placeholder" },
   "voice": { "elevenlabsVoiceId": "21m00Tcm4TlvDq8ikWAM", "wordsPerSecond": 2.7, "language": "en" },
   "video": { "width": 1080, "height": 1920, "fps": 30 },
   "audio": { "targetLufs": -14, "musicVolume": 0.12 }

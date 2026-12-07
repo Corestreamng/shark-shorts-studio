@@ -1,7 +1,7 @@
 import { existsSync, writeFileSync } from "node:fs";
 import { readJson, writeJson, log, ROOT } from "../lib/util.ts";
 import { join } from "node:path";
-import { generateScript } from "../providers/llm.ts";
+import { generateScript, resolveLlm } from "../providers/llm.ts";
 import { validateScript } from "./validate.ts";
 import type { Project } from "../project.ts";
 
@@ -14,6 +14,7 @@ export async function scriptStage(pr: Project, force = false) {
   }
   const brief = readJson<{ topic: string; notes?: string }>(pr.p("brief.json"));
   const provider = pr.config.providers.llm;
+  log.info(`llm: ${provider === "auto" ? `auto → ${resolveLlm(provider)}` : provider}`);
   if (provider === "manual") {
     writeFileSync(pr.p("script.TODO.md"),
       `Write script.json here (see formats/schema.md and formats/${pr.format.id}/prompt.md).\nTopic: ${brief.topic}\n`);

@@ -2,6 +2,7 @@ import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { ROOT, hasBin, loadEnv, log, readJson, slugify, writeJson, ensureDir } from "./lib/util.ts";
 import { loadConfig, loadFormat, openProject } from "./project.ts";
+import { resolveLlm } from "./providers/llm.ts";
 import { scriptStage } from "./pipeline/script.ts";
 import { voiceStage } from "./pipeline/voice.ts";
 import { visualsStage } from "./pipeline/visuals.ts";
@@ -81,6 +82,7 @@ function doctor() {
   row(existsSync(join(ROOT, "node_modules", ".bin", "hyperframes")), "hyperframes CLI", "npm install");
   row(hasBin("google-chrome") || hasBin("chromium") || existsSync(join(process.env.HOME ?? "", ".cache", "puppeteer")), "a Chrome/Chromium for rendering", "install Chrome or let hyperframes download one on first render");
   console.log(`\nproviders: llm=${cfg.providers.llm}  tts=${cfg.providers.tts}  image=${cfg.providers.image}`);
+  console.log(`llm resolves to: ${resolveLlm(cfg.providers.llm)}`);
   row(cfg.providers.llm !== "anthropic" || !!process.env.ANTHROPIC_API_KEY, "ANTHROPIC_API_KEY (llm=anthropic)", "add to .env");
   row(cfg.providers.tts !== "elevenlabs" || !!process.env.ELEVENLABS_API_KEY, "ELEVENLABS_API_KEY (tts=elevenlabs)", "add to .env");
   row(cfg.providers.tts !== "piper" || (hasBin("piper") || existsSync(join(process.env.HOME ?? "", ".local/share/piper/venv/bin/piper"))), "piper (tts=piper)", "pipx install piper-tts");

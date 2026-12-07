@@ -1,16 +1,27 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { ROOT, slugify } from "../lib/util.ts";
+import { spawnSync } from "node:child_process";
+import { tmpdir } from "node:os";
+import { ROOT, slugify, hasBin } from "../lib/util.ts";
 import type { FormatConfig, Script } from "../types.ts";
 import { extractJson } from "../pipeline/validate.ts";
 
 export interface ScriptRequest { topic: string; format: FormatConfig; notes?: string; channelNiche: string }
 
+/** "auto" = API key if present, else the logged-in Claude Code CLI, else the offline mock. */
+export function resolveLlm(provider: string): string {
+  if (provider !== "auto") return provider;
+  if (process.env.ANTHROPIC_API_KEY) return "anthropic";
+  if (hasBin("claude")) return "claude-cli";
+  return "mock";
+}
+
 export async function generateScript(provider: string, req: ScriptRequest): Promise<unknown> {
-  switch (provider) {
+  switch (resolveLlm(provider)) {
     case "anthropic": return anthropic(req);
+    case "claude-cli": return claudeCli(req);
     case "mock": return mock(req);
-    default: throw new Error(`Unknown llm provider "${provider}" (anthropic | mock | manual)`);
+    default: throw new Error(`Unknown llm provider "${provider}" (auto | claude-cli | anthropic | mock | manual)`);
   }
 }
 
@@ -18,6 +29,15 @@ function systemPrompt(req: ScriptRequest) {
   const fmt = readFileSync(join(ROOT, "formats", req.format.id, "prompt.md"), "utf8");
   const schema = readFileSync(join(ROOT, "formats", "schema.md"), "utf8");
   return `${fmt}\n\nTarget length: ${req.format.targetSeconds[0]}-${req.format.targetSeconds[1]} seconds at ~2.7 words/second of narration.\n\n${schema}`;
+}
+
+/** Uses your logged-in Claude Code (no API key, billed to your Claude plan). */
+async function claudeCli(req: ScriptRequest) {
+  const user = `Topic: ${req.topic}\nChannel niche: ${req.channelNiche}\n${req.notes ? `Notes: ${req.notes}\n` : ""}Return ONLY the JSON script.`;
+  const r = spawnSync("claude", ["-p", "--no-session-persistence", "--system-prompt", systemPrompt(req)],
+    { input: user, encoding: "utf8", cwd: tmpdir(), maxBuffer: 16 * 1024 * 1024, timeout: 240_000 });
+  if (r.status !== 0) throw new Error(`claude CLI failed (${r.status}): ${(r.stderr || r.stdout).slice(-400)}`);
+  return extractJson(r.stdout);
 }
 
 async function anthropic(req: ScriptRequest) {

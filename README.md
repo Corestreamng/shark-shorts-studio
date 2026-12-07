@@ -19,7 +19,7 @@ Edit any intermediate file (e.g. rewrite a line in `script.json`) and rerun from
 
 | Slot | Free / cheap | Paid |
 |---|---|---|
-| llm | `manual` (you or Claude Code write `script.json`), `mock` (dry run only) | `anthropic` |
+| llm | `auto` (default: API key → logged-in `claude` CLI → mock), `claude-cli` (uses your Claude plan, no key), `manual`, `mock` | `anthropic` (API key) |
 | tts | `piper` (free, offline), `espeak` | `elevenlabs` (exact word timings) |
 | image | `placeholder` (generated art) or drop `assets/<sceneId>.png\|mp4` | `openai` |
 
