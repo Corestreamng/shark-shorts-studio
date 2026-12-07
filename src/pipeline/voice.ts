@@ -1,43 +1,64 @@
-import { existsSync, readdirSync } from "node:fs";
-import { join } from "node:path";
-import { ensureDir, log, readJson, run, writeJson, round, ROOT } from "../lib/util.ts";
+import { existsSync, writeFileSync } from "node:fs";
+import { ensureDir, log, readJson, run, writeJson, round } from "../lib/util.ts";
 import { synthesize } from "../providers/tts.ts";
+import { isFresh, musicFile, nodeInputs, record } from "../engine/graph.ts";
 import type { Project } from "../project.ts";
 import type { Script, Timing, Word } from "../types.ts";
 
 const TAIL = 0.28;   // breathing room after each scene's speech
 const MIN_SCENE = 1.8;
 
+interface SceneAudio { file: string; duration: number; words: Word[] }
+
+/** One scene = one cached voice clip. Only scenes whose narration/voice settings changed are re-synthesised. */
 export async function voiceStage(pr: Project, force = false) {
-  log.step("voice + timing");
-  if (existsSync(pr.p("timing.json")) && existsSync(pr.p("audio", "mix.m4a")) && !force) return log.ok("timing.json + mix.m4a exist");
+  log.step("voice");
   const script = readJson<Script>(pr.p("script.json"));
   const dir = ensureDir(pr.p("audio"));
-  const { tts } = pr.config.providers;
-  const timing: Timing = { scenes: [], words: [], total: 0 };
-  let t = 0;
-  const durations: { file: string; dur: number }[] = [];
+  let made = 0, reused = 0;
   for (const sc of script.scenes) {
-    const v = await synthesize(tts, sc.narration, `${dir}/${sc.id}`, { ...pr.config.voice });
-    const dur = round(Math.max(MIN_SCENE, v.duration + TAIL));
-    timing.scenes.push({ id: sc.id, start: round(t), duration: dur, audio: v.file });
-    for (const w of v.words) timing.words.push({ text: w.text, start: round(t + w.start), end: round(t + w.end) } as Word);
-    durations.push({ file: v.file, dur });
+    const id = `voice:${sc.id}`;
+    if (!force && isFresh(pr, id)) { reused++; continue; }
+    const inputs = nodeInputs(pr, id);
+    const v = await synthesize(pr.config.providers.tts, sc.narration, `${dir}/${sc.id}`, { ...pr.config.voice });
+    writeJson(pr.p("audio", `${sc.id}.json`), { file: v.file, duration: v.duration, words: v.words } satisfies SceneAudio);
+    record(pr, id, inputs);
+    made++; log.info(`${sc.id}: voiced (${v.duration.toFixed(1)}s)`);
+  }
+  log.ok(`${made} scene voice(s) generated, ${reused} reused from cache via "${pr.config.providers.tts}"`);
+  if (pr.config.providers.tts === "silent") log.warn("tts=silent: the render has NO voice. Pick a voice engine in Settings.");
+  mixStage(pr, force);
+}
+
+/** Stitch scene clips into timing.json + the final loudness-normalised mix. Skipped when no clip changed. */
+export function mixStage(pr: Project, force = false) {
+  if (!force && isFresh(pr, "mix")) return log.ok("audio mix up to date");
+  log.step("audio mix");
+  const script = readJson<Script>(pr.p("script.json"));
+  const inputs = nodeInputs(pr, "mix");
+  const timing: Timing = { scenes: [], words: [], total: 0 };
+  const parts: { file: string; dur: number }[] = [];
+  let t = 0;
+  for (const sc of script.scenes) {
+    const a = readJson<SceneAudio>(pr.p("audio", `${sc.id}.json`));
+    const dur = round(Math.max(MIN_SCENE, a.duration + TAIL));
+    timing.scenes.push({ id: sc.id, start: round(t), duration: dur, audio: a.file });
+    for (const w of a.words) timing.words.push({ text: w.text, start: round(t + w.start), end: round(t + w.end) });
+    parts.push({ file: a.file, dur });
     t += dur;
-    log.info(`${sc.id}: ${dur.toFixed(2)}s`);
   }
   timing.total = round(t);
   writeJson(pr.p("timing.json"), timing);
-  mixAudio(pr, durations, timing.total);
-  log.ok(`total ${timing.total}s via "${tts}"`);
-  if (tts === "silent") log.warn("tts=silent: the render has NO voice. Set providers.tts in config/studio.local.json.");
+  mixAudio(pr, parts, timing.total);
+  record(pr, "mix", inputs);
+  log.ok(`${timing.total}s total`);
 }
 
 /** voice (padded per scene, concatenated) + optional ducked music -> loudness-normalised AAC. */
 function mixAudio(pr: Project, parts: { file: string; dur: number }[], total: number) {
   const args = ["-y"];
   parts.forEach(p => args.push("-i", p.file));
-  const music = pickMusic(pr);
+  const music = musicFile(pr);
   if (music) args.push("-stream_loop", "-1", "-i", music);
   const pads = parts.map((p, i) => `[${i}:a]aresample=44100,aformat=channel_layouts=mono,apad=whole_dur=${p.dur.toFixed(3)}[v${i}]`);
   const concat = `${parts.map((_, i) => `[v${i}]`).join("")}concat=n=${parts.length}:v=0:a=1[voice]`;
@@ -56,12 +77,4 @@ function mixAudio(pr: Project, parts: { file: string; dur: number }[], total: nu
   args.push("-filter_complex", fc, "-map", "[out]", "-t", total.toFixed(3), "-ac", "2", "-c:a", "aac", "-b:a", "192k", pr.p("audio", "mix.m4a"));
   run("ffmpeg", args);
 }
-
-function pickMusic(pr: Project): string | null {
-  for (const d of [pr.p("assets"), join(ROOT, "assets", "music", pr.format.id), join(ROOT, "assets", "music")]) {
-    if (!existsSync(d)) continue;
-    const f = readdirSync(d).find(n => /\.(mp3|wav|m4a|ogg)$/i.test(n));
-    if (f) return join(d, f);
-  }
-  return null;
-}
+export { existsSync, writeFileSync };

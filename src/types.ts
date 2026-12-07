@@ -39,6 +39,8 @@ export interface Timing {
 export interface FormatConfig {
   id: FormatId;
   label: string;
+  blurb?: string;
+  earnTip?: string;
   targetSeconds: [number, number];
   maxHookSeconds: number;
   motionPool: string[];

@@ -14,15 +14,19 @@ export interface Project {
 export function loadConfig(): StudioConfig {
   const base = readJson<StudioConfig>(join(ROOT, "config", "studio.json"));
   const local = join(ROOT, "config", "studio.local.json");
-  if (!existsSync(local)) return base;
-  const o = readJson<Partial<StudioConfig>>(local);
-  return {
+  const o = existsSync(local) ? readJson<Partial<StudioConfig>>(local) : {};
+  const cfg = {
     channel: { ...base.channel, ...o.channel },
     providers: { ...base.providers, ...o.providers },
     voice: { ...base.voice, ...o.voice },
     video: { ...base.video, ...o.video },
     audio: { ...base.audio, ...o.audio },
   };
+  // Environment overrides (CI / tests): STUDIO_LLM, STUDIO_TTS, STUDIO_IMAGE
+  if (process.env.STUDIO_LLM) cfg.providers.llm = process.env.STUDIO_LLM;
+  if (process.env.STUDIO_TTS) cfg.providers.tts = process.env.STUDIO_TTS;
+  if (process.env.STUDIO_IMAGE) cfg.providers.image = process.env.STUDIO_IMAGE;
+  return cfg;
 }
 
 export function loadFormat(id: FormatId): FormatConfig {

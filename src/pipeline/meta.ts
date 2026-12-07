@@ -1,9 +1,11 @@
 import { writeFileSync } from "node:fs";
 import { log, readJson, writeJson } from "../lib/util.ts";
+import { isFresh, nodeInputs, record } from "../engine/graph.ts";
 import type { Project } from "../project.ts";
 import type { Script } from "../types.ts";
 
-export function metaStage(pr: Project) {
+export function metaStage(pr: Project, force = false) {
+  if (!force && isFresh(pr, "meta")) return log.ok("publish kit up to date");
   log.step("publish metadata");
   const s = readJson<Script>(pr.p("script.json"));
   const tag = (x: string) => "#" + x.replace(/[^a-z0-9]/gi, "");
@@ -27,5 +29,6 @@ export function metaStage(pr: Project) {
   };
   writeJson(pr.p("out", "publish.json"), meta);
   writeFileSync(pr.p("out", "publish.md"), `# ${meta.title}\n\n${meta.description}\n\n## Pinned comment\n${meta.pinnedComment}\n\n## Checklist\n${meta.checklist.map(c => `- [ ] ${c}`).join("\n")}\n`);
+  record(pr, "meta", nodeInputs(pr, "meta"));
   log.ok("out/publish.md + publish.json");
 }

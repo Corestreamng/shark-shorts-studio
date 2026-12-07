@@ -2,6 +2,7 @@ import { copyFileSync, existsSync, mkdirSync, writeFileSync, readdirSync } from 
 import { extname, join } from "node:path";
 import { ROOT, ensureDir, escapeHtml, log, readJson, round, writeJson } from "../lib/util.ts";
 import { findAsset } from "../providers/image.ts";
+import { isFresh, nodeInputs, record } from "../engine/graph.ts";
 import type { Project } from "../project.ts";
 import type { Script, Timing, Word } from "../types.ts";
 
@@ -19,8 +20,10 @@ export function chunkWords(words: Word[], max: number): Word[][] {
 
 function hue(s: string) { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h % 360; }
 
-export function composeStage(pr: Project) {
+export function composeStage(pr: Project, force = false) {
+  if (!force && isFresh(pr, "compose")) return log.ok("layout up to date");
   log.step("compose (HyperFrames project)");
+  const inputsAtStart = nodeInputs(pr, "compose");
   const script = readJson<Script>(pr.p("script.json"));
   const timing = readJson<Timing>(pr.p("timing.json"));
   const { width: W, height: H, fps } = pr.config.video;
@@ -147,5 +150,6 @@ tl.seek(0);
 </html>
 `;
   writeFileSync(join(vdir, "index.html"), html);
+  record(pr, "compose", inputsAtStart);
   log.ok(`${script.scenes.length} scenes, ${chunks.length} caption chunks → video/index.html (${W}x${H}@${fps}, ${timing.total}s)`);
 }

@@ -5,11 +5,14 @@ import { fileURLToPath } from "node:url";
 
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
+/** Optional listener so the API server can stream stage logs to the app. */
+export const logSink: { fn: ((line: string) => void) | null } = { fn: null };
+const emit = (line: string, err = false) => { logSink.fn?.(line.trim()); (err ? console.warn : console.log)(line); };
 export const log = {
-  step: (m: string) => console.log(`\n▶ ${m}`),
-  ok: (m: string) => console.log(`  ✓ ${m}`),
-  warn: (m: string) => console.warn(`  ! ${m}`),
-  info: (m: string) => console.log(`    ${m}`),
+  step: (m: string) => emit(`\n▶ ${m}`),
+  ok: (m: string) => emit(`  ✓ ${m}`),
+  warn: (m: string) => emit(`  ! ${m}`, true),
+  info: (m: string) => emit(`    ${m}`),
 };
 
 export function readJson<T>(path: string): T {

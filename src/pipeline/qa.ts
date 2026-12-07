@@ -1,62 +1,97 @@
 import { existsSync, statSync } from "node:fs";
 import { hasAudioStream, measureLufs, probeDuration, probeVideo } from "../lib/media.ts";
-import { log, readJson, writeJson } from "../lib/util.ts";
+import { ensureDir, log, readJson, round, run, writeJson } from "../lib/util.ts";
+import { isFresh, nodeInputs, plan, record } from "../engine/graph.ts";
 import type { Project } from "../project.ts";
 import type { Script, Timing } from "../types.ts";
 
-export interface Check { name: string; level: "pass" | "warn" | "fail"; detail: string }
+/** Where the problem lives, so the app can jump straight to the field to edit (backtrace from failure to source). */
+export interface Target { scenes?: string[]; field?: "hook" | "cta" | "title" | "narration" | "onScreen" | "visual" | "styleBible" | "voice" | "pipeline" }
+export interface Check { name: string; level: "pass" | "warn" | "fail"; detail: string; target?: Target; /** instruction for a one-click LLM fix */ fix?: string }
+
+const words = (s: string) => s.trim().split(/\s+/).filter(Boolean).length;
+const norm = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, "").split(/\s+/).filter(Boolean).join(" ");
 
 /** Script-level checks: retention + originality hygiene. Pure function, unit-tested. */
 export function scriptChecks(script: Script, timing: Timing | null, maxHook: number, range: [number, number]): Check[] {
   const c: Check[] = [];
-  const add = (name: string, ok: boolean, detail: string, level: "warn" | "fail" = "warn") =>
-    c.push({ name, level: ok ? "pass" : level, detail });
-  const words = (s: string) => s.trim().split(/\s+/).filter(Boolean).length;
+  const add = (name: string, ok: boolean, detail: string, o: { level?: "warn" | "fail"; target?: Target; fix?: string } = {}) =>
+    c.push({ name, level: ok ? "pass" : (o.level ?? "warn"), detail, ...(ok ? {} : { target: o.target, fix: o.fix }) });
 
-  const hookWords = words(script.hook);
-  add("hook-length", hookWords <= 10, `hook is ${hookWords} words (<= 10 so it lands in ~3s)`);
-  add("hook-first", script.scenes[0].narration.toLowerCase().startsWith(script.hook.toLowerCase().replace(/[.!?]$/, "").slice(0, 12)), "scene 1 should open with the hook");
-  add("no-generic-opener", !/^(hey guys|hi guys|hello everyone|in this video|welcome back|today we)/i.test(script.hook), "avoid filler openers");
+  const hw = words(script.hook);
+  add("hook-length", hw <= 10, `hook is ${hw} words (<= 10 so it lands in ~3s)`, { target: { field: "hook", scenes: [script.scenes[0].id] }, fix: "Rewrite the hook to at most 9 words, keeping the payoff or surprise. Keep scene 1 opening with the new hook." });
+  add("hook-first", norm(script.scenes[0].narration).startsWith(norm(script.hook).slice(0, 12)), "scene 1 should open with the hook", { target: { field: "narration", scenes: [script.scenes[0].id] }, fix: "Make scene 1's narration open with the hook text exactly." });
+  add("no-generic-opener", !/^(hey guys|hi guys|hello everyone|in this video|welcome back|today we)/i.test(script.hook), "avoid filler openers", { target: { field: "hook" }, fix: "Replace the filler opener with a hook that states the payoff or a surprising claim." });
   const long = script.scenes.filter(s => words(s.narration) > 26);
-  add("scene-pacing", long.length === 0, long.length ? `scenes too wordy: ${long.map(s => s.id).join(", ")}` : "every scene <= 26 words");
+  add("scene-pacing", long.length === 0, long.length ? `scenes too wordy: ${long.map(s => s.id).join(", ")}` : "every scene <= 26 words", { target: { field: "narration", scenes: long.map(s => s.id) }, fix: "Tighten the narration of these scenes to at most 20 words each without losing the meaning." });
   add("scene-count", script.scenes.length >= 4, `${script.scenes.length} scenes (>= 4 keeps visual change frequent)`);
   const motions = new Set(script.scenes.map(s => s.visual.motion ?? "auto"));
-  add("motion-variety", motions.size >= 2 || script.scenes.length < 3, "vary camera motion across scenes");
-  add("cta-not-begging", !/(like and subscribe|smash that|don't forget to)/i.test(script.cta), "CTA should be a question or loop, not a plea");
-  add("mock-script", !script.title.startsWith("[mock]"), "script is a [mock] placeholder — not publishable", "fail");
+  add("motion-variety", motions.size >= 2 || script.scenes.length < 3, "vary camera motion across scenes", { target: { field: "visual" } });
+  add("cta-not-begging", !/(like and subscribe|smash that|don't forget to)/i.test(script.cta), "CTA should be a question or loop, not a plea", { target: { field: "cta" }, fix: "Replace the call to action with one short question or a line that loops back to the hook." });
+  add("mock-script", !script.title.startsWith("[mock]"), "script is a [mock] placeholder — not publishable", { level: "fail", target: { field: "title" } });
   if (script.realisticAI) add("ai-disclosure-flagged", true, "realistic AI content → set the 'altered or synthetic' toggle on upload");
   if (timing) {
-    add("duration-range", timing.total >= range[0] && timing.total <= range[1], `${timing.total.toFixed(1)}s (target ${range[0]}-${range[1]}s)`);
-    add("hook-timing", timing.scenes[0].duration <= maxHook + 3, `scene 1 lasts ${timing.scenes[0].duration.toFixed(1)}s`);
-    const longest = Math.max(...timing.scenes.map(s => s.duration));
-    add("visual-change-rate", longest <= 8, `longest single visual ${longest.toFixed(1)}s (<= 8s)`);
+    add("duration-range", timing.total >= range[0] && timing.total <= range[1], `${timing.total.toFixed(1)}s (target ${range[0]}-${range[1]}s)`,
+      { target: { field: "narration" }, fix: timing.total < range[0] ? `Add one or two concrete beats so the video runs about ${range[0] + 5} seconds.` : `Trim the weakest scene or tighten narration so the video runs under ${range[1]} seconds.` });
+    add("hook-timing", timing.scenes[0].duration <= maxHook + 3, `scene 1 lasts ${timing.scenes[0].duration.toFixed(1)}s`, { target: { field: "narration", scenes: [timing.scenes[0].id] }, fix: "Shorten scene 1's narration so the hook lands in about 3 seconds." });
+    const longest = timing.scenes.reduce((a, b) => (b.duration > a.duration ? b : a));
+    add("visual-change-rate", longest.duration <= 8, `longest single visual ${longest.duration.toFixed(1)}s (<= 8s)`, { target: { field: "narration", scenes: [longest.id] }, fix: `Split or tighten scene ${longest.id} so no single picture stays on screen longer than 6 seconds.` });
+    // Accuracy guard: the audio/captions must be built from the CURRENT narration.
+    const spoken = norm(timing.words.map(w => w.text).join(" "));
+    const written = norm(script.scenes.map(s => s.narration).join(" "));
+    add("audio-matches-script", spoken === written, spoken === written ? "voice and captions match the current script word-for-word" : "voice/captions were built from different text than the current script", { level: "fail", target: { field: "voice", scenes: [] } });
   }
   return c;
 }
 
-export function qaStage(pr: Project): boolean {
+/** Luma 0-255 of a single frame, via a 1x1 gray downscale. */
+function frameLuma(mp4: string, t: number): number | null {
+  const r = run("ffmpeg", ["-v", "error", "-ss", t.toFixed(2), "-i", mp4, "-frames:v", "1", "-vf", "scale=1:1,format=gray", "-f", "rawvideo", "-"], { allowFail: true });
+  const buf = Buffer.from(r.stdout, "latin1");
+  return buf.length ? buf[0] : null;
+}
+
+export function qaStage(pr: Project, force = false): boolean {
   log.step("qa");
   const script = readJson<Script>(pr.p("script.json"));
   const timing = readJson<Timing>(pr.p("timing.json"));
+  const inputs = nodeInputs(pr, "qa");
   const checks = scriptChecks(script, timing, pr.format.maxHookSeconds, pr.format.targetSeconds);
   const mp4 = pr.p("out", `${pr.slug}.mp4`);
-  const add = (name: string, ok: boolean, detail: string, level: "warn" | "fail" = "fail") => checks.push({ name, level: ok ? "pass" : level, detail });
+  const add = (name: string, ok: boolean, detail: string, level: "warn" | "fail" = "fail", target?: Target) =>
+    checks.push({ name, level: ok ? "pass" : level, detail, ...(ok ? {} : { target }) });
 
-  if (!existsSync(mp4)) add("file-exists", false, `missing ${mp4}`);
+  // The rendered video must reflect the current script: nothing upstream of render may be stale.
+  const upstream = plan(pr).nodes.filter(n => ["voice", "mix", "visual", "compose", "render"].includes(n.kind) && (n.status === "stale" || n.status === "missing"));
+  add("video-up-to-date", upstream.length === 0, upstream.length ? `out of date: ${upstream.slice(0, 4).map(n => n.label).join(", ")}` : "video reflects the current script", "fail", { field: "pipeline" });
+
+  if (!existsSync(mp4)) add("file-exists", false, `missing ${mp4}`, "fail", { field: "pipeline" });
   else {
     const v = probeVideo(mp4), dur = probeDuration(mp4), mb = statSync(mp4).size / 1e6;
     add("resolution", v.width === pr.config.video.width && v.height === pr.config.video.height, `${v.width}x${v.height} (want ${pr.config.video.width}x${pr.config.video.height})`);
     add("duration-matches", Math.abs(dur - timing.total) < 0.6, `video ${dur.toFixed(2)}s vs plan ${timing.total}s`);
-    add("under-60s", dur < 60, `${dur.toFixed(1)}s (Shorts-safe < 60s)`, "warn");
+    add("under-60s", dur < 60, `${dur.toFixed(1)}s (Shorts-safe < 60s)`, "warn", { field: "narration" });
     add("has-audio", hasAudioStream(mp4), "audio stream present");
     const lufs = measureLufs(mp4);
     add("loudness", lufs !== null && Math.abs(lufs - pr.config.audio.targetLufs) <= 2.5,
-      lufs === null ? "no measurable audio (silent TTS?)" : `${lufs.toFixed(1)} LUFS (target ${pr.config.audio.targetLufs} ±2.5)`);
+      lufs === null ? "no measurable audio (silent voice engine?)" : `${lufs.toFixed(1)} LUFS (target ${pr.config.audio.targetLufs} ±2.5)`, "warn", { field: "voice" });
     add("file-size", mb < 250, `${mb.toFixed(1)} MB`, "warn");
+    // Look at the actual pixels: one frame per scene, saved as a thumbnail the app links back to its script line.
+    ensureDir(pr.p("out", "frames"));
+    const dark: string[] = [];
+    for (const sc of timing.scenes) {
+      const mid = sc.start + sc.duration / 2;
+      run("ffmpeg", ["-y", "-v", "error", "-ss", mid.toFixed(2), "-i", mp4, "-frames:v", "1", "-vf", "scale=360:-1", pr.p("out", "frames", `${sc.id}.jpg`)], { allowFail: true });
+      const l = frameLuma(mp4, mid);
+      if (l !== null && l < 6) dark.push(sc.id);
+    }
+    add("scene-frames", dark.length === 0, dark.length ? `scene(s) render black: ${dark.join(", ")}` : `checked ${timing.scenes.length} scene frames`, "fail", { field: "visual", scenes: dark });
   }
-  writeJson(pr.p("qa.json"), { at: new Date().toISOString(), checks });
+  writeJson(pr.p("qa.json"), { at: new Date().toISOString(), checks, frames: timing.scenes.map(s => ({ scene: s.id, start: round(s.start), duration: round(s.duration) })) });
+  record(pr, "qa", inputs);
   for (const k of checks) (k.level === "pass" ? log.ok : log.warn)(`${k.level.toUpperCase().padEnd(4)} ${k.name}: ${k.detail}`);
   const fails = checks.filter(k => k.level === "fail").length;
   fails ? log.warn(`${fails} blocking issue(s) — not ready to publish`) : log.ok("ready to publish (review warnings)");
   return fails === 0;
 }
+export { isFresh };

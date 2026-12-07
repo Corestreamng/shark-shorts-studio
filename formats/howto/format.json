@@ -1,7 +1,27 @@
 {
-  "id": "howto", "label": "How-to short",
-  "targetSeconds": [25, 50], "maxHookSeconds": 3,
-  "motionPool": ["push-in", "pan-left", "pan-right", "rise"],
-  "theme": { "ground": "#0b0f1a", "ink": "#ffffff", "accent": "#ffd23f", "accent2": "#3ddc97", "font": "Inter, 'Helvetica Neue', Arial, sans-serif", "captionStyle": "pop" },
-  "requiresAIDisclosure": false, "captionChunk": 3
+  "id": "howto",
+  "label": "How-to short",
+  "targetSeconds": [
+    25,
+    50
+  ],
+  "maxHookSeconds": 3,
+  "motionPool": [
+    "push-in",
+    "pan-left",
+    "pan-right",
+    "rise"
+  ],
+  "theme": {
+    "ground": "#0b0f1a",
+    "ink": "#ffffff",
+    "accent": "#ffd23f",
+    "accent2": "#3ddc97",
+    "font": "Inter, 'Helvetica Neue', Arial, sans-serif",
+    "captionStyle": "pop"
+  },
+  "requiresAIDisclosure": false,
+  "captionChunk": 3,
+  "blurb": "Teach one useful thing in 25-50 seconds. Cheapest to make and the easiest to start with.",
+  "earnTip": "Search-driven topics keep earning for months."
 }

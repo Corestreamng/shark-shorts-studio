@@ -1,0 +1,50 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { ROOT } from "../lib/util.ts";
+import type { FormatConfig, Script } from "../types.ts";
+
+export function systemPrompt(format: FormatConfig) {
+  const fmt = readFileSync(join(ROOT, "formats", format.id, "prompt.md"), "utf8");
+  const schema = readFileSync(join(ROOT, "formats", "schema.md"), "utf8");
+  return `${fmt}\n\nTarget length: ${format.targetSeconds[0]}-${format.targetSeconds[1]} seconds at ~2.7 words/second of narration.\n\n${schema}`;
+}
+
+export function reviseSystemPrompt(format: FormatConfig) {
+  return `${systemPrompt(format)}
+
+You are now EDITING an existing script, not writing a new one.
+- Apply ONLY the requested change. Keep every other word, scene id and field exactly as given.
+- Keep scene ids and order unless the instruction explicitly adds/removes/reorders scenes.
+- If you change scene 1's narration, keep the hook as its opening words (or update both together).
+- Return the COMPLETE script as JSON, nothing else.`;
+}
+
+/** Offline deterministic script so the pipeline can be exercised without an LLM. Clearly marked [mock]. */
+export function mockScript(topic: string, format: FormatConfig): Script {
+  const f = format.id, motions = format.motionPool;
+  const mk = (i: number, narration: string, prompt: string, onScreen?: string) => ({
+    id: `s${i + 1}`, narration, onScreen, visual: { prompt, motion: motions[i % motions.length] as any },
+  });
+  const hook = f === "howto" ? `Stop doing ${topic} the hard way.` : f === "mythic" ? `Nobody spoke of ${topic} twice.` : `The day ${topic} went wrong.`;
+  const scenes = f === "howto"
+    ? [
+      mk(0, `${hook} Here is the fast way, in three steps.`, `Close-up, clean desk, ${topic}`, "The fast way"),
+      mk(1, "Step one: set up the one thing everyone skips, before you start.", "Top-down shot of a tidy workspace", "Step 1: Prep"),
+      mk(2, "Step two: do the main action in a single pass, not five.", "Hands performing the main action, close-up", "Step 2: One pass"),
+      mk(3, "Step three: check the result against a simple rule of thumb.", "Wide shot of finished result with a checkmark", "Step 3: Check"),
+      mk(4, "That is the whole method. Now go compare it with your old way.", "Before/after split frame", "Try it"),
+    ]
+    : [
+      mk(0, `${hook} It began at dusk.`, `Wide establishing shot, dusk, ${topic}`),
+      mk(1, "A traveler arrived carrying a lantern that burned without oil.", "Low angle of a traveler with a glowing lantern"),
+      mk(2, "The villagers watched in silence and did not ask where it came from.", "Medium shot of silent villagers"),
+      mk(3, "By morning the lantern was gone, and so was the road behind her.", "Empty road dissolving into mist"),
+      mk(4, "They say the light still waits for someone to ask the right question.", "Close-up of a distant light in fog"),
+    ];
+  return {
+    title: `[mock] ${topic}`, format: f, hook, scenes,
+    cta: f === "howto" ? "Which step do you skip?" : "Would you have asked?",
+    styleBible: f === "howto" ? undefined : "Soft painterly look, deep blues and amber light, wide lens, gentle film grain.",
+    realisticAI: format.requiresAIDisclosure,
+  };
+}

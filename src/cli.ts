@@ -2,7 +2,10 @@ import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { ROOT, hasBin, loadEnv, log, readJson, slugify, writeJson, ensureDir } from "./lib/util.ts";
 import { loadConfig, loadFormat, openProject } from "./project.ts";
-import { resolveLlm } from "./providers/llm.ts";
+import { runDoctor } from "./lib/doctor.ts";
+import { build } from "./engine/build.ts";
+import { plan, backtrace } from "./engine/graph.ts";
+import { listHistory, restoreRevision } from "./engine/history.ts";
 import { scriptStage } from "./pipeline/script.ts";
 import { voiceStage } from "./pipeline/voice.ts";
 import { visualsStage } from "./pipeline/visuals.ts";
@@ -19,6 +22,9 @@ const HELP = `shorts-studio — script → voice → visuals → HyperFrames →
   npm run new -- <howto|animated-story|mythic> "<topic>" [--notes "..."]   create a project
   npm run run -- <slug> [--force] [--no-render]        run every stage
   npm run studio -- <stage> <slug> [--force]           stage: script|voice|visuals|compose|render|qa|meta
+  npm run studio -- plan <slug>                        what is fresh / stale and why
+  npm run studio -- trace <slug> [node]                backtrace a node to the edits that made it stale
+  npm run studio -- history <slug> | restore <slug> <rev>   script revisions
   npm run studio -- list                               list projects and their progress
   npm run doctor                                       check the toolchain and providers
 `;
@@ -47,21 +53,30 @@ async function main() {
       return;
     }
     case "run": {
-      const pr = openProject(pos[0]);
-      await scriptStage(pr, force);
-      await voiceStage(pr, force);
-      await visualsStage(pr, force);
-      composeStage(pr);
-      if (!flags.has("--no-render")) { renderStage(pr); const ok = qaStage(pr); metaStage(pr); if (!ok) process.exitCode = 2; }
+      const r = await build(openProject(pos[0]), { force, noRender: flags.has("--no-render") });
+      if (!r.ok) process.exitCode = 2;
       return;
     }
+    case "plan": {
+      const p = plan(openProject(pos[0]));
+      for (const n of p.nodes) console.log(`${n.status.padEnd(8)} ${n.label.padEnd(26)} ${n.reasons[0] ?? ""}`);
+      console.log(p.upToDate ? "\neverything is up to date" : `\n${p.stale.length} step(s) will run`);
+      return;
+    }
+    case "trace": {
+      const pr = openProject(pos[0]);
+      for (const t of backtrace(plan(pr), pos[1] ?? "render")) console.log(`${t.status.padEnd(8)} ${t.label.padEnd(26)} ${t.reasons.join(" ")}`);
+      return;
+    }
+    case "history": { for (const r of listHistory(openProject(pos[0]))) console.log(`#${r.rev}  ${r.at}  ${r.reason}`); return; }
+    case "restore": { const r = restoreRevision(openProject(pos[0]), Number(pos[1])); console.log(`restored → revision ${r.rev}; ${r.changes.length} field(s) changed`); return; }
     case "script": return scriptStage(openProject(pos[0]), force);
     case "voice": return voiceStage(openProject(pos[0]), force);
     case "visuals": return visualsStage(openProject(pos[0]), force);
-    case "compose": return composeStage(openProject(pos[0]));
-    case "render": return renderStage(openProject(pos[0]));
-    case "qa": { if (!qaStage(openProject(pos[0]))) process.exitCode = 2; return; }
-    case "meta": return metaStage(openProject(pos[0]));
+    case "compose": return composeStage(openProject(pos[0]), force);
+    case "render": return renderStage(openProject(pos[0]), force);
+    case "qa": { if (!qaStage(openProject(pos[0]), force)) process.exitCode = 2; return; }
+    case "meta": return metaStage(openProject(pos[0]), force);
     case "list": {
       const base = join(ROOT, "projects");
       for (const s of readdirSync(base).filter(n => existsSync(join(base, n, "brief.json")))) {
@@ -76,20 +91,9 @@ async function main() {
 }
 
 function doctor() {
-  const cfg = loadConfig();
-  const row = (ok: boolean, name: string, hint = "") => console.log(`${ok ? "✓" : "✗"} ${name}${!ok && hint ? `  → ${hint}` : ""}`);
-  row(hasBin("ffmpeg") && hasBin("ffprobe"), "ffmpeg + ffprobe", "sudo apt install ffmpeg");
-  row(existsSync(join(ROOT, "node_modules", ".bin", "hyperframes")), "hyperframes CLI", "npm install");
-  row(hasBin("google-chrome") || hasBin("chromium") || existsSync(join(process.env.HOME ?? "", ".cache", "puppeteer")), "a Chrome/Chromium for rendering", "install Chrome or let hyperframes download one on first render");
-  console.log(`\nproviders: llm=${cfg.providers.llm}  tts=${cfg.providers.tts}  image=${cfg.providers.image}`);
-  console.log(`llm resolves to: ${resolveLlm(cfg.providers.llm)}`);
-  row(cfg.providers.llm !== "anthropic" || !!process.env.ANTHROPIC_API_KEY, "ANTHROPIC_API_KEY (llm=anthropic)", "add to .env");
-  row(cfg.providers.tts !== "elevenlabs" || !!process.env.ELEVENLABS_API_KEY, "ELEVENLABS_API_KEY (tts=elevenlabs)", "add to .env");
-  row(cfg.providers.tts !== "piper" || (hasBin("piper") || existsSync(join(process.env.HOME ?? "", ".local/share/piper/venv/bin/piper"))), "piper (tts=piper)", "pipx install piper-tts");
-  row(cfg.providers.tts !== "espeak" || hasBin("espeak-ng"), "espeak-ng (tts=espeak)", "sudo apt install espeak-ng");
-  row(cfg.providers.image !== "openai" || !!process.env.OPENAI_API_KEY, "OPENAI_API_KEY (image=openai)", "add to .env");
-  if (cfg.providers.llm === "mock" || cfg.providers.tts === "silent" || cfg.providers.image === "placeholder")
-    console.log("\nnote: mock/silent/placeholder providers are for dry runs. Override in config/studio.local.json.");
+  const d = runDoctor();
+  for (const c of d.checks) console.log(`${c.ok ? "✓" : "✗"} ${c.label}${!c.ok && c.hint ? `  → ${c.hint}` : ""}`);
+  console.log(`\nllm=${d.resolved.llm} tts=${d.resolved.tts} image=${d.resolved.image} · ${d.ready ? "ready to publish-quality runs" : "dry-run only until the ✗ items are fixed"}`);
 }
 
 main().catch(e => { console.error(`\n✗ ${e.message}`); process.exit(1); });

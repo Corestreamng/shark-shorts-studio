@@ -1,29 +1,30 @@
 import { existsSync, writeFileSync } from "node:fs";
-import { readJson, writeJson, log, ROOT } from "../lib/util.ts";
-import { join } from "node:path";
-import { generateScript, resolveLlm } from "../providers/llm.ts";
+import { readJson, log } from "../lib/util.ts";
+import { completeJson, resolveLlm } from "../providers/llm.ts";
 import { validateScript } from "./validate.ts";
+import { commitScript } from "../engine/history.ts";
+import { mockScript, systemPrompt } from "./prompts.ts";
 import type { Project } from "../project.ts";
 
+/** Generates script.json if missing (or `force`). An existing script is the user's source of truth and is never overwritten silently. */
 export async function scriptStage(pr: Project, force = false) {
   log.step("script");
-  const out = pr.p("script.json");
-  if (existsSync(out) && !force) {
-    validateScript(readJson(out));
-    return log.ok("script.json exists (use --force to regenerate)");
+  if (existsSync(pr.p("script.json")) && !force) {
+    validateScript(readJson(pr.p("script.json")));
+    return log.ok("script.json exists (regenerate from the app to replace it — the old one stays in history)");
   }
   const brief = readJson<{ topic: string; notes?: string }>(pr.p("brief.json"));
-  const provider = pr.config.providers.llm;
-  log.info(`llm: ${provider === "auto" ? `auto → ${resolveLlm(provider)}` : provider}`);
-  if (provider === "manual") {
-    writeFileSync(pr.p("script.TODO.md"),
-      `Write script.json here (see formats/schema.md and formats/${pr.format.id}/prompt.md).\nTopic: ${brief.topic}\n`);
-    throw new Error(`llm provider is "manual": write ${out} yourself (or ask Claude Code to using formats/${pr.format.id}/prompt.md).`);
+  const setting = pr.config.providers.llm;
+  if (setting === "manual") {
+    writeFileSync(pr.p("script.TODO.md"), `Write script.json here (see formats/schema.md and formats/${pr.format.id}/prompt.md).\nTopic: ${brief.topic}\n`);
+    throw new Error(`llm is "manual": write ${pr.p("script.json")} yourself, or paste one in the app.`);
   }
-  const raw = await generateScript(provider, {
-    topic: brief.topic, notes: brief.notes, format: pr.format, channelNiche: pr.config.channel.niche,
-  });
-  const s = validateScript(raw);
-  writeJson(out, s);
-  log.ok(`${s.scenes.length} scenes · hook: "${s.hook}"`);
+  log.info(`llm: ${setting === "auto" ? `auto → ${resolveLlm(setting)} first` : setting}`);
+  const { value, provider, repaired } = await completeJson(setting, {
+    system: systemPrompt(pr.format),
+    user: `Topic: ${brief.topic}\nChannel niche: ${pr.config.channel.niche}\n${brief.notes ? `Notes: ${brief.notes}\n` : ""}Return ONLY the JSON script.`,
+    mock: () => mockScript(brief.topic, pr.format),
+  }, validateScript);
+  commitScript(pr, value, existsSync(pr.p("script.json")) ? `regenerated with ${provider}` : `generated with ${provider}`);
+  log.ok(`${value.scenes.length} scenes via ${provider}${repaired ? " (self-repaired)" : ""} · hook: "${value.hook}"`);
 }

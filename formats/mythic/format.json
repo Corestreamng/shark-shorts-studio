@@ -1,7 +1,27 @@
 {
-  "id": "mythic", "label": "Mythic realistic AI story",
-  "targetSeconds": [30, 58], "maxHookSeconds": 3,
-  "motionPool": ["push-in", "pull-out", "rise", "pan-left"],
-  "theme": { "ground": "#05070a", "ink": "#f2ead8", "accent": "#d6a84a", "accent2": "#7fd3c9", "font": "'Cinzel', Georgia, 'Times New Roman', serif", "captionStyle": "bar" },
-  "requiresAIDisclosure": true, "captionChunk": 4
+  "id": "mythic",
+  "label": "Mythic realistic AI story",
+  "targetSeconds": [
+    30,
+    58
+  ],
+  "maxHookSeconds": 3,
+  "motionPool": [
+    "push-in",
+    "pull-out",
+    "rise",
+    "pan-left"
+  ],
+  "theme": {
+    "ground": "#05070a",
+    "ink": "#f2ead8",
+    "accent": "#d6a84a",
+    "accent2": "#7fd3c9",
+    "font": "'Cinzel', Georgia, 'Times New Roman', serif",
+    "captionStyle": "bar"
+  },
+  "requiresAIDisclosure": true,
+  "captionChunk": 4,
+  "blurb": "Cinematic folklore told like a documentary of the impossible. Realistic AI visuals.",
+  "earnTip": "Turn on the synthetic-content label when you upload."
 }
