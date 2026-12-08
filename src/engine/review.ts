@@ -22,6 +22,8 @@ export interface Review {
   claims: Claim[];
   /** how facts were checked: live web sources, or the model's own knowledge only */
   factCheck: "web" | "knowledge";
+  /** real-world claims exist but were not checked against sources, so the script cannot pass yet */
+  needsWebCheck: boolean;
   at: string; scriptHash: string; provider: string;
   scores: Record<Dim, { score: number; max: number; evidence: string }>;
   total: number; verdict: "PASS" | "REVISE"; issues: ReviewIssue[]; overfit: { tag: string; evidence: string }[];
@@ -81,8 +83,9 @@ export function parseReview(raw: any, script: Script, provider: string, brief = 
     issues.push({ severity: "blocker", scene: script.scenes[0]?.id ?? null, field: "hook", evidence: script.hook, impact: `The hook states "${claim}" without a source in the topic or notes; viewers who check will not trust the rest.`, fix: `Rewrite the hook without the unsupported claim "${claim}". Promise the result or tension instead of a number.`, rule: "no invented numbers" });
   issues.sort((a, b) => SEV.indexOf(a.severity) - SEV.indexOf(b.severity));
   const overfit = (Array.isArray(raw.overfit) ? raw.overfit : []).filter((o: any) => o?.tag && o?.evidence).map((o: any) => ({ tag: String(o.tag), evidence: String(o.evidence).slice(0, 300) }));
-  const verdict = total >= 75 && !issues.some(i => i.severity === "blocker") ? "PASS" : "REVISE";
-  return { at: new Date().toISOString(), scriptHash: hashOf(script), provider, scores, total, verdict, issues, overfit, claims, factCheck: checkedWith };
+  const unchecked = checkedWith !== "web" && claims.some(c => c.status !== "fiction"); // real-world claims never pass on memory alone
+  const verdict = total >= 75 && !issues.some(i => i.severity === "blocker") && !unchecked ? "PASS" : "REVISE";
+  return { at: new Date().toISOString(), scriptHash: hashOf(script), provider, scores, total, verdict, issues, overfit, claims, factCheck: checkedWith, needsWebCheck: unchecked };
 }
 
 /** Prefer a provider other than the one that wrote the script, so the judge is not grading its own homework. */

@@ -7,7 +7,7 @@ import { reviewStage, loadReview } from "./review.ts";
 import { applyProposal, proposeFixes } from "./stages.ts";
 import type { Project } from "../project.ts";
 
-export interface PolishResult { rounds: { round: number; total: number; verdict: string; blockers: number; applied: number }[]; outcome: "passed" | "nothing-to-fix" | "no-progress" | "round-limit" }
+export interface PolishResult { rounds: { round: number; total: number; verdict: string; blockers: number; applied: number }[]; outcome: "passed" | "nothing-to-fix" | "no-progress" | "round-limit" | "unchecked" }
 
 export async function polishStage(pr: Project, maxRounds = 3): Promise<PolishResult> {
   log.step(`polish (up to ${maxRounds} fix rounds)`);
@@ -20,6 +20,7 @@ export async function polishStage(pr: Project, maxRounds = 3): Promise<PolishRes
     const row = { round, total: rv.total, verdict: rv.verdict, blockers: rv.issues.filter(i => i.severity === "blocker").length, applied: 0 };
     rounds.push(row);
     if (rv.verdict === "PASS") { outcome = "passed"; break; }
+    if (rv.needsWebCheck && !rv.issues.some(i => i.severity === "blocker")) { outcome = "unchecked"; break; }
     const best = Math.max(...rounds.slice(0, -1).map(r => r.total), -1);
     if (rounds.length >= 3 && rv.total <= best && rounds[rounds.length - 2].total <= Math.max(...rounds.slice(0, -2).map(r => r.total))) { outcome = "no-progress"; break; }
     if (round > maxRounds) break;
@@ -32,6 +33,7 @@ export async function polishStage(pr: Project, maxRounds = 3): Promise<PolishRes
   const last = rounds.at(-1)!;
   log[outcome === "passed" ? "ok" : "warn"](
     outcome === "passed" ? `passed at ${last.total}/100 after ${rounds.length - 1} fix round(s)`
+    : outcome === "unchecked" ? `stopped at ${last.total}/100: the facts could not be checked against sources (web check failed or no web-capable AI). Try again when Claude Code is available.`
     : outcome === "nothing-to-fix" ? `stopped at ${last.total}/100: the AI has no safe automatic fix left. Read the remaining issues and edit by hand or with “Edit with AI”.`
     : outcome === "no-progress" ? `stopped at ${last.total}/100: two rounds in a row did not improve it.`
     : `stopped at ${last.total}/100 after ${maxRounds} rounds.`);

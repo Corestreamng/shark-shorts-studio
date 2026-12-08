@@ -109,7 +109,8 @@ test("an unsupported number in the hook is a mechanical blocker unless the brief
 test("fact check: false or unverified claims block a pass; verified and fiction do not; howto needs a fact check at all", () => {
   const s = validateScript(story());
   const withClaims = (claims: any[]) => ({ ...goodReview(11), claims });
-  assert.equal(parseReview(withClaims([{ scene: "s2", text: "Water boils at 100C at sea level", status: "verified", basis: "standard" }]), s, "x").verdict, "PASS");
+  assert.equal(parseReview(withClaims([{ scene: "s2", text: "Water boils at 100C at sea level", status: "verified", basis: "standard" }]), s, "x").verdict, "REVISE", "memory-only verification is not enough");
+  assert.equal(parseReview(withClaims([{ scene: "s2", text: "ghost", status: "fiction" }]), s, "x").verdict, "PASS");
   const bad = parseReview(withClaims([{ scene: "s2", text: "Dark mode saves 20 percent", status: "unverified", basis: "no source" }]), s, "x");
   assert.equal(bad.verdict, "REVISE");
   assert.ok(bad.issues.some(i => i.severity === "blocker" && /Remove "Dark mode saves 20 percent"/.test(i.fix)));
@@ -182,7 +183,9 @@ test("web fact check: verified needs an https source; otherwise it is unverified
   const s = validateScript(story());
   const claim = [{ scene: "s2", text: "t", status: "verified", basis: "b", sources: ["https://x.org"], audited: false }];
   assert.equal(parseReview({ ...goodReview(11), claims: claim }, s, "x", "", "web").issues.some(i => i.severity === "blocker"), true, "web mode: a verified claim the audit did not confirm is rejected");
-  assert.equal(parseReview({ ...goodReview(11), claims: claim }, s, "x", "", "knowledge").verdict, "PASS");
+  const mem = parseReview({ ...goodReview(11), claims: claim }, s, "x", "", "knowledge");
+  assert.equal(mem.verdict, "REVISE", "real-world claims never pass on memory alone"); assert.equal(mem.needsWebCheck, true);
+  assert.equal(parseReview({ ...goodReview(11), claims: [{ scene: "s1", text: "a ghost", status: "fiction" }] }, s, "x", "", "knowledge").verdict, "PASS", "pure fiction needs no web check");
 });
 
 test("anthropic and gemini providers send their web-search tool only for web requests (request shape)", async () => {
