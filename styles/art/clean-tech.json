@@ -1,0 +1,32 @@
+{
+  "id": "clean-tech",
+  "label": "Clean tech explainer",
+  "blurb": "Dark, crisp motion graphics over real screenshots and clips, with callouts, zooms and highlighted words. The look of top app/science explainers.",
+  "formats": [
+    "explainer",
+    "howto"
+  ],
+  "imagePrompt": "Clean, realistic product or science visual, sharp focus, neutral studio lighting, uncluttered background, high detail, vertical 9:16",
+  "theme": {
+    "ground": "#0a0d14",
+    "ink": "#ffffff",
+    "accent": "#4cc9ff",
+    "accent2": "#ffd166",
+    "font": "Inter",
+    "captionStyle": "pop"
+  },
+  "texture": "none",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "blur-words",
+    "transition": "cut",
+    "pace": "brisk"
+  },
+  "swatch": [
+    "#0a0d14",
+    "#4cc9ff",
+    "#ffd166",
+    "#ffffff"
+  ]
+}

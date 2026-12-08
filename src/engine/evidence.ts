@@ -65,6 +65,6 @@ export async function research(pr: Project, focus: string[] = [], n = 8): Promis
 
 export function evidenceBlock(ev: Evidence[]): string {
   if (!ev.length) return "";
-  return `EVIDENCE PACK — the ONLY real-world facts you may state. Use these sentences verbatim or nearly verbatim (verbatim is best: those exact sentences are already verified). You may give plain instructions (what to tap) when the menu or setting is named in the pack. Do NOT state any other fact, number, cause or effect.
+  return `EVIDENCE PACK — the ONLY real-world facts you may state. Say them in the video's own spoken voice (short and punchy), keeping the substance and any number exactly as given. You may give plain instructions (what to tap) when the menu or setting is named in the pack. Do NOT state any other fact, number, cause or effect.
 ${ev.map(e => `[${e.id}] ${e.fact}`).join("\n")}`;
 }

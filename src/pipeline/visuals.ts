@@ -23,7 +23,7 @@ export async function visualsStage(pr: Project, force = false) {
     const inputs = nodeInputs(pr, id);
     const old = assetFile(pr, sc.id);               // a previously *generated* file that is now outdated
     if (old) { rmSync(old); rmSync(assetMetaPath(pr, sc.id), { force: true }); }
-    const prompt = buildImagePrompt(script, sc.id);
+    const prompt = buildImagePrompt(script, sc.id, pr.style?.imagePrompt);
     const f = await generateImage(provider, prompt, `${assets}/${sc.id}`);
     if (f) { writeFileSync(assetMetaPath(pr, sc.id), JSON.stringify({ source: "generated", provider })); made++; log.info(`${sc.id}: generated`); }
     else art++;

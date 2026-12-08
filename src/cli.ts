@@ -11,6 +11,8 @@ import { applyVariant, listVariants } from "./engine/variants.ts";
 import { loadReview } from "./engine/review.ts";
 import { referencePath } from "./engine/benchmark.ts";
 import { runEval } from "./eval.ts";
+import { createProject, setStyles } from "./engine/brief.ts";
+import { listArtStyles, listDramaStyles, usesDramaStyle } from "./styles.ts";
 import type { FormatId } from "./types.ts";
 
 loadEnv();
@@ -19,7 +21,10 @@ const HELP = `shorts-studio — idea → script → review → voice → picture
 Everything here is also in the app (npm run serve). Same engine, same results.
 
 MAKE
-  new <howto|animated-story|mythic> "<topic>" [--notes "…"]   create a short
+  new <format> "<topic>" [--style <art>] [--drama-style <kind>] [--notes "…"]
+        formats: explainer · howto · stickman-doc · animated-story · mythic · drama
+  styles [format]                       art styles (and drama styles) you can pick
+  style <slug> <art-style> [--drama-style <kind>]   change the look; only pictures/layout rebuild
   run <slug> [--force] [--no-render] [--yes]                 do everything that is out of date
   list                                                       your shorts and their progress
 
@@ -53,7 +58,7 @@ Paid steps (ElevenLabs, OpenAI images) ask for --yes the first time they would r
 
 const argv = process.argv.slice(2);
 const cmd = argv[0];
-const VALUE_FLAGS = new Set(["--notes", "--scene", "--n", "--rounds", "--format", "--limit"]);
+const VALUE_FLAGS = new Set(["--notes", "--scene", "--n", "--rounds", "--format", "--limit", "--style", "--drama-style"]);
 const opts: Record<string, string | true> = {};
 const pos: string[] = [];
 for (let i = 1; i < argv.length; i++) {
@@ -94,13 +99,29 @@ async function main() {
       const [format, ...topicParts] = pos;
       const topic = topicParts.join(" ").trim();
       if (!format || !topic) return console.log(HELP);
-      loadFormat(format as FormatId);
-      const slug = `${new Date().toISOString().slice(0, 10)}-${slugify(topic)}`;
-      const dir = join(ROOT, "projects", slug);
-      if (existsSync(dir)) throw new Error(`${slug} already exists`);
-      ensureDir(dir);
-      writeJson(join(dir, "brief.json"), { format, topic, notes: opts["--notes"] || undefined, createdAt: new Date().toISOString() });
-      console.log(`created ${slug}\nnext: npm run run -- ${slug}`);
+      const slug = createProject({ format: format as FormatId, topic, notes: opts["--notes"] as string | undefined, style: opts["--style"] as string | undefined, dramaStyle: opts["--drama-style"] as string | undefined });
+      const pr = openProject(slug);
+      console.log(`created ${slug}\n  format: ${pr.format.label}\n  art style: ${pr.style?.label ?? "format default"}${pr.dramaStyle ? `\n  drama style: ${pr.dramaStyle.label}` : ""}\nnext: npm run run -- ${slug}`);
+      return;
+    }
+    case "styles": {
+      const f = pos[0];
+      console.log(`ART STYLES${f ? ` for ${f}` : ""}`);
+      for (const s of listArtStyles(f)) console.log(`  ${s.id.padEnd(17)} ${s.label.padEnd(22)} ${s.blurb}\n  ${"".padEnd(17)} works with: ${s.formats.join(", ")}`);
+      if (!f || usesDramaStyle(f)) {
+        console.log("\nDRAMA STYLES (drama, mythic, animated-story)");
+        for (const d of listDramaStyles()) console.log(`  ${d.id.padEnd(22)} ${d.label.padEnd(22)} ${d.blurb}`);
+      }
+      return;
+    }
+    case "style": {
+      if (!pos[0] || (!pos[1] && !opts["--drama-style"])) return console.log("usage: style <slug> <art-style> [--drama-style <kind>]");
+      setStyles(pos[0], { style: pos[1], dramaStyle: opts["--drama-style"] as string | undefined });
+      const pr = openProject(pos[0]);
+      const p = plan(pr);
+      console.log(`art style: ${pr.style?.label ?? "format default"}${pr.dramaStyle ? ` · drama style: ${pr.dramaStyle.label}` : ""}`);
+      console.log(p.upToDate ? "nothing needs rebuilding" : `${p.stale.length} step(s) will rebuild: ${p.stale.slice(0, 8).join(", ")}${p.stale.length > 8 ? "…" : ""}`);
+      if (pr.dramaStyle) console.log("the drama style affects writing: rewrite with `script <slug>` or `variants <slug>` to use it");
       return;
     }
     case "run": {

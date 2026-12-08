@@ -23,6 +23,9 @@ import { applyVariant, listVariants } from "./engine/variants.ts";
 import { estimate } from "./engine/estimate.ts";
 import { referencePath } from "./engine/benchmark.ts";
 import { factDebt, loadLedger } from "./engine/ledger.ts";
+import { createProject, setStyles } from "./engine/brief.ts";
+import { listArtStyles, listDramaStyles } from "./styles.ts";
+import { FORMAT_IDS } from "./types.ts";
 import type { FormatId } from "./types.ts";
 
 loadEnv();
@@ -99,6 +102,7 @@ function projectSummary(slug: string) {
   const p = script ? plan(pr) : null;
   return {
     slug, topic: brief.topic, format: brief.format, createdAt: brief.createdAt, title: script?.title ?? null,
+    style: pr.style?.id ?? null, dramaStyle: pr.dramaStyle?.id ?? null,
     hasScript: !!script, upToDate: p?.upToDate ?? false, staleCount: p?.stale.length ?? 0,
     hasVideo: existsSync(join(dir, "out", `${slug}.mp4`)),
     qaPassed: existsSync(join(dir, "qa.json")) ? !(readJson<{ checks: { level: string }[] }>(join(dir, "qa.json")).checks.some(c => c.level === "fail")) : null,
@@ -126,6 +130,7 @@ function projectDetail(slug: string) {
     facts: (() => { const s = readScript(pr); if (!s) return null; const d = factDebt(s, loadLedger(pr)); return { debt: d.total, false: d.false, unverified: d.unverified, unchecked: d.unchecked, items: d.items.map(i => ({ scene: i.scene, text: i.text, status: i.status, basis: i.basis, sources: loadLedger(pr)[i.key]?.sources ?? [] })) }; })(),
     frames: qa ? (qa.frames as { scene: string }[]).filter(f => existsSync(pr.p("out", "frames", `${f.scene}.jpg`))).map(f => f.scene) : [],
     format: loadFormat(pr.format.id),
+    artStyle: pr.style, dramaStyleInfo: pr.dramaStyle,
   };
 }
 
@@ -137,7 +142,8 @@ function settingsView() {
   return {
     config: cfg, keys: Object.fromEntries(KEYS.map(k => [k, k === "OPENAI_BASE_URL" || k === "OPENAI_MODEL" || k === "LLM_COMMAND" ? (process.env[k] ?? "") : !!process.env[k]])),
     llmProviders: listProviders(cfg.providers.llm), piperVoices: voices, doctor: runDoctor(),
-    formats: (["howto", "animated-story", "mythic"] as FormatId[]).map(loadFormat),
+    formats: FORMAT_IDS.map(loadFormat),
+    artStyles: listArtStyles(), dramaStyles: listDramaStyles(),
   };
 }
 
@@ -168,6 +174,7 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL) {
   const need = (slug: string) => { if (!existsSync(join(ROOT, "projects", slug, "brief.json"))) throw new HttpError(404, "No such project"); return slug; };
 
   if (seg[0] === "health" && m === "GET") return send(res, 200, { ok: true, doctor: runDoctor(), job: jobView() });
+  if (seg[0] === "catalog" && m === "GET") return send(res, 200, { formats: FORMAT_IDS.map(loadFormat), artStyles: listArtStyles(), dramaStyles: listDramaStyles() });
   if (seg[0] === "settings" && !seg[1]) {
     if (m === "PUT") { saveSettings(await readJsonBody(req)); }
     return send(res, 200, settingsView());
@@ -184,14 +191,9 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL) {
     }
     if (m === "POST") {
       const b = await readJsonBody(req);
-      const topic = String(b.topic ?? "").trim();
-      if (!topic || topic.length > 200) throw new HttpError(400, "Give a topic (up to 200 characters).");
-      loadFormat(b.format);
-      const slug = `${new Date().toISOString().slice(0, 10)}-${slugify(topic)}`;
-      let final = slug, n = 2;
-      while (existsSync(join(ROOT, "projects", final))) final = `${slug}-${n++}`;
-      ensureDir(join(ROOT, "projects", final));
-      writeJson(join(ROOT, "projects", final, "brief.json"), { format: b.format, topic, notes: b.notes ? String(b.notes).slice(0, 1000) : undefined, createdAt: new Date().toISOString() });
+      let final: string;
+      try { final = createProject({ format: b.format, topic: b.topic, notes: b.notes, style: b.style, dramaStyle: b.dramaStyle }); }
+      catch (e: any) { throw new HttpError(400, e.message); }
       return send(res, 201, projectSummary(final));
     }
   }
@@ -232,6 +234,12 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL) {
       return send(res, 202, startJob(slug, String(b.stage ?? "build"), { force: !!b.force, confirm: !!b.confirm, n: Number(b.n) || undefined, a: Number(b.a) || undefined, b: Number(b.b) || undefined }));
     }
     case "job": return send(res, 200, jobView(slug));
+    case "brief": {
+      if (m !== "PUT") break;
+      const b = await readJsonBody(req);
+      try { setStyles(slug, { style: b.style, dramaStyle: b.dramaStyle }); } catch (e: any) { throw new HttpError(400, e.message); }
+      return send(res, 200, { brief: readJson(join(ROOT, "projects", slug, "brief.json")), plan: plan(openProject(slug)) });
+    }
     case "estimate": return send(res, 200, estimate(pr, url.searchParams.get("stage") ?? "build", url.searchParams.get("force") === "1"));
     case "variants": {
       if (m === "POST" && seg[4] === "apply") {

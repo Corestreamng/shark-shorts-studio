@@ -2,16 +2,28 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ROOT } from "../lib/util.ts";
 import type { FormatConfig, Script } from "../types.ts";
+import type { ArtStyle, DramaStyle } from "../styles.ts";
+import { dramaBrief } from "../styles.ts";
 
-export function systemPrompt(format: FormatConfig) {
+export interface Styles { style?: ArtStyle | null; dramaStyle?: DramaStyle | null }
+
+/** Writer prompt: format rules + craft + the chosen art style (visual medium) + the drama style when one applies. */
+export function systemPrompt(format: FormatConfig, st: Styles = {}) {
+  const parts = [basePrompt(format)];
+  if (st.style) parts.push(`ART STYLE: ${st.style.label}. ${st.style.blurb}\nWrite every visual.prompt so it can be drawn or shot in this medium (${st.style.imagePrompt}). Do not repeat the style words in each prompt; they are added automatically.`);
+  if (st.dramaStyle) parts.push(dramaBrief(st.dramaStyle));
+  return parts.join("\n\n");
+}
+
+function basePrompt(format: FormatConfig) {
   const fmt = readFileSync(join(ROOT, "formats", format.id, "prompt.md"), "utf8");
   const schema = readFileSync(join(ROOT, "formats", "schema.md"), "utf8");
   const craft = readFileSync(join(ROOT, "formats", "craft.md"), "utf8");
   return `${fmt}\n\n${craft}\n\nTarget length: ${format.targetSeconds[0]}-${format.targetSeconds[1]} seconds at ~2.7 words/second of narration.\n\n${schema}`;
 }
 
-export function reviseSystemPrompt(format: FormatConfig) {
-  return `${systemPrompt(format)}
+export function reviseSystemPrompt(format: FormatConfig, st: Styles = {}) {
+  return `${systemPrompt(format, st)}
 
 You are now EDITING an existing script, not writing a new one.
 - Apply ONLY the requested change. Keep every other word, scene id and field exactly as given.
@@ -22,7 +34,9 @@ You are now EDITING an existing script, not writing a new one.
 
 /** Offline deterministic script so the pipeline can be exercised without an LLM. Clearly marked [mock]. */
 export function mockScript(topic: string, format: FormatConfig): Script {
-  const f = format.id, motions = format.motionPool;
+  if (format.dialogue) return mockDrama(topic, format);
+  const f0 = format.id, motions = format.motionPool;
+  const f = f0 === "explainer" || f0 === "stickman-doc" ? "howto" : f0; // reuse the informational template
   const mk = (i: number, narration: string, prompt: string, onScreen?: string) => ({
     id: `s${i + 1}`, narration, onScreen, visual: { prompt, motion: motions[i % motions.length] as any },
   });
@@ -44,7 +58,7 @@ export function mockScript(topic: string, format: FormatConfig): Script {
     ];
   const scenes = scenes0.map((sc: any, i: number) => (f !== "howto" && i >= 1 && i <= 3 ? { ...sc, visual: { ...sc.visual, uses: ["traveler"] } } : sc));
   return {
-    title: `[mock] ${topic}`, format: f, hook, scenes,
+    title: `[mock] ${topic}`, format: f0, hook, scenes,
     cta: f === "howto" ? "Which step do you skip?" : "Would you have asked?",
     styleBible: f === "howto" ? undefined : "Soft painterly look, deep blues and amber light, wide lens, gentle film grain.",
     locks: f === "howto" ? undefined : [{ id: "traveler", label: "Traveler", phrase: "a tall traveler in a patched indigo cloak carrying a small glowing paper lantern" }],
@@ -53,14 +67,38 @@ export function mockScript(topic: string, format: FormatConfig): Script {
 }
 
 /** The exact text sent to an image generator: style + each used lock phrase VERBATIM + the scene's own framing. */
-export function buildImagePrompt(script: Script, sceneId: string): string {
+export function buildImagePrompt(script: Script, sceneId: string, artStyle?: string): string {
   const sc = script.scenes.find(s => s.id === sceneId);
   if (!sc) throw new Error(`No scene ${sceneId}`);
   const locks = (sc.visual.uses ?? []).map(id => script.locks?.find(l => l.id === id)?.phrase).filter(Boolean) as string[];
-  return [script.styleBible, ...locks, sc.visual.prompt, "vertical 9:16 composition, no text, no watermark"].filter(Boolean).join(". ");
+  return [artStyle, script.styleBible, ...locks, sc.visual.prompt, "vertical 9:16 composition, no text, no watermark"].filter(Boolean).join(". ");
 }
 
 export function usedLockPhrases(script: Script, sceneId: string): string[] {
   const sc = script.scenes.find(s => s.id === sceneId);
   return (sc?.visual.uses ?? []).map(id => script.locks?.find(l => l.id === id)?.phrase ?? `?${id}`);
+}
+
+/** Offline two-hander drama episode with a cast, per-character locks and dialogue lines. */
+function mockDrama(topic: string, format: FormatConfig): Script {
+  const m = format.motionPool;
+  const cast = [
+    { id: "mira", name: "Mira", voice: "female" as const, look: "a woman in her late twenties, short black bob, red wool coat, silver earring in one ear" },
+    { id: "jon", name: "Jon", voice: "male" as const, look: "a man in his thirties, grey suit with loosened tie, stubble, tired eyes" },
+  ];
+  const sc = (i: number, lines: { speaker: string; text: string }[], prompt: string, uses: string[]) =>
+    ({ id: `s${i + 1}`, lines, narration: lines.map(l => l.text).join(" "), visual: { prompt, motion: m[i % m.length] as any, uses } });
+  const scenes = [
+    sc(0, [{ speaker: "mira", text: "You sold it. Without asking me." }, { speaker: "jon", text: "It was never yours to keep." }], `Close two-shot in a dim kitchen at night, ${topic}`, ["mira", "jon"]),
+    sc(1, [{ speaker: "mira", text: "Then why is my name on the deed?" }], "Close-up of a folded deed on a table under a lamp", ["mira"]),
+    sc(2, [{ speaker: "jon", text: "Because Dad lied to both of us." }, { speaker: "mira", text: "Or you did." }], "Over-the-shoulder shot, Jon by the window, rain outside", ["mira", "jon"]),
+    sc(3, [{ speaker: "narrator", text: "The buyer was due at nine." }], "Wall clock showing nearly nine, shallow focus", []),
+    sc(4, [{ speaker: "mira", text: "Then we tell him the truth." }, { speaker: "jon", text: "He already knows." }], "Doorbell light glowing in a dark hallway, Mira turning", ["mira", "jon"]),
+  ];
+  return {
+    title: `[mock] ${topic}`, format: format.id, hook: "You sold it. Without asking me.", scenes,
+    cta: "Who rang the bell?", cast,
+    locks: cast.map(c => ({ id: c.id, label: c.name, phrase: c.look })),
+    realisticAI: format.requiresAIDisclosure,
+  };
 }

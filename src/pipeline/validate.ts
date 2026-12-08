@@ -1,4 +1,4 @@
-import type { Script } from "../types.ts";
+import { FORMAT_IDS, type Script } from "../types.ts";
 
 const MOTIONS = ["push-in", "pull-out", "pan-left", "pan-right", "rise", "static"];
 
@@ -7,8 +7,24 @@ export function validateScript(s: any): Script {
   const errs: string[] = [];
   const str = (v: unknown, name: string) => { if (typeof v !== "string" || !v.trim()) errs.push(`${name} must be a non-empty string`); };
   str(s?.title, "title"); str(s?.hook, "hook"); str(s?.cta, "cta");
-  if (!["howto", "animated-story", "mythic"].includes(s?.format)) errs.push("format invalid");
+  if (!FORMAT_IDS.includes(s?.format)) errs.push("format invalid");
   if (!Array.isArray(s?.scenes) || s.scenes.length < 3) errs.push("scenes must have >= 3 entries");
+  // Dialogue: narration is derived from the lines, so timing/captions always match what is spoken.
+  const castIds = new Set<string>();
+  (s?.cast ?? []).forEach((c: any, i: number) => {
+    if (typeof c?.id !== "string" || !/^[a-z0-9_-]{1,24}$/i.test(c.id)) errs.push(`cast[${i}].id must be letters/digits/-/_`);
+    else if (castIds.has(c.id)) errs.push(`duplicate cast id ${c.id}`); else castIds.add(c.id);
+    str(c?.name, `cast[${i}].name`);
+    if (!["female", "male", "narrator"].includes(c?.voice)) errs.push(`cast[${i}].voice must be female, male or narrator`);
+  });
+  (s?.scenes ?? []).forEach((sc: any, i: number) => {
+    if (!Array.isArray(sc?.lines)) return;
+    sc.lines.forEach((l: any, j: number) => {
+      str(l?.text, `scenes[${i}].lines[${j}].text`);
+      if (l?.speaker !== "narrator" && !castIds.has(l?.speaker)) errs.push(`scenes[${i}].lines[${j}].speaker "${l?.speaker}" is not in cast`);
+    });
+    if (sc.lines.length && sc.lines.every((l: any) => typeof l?.text === "string")) sc.narration = sc.lines.map((l: any) => l.text.trim()).join(" ");
+  });
   const ids = new Set<string>();
   (s?.scenes ?? []).forEach((sc: any, i: number) => {
     str(sc?.id, `scenes[${i}].id`); str(sc?.narration, `scenes[${i}].narration`); str(sc?.visual?.prompt, `scenes[${i}].visual.prompt`);

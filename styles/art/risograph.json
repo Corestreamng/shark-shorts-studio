@@ -1,0 +1,33 @@
+{
+  "id": "risograph",
+  "label": "Risograph print",
+  "blurb": "Two-colour print look: cream paper, cobalt ink, graph-paper grid. Great for science and history explainers.",
+  "formats": [
+    "explainer",
+    "stickman-doc",
+    "howto"
+  ],
+  "imagePrompt": "Two-colour risograph print illustration, cobalt blue ink on cream paper, halftone texture, slight misregistration, simple bold shapes, vertical 9:16",
+  "theme": {
+    "ground": "#f3ecdc",
+    "ink": "#1f3a93",
+    "accent": "#ff5a36",
+    "accent2": "#1f3a93",
+    "font": "EB Garamond",
+    "captionStyle": "bar-light"
+  },
+  "texture": "grid",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "word-ink",
+    "transition": "wipe",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#f3ecdc",
+    "#1f3a93",
+    "#ff5a36",
+    "#ffffff"
+  ]
+}

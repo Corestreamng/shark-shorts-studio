@@ -20,7 +20,7 @@ export async function voiceStage(pr: Project, force = false) {
     const id = `voice:${sc.id}`;
     if (!force && isFresh(pr, id)) { reused++; continue; }
     const inputs = nodeInputs(pr, id);
-    const v = await synthesize(pr.config.providers.tts, sc.narration, `${dir}/${sc.id}`, { ...pr.config.voice });
+    const v = sc.lines?.length ? await voiceLines(pr, script, sc.lines, `${dir}/${sc.id}`) : await synthesize(pr.config.providers.tts, sc.narration, `${dir}/${sc.id}`, { ...pr.config.voice });
     writeJson(pr.p("audio", `${sc.id}.json`), { file: v.file, duration: v.duration, words: v.words } satisfies SceneAudio);
     record(pr, id, inputs);
     made++; log.info(`${sc.id}: voiced (${v.duration.toFixed(1)}s)`);
@@ -28,6 +28,32 @@ export async function voiceStage(pr: Project, force = false) {
   log.ok(`${made} scene voice(s) generated, ${reused} reused from cache via "${pr.config.providers.tts}"`);
   if (pr.config.providers.tts === "silent") log.warn("tts=silent: the render has NO voice. Pick a voice engine in Settings.");
   mixStage(pr, force);
+}
+
+const LINE_GAP = 0.22; // a breath between speakers
+
+/** The TTS options for one speaker: their cast role's voice, else the main voice. */
+export function voiceFor(pr: Project, script: Script, speaker: string) {
+  const role = speaker === "narrator" ? "narrator" : (script.cast?.find(c => c.id === speaker)?.voice ?? "narrator");
+  const r = pr.config.voice.roles?.[role] ?? {};
+  return { ...pr.config.voice, piperModel: r.piperModel ?? pr.config.voice.piperModel, voiceId: r.elevenlabsVoiceId ?? pr.config.voice.elevenlabsVoiceId };
+}
+
+/** Dialogue scene: each line in its speaker's voice, joined with short gaps into one scene clip with shifted word times. */
+async function voiceLines(pr: Project, script: Script, lines: { speaker: string; text: string }[], outBase: string): Promise<SceneAudio> {
+  const parts: { file: string; duration: number }[] = [];
+  const words: Word[] = [];
+  let t = 0;
+  for (const [i, l] of lines.entries()) {
+    const v = await synthesize(pr.config.providers.tts, l.text, `${outBase}.l${i}`, voiceFor(pr, script, l.speaker));
+    for (const w of v.words) words.push({ text: w.text, start: round(t + w.start), end: round(t + w.end) });
+    parts.push({ file: v.file, duration: v.duration });
+    t += v.duration + (i < lines.length - 1 ? LINE_GAP : 0);
+  }
+  const file = `${outBase}.wav`;
+  const pads = parts.map((p, i) => `[${i}:a]aresample=44100,aformat=channel_layouts=mono${i < parts.length - 1 ? `,apad=pad_dur=${LINE_GAP}` : ""}[a${i}]`);
+  run("ffmpeg", ["-y", ...parts.flatMap(p => ["-i", p.file]), "-filter_complex", `${pads.join(";")};${parts.map((_, i) => `[a${i}]`).join("")}concat=n=${parts.length}:v=0:a=1[out]`, "-map", "[out]", file]);
+  return { file, duration: round(t), words };
 }
 
 /** Stitch scene clips into timing.json + the final loudness-normalised mix. Skipped when no clip changed. */

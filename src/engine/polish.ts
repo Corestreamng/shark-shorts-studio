@@ -69,7 +69,7 @@ export async function polishStage(pr: Project, maxRounds = 4): Promise<PolishRes
       tried.add("ground-in-sources");
       strategy = "ground-in-sources";
       const ev = await research(pr, debtItems0.map(i => `${i.text} (${i.basis})`), 8);
-      const instruction = `Replace each sentence below with the evidence-pack sentence that covers the same point (use it verbatim). If no evidence covers a point, delete that sentence and keep the scene flowing with a plain instruction or a filmable beat. Change nothing else.\n${debtItems0.map(i => `- [${i.scene}] "${i.text}"`).join("\n")}\n\n${evidenceBlock(ev)}`;
+      const instruction = `Rewrite each sentence below in this script's own spoken voice (short, punchy, same rhythm as the lines around it) so it says ONLY what an evidence-pack item supports. Keep the point the sentence was making; drop the unsupported detail. Use a number only if the evidence states that exact number. If no evidence covers the point, replace the sentence with a plain instruction or a filmable beat that asserts nothing. Change nothing else.\n${debtItems0.map(i => `- [${i.scene}] "${i.text}"`).join("\n")}\n\n${evidenceBlock(ev)}`;
       const scenes = [...new Set(debtItems0.map(i => i.scene).filter(Boolean) as string[])];
       const p = guardInventedFigures(pr, champ, await reviseScript(pr, champ, { instruction, scenes, allowGlobal: debtItems0.some(i => i.field === "hook") }));
       if (p.changes.length) { cand = p.proposal; log.info(`round ${round}: grounded ${debtItems0.length} sentence(s) in sources (${p.changes.length} change(s))`); }

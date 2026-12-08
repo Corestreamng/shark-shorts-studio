@@ -1,7 +1,8 @@
 import { join } from "node:path";
 import { existsSync } from "node:fs";
 import { ROOT, readJson } from "./lib/util.ts";
-import type { FormatConfig, FormatId, StudioConfig } from "./types.ts";
+import { FORMAT_IDS, type FormatConfig, type FormatId, type StudioConfig } from "./types.ts";
+import { loadArtStyle, loadDramaStyle, usesDramaStyle, type ArtStyle, type DramaStyle } from "./styles.ts";
 
 export interface Project {
   slug: string;
@@ -9,7 +10,12 @@ export interface Project {
   p: (...parts: string[]) => string;
   config: StudioConfig;
   format: FormatConfig;
+  /** Art style in effect (the project's pick, else the format default). Its theme overrides the format's. */
+  style: ArtStyle | null;
+  dramaStyle: DramaStyle | null;
 }
+
+export interface Brief { format: FormatId; topic: string; notes?: string; style?: string; dramaStyle?: string; createdAt?: string }
 
 export function loadConfig(): StudioConfig {
   const base = readJson<StudioConfig>(join(ROOT, "config", "studio.json"));
@@ -31,7 +37,7 @@ export function loadConfig(): StudioConfig {
 
 export function loadFormat(id: FormatId): FormatConfig {
   const f = join(ROOT, "formats", id, "format.json");
-  if (!existsSync(f)) throw new Error(`Unknown format "${id}". Available: howto, animated-story, mythic`);
+  if (!existsSync(f)) throw new Error(`Unknown format "${id}". Available: ${FORMAT_IDS.join(", ")}`);
   return readJson<FormatConfig>(f);
 }
 
@@ -39,9 +45,12 @@ export function openProject(slug: string): Project {
   const dir = join(ROOT, "projects", slug);
   const brief = join(dir, "brief.json");
   if (!existsSync(brief)) throw new Error(`No project "${slug}". Create it with: npm run new -- <format> "<topic>"`);
-  const { format } = readJson<{ format: FormatId }>(brief);
-  return {
-    slug, dir, p: (...parts) => join(dir, ...parts),
-    config: loadConfig(), format: loadFormat(format),
-  };
+  const b = readJson<Brief>(brief);
+  const format = loadFormat(b.format);
+  const styleId = b.style ?? format.defaultStyle;
+  const style = styleId ? loadArtStyle(styleId) : null;
+  // The art style's palette and font replace the format theme, so one switch restyles the whole video.
+  const fmt = style ? { ...format, theme: { ...format.theme, ...style.theme } } : format;
+  const dramaStyle = b.dramaStyle && usesDramaStyle(b.format) ? loadDramaStyle(b.dramaStyle) : null;
+  return { slug, dir, p: (...parts) => join(dir, ...parts), config: loadConfig(), format: fmt, style, dramaStyle };
 }

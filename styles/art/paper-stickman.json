@@ -1,0 +1,33 @@
+{
+  "id": "paper-stickman",
+  "label": "Stickman on paper",
+  "blurb": "Simple black stick figures on warm paper with hand-drawn props and labels. The classic 'why did humans\u2026' documentary look.",
+  "formats": [
+    "stickman-doc",
+    "animated-story",
+    "explainer"
+  ],
+  "imagePrompt": "Minimal hand-drawn stick figure illustration, black ink lines on warm off-white paper, round heads, simple props, a few flat accent colours, plenty of empty space, no shading, no text, vertical 9:16",
+  "theme": {
+    "ground": "#f4efe4",
+    "ink": "#151515",
+    "accent": "#e4572e",
+    "accent2": "#2e86ab",
+    "font": "Nunito",
+    "captionStyle": "bar-light"
+  },
+  "texture": "paper",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "back.out(1.6)",
+    "title": "pop",
+    "transition": "wipe",
+    "pace": "brisk"
+  },
+  "swatch": [
+    "#f4efe4",
+    "#151515",
+    "#e4572e",
+    "#2e86ab"
+  ]
+}

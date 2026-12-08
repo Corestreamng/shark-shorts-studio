@@ -1,0 +1,32 @@
+{
+  "id": "painterly",
+  "label": "Painterly",
+  "blurb": "Rich digital painting with dramatic light. Animated stories and legends.",
+  "formats": [
+    "animated-story",
+    "mythic"
+  ],
+  "imagePrompt": "Rich digital painting, dramatic volumetric light, deep blues and amber, painterly brush texture, wide lens, vertical 9:16",
+  "theme": {
+    "ground": "#0e1020",
+    "ink": "#fff6e5",
+    "accent": "#ffb347",
+    "accent2": "#7aa2ff",
+    "font": "Playfair Display",
+    "captionStyle": "pop"
+  },
+  "texture": "grain",
+  "motion": {
+    "camera": "power1.inOut",
+    "arrive": "power4.out",
+    "title": "line-blur",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#0e1020",
+    "#ffb347",
+    "#7aa2ff",
+    "#fff6e5"
+  ]
+}

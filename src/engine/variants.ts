@@ -40,7 +40,7 @@ export async function variantsStage(pr: Project, n = 3) {
   const made = await Promise.all(Array.from({ length: n }, async (_, i) => {
     const angle = angles[i % angles.length];
     const user = `Topic: ${brief.topic}\nChannel niche: ${pr.config.channel.niche}\n${brief.notes ? `Notes: ${brief.notes}\n` : ""}Opening angle for THIS version: ${angle}\nReturn ONLY the JSON script.`;
-    const r = await completeJson(setting, { system: systemPrompt(pr.format), user, mock: () => ({ ...mockScript(brief.topic, pr.format), title: `[mock] ${brief.topic} v${i + 1}` }) }, validateScript);
+    const r = await completeJson(setting, { system: systemPrompt(pr.format, pr), user, mock: () => ({ ...mockScript(brief.topic, pr.format), title: `[mock] ${brief.topic} v${i + 1}` }) }, validateScript);
     log.info(`v${i + 1} written via ${r.provider}: "${r.value.hook}"`);
     return { i, angle, script: r.value, provider: r.provider };
   }));

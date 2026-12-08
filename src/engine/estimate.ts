@@ -19,7 +19,7 @@ export function estimate(pr: Project, stage: string, force = false): Estimate {
   if (["build", "draft", "visuals"].includes(stage) && pr.config.providers.image === "openai") {
     for (const n of todo("visual")) {
       if (assetSource(pr, n.sceneId!) === "upload") continue;
-      out.prompts.push({ scene: n.sceneId!, prompt: buildImagePrompt(script, n.sceneId!) });
+      out.prompts.push({ scene: n.sceneId!, prompt: buildImagePrompt(script, n.sceneId!, pr.style?.imagePrompt) });
     }
     if (out.prompts.length) out.items.push({ label: "OpenAI images", count: out.prompts.length, detail: "1024×1536 each" });
   }

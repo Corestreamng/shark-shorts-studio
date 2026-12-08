@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../api.dart';
 import '../../main.dart';
 import '../../widgets/common.dart';
+import '../style_picker.dart';
 import '../project_screen.dart';
 
 const _mime = {'png': 'image/png', 'jpg': 'image/jpeg', 'jpeg': 'image/jpeg', 'webp': 'image/webp', 'mp4': 'video/mp4', 'webm': 'video/webm', 'mov': 'video/quicktime'};
@@ -38,6 +39,8 @@ class PicturesStep extends StatelessWidget {
     return ListView(padding: const EdgeInsets.only(bottom: 40), children: [
       Constrained(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         NextUp(go: go),
+        const SizedBox(height: 10),
+        const Align(alignment: Alignment.centerLeft, child: StyleChip()),
         const SizedBox(height: 14),
         if (script == null)
           const Section(title: 'Pictures', help: 'Write the script first — each scene gets a picture.', child: SizedBox.shrink())

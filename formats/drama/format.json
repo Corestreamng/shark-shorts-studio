@@ -1,0 +1,29 @@
+{
+  "id": "drama",
+  "label": "Short drama (realistic)",
+  "targetSeconds": [
+    45,
+    60
+  ],
+  "maxHookSeconds": 3,
+  "motionPool": [
+    "push-in",
+    "pull-out",
+    "static",
+    "pan-left"
+  ],
+  "theme": {
+    "ground": "#07090c",
+    "ink": "#ffffff",
+    "accent": "#ffd166",
+    "accent2": "#ef476f",
+    "font": "Montserrat",
+    "captionStyle": "pop"
+  },
+  "requiresAIDisclosure": true,
+  "captionChunk": 4,
+  "defaultStyle": "cinematic-drama",
+  "dialogue": true,
+  "blurb": "DramaBox-style vertical episodes: a cast with their own voices, conflict in every scene, a cliffhanger at the end. Realistic AI visuals.",
+  "earnTip": "Number episodes and end every one on a cliffhanger; label the video as AI-generated when you upload."
+}

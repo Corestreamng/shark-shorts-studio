@@ -1,0 +1,220 @@
+import 'package:flutter/material.dart';
+import '../api.dart';
+import '../main.dart';
+import '../widgets/common.dart';
+
+List<Json> artStylesFor(Json? catalog, String format) =>
+    ((catalog?['artStyles'] as List?) ?? []).cast<Json>().where((s) => ((s['formats'] as List?) ?? []).contains(format)).toList();
+
+Color _hex(String h) => Color(int.parse('ff${h.replaceAll('#', '')}', radix: 16));
+
+/// Grid of art styles as mini "frames" in the style's own colours and font, so the choice is visual.
+class ArtStylePicker extends StatelessWidget {
+  const ArtStylePicker({super.key, required this.catalog, required this.format, required this.selected, required this.onPick, this.recommended});
+  final Json catalog;
+  final String format;
+  final String? selected, recommended;
+  final ValueChanged<String> onPick;
+  @override
+  Widget build(BuildContext context) {
+    final styles = artStylesFor(catalog, format);
+    if (styles.isEmpty) return Text('This format uses its own look.', style: Theme.of(context).textTheme.bodySmall);
+    final sel = styles.where((s) => s['id'] == selected).firstOrNull;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      LayoutBuilder(builder: (c, box) {
+        final cols = box.maxWidth > 700 ? 4 : box.maxWidth > 420 ? 3 : 2;
+        final w = (box.maxWidth - (cols - 1) * 10) / cols;
+        return Wrap(spacing: 10, runSpacing: 10, children: [
+          for (final s in styles) SizedBox(width: w, child: _ArtTile(s: s, selected: s['id'] == selected, recommended: s['id'] == recommended, onTap: () => onPick(s['id'] as String))),
+        ]);
+      }),
+      if (sel != null) Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: Text('${sel['blurb']}', style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+      ),
+    ]);
+  }
+}
+
+class _ArtTile extends StatelessWidget {
+  const _ArtTile({required this.s, required this.selected, required this.recommended, required this.onTap});
+  final Json s;
+  final bool selected, recommended;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final th = s['theme'] as Json;
+    final sw = ((s['swatch'] as List?) ?? []).cast<String>();
+    final ground = _hex('${th['ground']}'), ink = _hex('${th['ink']}'), accent = _hex('${th['accent']}');
+    return Semantics(
+      button: true, selected: selected, label: '${s['label']} art style',
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), border: Border.all(color: selected ? cs.primary : cs.outlineVariant, width: selected ? 3 : 1)),
+          clipBehavior: Clip.antiAlias,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            AspectRatio(
+              aspectRatio: 1.25,
+              child: Container(
+                color: ground,
+                padding: const EdgeInsets.all(10),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [for (final c in sw.take(4)) Container(width: 14, height: 14, margin: const EdgeInsets.only(right: 4), decoration: BoxDecoration(color: _hex(c), shape: BoxShape.circle, border: Border.all(color: ink.withValues(alpha: .3))))]),
+                  const Spacer(),
+                  Text('Aa', style: TextStyle(color: ink, fontSize: 26, fontWeight: FontWeight.w900, height: 1)),
+                  const SizedBox(height: 4),
+                  Container(height: 6, width: 54, decoration: BoxDecoration(color: accent, borderRadius: BorderRadius.circular(3))),
+                ]),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
+              child: Row(children: [
+                Expanded(child: Text('${s['label']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13))),
+                if (selected) Icon(Icons.check_circle, size: 18, color: cs.primary) else if (recommended) const Icon(Icons.star_rounded, size: 18, color: Palette.warn),
+              ]),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+class DramaStylePicker extends StatelessWidget {
+  const DramaStylePicker({super.key, required this.catalog, required this.selected, required this.onPick, this.allowNone = false});
+  final Json catalog;
+  final String? selected;
+  final ValueChanged<String?> onPick;
+  final bool allowNone;
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context);
+    final ds = ((catalog['dramaStyles'] as List?) ?? []).cast<Json>();
+    return Column(children: [
+      if (allowNone) _DramaTile(label: 'No particular style', blurb: 'Let the writer choose the shape of the story.', selected: selected == null, onTap: () => onPick(null)),
+      for (final d in ds) _DramaTile(label: '${d['label']}', blurb: '${d['blurb']}', selected: d['id'] == selected, onTap: () => onPick(d['id'] as String), extra: d['id'] == selected ? 'Ends on: ${d['cliffhanger']}' : null),
+    ].map((w) => Padding(padding: const EdgeInsets.only(bottom: 8), child: w)).toList()
+      ..add(Padding(padding: EdgeInsets.zero, child: Text('Scene craft adapted from drama-skills: every scene has a want, an obstacle, a move and a stopping point.', style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant)))));
+  }
+}
+
+class _DramaTile extends StatelessWidget {
+  const _DramaTile({required this.label, required this.blurb, required this.selected, required this.onTap, this.extra});
+  final String label, blurb;
+  final String? extra;
+  final bool selected;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(14),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(color: selected ? cs.primaryContainer.withValues(alpha: .5) : null, borderRadius: BorderRadius.circular(14), border: Border.all(color: selected ? cs.primary : cs.outlineVariant, width: selected ? 2 : 1)),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Icon(selected ? Icons.radio_button_checked : Icons.radio_button_off, color: selected ? cs.primary : cs.outline),
+          const SizedBox(width: 10),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(label, style: const TextStyle(fontWeight: FontWeight.w700)),
+            Text(blurb, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+            if (extra != null) Padding(padding: const EdgeInsets.only(top: 4), child: Text(extra!, style: Theme.of(context).textTheme.bodySmall?.copyWith(fontStyle: FontStyle.italic))),
+          ])),
+        ]),
+      ),
+    );
+  }
+}
+
+/// Change the look (and story style) of an existing project. Shows what will rebuild before saving.
+class StyleSheet extends StatefulWidget {
+  const StyleSheet({super.key});
+  @override
+  State<StyleSheet> createState() => _StyleSheetState();
+}
+
+class _StyleSheetState extends State<StyleSheet> {
+  Json? catalog;
+  String? style, dramaStyle;
+  bool busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final p = Scope.read(context).project!;
+    style = p['style'] as String?;
+    dramaStyle = p['dramaStyle'] as String?;
+    Scope.read(context).api!.catalog().then((c) { if (mounted) setState(() => catalog = c); });
+  }
+
+  Future<void> save() async {
+    final s = Scope.read(context);
+    setState(() => busy = true);
+    try {
+      final r = await s.api!.setStyles(s.slug!, style: style ?? '', dramaStyle: dramaStyle ?? '');
+      await s.reload();
+      final n = ((r['plan'] as Json)['stale'] as List).length;
+      if (mounted) { Navigator.pop(context); toast(context, n == 0 ? 'Style saved' : 'Style saved · $n step${n == 1 ? '' : 's'} will rebuild'); }
+    } on ApiException catch (e) {
+      if (mounted) { setState(() => busy = false); toast(context, e.message, error: true); }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context);
+    final p = Scope.of(context).project!;
+    final format = '${p['format']}';
+    final dramaOk = const ['drama', 'mythic', 'animated-story'].contains(format);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+      child: catalog == null ? const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())) : SingleChildScrollView(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Look & style', style: t.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+          const SizedBox(height: 4),
+          Text('Changing the art style redraws the pictures and the layout. Your script and voice are kept.', style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant)),
+          const SizedBox(height: 12),
+          ArtStylePicker(catalog: catalog!, format: format, selected: style, onPick: (id) => setState(() => style = id)),
+          if (dramaOk) ...[
+            const SizedBox(height: 16),
+            Text('Story style', style: t.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+            const SizedBox(height: 4),
+            Text('Applies the next time the script is written or improved.', style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant)),
+            const SizedBox(height: 8),
+            DramaStylePicker(catalog: catalog!, selected: dramaStyle, allowNone: format != 'drama', onPick: (id) => setState(() => dramaStyle = id)),
+          ],
+          const SizedBox(height: 14),
+          Row(children: [
+            Expanded(child: OutlinedButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel'))),
+            const SizedBox(width: 10),
+            Expanded(child: FilledButton(onPressed: busy ? null : save, child: const Text('Save style'))),
+          ]),
+        ]),
+      ),
+    );
+  }
+}
+
+/// Small chip in the project header that shows the current look and opens the style sheet.
+class StyleChip extends StatelessWidget {
+  const StyleChip({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final p = Scope.of(context).project;
+    final art = p?['artStyle'] as Json?;
+    final drama = p?['dramaStyleInfo'] as Json?;
+    if (p == null) return const SizedBox.shrink();
+    return ActionChip(
+      avatar: const Icon(Icons.palette_outlined, size: 18),
+      label: Text([art?['label'] ?? 'Format look', if (drama != null) drama['label']].join(' · '), overflow: TextOverflow.ellipsis),
+      onPressed: Scope.of(context).busy ? null : () => showSheet(context, (_) => const StyleSheet()),
+    );
+  }
+}

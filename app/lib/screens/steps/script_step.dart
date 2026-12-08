@@ -7,6 +7,7 @@ import '../../widgets/common.dart';
 import '../project_screen.dart';
 import '../sheets.dart';
 import 'review_card.dart';
+import '../style_picker.dart';
 
 const motions = ['push-in', 'pull-out', 'pan-left', 'pan-right', 'rise', 'static'];
 
@@ -164,6 +165,8 @@ class _ScriptStepState extends State<ScriptStep> {
         const SizedBox(width: 8),
         OutlinedButton.icon(onPressed: () => showSheet(context, (_) => const HistorySheet()), icon: const Icon(Icons.history), label: Text(hist > 1 ? 'History ($hist)' : 'History')),
       ]),
+      const SizedBox(height: 12),
+      const Align(alignment: Alignment.centerLeft, child: StyleChip()),
       const SizedBox(height: 12),
       ReviewCard(onFix: (scenes, instruction, allowGlobal, title) => aiEdit(scenes: scenes, initial: instruction, allowGlobal: allowGlobal, title: title)),
       const PolishCard(),

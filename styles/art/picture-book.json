@@ -1,0 +1,31 @@
+{
+  "id": "picture-book",
+  "label": "Picture book",
+  "blurb": "Soft pastel storybook illustrations with charcoal outlines. Warm animated stories.",
+  "formats": [
+    "animated-story"
+  ],
+  "imagePrompt": "Children's picture-book illustration, charcoal outlines, sunny pastel colours, soft gouache texture, friendly rounded shapes, vertical 9:16",
+  "theme": {
+    "ground": "#fff7e8",
+    "ink": "#2b2b2b",
+    "accent": "#ff8fab",
+    "accent2": "#80c7a7",
+    "font": "Nunito",
+    "captionStyle": "bar-light"
+  },
+  "texture": "paper",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "back.out(1.4)",
+    "title": "pop",
+    "transition": "fade",
+    "pace": "gentle"
+  },
+  "swatch": [
+    "#fff7e8",
+    "#2b2b2b",
+    "#ff8fab",
+    "#80c7a7"
+  ]
+}

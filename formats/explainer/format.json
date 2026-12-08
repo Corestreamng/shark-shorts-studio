@@ -1,0 +1,30 @@
+{
+  "id": "explainer",
+  "label": "Explainer (motion graphics)",
+  "targetSeconds": [
+    30,
+    60
+  ],
+  "maxHookSeconds": 3,
+  "motionPool": [
+    "push-in",
+    "pan-left",
+    "pan-right",
+    "rise",
+    "pull-out"
+  ],
+  "theme": {
+    "ground": "#0a0d14",
+    "ink": "#ffffff",
+    "accent": "#4cc9ff",
+    "accent2": "#ffd166",
+    "font": "Inter",
+    "captionStyle": "pop"
+  },
+  "requiresAIDisclosure": false,
+  "captionChunk": 3,
+  "factual": true,
+  "defaultStyle": "clean-tech",
+  "blurb": "Narrated motion graphics over your pictures and short clips: zooms, callouts and highlighted words that explain a science paper, an app feature or how something works.",
+  "earnTip": "Explainers earn on watch time and saves. Show the real thing (your screen, the paper's figure) and point at it."
+}

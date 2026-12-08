@@ -1,0 +1,18 @@
+{
+  "id": "mythic-realism",
+  "label": "Mythic realism",
+  "blurb": "A folk legend breaks into today's realistic world: a fox spirit in a city flat, a river god at a construction site. Played completely straight.",
+  "promise": "Wonder with dread: the impossible is shown plainly, and it has rules and a price.",
+  "beats": [
+    "Open on an ordinary realistic moment with one wrong detail",
+    "The legend's rule is shown through what happens, not told",
+    "Someone breaks the rule and pays a visible price",
+    "The human makes a choice that costs them something real"
+  ],
+  "cliffhanger": "End on the legend noticing the human, or the price arriving.",
+  "avoid": [
+    "lore dumps in narration",
+    "glowing-magic clich\u00e9s without consequence",
+    "comedy that undercuts the dread"
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "id": "photo-real",
+  "label": "Photo-real",
+  "blurb": "Realistic photography look. Best for documentaries, mythic legends and realistic dramas.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc",
+    "mythic",
+    "drama"
+  ],
+  "imagePrompt": "Photorealistic cinematic still, natural light, 35mm lens, realistic skin and materials, subtle film grain, vertical 9:16",
+  "theme": {
+    "ground": "#0b0b0c",
+    "ink": "#ffffff",
+    "accent": "#ffcc00",
+    "accent2": "#ff6b6b",
+    "font": "Montserrat",
+    "captionStyle": "pop"
+  },
+  "texture": "grain",
+  "motion": {
+    "camera": "power1.inOut",
+    "arrive": "power4.out",
+    "title": "line-blur",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#0b0b0c",
+    "#c9b79c",
+    "#ffcc00",
+    "#ffffff"
+  ]
+}

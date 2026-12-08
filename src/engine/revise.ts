@@ -30,7 +30,7 @@ export async function reviseScript(pr: Project, current: Script, req: ReviseRequ
   ].join("\n\n");
 
   const { value, provider, repaired } = await completeJson(pr.config.providers.llm,
-    { system: reviseSystemPrompt(pr.format), user, mock: () => current }, validateScript);
+    { system: reviseSystemPrompt(pr.format, pr), user, mock: () => current }, validateScript);
 
   let out: Script = JSON.parse(JSON.stringify(value));
   const reverted: string[] = [];

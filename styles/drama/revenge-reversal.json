@@ -1,0 +1,19 @@
+{
+  "id": "revenge-reversal",
+  "label": "Revenge & reversal",
+  "blurb": "The underdog is humiliated, then turns the tables with something planted earlier. DramaBox's most-watched pattern.",
+  "promise": "Satisfaction: the viewer waits for the humiliation to be paid back, and it is, publicly.",
+  "beats": [
+    "Open mid-humiliation with a concrete insult or loss shown on screen",
+    "Plant the hidden advantage early (an object, a call, a document) without explaining it",
+    "Escalate: the antagonist goes further, in public",
+    "Reversal: the planted thing pays off and the power flips in one visible action",
+    "Stop on the antagonist's reaction or a new threat"
+  ],
+  "cliffhanger": "End on the instant before the reveal lands, or on a bigger enemy noticing.",
+  "avoid": [
+    "reversal by a stranger who appears from nowhere",
+    "explaining the twist in narration",
+    "villain monologues that recap the plot"
+  ]
+}

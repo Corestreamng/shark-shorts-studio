@@ -52,8 +52,11 @@ class Api {
 
   Future<Json> health() async => (await _send('GET', '/health')) as Json;
   Future<List<Json>> projects() async => ((await _send('GET', '/projects')) as List).cast<Json>();
-  Future<Json> createProject(String format, String topic, String? notes) async =>
-      (await _send('POST', '/projects', body: {'format': format, 'topic': topic, 'notes': notes})) as Json;
+  Future<Json> catalog() async => (await _send('GET', '/catalog')) as Json;
+  Future<Json> createProject(String format, String topic, String? notes, {String? style, String? dramaStyle}) async =>
+      (await _send('POST', '/projects', body: {'format': format, 'topic': topic, 'notes': ?notes, 'style': ?style, 'dramaStyle': ?dramaStyle})) as Json;
+  Future<Json> setStyles(String slug, {String? style, String? dramaStyle}) async =>
+      (await _send('PUT', '/projects/$slug/brief', body: {'style': ?style, 'dramaStyle': ?dramaStyle})) as Json;
   Future<Json> project(String slug) async => (await _send('GET', '/projects/$slug')) as Json;
   Future<void> deleteProject(String slug) => _send('DELETE', '/projects/$slug');
   Future<Json> saveScript(String slug, Json script, String reason) async =>

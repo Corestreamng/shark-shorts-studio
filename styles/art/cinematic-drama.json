@@ -1,0 +1,32 @@
+{
+  "id": "cinematic-drama",
+  "label": "Cinematic drama",
+  "blurb": "Moody, realistic film stills: shallow depth of field, teal-and-amber grade, faces close. For DramaBox-style short dramas.",
+  "formats": [
+    "drama",
+    "mythic"
+  ],
+  "imagePrompt": "Photorealistic cinematic film still, shallow depth of field, moody teal and amber grade, motivated practical lighting, realistic actors, emotional close framing, vertical 9:16",
+  "theme": {
+    "ground": "#07090c",
+    "ink": "#ffffff",
+    "accent": "#ffd166",
+    "accent2": "#ef476f",
+    "font": "Montserrat",
+    "captionStyle": "pop"
+  },
+  "texture": "grain",
+  "motion": {
+    "camera": "power1.inOut",
+    "arrive": "power4.out",
+    "title": "line-blur",
+    "transition": "fade",
+    "pace": "tense"
+  },
+  "swatch": [
+    "#07090c",
+    "#2a9d8f",
+    "#e9c46a",
+    "#ef476f"
+  ]
+}

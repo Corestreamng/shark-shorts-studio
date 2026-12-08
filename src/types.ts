@@ -1,4 +1,5 @@
-export type FormatId = "howto" | "animated-story" | "mythic";
+export type FormatId = "howto" | "explainer" | "stickman-doc" | "animated-story" | "mythic" | "drama";
+export const FORMAT_IDS: FormatId[] = ["explainer", "howto", "stickman-doc", "animated-story", "mythic", "drama"];
 
 export interface Scene {
   id: string;
@@ -14,7 +15,14 @@ export interface Scene {
     uses?: string[];
   };
   sfx?: string;
+  /** Dialogue formats: the spoken lines in order. `narration` is these texts joined (used for timing and captions). */
+  lines?: Line[];
 }
+
+/** One spoken line. `speaker` is a cast id or "narrator". */
+export interface Line { speaker: string; text: string }
+/** A character in a dialogue format. `voice` picks the TTS voice; their look lives in the lock with the same id. */
+export interface CastMember { id: string; name: string; voice: "female" | "male" | "narrator"; look?: string }
 
 /** A look that must stay identical across scenes. `phrase` is pasted verbatim into every picture prompt that uses it. */
 export interface Lock { id: string; label: string; phrase: string }
@@ -30,6 +38,7 @@ export interface Script {
   /** Characters / style bible so every keyframe stays consistent. */
   styleBible?: string;
   locks?: Lock[];
+  cast?: CastMember[];
   /** True when visuals are photoreal AI of things that don't exist (needs platform disclosure). */
   realisticAI?: boolean;
 }
@@ -50,9 +59,13 @@ export interface FormatConfig {
   targetSeconds: [number, number];
   maxHookSeconds: number;
   motionPool: string[];
-  theme: { ground: string; ink: string; accent: string; accent2: string; font: string; captionStyle: "pop" | "bar" };
+  theme: { ground: string; ink: string; accent: string; accent2: string; font: string; captionStyle: "pop" | "bar" | "bar-light" };
   /** Informational format: research an evidence pack first and only state sourced facts. */
   factual?: boolean;
+  /** Art style used when the project doesn't pick one. */
+  defaultStyle?: string;
+  /** Scenes carry cast dialogue (`lines`) voiced per character. */
+  dialogue?: boolean;
   /** Whether outputs need AI disclosure on upload. */
   requiresAIDisclosure: boolean;
   /** How many words max per caption chunk. */
@@ -62,7 +75,9 @@ export interface FormatConfig {
 export interface StudioConfig {
   channel: { name: string; handle: string; niche: string; watermark: boolean };
   providers: { llm: string; tts: string; image: string };
-  voice: { piperModel?: string; elevenlabsVoiceId: string; wordsPerSecond: number; language: string };
+  voice: { piperModel?: string; elevenlabsVoiceId: string; wordsPerSecond: number; language: string;
+    /** Per-role voices for dialogue formats; missing roles fall back to the main voice. */
+    roles?: Partial<Record<"female" | "male" | "narrator", { piperModel?: string; elevenlabsVoiceId?: string }>> };
   video: { width: number; height: number; fps: number };
   audio: { targetLufs: number; musicVolume: number };
 }

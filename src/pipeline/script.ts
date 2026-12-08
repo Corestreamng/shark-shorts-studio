@@ -27,7 +27,7 @@ export async function scriptStage(pr: Project, force = false) {
     try { evidence = evidenceBlock(await research(pr, [], 10)); } catch (e: any) { log.warn(`research failed (${String(e.message).split("\n")[0]}); writing without an evidence pack`); }
   }
   const { value, provider, repaired } = await completeJson(setting, {
-    system: systemPrompt(pr.format),
+    system: systemPrompt(pr.format, pr),
     user: `Topic: ${brief.topic}\nChannel niche: ${pr.config.channel.niche}\n${brief.notes ? `Notes: ${brief.notes}\n` : ""}${evidence ? `\n${evidence}\n\n` : ""}Return ONLY the JSON script.`,
     mock: () => mockScript(brief.topic, pr.format),
   }, validateScript);

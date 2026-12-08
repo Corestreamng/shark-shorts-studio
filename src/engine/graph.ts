@@ -103,9 +103,13 @@ export function nodeInputs(pr: Project, id: string): Record<string, string> {
   const kind = kindOf(id), sid = sceneOf(id);
   const scene = s?.scenes.find(x => x.id === sid);
   switch (kind) {
-    case "voice": return { narration: hashOf(scene?.narration ?? null), engine: voiceEngine(pr) };
+    case "voice": return {
+      narration: hashOf(scene?.narration ?? null), engine: voiceEngine(pr),
+      // Dialogue: who says each line (and with which voice) matters as much as the words.
+      ...(scene?.lines?.length ? { lines: hashOf({ l: scene.lines, cast: s?.cast?.map(c => [c.id, c.voice]) }) } : {}),
+    };
     case "visual": return {
-      prompt: hashOf(scene?.visual.prompt ?? null), style: hashOf(s?.styleBible ?? null), provider: pr.config.providers.image,
+      prompt: hashOf(scene?.visual.prompt ?? null), style: hashOf(s?.styleBible ?? null), artStyle: hashOf(pr.style?.imagePrompt ?? null), provider: pr.config.providers.image,
       locks: hashOf(s && sid ? usedLockPhrases(s, sid) : null),
     };
     case "mix": {
@@ -116,7 +120,7 @@ export function nodeInputs(pr: Project, id: string): Record<string, string> {
     case "compose": {
       const o: Record<string, string> = {
         look: hashOf({ hook: s?.hook, scenes: s?.scenes.map(x => ({ id: x.id, onScreen: x.onScreen, motion: x.visual.motion })) }),
-        theme: hashOf({ t: pr.format.theme, c: pr.format.captionChunk, v: pr.config.video, ch: pr.config.channel }),
+        theme: hashOf({ t: pr.format.theme, c: pr.format.captionChunk, v: pr.config.video, ch: pr.config.channel, m: pr.style?.motion ?? null, x: pr.style?.texture ?? null }),
         mix: nodeOutput(pr, "mix"), composer: fileHash(COMPOSE_SRC),
       };
       for (const x of sceneIds(pr)) o[`visual:${x}`] = nodeOutput(pr, `visual:${x}`);
@@ -215,10 +219,10 @@ export function plan(pr: Project): Plan {
 
 function describeChange(id: string, key: string): string {
   const kind = kindOf(id);
-  if (kind === "voice") return key === "narration" ? "The narration for this scene was edited." : "The voice engine or voice model changed.";
-  if (kind === "visual") return key === "prompt" ? "The picture prompt was edited." : key === "style" ? "The style guide changed." : key === "locks" ? "A character/look lock used in this scene changed." : "The image provider changed.";
+  if (kind === "voice") return key === "narration" ? "The narration for this scene was edited." : key === "lines" ? "A line, its speaker or a cast voice changed." : "The voice engine or voice model changed.";
+  if (kind === "visual") return key === "prompt" ? "The picture prompt was edited." : key === "style" ? "The style guide changed." : key === "locks" ? "A character/look lock used in this scene changed." : key === "artStyle" ? "The art style changed." : "The image provider changed.";
   if (kind === "mix") return key.startsWith("voice:") ? `Voice for scene ${key.slice(6)} changed.` : key === "music" ? "The music bed changed." : "Audio settings changed.";
-  if (kind === "compose") return key.startsWith("visual:") ? `Picture for scene ${key.slice(7)} changed.` : key === "mix" ? "Audio changed." : key === "look" ? "On-screen text or camera motion was edited." : key === "theme" ? "Theme, size or channel settings changed." : "The layout engine was updated.";
+  if (kind === "compose") return key.startsWith("visual:") ? `Picture for scene ${key.slice(7)} changed.` : key === "mix" ? "Audio changed." : key === "look" ? "On-screen text or camera motion was edited." : key === "theme" ? "The art style, theme, size or channel settings changed." : "The layout engine was updated.";
   if (kind === "render") return "The layout changed.";
   if (kind === "qa") return key === "render" ? "The video changed." : "The script or timing changed.";
   if (kind === "meta") return "The script or channel details changed.";

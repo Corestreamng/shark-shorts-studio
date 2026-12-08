@@ -1,0 +1,33 @@
+{
+  "id": "bold-poster",
+  "label": "Bold poster",
+  "blurb": "Loud editorial poster type: big condensed headlines, hard colour planes. High-energy explainers.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Bold graphic poster illustration, flat hard-edged colour planes, high contrast, simple iconic subject, vertical 9:16",
+  "theme": {
+    "ground": "#111111",
+    "ink": "#fff3e6",
+    "accent": "#ff4b2b",
+    "accent2": "#ffd23f",
+    "font": "Oswald",
+    "captionStyle": "pop"
+  },
+  "texture": "none",
+  "motion": {
+    "camera": "power3.inOut",
+    "arrive": "expo.out",
+    "title": "slot",
+    "transition": "cut",
+    "pace": "brisk"
+  },
+  "swatch": [
+    "#111111",
+    "#ff4b2b",
+    "#ffd23f",
+    "#fff3e6"
+  ]
+}

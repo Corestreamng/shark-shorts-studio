@@ -121,5 +121,5 @@ Future<T?> showSheet<T>(BuildContext c, Widget Function(BuildContext) b) => show
       builder: b,
     );
 
-String prettyFormat(String id) => switch (id) { 'howto' => 'How-to', 'animated-story' => 'Animated story', 'mythic' => 'Mythic', _ => id };
-IconData formatIcon(String id) => switch (id) { 'howto' => Icons.lightbulb_outline, 'animated-story' => Icons.auto_stories_outlined, 'mythic' => Icons.castle_outlined, _ => Icons.movie_outlined };
+String prettyFormat(String id) => switch (id) { 'howto' => 'How-to', 'explainer' => 'Explainer', 'stickman-doc' => 'Stickman documentary', 'animated-story' => 'Animated story', 'mythic' => 'Mythic legend', 'drama' => 'Short drama', _ => id };
+IconData formatIcon(String id) => switch (id) { 'howto' => Icons.lightbulb_outline, 'explainer' => Icons.science_outlined, 'stickman-doc' => Icons.accessibility_new, 'animated-story' => Icons.auto_stories_outlined, 'mythic' => Icons.castle_outlined, 'drama' => Icons.theater_comedy_outlined, _ => Icons.movie_outlined };

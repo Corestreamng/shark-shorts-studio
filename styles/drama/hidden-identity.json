@@ -1,0 +1,17 @@
+{
+  "id": "hidden-identity",
+  "label": "Hidden identity",
+  "blurb": "Someone everyone underestimates is secretly powerful (heir, CEO, master). Tension is who finds out, and when.",
+  "promise": "Dramatic irony: the viewer knows (or suspects) more than the people mocking the hero.",
+  "beats": [
+    "Show the hero treated as nobody, with one tell that they are not",
+    "Let a character with something to lose almost discover it",
+    "Use a physical object (ring, card, car key, phone call) as the identity proof",
+    "Reveal to one person only, and make it cost something"
+  ],
+  "cliffhanger": "End on someone seeing the proof but before they speak.",
+  "avoid": [
+    "the hero announcing who they are",
+    "everyone finding out at once with no cost"
+  ]
+}

@@ -7,6 +7,7 @@ import 'package:shorts_studio/main.dart';
 import 'package:shorts_studio/screens/project_screen.dart';
 import 'package:shorts_studio/screens/home_screen.dart';
 import 'package:shorts_studio/state.dart';
+import 'package:shorts_studio/screens/style_picker.dart';
 
 Json fixture(String n) => jsonDecode(File('test/fixtures/$n.json').readAsStringSync()) as Json;
 
@@ -58,6 +59,27 @@ void main() {
       await t.scrollUntilVisible(find.text('Other versions'), 300, scrollable: find.byType(Scrollable).first);
       expect(find.text('Use'), findsWidgets);
       await t.scrollUntilVisible(find.text('Keep the look consistent'), 300, scrollable: find.byType(Scrollable).first);
+      expect(t.takeException(), isNull);
+    });
+  }
+
+  for (final size in const [Size(390, 844), Size(1280, 800)]) {
+    testWidgets('art and drama style pickers render and select at $size', (t) async {
+      final cat = fixture('catalog');
+      String? picked;
+      String? drama = 'revenge-reversal';
+      await pumpAt(t, size, () => Scaffold(body: SingleChildScrollView(child: StatefulBuilder(builder: (c, set) => Column(children: [
+        ArtStylePicker(catalog: cat, format: 'stickman-doc', selected: picked, recommended: 'paper-stickman', onPick: (id) => set(() => picked = id)),
+        DramaStylePicker(catalog: cat, selected: drama, onPick: (id) => set(() => drama = id)),
+      ])))), seeded());
+      expect(find.text('Stickman on paper'), findsOneWidget);
+      expect(find.text('Picture book'), findsNothing, reason: 'styles are filtered by format');
+      await t.tap(find.text('Risograph print'));
+      await t.pump();
+      expect(picked, 'risograph');
+      await t.tap(find.text('Family secret'));
+      await t.pump();
+      expect(drama, 'family-secret');
       expect(t.takeException(), isNull);
     });
   }

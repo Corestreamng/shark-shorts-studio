@@ -1,0 +1,29 @@
+{
+  "id": "stickman-doc",
+  "label": "Stickman documentary",
+  "targetSeconds": [
+    40,
+    60
+  ],
+  "maxHookSeconds": 3,
+  "motionPool": [
+    "push-in",
+    "pan-left",
+    "pan-right",
+    "static"
+  ],
+  "theme": {
+    "ground": "#f4efe4",
+    "ink": "#151515",
+    "accent": "#e4572e",
+    "accent2": "#2e86ab",
+    "font": "Nunito",
+    "captionStyle": "bar-light"
+  },
+  "requiresAIDisclosure": false,
+  "captionChunk": 4,
+  "factual": true,
+  "defaultStyle": "paper-stickman",
+  "blurb": "History and science told as a documentary with simple stick figures: 'why did humans adopt dogs?' Every fact sourced.",
+  "earnTip": "Curiosity questions in the hook and a series name ('Why we\u2026') build returning viewers."
+}

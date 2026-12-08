@@ -1,0 +1,18 @@
+{
+  "id": "supernatural-mystery",
+  "label": "Supernatural mystery",
+  "blurb": "Something is wrong in a real place. Each clue shown on screen makes it worse. Folk-horror tone.",
+  "promise": "Dread: the viewer collects clues with the hero and fears the answer.",
+  "beats": [
+    "One unsettling, specific detail in a normal place",
+    "A clue the viewer sees before the character does",
+    "A rational explanation that fails",
+    "The answer is half-seen"
+  ],
+  "cliffhanger": "End on a sound, a shape, or the clue turning around.",
+  "avoid": [
+    "jump scares with no setup",
+    "explaining the monster",
+    "a scientist character who lectures"
+  ]
+}
