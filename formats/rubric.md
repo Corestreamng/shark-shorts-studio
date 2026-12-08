@@ -19,6 +19,7 @@ FACT CHECK (mandatory): list every real-world ASSERTION the video makes (numbers
 Hard rule: a precise or comparative claim in the hook (a percentage, a multiplier such as double/triple/10x, a record, a specific count or duration) that the topic or notes do not supply is a BLOCKER in field hook, even if the rest is strong.
 
 Issue severities: blocker (breaks the video or violates the brief), major (clearly hurts retention or clarity), minor (polish), note (observation).
+Never put a number, percentage or statistic in a fix or example unless the topic or notes supplied it; suggest concrete scenes and actions instead.
 Each issue needs: severity, scene (a scene id or null for global), field (one of hook, narration, onScreen, visual, locks, cta, title, structure), evidence (quote), impact, fix (one imperative editing instruction that a writer can apply), rule (the craft principle).
 
 Overfit tags (only if clearly evidenced, with a quote): forced_choice, forced_evidence_procedure, forced_deadline, mechanical_rule_display, generic_template.
