@@ -14,7 +14,9 @@ permissions: { contents: write, packages: write }
 jobs:
   check:
     runs-on: ubuntu-latest
-    outputs: { tag: ${{ steps.v.outputs.tag }}, version: ${{ steps.v.outputs.version }} }
+    outputs:
+      tag: ${{ steps.v.outputs.tag }}
+      version: ${{ steps.v.outputs.version }}
     steps:
       - uses: actions/checkout@v4
         with: { ref: "${{ inputs.tag || github.ref }}" }
