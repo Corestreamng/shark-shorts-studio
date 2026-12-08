@@ -35,11 +35,35 @@ registerProvider({
       if (web) args.push("--allowedTools", "WebSearch", "WebFetch");
     }
     if (process.env.CLAUDE_CLI_MODEL) args.push("--model", process.env.CLAUDE_CLI_MODEL);
+    args.push("--output-format", "json");
     const r = await runAsync("claude", args, { input: user, cwd: tmpdir(), timeout: TIMEOUT });
-    if (r.status !== 0) throw fail("claude CLI", r);
-    return r.stdout;
+    return parseClaudeCli(r);
   },
 });
+
+/**
+ * The CLI reports its real outcome as JSON on stdout (stderr only carries notices such as login-expiry warnings).
+ * Errors that are worth waiting out (rate limits, overload, 5xx, timeouts) are marked transient so the chain retries.
+ */
+export function parseClaudeCli(r: { status: number | null; stdout: string; stderr?: string }): string {
+  let j: any = null;
+  try { j = JSON.parse(r.stdout.slice(r.stdout.indexOf("{"))); } catch { /* not JSON: fall through */ }
+  if (j && j.type === "result" && !j.is_error && r.status === 0) return String(j.result ?? "");
+  if (!j && r.status === 0) return r.stdout;
+  const detail = j ? `${j.subtype ?? "error"}${j.api_error_status ? ` ${j.api_error_status}` : ""}: ${String(j.result ?? j.error ?? "").slice(0, 300)}` : (r.stdout || r.stderr || "").slice(-400);
+  if (isQuota(detail)) throw new QuotaError(`Claude usage limit reached${detail.match(/resets[^·.\n]*/i) ? ` (${detail.match(/resets[^·.\n]*/i)![0].trim()})` : ""}. Finished work is kept; run the same command again after the reset.`);
+  const e = new Error(`claude CLI failed (${r.status}): ${detail}`) as Error & { transient?: boolean };
+  e.transient = isTransient(`${detail} ${j?.api_error_status ?? ""} ${r.status === null ? "timeout" : ""}`);
+  throw e;
+}
+
+/** A usage/billing quota: waiting minutes won't help, so it is never retried and stops the batch. */
+export class QuotaError extends Error { transient = false; quota = true; }
+export const isQuota = (s: string) => /hit your .{0,20}limit|usage limit|quota exceeded|insufficient_quota|credit balance/i.test(s);
+export const isTransient = (s: string) => !isQuota(s) && /\b(429|5\d\d|529)\b|rate.?limit|overloaded|timeout|timed out|ECONNRESET|ETIMEDOUT|EAI_AGAIN|socket hang up|network|temporarily|try again/i.test(s);
+const sleep = (ms: number) => new Promise(res => setTimeout(res, ms));
+/** Backoff for transient provider errors (ms). Override with LLM_RETRY_MS="1000,2000" (tests use "0"). */
+const backoff = () => (process.env.LLM_RETRY_MS ?? "15000,60000,180000").split(",").map(Number).filter(n => n >= 0);
 
 registerProvider({
   id: "anthropic", label: "Anthropic API", web: true, vision: true, available: () => !!process.env.ANTHROPIC_API_KEY,
@@ -146,15 +170,25 @@ export async function completeJson<T>(setting: string, req: LlmRequest, validate
   const attempts: Attempt[] = [];
   for (const p of chain) {
     let user = req.user;
+    const waits = backoff();
     for (let tryNo = 0; tryNo < 2; tryNo++) {
       try {
-        const text = await p.complete({ ...req, user });
+        let text = "";
+        for (let k = 0; ; k++) {
+          try { text = await p.complete({ ...req, user }); break; } catch (e: any) {
+            const transient = e?.transient ?? isTransient(String(e?.message ?? e));
+            if (!transient || k >= waits.length) throw e;
+            process.stderr.write(`    ${p.id}: transient error, retrying in ${Math.round(waits[k] / 1000)}s (${String(e.message).slice(0, 120)})\n`);
+            await sleep(waits[k]);
+          }
+        }
         const value = validate(extractJson(text));
         attempts.push({ provider: p.id, ok: true });
         return { value, provider: p.id, attempts, repaired: tryNo > 0 };
       } catch (e: any) {
         const msg = String(e.message ?? e);
         attempts.push({ provider: p.id, ok: false, error: msg.slice(0, 300) });
+        if (e instanceof QuotaError && chain.length === 1) throw e;
         if (!/Invalid script|JSON|Unexpected|position/i.test(msg)) break; // transport/auth error: next provider, no repair
         user = `${req.user}\n\nYour previous answer was rejected: ${msg.slice(0, 600)}\nReturn ONLY the corrected JSON.`;
       }

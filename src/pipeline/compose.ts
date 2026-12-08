@@ -1,4 +1,6 @@
 import { loadGraphic, scopeGraphic, usesCodeGraphics } from "./graphics.ts";
+import { presenterLayer } from "./presenters.ts";
+import { directionCss, loadDirection } from "./direction.ts";
 import { copyFileSync, existsSync, mkdirSync, writeFileSync, readdirSync } from "node:fs";
 import { extname, join } from "node:path";
 import { ROOT, ensureDir, escapeHtml, log, readJson, round, writeJson } from "../lib/util.ts";
@@ -134,7 +136,9 @@ export function composeStage(pr: Project, force = false) {
   }
   const hasDialogue = script.scenes.some(sc => sc.lines?.length) && speakers.length === timing.words.length;
   const castIdx = new Map((script.cast ?? []).map((c, k) => [c.id, k]));
-  const fill = th.captionStyle === "serif-fill";
+  const dir = codeGfx ? loadDirection(pr) : null;
+  const fill = th.captionStyle === "serif-fill" || !!dir;
+  const fillClass = dir?.captionStyle ?? "serif-fill", fillInk = dir?.palette.ink ?? th.ink;
   const chunks = chunkWords(timing.words, pr.style?.captionChunk ?? pr.format.captionChunk, hasDialogue ? speakers : undefined);
   let wordCursor = 0;
   const capTween: string[] = [];
@@ -147,10 +151,10 @@ export function composeStage(pr: Project, force = false) {
     if (fill) {
       // Serif "read-along": the whole line appears dim, each word fills to full ink as it is spoken and stays lit.
       capTween.push(`tl.fromTo("#c${ci}", {opacity:0,y:8}, {opacity:1,y:0,duration:0.22,ease:"power2.out"}, ${round(Math.max(0, start - 0.05))});`);
-      ch.forEach((w, wi) => capTween.push(`tl.to("#w${ci}_${wi}", {color:"${th.ink}", duration:0.18, ease:"power1.out"}, ${round(w.start)});`));
+      ch.forEach((w, wi) => capTween.push(`tl.to("#w${ci}_${wi}", {color:"${fillInk}", duration:0.18, ease:"power1.out"}, ${round(w.start)});`));
       const spk = hasDialogue ? speakers[wordCursor] : undefined; void spk;
       wordCursor += ch.length;
-      return `<div class="clip cap serif-fill" id="c${ci}" data-start="${round(Math.max(0, start - 0.05))}" data-duration="${round(dur + 0.05)}" data-track-index="2">${words}</div>`;
+      return `<div class="clip cap ${fillClass}" id="c${ci}" data-start="${round(Math.max(0, start - 0.05))}" data-duration="${round(dur + 0.05)}" data-track-index="2">${words}</div>`;
     }
     capTween.push(`tl.fromTo("#c${ci}", {y:24,opacity:0,scale:.94}, {y:0,opacity:1,scale:1,duration:0.14,ease:"power3.out"}, ${round(start)});`);
     ch.forEach((w, wi) => {
@@ -163,6 +167,7 @@ export function composeStage(pr: Project, force = false) {
     return `<div class="clip cap ${th.captionStyle}${spkClass}" id="c${ci}" data-start="${round(start)}" data-duration="${dur}" data-track-index="2">${words}</div>`;
   }).join("\n");
 
+  const pres = presenterLayer(pr, script, timing, vdir);
   const wm = pr.config.channel.watermark ? `<div class="wm">${escapeHtml(pr.config.channel.handle)}</div>` : "";
 
   const html = `<!doctype html>
@@ -172,7 +177,7 @@ export function composeStage(pr: Project, force = false) {
 <meta name="viewport" content="width=${W}, height=${H}" />
 <script src="gsap.min.js"></script>${codeGfx ? `\n<script src="DrawSVGPlugin.min.js"></script>\n<script src="MotionPathPlugin.min.js"></script>\n<script src="kit.js"></script>` : ""}
 <style>
-:root{--ground:${th.ground};--ink:${th.ink};--accent:${th.accent};--accent2:${th.accent2};--font:${th.font.includes(",") ? th.font : `'${th.font}', Inter, sans-serif`}}
+:root{--ground:${th.ground};--ink:${th.ink};--accent:${th.accent};--accent2:${th.accent2};--dim:#8a8f99;--grid:#2e323a;--faint:#1c1f25;--font:${th.font.includes(",") ? th.font : `'${th.font}', Inter, sans-serif`}}
 *{margin:0;padding:0;box-sizing:border-box}
 html,body{width:${W}px;height:${H}px;overflow:hidden;background:var(--ground)}
 #root{position:relative;width:${W}px;height:${H}px;overflow:hidden;font-family:var(--font);color:var(--ink)}
@@ -214,12 +219,15 @@ html,body{width:${W}px;height:${H}px;overflow:hidden;background:var(--ground)}
 .cap.serif-fill{top:300px;bottom:auto;left:130px;right:170px;font-family:'EB Garamond',Georgia,serif;font-size:60px;font-weight:500;line-height:1.2;letter-spacing:0;text-transform:none;text-shadow:0 2px 18px rgba(0,0,0,.9)}
 .cap.serif-fill .w{color:#6a6e77;margin:0 .1em}
 .wm{position:absolute;left:90px;top:120px;font-size:30px;font-weight:700;opacity:.55}
+${pres.css}
+${dir ? directionCss(dir) : ""}
 .bar-progress{position:absolute;left:0;top:0;height:8px;width:100%;background:var(--accent);transform-origin:0 50%}
 </style>
 </head>
 <body>
 <div id="root" data-composition-id="main" data-start="0" data-duration="${timing.total}" data-width="${W}" data-height="${H}" data-fps="${fps}">
 ${sceneHtml}
+${pres.html}
 ${capHtml}
 ${texture !== "none" ? `<div class="tex ${texture}"></div>` : ""}
 ${wm}
@@ -234,6 +242,7 @@ function scopeSel(sid,q){return String(q).replace(/#g-/g,"#"+sid+"-g-").replace(
 ${motionTween.join("\n")}
 ${capTween.join("\n")}
 ${gfxJs.join("\n")}
+${pres.js.join("\n")}
 window.__timelines["main"] = tl;
 tl.seek(0);
 </script>

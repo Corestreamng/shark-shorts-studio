@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import '../api.dart';
 import '../main.dart';
 import '../widgets/common.dart';
+import 'pace_card.dart';
+import 'presenter_picker.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -14,7 +16,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   String? error;
   final k = {for (final n in ['ANTHROPIC_API_KEY', 'GEMINI_API_KEY', 'OPENAI_API_KEY', 'OPENAI_BASE_URL', 'OPENAI_MODEL', 'ELEVENLABS_API_KEY', 'LLM_COMMAND']) n: TextEditingController()};
   final name = TextEditingController(), handle = TextEditingController(), niche = TextEditingController();
-  String llm = 'auto', tts = 'silent', image = 'placeholder', piperModel = '';
+  String llm = 'auto', tts = 'silent', image = 'placeholder', piperModel = '', kokoroVoice = 'af_heart';
 
   @override
   void initState() {
@@ -41,6 +43,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       tts = '${pv['tts']}';
       image = '${pv['image']}';
       piperModel = '${vo['piperModel'] ?? ''}';
+      kokoroVoice = '${vo['kokoroVoice'] ?? 'af_heart'}';
       name.text = '${ch['name']}';
       handle.text = '${ch['handle']}';
       niche.text = '${ch['niche']}';
@@ -87,6 +90,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 const SizedBox(height: 12),
                 _voice(t),
                 const SizedBox(height: 12),
+                if (st!['pace'] is Map) PaceCard(key: ValueKey(st!['pace'].toString()), pace: st!['pace'] as Json, onSaved: _apply),
+                if (st!['pace'] is Map) const SizedBox(height: 12),
+                if (st!['presenters'] is Map) PresenterSettingsCard(key: ValueKey(st!['presenters'].toString()), view: st!['presenters'] as Json, onSaved: _apply),
+                if (st!['presenters'] is Map) const SizedBox(height: 12),
                 _images(t),
                 const SizedBox(height: 12),
                 Section(
@@ -192,13 +199,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final keys = st!['keys'] as Json;
     return Section(
       title: 'Voice',
-      help: 'Piper is free and runs on your computer. ElevenLabs sounds best and costs money.',
+      help: 'Kokoro is free, natural and runs on your computer. ElevenLabs is the most expressive and costs money.',
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         DropdownButtonFormField<String>(
-          initialValue: const ['silent', 'piper', 'espeak', 'elevenlabs'].contains(tts) ? tts : 'silent',
+          initialValue: const ['silent', 'kokoro', 'piper', 'espeak', 'elevenlabs'].contains(tts) ? tts : 'silent',
           decoration: const InputDecoration(labelText: 'Voice engine'),
           items: const [
-            DropdownMenuItem(value: 'piper', child: Text('Piper — free, offline')),
+            DropdownMenuItem(value: 'kokoro', child: Text('Kokoro — free, natural (recommended)')),
+            DropdownMenuItem(value: 'piper', child: Text('Piper — free, lightest')),
             DropdownMenuItem(value: 'elevenlabs', child: Text('ElevenLabs — paid, best quality')),
             DropdownMenuItem(value: 'espeak', child: Text('eSpeak — free, robotic')),
             DropdownMenuItem(value: 'silent', child: Text('No voice (drafts only)')),
@@ -207,7 +215,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
         if (tts == 'piper') ...[
           const SizedBox(height: 10),
-          if (voices.isEmpty) Text('No Piper voice found in ~/.local/share/piper. See the README for the 2-minute setup.', style: t.textTheme.bodySmall?.copyWith(color: Palette.warn))
+          if (voices.isEmpty) Text('No Piper voice found. Kokoro (npm run setup) sounds better; see the README for Piper.', style: t.textTheme.bodySmall?.copyWith(color: Palette.warn))
           else DropdownButtonFormField<String>(
             initialValue: voices.any((v) => v['path'] == piperModel) ? piperModel : null,
             decoration: const InputDecoration(labelText: 'Piper voice'),
@@ -215,12 +223,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
             onChanged: (v) => setState(() => piperModel = v ?? ''),
           ),
         ],
+        if (tts == 'kokoro') ...[
+          const SizedBox(height: 10),
+          if (st!['kokoro']?['installed'] != true) Text('Kokoro is not installed yet. In the shorts-studio folder run: npm run setup', style: t.textTheme.bodySmall?.copyWith(color: Palette.warn))
+          else KokoroVoicePicker(
+            voices: ((st!['kokoro']['voices'] as List?) ?? const []).cast<String>(),
+            value: kokoroVoice,
+            pace: st!['pace']?['current'] as Json?,
+            onChanged: (v) => setState(() => kokoroVoice = v),
+          ),
+        ],
         if (tts == 'elevenlabs') ...[const SizedBox(height: 10), _secret('ElevenLabs API key', 'ELEVENLABS_API_KEY', keys)],
         const SizedBox(height: 10),
         Align(alignment: Alignment.centerRight, child: FilledButton(
           onPressed: () async {
             if (tts == 'elevenlabs') await _saveKeys(['ELEVENLABS_API_KEY']);
-            await _save((a) => a.saveSettings({'providers': {'tts': tts}, if (piperModel.isNotEmpty) 'voice': {'piperModel': piperModel}}), 'Voice saved');
+            await _save((a) => a.saveSettings({'providers': {'tts': tts}, 'voice': {if (piperModel.isNotEmpty) 'piperModel': piperModel, if (tts == 'kokoro') 'kokoroVoice': kokoroVoice}}), 'Voice saved');
           },
           child: const Text('Save voice'),
         )),

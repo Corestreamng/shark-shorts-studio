@@ -1,26 +1,33 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ROOT } from "../lib/util.ts";
-import type { FormatConfig, Script } from "../types.ts";
+import type { FormatConfig, Script, StudioConfig } from "../types.ts";
+import { cleanPace, paceOf } from "./pace.ts";
 import type { ArtStyle, DramaStyle } from "../styles.ts";
 import { dramaBrief } from "../styles.ts";
 
-export interface Styles { style?: ArtStyle | null; dramaStyle?: DramaStyle | null }
+export interface Styles { style?: ArtStyle | null; dramaStyle?: DramaStyle | null; config?: StudioConfig }
 
 /** Writer prompt: format rules + craft + the chosen art style (visual medium) + the drama style when one applies. */
 export function systemPrompt(format: FormatConfig, st: Styles = {}) {
-  const parts = [basePrompt(format)];
+  const parts = [basePrompt(format, st.config ? paceOf(st.config, st.style?.delivery).wordsPerSecond : cleanPace(st.style?.delivery ?? undefined).wordsPerSecond)];
   if (st.style) parts.push(`ART STYLE: ${st.style.label}. ${st.style.blurb}\nWrite every visual.prompt so it can be drawn or shot in this medium (${st.style.imagePrompt}). Do not repeat the style words in each prompt; they are added automatically.`);
   if (st.style?.graphics === "code") parts.push(`DIAGRAM SCENES: every scene is an animated diagram drawn in code, not a photo. Write each visual.prompt as a precise DIAGRAM BRIEF: what is drawn (objects, axes, labels, an equation), what moves, and which spoken word triggers each reveal. One idea per scene. Scenes are short (1-2 sentences, 4-9 seconds) so the picture changes with the thought, and consecutive scenes should feel continuous (the same object carried forward, zoomed, re-labelled). Use onScreen for the single key value or term the diagram headlines (e.g. "≈ 470 ns", "space-time"). Structure the video like a great science explainer: a startling concrete claim, the common picture and why it is only an analogy, the real mechanism built step by step, the measurable consequence with real numbers, a mind-bending extreme case, and a closing line that reframes everything. Use 14-24 scenes.`);
   if (st.dramaStyle) parts.push(dramaBrief(st.dramaStyle));
   return parts.join("\n\n");
 }
 
-function basePrompt(format: FormatConfig) {
+/** Word budget for a length target at a delivery rate (pauses included). */
+export function wordBudget(seconds: [number, number], wps = 2.7): [number, number] {
+  return [Math.round(seconds[0] * wps / 10) * 10, Math.round(seconds[1] * wps / 10) * 10];
+}
+
+function basePrompt(format: FormatConfig, wps: number) {
   const fmt = readFileSync(join(ROOT, "formats", format.id, "prompt.md"), "utf8");
   const schema = readFileSync(join(ROOT, "formats", "schema.md"), "utf8");
   const craft = readFileSync(join(ROOT, "formats", "craft.md"), "utf8");
-  return `${fmt}\n\n${craft}\n\nTarget length: ${format.targetSeconds[0]}-${format.targetSeconds[1]} seconds at ~2.7 words/second of narration.\n\n${schema}`;
+  const [lo, hi] = wordBudget(format.targetSeconds, wps);
+  return `${fmt}\n\n${craft}\n\nTarget length: ${format.targetSeconds[0]}-${format.targetSeconds[1]} seconds. The narration is delivered at ~${wps} words/second (pauses included), so write ${lo}-${hi} words of narration in total — stay inside that range.\n\n${schema}`;
 }
 
 export function reviseSystemPrompt(format: FormatConfig, st: Styles = {}) {

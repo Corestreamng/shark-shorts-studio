@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import { kokoroFiles } from "./lib/paths.ts";
 import { existsSync } from "node:fs";
 import { ROOT, readJson } from "./lib/util.ts";
 import { FORMAT_IDS, type FormatConfig, type FormatId, type StudioConfig } from "./types.ts";
@@ -25,6 +26,7 @@ export function loadConfig(): StudioConfig {
     channel: { ...base.channel, ...o.channel },
     providers: { ...base.providers, ...o.providers },
     voice: { ...base.voice, ...o.voice },
+    presenter: { ...base.presenter, ...o.presenter } as StudioConfig["presenter"],
     video: { ...base.video, ...o.video },
     audio: { ...base.audio, ...o.audio },
   };
@@ -32,6 +34,8 @@ export function loadConfig(): StudioConfig {
   if (process.env.STUDIO_LLM) cfg.providers.llm = process.env.STUDIO_LLM;
   if (process.env.STUDIO_TTS) cfg.providers.tts = process.env.STUDIO_TTS;
   if (process.env.STUDIO_IMAGE) cfg.providers.image = process.env.STUDIO_IMAGE;
+  // "auto" voice: the best engine installed here (npm run setup installs Kokoro).
+  if (cfg.providers.tts === "auto") cfg.providers.tts = kokoroFiles() ? "kokoro" : cfg.voice.piperModel && existsSync(cfg.voice.piperModel) ? "piper" : "silent";
   return cfg;
 }
 

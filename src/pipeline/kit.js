@@ -5,7 +5,7 @@
  */
 (function () {
   var NS = "http://www.w3.org/2000/svg";
-  var C = { ink: "var(--ink)", accent: "var(--accent)", accent2: "var(--accent2)", dim: "#8a8f99", grid: "#2e323a", faint: "#1c1f25" };
+  var C = { ink: "var(--ink)", accent: "var(--accent)", accent2: "var(--accent2)", dim: "var(--dim)", grid: "var(--grid)", faint: "var(--faint)" };
   function el(tag, attrs, parent) {
     var e = document.createElementNS(NS, tag);
     for (var k in attrs) if (attrs[k] !== undefined && attrs[k] !== null) e.setAttribute(k, String(attrs[k]));

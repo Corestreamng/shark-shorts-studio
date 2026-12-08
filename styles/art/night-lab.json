@@ -1,7 +1,7 @@
 {
   "id": "night-lab",
-  "label": "Night lab diagrams",
-  "blurb": "Black stage, thin grids, live-drawn diagrams, charts and equations; serif captions that fill in as they are spoken. Every scene is animated graphics Claude draws for the exact words.",
+  "label": "Live diagrams",
+  "blurb": "Live-drawn diagrams, charts and equations Claude animates to the exact words, with read-along captions. Each video gets its own art direction from its script (light or dark, palette, fonts, backdrop); the defaults here are the fallback.",
   "formats": [
     "explainer",
     "stickman-doc",
@@ -33,7 +33,7 @@
     "#7fd0e0"
   ],
   "targetSeconds": [
-    90,
+    130,
     170
   ]
 }

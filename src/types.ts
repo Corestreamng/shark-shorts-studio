@@ -15,6 +15,8 @@ export interface Scene {
     uses?: string[];
   };
   sfx?: string;
+  /** On-screen presenter for this scene (see src/pipeline/presenters.ts). Optional; planned automatically when absent. */
+  presenter?: { pose: "off" | "aside" | "host" | "subject"; mood?: string; gesture?: string; cue?: number };
   /** Dialogue formats: the spoken lines in order. `narration` is these texts joined (used for timing and captions). */
   lines?: Line[];
 }
@@ -75,9 +77,13 @@ export interface FormatConfig {
 export interface StudioConfig {
   channel: { name: string; handle: string; niche: string; watermark: boolean };
   providers: { llm: string; tts: string; image: string };
-  voice: { piperModel?: string; elevenlabsVoiceId: string; wordsPerSecond: number; language: string;
+  voice: { piperModel?: string; kokoroVoice?: string; elevenlabsVoiceId: string; wordsPerSecond: number; language: string;
     /** Per-role voices for dialogue formats; missing roles fall back to the main voice. */
-    roles?: Partial<Record<"female" | "male" | "narrator", { piperModel?: string; elevenlabsVoiceId?: string }>> };
+    roles?: Partial<Record<"female" | "male" | "narrator", { piperModel?: string; kokoroVoice?: string; elevenlabsVoiceId?: string }>>;
+    /** Narration pace (see src/pipeline/pace.ts). Missing fields use the measured defaults. */
+    pace?: { lengthScale?: number; sentencePause?: number; sceneTail?: number; wordsPerSecond?: number } };
+  /** Default on-screen presenter ("none" = off). */
+  presenter?: { id: string; side?: "left" | "right" | "auto"; frequency?: "rare" | "normal" | "often"; vary?: boolean; prop?: string };
   video: { width: number; height: number; fps: number };
   audio: { targetLufs: number; musicVolume: number };
 }

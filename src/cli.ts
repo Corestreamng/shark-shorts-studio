@@ -1,7 +1,10 @@
-import { copyFileSync, existsSync, mkdirSync, readdirSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, extname, join } from "node:path";
+import { directStage } from "./pipeline/direction.ts";
+import { addPresenter, cleanPresenter, listPresenters, presenterFor, presenterPreviewSvg, removePresenter } from "./pipeline/presenters.ts";
 import { ROOT, loadEnv, readJson, slugify, writeJson, ensureDir } from "./lib/util.ts";
-import { loadFormat, openProject } from "./project.ts";
+import { loadConfig, loadFormat, openProject } from "./project.ts";
+import { previewPace, savePace, type Pace } from "./pipeline/pace.ts";
 import { runDoctor } from "./lib/doctor.ts";
 import { plan, backtrace, readScript } from "./engine/graph.ts";
 import { listHistory, restoreRevision, commitScript, type Change } from "./engine/history.ts";
@@ -43,6 +46,11 @@ WRITE & IMPROVE
 BUILD
   voice | visuals | compose | render | qa | meta <slug> [--force] [--yes]
   look <slug> [--n 2]                   diagram styles: grade every scene from real frames, redraw weak ones
+  direct <slug> [--light | --dark]      (re)pick this video's art direction from its script (palette, fonts, motif)
+  presenters                            on-screen presenters you can use (built-in characters + your images)
+  presenter add <name> <image.png> | remove <name>
+  presenter default <name|none> [--side left|right|auto] [--frequency rare|normal|often] [--prop laptop|tablet|clipboard|mug|none] [--no-vary]
+  presenter <slug> <name|none|default>  this video's presenter (overrides the default)
   plan <slug>                           what is up to date, what will run, and why
   trace <slug> [node]                   follow a stale step back to the edit that caused it
   estimate <slug> [stage]               what paid services a run would use
@@ -51,6 +59,8 @@ STUDY & CHECK
   reference <slug> <video file>   then   benchmark <slug>      compare your pacing with a video you admire
   locks <slug>                          list continuity locks and where they're used
   eval [--format howto] [--limit 3]     score a fixed set of topics to catch prompt regressions
+  pace [--speed 1.45] [--pause 0.3] [--tail 0.35] [--wps 2.0] [--text "…"] [--save | --reset]
+                                        hear the narration pace on a sample sentence; --save makes it the default
   doctor                                check tools and AI/voice connections
   serve [--lan]                         start the app server
 
@@ -59,7 +69,7 @@ Paid steps (ElevenLabs, OpenAI images) ask for --yes the first time they would r
 
 const argv = process.argv.slice(2);
 const cmd = argv[0];
-const VALUE_FLAGS = new Set(["--notes", "--scene", "--n", "--rounds", "--format", "--limit", "--style", "--drama-style"]);
+const VALUE_FLAGS = new Set(["--notes", "--scene", "--n", "--rounds", "--format", "--limit", "--style", "--drama-style", "--speed", "--pause", "--tail", "--wps", "--text", "--side", "--frequency", "--prop"]);
 const opts: Record<string, string | true> = {};
 const pos: string[] = [];
 for (let i = 1; i < argv.length; i++) {
@@ -103,6 +113,26 @@ async function main() {
       const slug = createProject({ format: format as FormatId, topic, notes: opts["--notes"] as string | undefined, style: opts["--style"] as string | undefined, dramaStyle: opts["--drama-style"] as string | undefined });
       const pr = openProject(slug);
       console.log(`created ${slug}\n  format: ${pr.format.label}\n  art style: ${pr.style?.label ?? "format default"}${pr.dramaStyle ? `\n  drama style: ${pr.dramaStyle.label}` : ""}\nnext: npm run run -- ${slug}`);
+      return;
+    }
+    case "pace": {
+      const cfg = loadConfig();
+      if (opts["--reset"]) { const p = savePace(null, loadConfig().providers.tts); console.log(`pace reset to the measured defaults: speed ${p.lengthScale} · pause ${p.sentencePause}s · tail ${p.sceneTail}s · ${p.wordsPerSecond} words/s budget`); return; }
+      const want: Partial<Pace> = {};
+      if (opts["--speed"]) want.lengthScale = Number(opts["--speed"]);
+      if (opts["--pause"]) want.sentencePause = Number(opts["--pause"]);
+      if (opts["--tail"]) want.sceneTail = Number(opts["--tail"]);
+      if (opts["--wps"]) want.wordsPerSecond = Number(opts["--wps"]);
+      const r = await previewPace(cfg, want, opts["--text"] as string | undefined);
+      const out = ensureDir(join(ROOT, "out"));
+      const file = join(out, `pace-preview.${r.file.split(".").pop()}`);
+      copyFileSync(r.file, file);
+      console.log(`pace: speed ${r.pace.lengthScale} (phoneme length; higher = slower) · ${r.pace.sentencePause}s between sentences · ${r.pace.sceneTail}s after each scene`);
+      console.log(`sample (${r.engine}): ${r.words} words in ${r.duration}s → ${r.wordsPerSecond} words/s as it would play in a video`);
+      if (r.note) console.log(`note: ${r.note}`);
+      console.log(`listen: ${file}`);
+      if (opts["--save"]) { const p = savePace(r.pace, loadConfig().providers.tts); console.log(`saved as the default (script word budget: ${p.wordsPerSecond} words/s — set it with --wps; a full script runs a little faster than this short sample). Projects re-voice on their next run.`); }
+      else console.log("not saved — add --save to make this the default");
       return;
     }
     case "styles": {
@@ -206,6 +236,47 @@ async function main() {
     }
     case "history": { for (const r of listHistory(openProject(pos[0]))) console.log(`#${r.rev}  ${r.at}  ${r.reason}`); return; }
     case "restore": { const r = restoreRevision(openProject(pos[0]), Number(pos[1])); console.log(`restored → revision ${r.rev}`); printChanges(r.changes); return; }
+    case "direct": {
+      if (!pos[0]) return console.log("usage: direct <slug> [--light | --dark]");
+      const pr = openProject(pos[0]);
+      const d = await directStage(pr, { force: true, mode: opts["--light"] ? "light" : opts["--dark"] ? "dark" : undefined });
+      console.log(`art direction: ${d.concept}\n  ${d.mode} · ground ${d.palette.ground} · ink ${d.palette.ink} · accent ${d.palette.accent} · secondary ${d.palette.accent2}\n  fonts: captions ${d.fonts.caption} · values ${d.fonts.value} · labels ${d.fonts.label} · ${d.captionStyle} · motif ${d.motif}${d.repairs ? `\n  contrast repairs: ${d.repairs.join("; ")}` : ""}`);
+      const p = plan(pr);
+      console.log(p.upToDate ? "nothing needs rebuilding" : `${p.stale.length} step(s) will rebuild — run: npm run run -- ${pr.slug}`);
+      return;
+    }
+    case "presenters": {
+      const cfg = loadConfig();
+      console.log(`default: ${cfg.presenter?.id ?? "none"} (side ${cfg.presenter?.side ?? "auto"}, ${cfg.presenter?.frequency ?? "normal"}${cfg.presenter?.vary === false ? ", same look every video" : ", look varies per video"})`);
+      for (const p of listPresenters()) console.log(`  ${p.id.padEnd(12)} ${p.kind.padEnd(10)} ${p.label} — ${p.blurb}`);
+      console.log("\npreview a character: npm run -s studio -- presenter preview <name>  (writes out/presenter-<name>.svg)");
+      return;
+    }
+    case "presenter": {
+      const [a, b, c] = pos;
+      if (a === "add") { if (!b || !c) return console.log("usage: presenter add <name> <image.png>"); addPresenter(b, readFileSync(c), extname(c)); return console.log(`added presenter "${b}". Use it: presenter default ${b}`); }
+      if (a === "remove") { removePresenter(b); return console.log(`removed "${b}"`); }
+      if (a === "preview") { const svg = presenterPreviewSvg(b ?? "", "preview"); if (!svg) return console.log("built-in characters only: " + listPresenters().filter(p => p.kind === "character").map(p => p.id).join(", ")); const f = join(ensureDir(join(ROOT, "out")), `presenter-${b}.svg`); writeFileSync(f, svg); return console.log(f); }
+      if (a === "default") {
+        if (!b) return console.log("usage: presenter default <name|none> [--side …] [--frequency …] [--prop …] [--no-vary]");
+        if (b !== "none" && !listPresenters().some(p => p.id === b)) return console.log(`no presenter "${b}" — see: presenters`);
+        const f = join(ROOT, "config", "studio.local.json"), cur = existsSync(f) ? readJson<any>(f) : {};
+        cur.presenter = cleanPresenter({ id: b, side: opts["--side"], frequency: opts["--frequency"], prop: opts["--prop"], ...(opts["--no-vary"] ? { vary: false } : {}) }, cleanPresenter(cur.presenter));
+        writeJson(f, cur);
+        return console.log(`default presenter: ${cur.presenter.id} · side ${cur.presenter.side} · ${cur.presenter.frequency}${cur.presenter.prop ? ` · prop ${cur.presenter.prop}` : ""}${cur.presenter.vary ? " · varies per video" : ""}`);
+      }
+      if (!a || !b) return console.log("usage: presenter <slug> <name|none|default>");
+      const pr = openProject(a);
+      const brief = readJson<any>(pr.p("brief.json"));
+      if (b === "default") delete brief.presenter; else if (b === "none") brief.presenter = "none";
+      else { if (!listPresenters().some(p => p.id === b)) return console.log(`no presenter "${b}" — see: presenters`); brief.presenter = cleanPresenter({ id: b, side: opts["--side"], frequency: opts["--frequency"], prop: opts["--prop"] }, cleanPresenter(pr.config.presenter)); }
+      writeJson(pr.p("brief.json"), brief);
+      const now = presenterFor(openProject(a));
+      console.log(now ? `presenter: ${now.def.label} · ${now.look.side} · ${now.look.prop}` : "presenter: none");
+      const p = plan(openProject(a));
+      console.log(p.upToDate ? "nothing needs rebuilding" : `${p.stale.length} step(s) will rebuild: ${p.stale.slice(0, 8).join(", ")}${p.stale.length > 8 ? "…" : ""}`);
+      return;
+    }
     case "locks": {
       const pr = openProject(pos[0]); const s = readScript(pr);
       if (!s?.locks?.length) return console.log("no continuity locks. Locks keep a character/place looking identical across scenes. Ask for them with: revise <slug> \"add continuity locks for every recurring character\" --global --apply");

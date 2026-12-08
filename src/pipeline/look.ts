@@ -6,10 +6,15 @@
  * rubric. Scenes below the bar are redrawn with the findings, the critique and their previous code. A redraw is kept
  * only if its next grade is higher (ratchet): iterating can never make a scene look worse.
  */
+import { pathToFileURL } from "node:url";
+import { chromePath, hyperframesCmd } from "../lib/paths.ts";
+/** [cmd, args] for a HyperFrames subcommand, run through node so it works on every OS. */
+const hf = (sub: string, args: string[]): [string, string[]] => { const c = hyperframesCmd(); if (!c) throw new Error("hyperframes not installed: run npm install"); return [c[0], [...c[1], sub, ...args]]; };
 import { existsSync, mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { log, readJson, round, run, runAsync, writeJson } from "../lib/util.ts";
+import { hasBin, log, readJson, round, run, runAsync, writeJson } from "../lib/util.ts";
 import { completeJson } from "../providers/llm.ts";
+import { loadDirection } from "./direction.ts";
 import { composeStage } from "./compose.ts";
 import { generateGraphic, graphicPath, loadGraphic, usesCodeGraphics, type Graphic } from "./graphics.ts";
 import type { Project } from "../project.ts";
@@ -23,15 +28,16 @@ export const loadLook = (pr: Project): LookReport | null => (existsSync(lookPath
 
 const BAR = 8;
 
-const RUBRIC = `You are the art director of a top science/tech explainer channel (black stage, thin precise linework, live-drawn diagrams, serif read-along captions at the top). You grade rendered frames of ONE video, scene by scene.
+const RUBRIC = `You are the art director of a top narrated explainer channel (thin precise linework, live-drawn diagrams, read-along captions at the top). Each video has its own art direction (palette, light or dark ground, fonts); judge consistency with it, not with any fixed look. You grade rendered frames of ONE video, scene by scene.
 Each image is one scene: three frames side by side (scene start, middle, end) at phone size. Under each image you get what the narrator says in that scene.
 
 Score each scene 0-10 against this bar (a 10 is indistinguishable from the best channels in the genre):
 - Explains: the drawing shows the exact thing being said, literally, with labels; a viewer with the sound off would follow.
 - Composition: one clear focal point; balanced in the frame; uses the space between the captions (top) and the bottom UI area; nothing cramped, clipped, overlapping or floating meaninglessly.
-- Craft: crisp thin lines, consistent palette (warm white, amber for the focus, cyan secondary, dim greys), legible type (mono labels, serif values), real axes/scales where data is shown.
+- Craft: crisp thin lines, consistent use of this video's palette (ink, one accent for the focus, a secondary, dim labels), legible type (mono labels, serif values), real axes/scales where data is shown.
 - Life: something visibly changes between start, middle and end (drawn on, moved, counted, revealed). A static frame is at most 5.
 - Continuity: feels like part of the same film as its neighbours.
+A presenter character may stand on one side in some scenes: the diagram must compose around it (never overlapping or hidden behind it); when the narration is about the viewer's body the presenter may be annotated as the diagram itself.
 Hard caps: any text clipped, overlapping other text, or unreadably small → max 5. Empty or near-empty frame → max 3. Diagram contradicts the narration → max 4.
 For every scene under 9, list concrete problems you can SEE and one specific fix (what to move/add/remove/redraw, with coordinates or sizes when useful). Do not praise.
 Return ONLY JSON: {"scenes":[{"id":"s1","score":7,"problems":["..."],"fix":"..."}]}`;
@@ -48,12 +54,17 @@ async function captureStrips(pr: Project, script: Script, timing: Timing, ids: s
   mkdirSync(dir, { recursive: true });
   const want = ids.map(id => ({ id, times: sceneTimes(timing, script.scenes.findIndex(s => s.id === id)) }));
   const at = want.flatMap(w => w.times);
-  const r = await runAsync("npx", ["hyperframes", "snapshot", ".", "--at", at.join(","), "--no-end", "--json", "-o", join(dir, "raw")], { cwd: pr.p("video"), timeout: 900_000 });
+  const r = await runAsync(...hf("snapshot", [ ".", "--at", at.join(","), "--no-end", "--json", "-o", join(dir, "raw")]), { cwd: pr.p("video"), timeout: 900_000 });
   const j = JSON.parse(r.stdout.slice(r.stdout.indexOf("{")));
   const frames: { path: string; time: number }[] = j.frames ?? [];
+  if (frames.length < at.length) log.warn(`snapshot returned ${frames.length}/${at.length} frames${r.stderr ? ` (${r.stderr.trim().split("\n").slice(-2).join(" ").slice(0, 200)})` : ""}`);
+  // Frames come back in the order asked; fall back to the nearest time (renderers snap to frame boundaries).
+  const pick = (t: number, k: number) => frames.length === at.length ? frames[k].path : frames.reduce((b: { path: string; time: number } | null, f) => (Math.abs(f.time - t) < 0.06 && (!b || Math.abs(f.time - t) < Math.abs(b.time - t)) ? f : b), null)?.path;
   const out: Record<string, string> = {};
+  let k0 = 0;
   for (const w of want) {
-    const fs = w.times.map(t => frames.find(f => Math.abs(f.time - t) < 0.01)?.path).filter(Boolean) as string[];
+    const fs = w.times.map((t, k) => pick(t, k0 + k)).filter(Boolean) as string[];
+    k0 += w.times.length;
     if (!fs.length) continue;
     const strip = join(dir, `${w.id}.jpg`);
     run("ffmpeg", ["-v", "error", "-y", ...fs.flatMap(f => ["-i", f]), "-filter_complex", `${fs.map((_, k) => `[${k}]scale=360:-1[v${k}]`).join(";")};${fs.map((_, k) => `[v${k}]`).join("")}hstack=inputs=${fs.length}`, "-q:v", "4", strip]);
@@ -65,7 +76,7 @@ async function captureStrips(pr: Project, script: Script, timing: Timing, ids: s
 
 /** HyperFrames' own verification, mapped to scenes. Only findings a redraw can fix are kept. */
 async function checkFindings(pr: Project, timing: Timing, script: Script): Promise<Record<string, string[]>> {
-  const r = await runAsync("npx", ["hyperframes", "check", ".", "--json", "--samples", String(Math.min(40, script.scenes.length * 2)), "--no-cache", "--budget", "300s"], { cwd: pr.p("video"), timeout: 420_000 });
+  const r = await runAsync(...hf("check", [ ".", "--json", "--samples", String(Math.min(40, script.scenes.length * 2)), "--no-cache", "--budget", "300s"]), { cwd: pr.p("video"), timeout: 420_000 });
   const out: Record<string, string[]> = {};
   let j: any;
   try { j = JSON.parse(r.stdout.slice(r.stdout.indexOf("{"))); } catch { return out; }
@@ -84,12 +95,34 @@ async function checkFindings(pr: Project, timing: Timing, script: Script): Promi
   return out;
 }
 
+/**
+ * Runtime errors of the composed page, per scene: tweens whose targets don't exist do nothing, which looks like a
+ * dead frame. Collected with headless Chrome's console log (cheap, no rendering).
+ */
+export function consoleErrors(pr: Project): Record<string, string[]> {
+  const out: Record<string, string[]> = {};
+  const chrome = process.env.CHROME_BIN ?? chromePath();
+  if (!chrome) return out;
+  const r = run(chrome, ["--headless=new", "--no-sandbox", "--disable-gpu", "--allow-file-access-from-files", "--enable-logging=stderr", "--v=0", "--virtual-time-budget=2000", "--dump-dom", pathToFileURL(pr.p("video", "index.html")).href], { allowFail: true, timeout: 90_000 });
+  for (const line of String(r.stderr ?? "").split("\n")) {
+    const m = line.match(/CONSOLE[^"]*"(.*)", source/);
+    if (!m) continue;
+    const msg = m[1];
+    const sid = msg.match(/#(s\d+)-g-/)?.[1] ?? msg.match(/^graphic (s\d+)/)?.[1];
+    if (!sid) continue;
+    (out[sid] ??= []).push(msg.replace(/ https:\/\/gsap\.com/, "").replace(new RegExp(`#${sid}-g-`, "g"), "#g-"));
+  }
+  for (const k of Object.keys(out)) out[k] = [...new Set(out[k])].slice(0, 8);
+  return out;
+}
+
 async function grade(pr: Project, script: Script, strips: Record<string, string>): Promise<Record<string, { score: number; problems: string[]; fix: string }>> {
   const ids = Object.keys(strips);
   const res: Record<string, { score: number; problems: string[]; fix: string }> = {};
   for (let k = 0; k < ids.length; k += 5) {
     const batch = ids.slice(k, k + 5);
-    const user = batch.map((id, n) => `IMAGE ${n + 1} = scene ${id}: "${script.scenes.find(s => s.id === id)!.narration}"`).join("\n") + "\n\nReturn ONLY the JSON.";
+    const d = loadDirection(pr);
+    const user = (d ? `ART DIRECTION: ${d.concept} (${d.mode} ground ${d.palette.ground}, ink ${d.palette.ink}, accent ${d.palette.accent}, secondary ${d.palette.accent2}).\n` : "") + batch.map((id, n) => `IMAGE ${n + 1} = scene ${id}: "${script.scenes.find(s => s.id === id)!.narration}"`).join("\n") + "\n\nReturn ONLY the JSON.";
     const r = await completeJson(pr.config.providers.llm, { system: RUBRIC, user, images: batch.map(id => strips[id]) }, raw => {
       const arr = (raw as any)?.scenes;
       if (!Array.isArray(arr)) throw new Error("Invalid look JSON: missing scenes");
@@ -114,12 +147,24 @@ export async function lookStage(pr: Project, maxPasses = 2): Promise<LookReport>
     log.info(`pass ${pass + 1}: capturing ${todo.length} scene(s)…`);
     const strips = await captureStrips(pr, script, timing, todo, pr.p("look", `pass-${pass + 1}`));
     const findings = await checkFindings(pr, timing, script);
+    const errors = consoleErrors(pr);
     const grades = await grade(pr, script, strips);
+    // A scene without a grade was not evaluated (capture or reviewer failure). It is never scored, so it can never
+    // throw away a redraw or pass the gate by accident. If most scenes are ungraded the review stops loudly.
+    const ungraded = todo.filter(id => !grades[id]);
+    if (ungraded.length > todo.length / 2) {
+      for (const [id, b] of best) if (b.g) writeJson(graphicPath(pr, id), b.g);
+      composeStage(pr, true);
+      throw new Error(`look review could not grade ${ungraded.length}/${todo.length} scenes (frame capture or reviewer failed); kept the best graphics so far. Run \`look\` again.`);
+    }
     const redo: string[] = [];
     for (const id of todo) {
-      const gr = grades[id] ?? { score: 0, problems: ["the reviewer returned no grade"], fix: "" };
-      const f = findings[id] ?? [];
-      const score = f.some(x => /^runtime|outside_safe_zone|overlap|text_below_floor/.test(x)) ? Math.min(gr.score, 7) : gr.score;
+      if (!grades[id]) { const p = best.get(id); if (p?.g) writeJson(graphicPath(pr, id), p.g); log.warn(`${id}: not graded this pass; kept the last graded version`); continue; }
+      const gr = grades[id];
+      const err = (errors[id] ?? []).map(e => `runtime: ${e} — that tween does nothing; use an id that exists in your html (exact spelling) or that K created`);
+      const f = [...err, ...(findings[id] ?? [])];
+      let score = f.some(x => /^runtime|outside_safe_zone|overlap|text_below_floor/.test(x)) ? Math.min(gr.score, 7) : gr.score;
+      if (err.length) score = Math.min(score, 5);
       const prev = best.get(id);
       const cur = loadGraphic(pr, id);
       if (prev && score <= prev.score) {
@@ -134,13 +179,16 @@ export async function lookStage(pr: Project, maxPasses = 2): Promise<LookReport>
       log[score >= BAR ? "ok" : "info"](`${id}: ${score}/10${score < BAR ? ` — ${[...gr.problems, ...f].slice(0, 2).join("; ").slice(0, 200)}` : ""}`);
       if (score < BAR && pass < maxPasses) redo.push(id);
     }
-    for (const id of redo) {
-      const row = report.get(id)!;
-      try {
-        await generateGraphic(pr, script, id, { previous: loadGraphic(pr, id), feedback: [...row.problems.map(p => `seen in the rendered frames: ${p}`), ...row.findings.map(f => `automatic check: ${f}`), row.fix && `art director's fix: ${row.fix}`].filter(Boolean) as string[] });
-        row.redraws++;
-        log.info(`${id}: redrawn`);
-      } catch (e: any) { log.warn(`${id}: redraw failed (${e.message.slice(0, 120)})`); }
+    const n = Number(process.env.GRAPHICS_CONCURRENCY ?? 4);
+    for (let k = 0; k < redo.length; k += n) {
+      await Promise.all(redo.slice(k, k + n).map(async id => {
+        const row = report.get(id)!;
+        try {
+          await generateGraphic(pr, script, id, { previous: loadGraphic(pr, id), feedback: [...row.problems.map(p => `seen in the rendered frames: ${p}`), ...row.findings.map(f => `automatic check: ${f}`), row.fix && `art director's fix: ${row.fix}`].filter(Boolean) as string[] });
+          row.redraws++;
+          log.info(`${id}: redrawn`);
+        } catch (e: any) { log.warn(`${id}: redraw failed (${e.message.slice(0, 120)})`); }
+      }));
     }
     todo = redo;
   }

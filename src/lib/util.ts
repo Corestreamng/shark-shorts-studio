@@ -24,8 +24,26 @@ export function writeJson(path: string, data: unknown) {
 }
 export function ensureDir(p: string) { mkdirSync(p, { recursive: true }); return p; }
 
-export function run(cmd: string, args: string[], opts: { cwd?: string; allowFail?: boolean } = {}) {
-  const r = spawnSync(cmd, args, { cwd: opts.cwd, env: process.env, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+/**
+ * Windows: npm-installed CLIs (claude, gemini, …) are .cmd shims that can't be spawned directly.
+ * Resolve them and run through the shell with each argument quoted.
+ */
+const winShims = new Map<string, boolean>();
+function winSpawn(cmd: string, args: string[]): { cmd: string; args: string[]; shell: boolean } {
+  if (process.platform !== "win32" || /[\\/]|\.(exe|com)$/i.test(cmd)) return { cmd, args, shell: false };
+  if (!winShims.has(cmd)) {
+    const w = spawnSync("where", [cmd], { encoding: "utf8" });
+    const first = (w.stdout ?? "").split(/\r?\n/).find(Boolean) ?? "";
+    winShims.set(cmd, /\.(cmd|bat)$/i.test(first) && !/\.exe$/i.test(first));
+  }
+  if (!winShims.get(cmd)) return { cmd, args, shell: false };
+  const q = (a: string) => `"${a.replace(/"/g, '""')}"`;
+  return { cmd: q(cmd), args: args.map(q), shell: true };
+}
+
+export function run(cmd: string, args: string[], opts: { cwd?: string; allowFail?: boolean; timeout?: number } = {}) {
+  const w = winSpawn(cmd, args);
+  const r = spawnSync(w.cmd, w.args, { cwd: opts.cwd, env: process.env, encoding: "utf8", maxBuffer: 64 * 1024 * 1024, timeout: opts.timeout, shell: w.shell });
   if (r.status !== 0 && !opts.allowFail) {
     throw new Error(`${cmd} ${args.join(" ")} failed (${r.status})\n${r.stderr?.slice(-1500) ?? ""}`);
   }
@@ -33,7 +51,7 @@ export function run(cmd: string, args: string[], opts: { cwd?: string; allowFail
 }
 
 export function hasBin(name: string) {
-  return spawnSync("which", [name], { encoding: "utf8" }).status === 0;
+  return spawnSync(process.platform === "win32" ? "where" : "which", [name], { encoding: "utf8" }).status === 0;
 }
 
 export function slugify(s: string) {
@@ -59,7 +77,8 @@ export function round(n: number, d = 3) { const f = 10 ** d; return Math.round(n
 /** Non-blocking subprocess (keeps the API server responsive during long LLM calls). Optional stdin. */
 export function runAsync(cmd: string, args: string[], o: { input?: string; cwd?: string; timeout?: number } = {}): Promise<{ status: number | null; stdout: string; stderr: string }> {
   return new Promise(resolve => {
-    const p = spawn(cmd, args, { cwd: o.cwd, stdio: ["pipe", "pipe", "pipe"] });
+    const w = winSpawn(cmd, args);
+    const p = spawn(w.cmd, w.args, { cwd: o.cwd, stdio: ["pipe", "pipe", "pipe"], shell: w.shell });
     let stdout = "", stderr = "", done = false;
     const finish = (status: number | null) => { if (!done) { done = true; clearTimeout(t); resolve({ status, stdout, stderr }); } };
     const t = setTimeout(() => { p.kill("SIGKILL"); stderr += "\n(timed out)"; finish(null); }, o.timeout ?? 240_000);

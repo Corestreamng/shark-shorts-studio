@@ -7,3 +7,9 @@ projects/*/
 .DS_Store
 config/studio.local.json
 .server-token
+references/
+.cache/
+presenters/
+.studio-data/
+.hyperframes/
+/out/

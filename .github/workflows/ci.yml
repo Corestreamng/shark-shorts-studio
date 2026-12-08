@@ -1,0 +1,106 @@
+# Proves every platform works: engine tests + a real end-to-end render (local Kokoro voice) on Linux, macOS and
+# Windows; the app (analyze, tests, web + Android builds); the Docker server image.
+name: CI
+on:
+  push: { branches: [main] }
+  pull_request:
+  workflow_dispatch:
+
+concurrency: { group: ci-${{ github.ref }}, cancel-in-progress: true }
+
+jobs:
+  engine:
+    name: engine · ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix: { os: [ubuntu-latest, macos-latest, windows-latest] }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    env:
+      SHORTS_STUDIO_DATA: ${{ github.workspace }}/.studio-data
+      HYPERFRAMES_NO_TELEMETRY: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: ffmpeg
+        shell: bash
+        run: |
+          case "$RUNNER_OS" in
+            Linux) sudo apt-get update -q && sudo apt-get install -yq ffmpeg ;;
+            macOS) brew install ffmpeg ;;
+            Windows) choco install ffmpeg -y --no-progress ;;
+          esac
+          ffmpeg -version | head -1
+      - run: npm ci
+      - name: unit tests
+        run: npm test
+      - name: cache voice model
+        uses: actions/cache@v4
+        with:
+          path: .studio-data/voices
+          key: kokoro-fp16-v1-${{ runner.os }}
+      - name: setup (as the README says)
+        run: npm run setup -- --small --app skip
+      - run: npm run doctor
+      - name: end-to-end render
+        env: { SMOKE_KEEP: "1" }
+        run: node scripts/smoke.ts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke-${{ matrix.os }}
+          path: projects/*/out/*.mp4
+          if-no-files-found: ignore
+          retention-days: 7
+
+  app:
+    name: app · analyze, test, web + Android
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults: { run: { working-directory: app } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { flutter-version: 3.41.6, channel: stable, cache: true }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
+      - run: flutter build web --release --no-web-resources-cdn
+      - run: flutter build apk --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-builds
+          path: |
+            app/build/web
+            app/build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 7
+
+  docker:
+    name: server image (build + boot check)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: shorts-studio:ci
+          build-args: WITH_CLAUDE=0
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: boots and answers with a token
+        run: |
+          docker run -d --name s -p 8787:8787 -e STUDIO_TOKEN=ci-token-0123456789abcdef shorts-studio:ci
+          for i in $(seq 1 30); do curl -sf "http://127.0.0.1:8787/api/settings?token=ci-token-0123456789abcdef" -o /tmp/s.json && break; sleep 2; done
+          docker logs s | tail -20
+          python3 -c "import json; j=json.load(open('/tmp/s.json')); assert j['kokoro']['installed'], 'kokoro missing'; print('settings ok, tts =', j['config']['providers']['tts'])"
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8787/api/settings)" = 401
+      - name: renders inside the container
+        run: docker exec s sh -c 'cd /app && SMOKE_TTS=kokoro node scripts/smoke.ts'

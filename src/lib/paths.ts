@@ -1,0 +1,57 @@
+/**
+ * Where shorts-studio keeps things outside the repo (voices, models, caches), per OS.
+ * Override everything with SHORTS_STUDIO_DATA.
+ */
+import { existsSync } from "node:fs";
+import { homedir, platform } from "node:os";
+import { join } from "node:path";
+import { ROOT, hasBin } from "./util.ts";
+
+export const IS_WIN = platform() === "win32";
+export const IS_MAC = platform() === "darwin";
+
+export function dataDir(): string {
+  if (process.env.SHORTS_STUDIO_DATA) return process.env.SHORTS_STUDIO_DATA;
+  const h = homedir();
+  if (IS_WIN) return join(process.env.LOCALAPPDATA ?? join(h, "AppData", "Local"), "shorts-studio");
+  if (IS_MAC) return join(h, "Library", "Application Support", "shorts-studio");
+  return join(process.env.XDG_DATA_HOME ?? join(h, ".local", "share"), "shorts-studio");
+}
+
+/** The managed Python environment that runs the local voice engines. */
+export const venvDir = () => join(dataDir(), "venv");
+export const venvBin = (name: string) => join(venvDir(), IS_WIN ? "Scripts" : "bin", IS_WIN ? `${name}.exe` : name);
+export const voicesDir = () => join(dataDir(), "voices");
+
+/** Folders that may hold Piper voices: the managed one, plus the older ~/.local/share/piper layout. */
+export function piperVoiceDirs(): string[] {
+  return [join(voicesDir(), "piper"), join(homedir(), ".local", "share", "piper")].filter(d => existsSync(d));
+}
+
+/** A Chrome/Chromium the renderer and look review can drive. */
+export function chromePath(): string | null {
+  if (process.env.HYPERFRAMES_BROWSER_PATH && existsSync(process.env.HYPERFRAMES_BROWSER_PATH)) return process.env.HYPERFRAMES_BROWSER_PATH;
+  const pf = [process.env.PROGRAMFILES, process.env["PROGRAMFILES(X86)"], process.env.LOCALAPPDATA].filter(Boolean) as string[];
+  const fixed = IS_WIN ? pf.flatMap(p => [join(p, "Google", "Chrome", "Application", "chrome.exe"), join(p, "Chromium", "Application", "chrome.exe"), join(p, "Microsoft", "Edge", "Application", "msedge.exe")])
+    : IS_MAC ? ["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/Applications/Chromium.app/Contents/MacOS/Chromium", join(homedir(), "Applications", "Google Chrome.app", "Contents", "MacOS", "Google Chrome")]
+    : ["/usr/bin/google-chrome", "/usr/bin/google-chrome-stable", "/usr/bin/chromium", "/usr/bin/chromium-browser", "/snap/bin/chromium"];
+  for (const c of fixed) if (existsSync(c)) return c;
+  for (const b of ["google-chrome", "google-chrome-stable", "chromium", "chromium-browser"]) if (hasBin(b)) return b;
+  return null;
+}
+
+/** The installed Kokoro model, voices and the Python that runs it; null when not set up. */
+export function kokoroFiles(): { python: string; script: string; model: string; voices: string } | null {
+  const dir = join(voicesDir(), "kokoro");
+  const model = process.env.KOKORO_MODEL ?? ["kokoro-v1.0.onnx", "kokoro-v1.0.fp16.onnx", "kokoro-v1.0.int8.onnx"].map(f => join(dir, f)).find(existsSync);
+  const voices = process.env.KOKORO_VOICES ?? join(dir, "voices-v1.0.bin");
+  const python = venvBin("python");
+  if (!model || !existsSync(model) || !existsSync(voices) || !existsSync(python)) return null;
+  return { python, script: join(ROOT, "src", "providers", "kokoro_tts.py"), model, voices };
+}
+
+/** HyperFrames' CLI as [node, entry.mjs] — spawnable on every OS (the .bin shim is a .cmd on Windows). */
+export function hyperframesCmd(): [string, string[]] | null {
+  const entry = join(ROOT, "node_modules", "hyperframes", "bin", "hyperframes.mjs");
+  return existsSync(entry) ? [process.execPath, [entry]] : null;
+}

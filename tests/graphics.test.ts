@@ -26,3 +26,13 @@ test("graphic scoping prefixes ids, url refs and selectors per scene", () => {
   assert.match(g.js, /"#s4-g-a"/);
   assert.match(g.js, /'#gfx-s4 \.g-dot'/);
 });
+
+test("scopeGraphic: single-quoted ids, url() and href are scoped too (unscoped ids silently kill tweens)", () => {
+  const g = scopeGraphic({ html: `<g id='g-dot'><rect fill="url('#g-grad')"/><use xlink:href='#g-dot'/></g><circle id="g-b" fill="url(#g-grad)"/>`, js: `tl.to('#g-dot',{x:1},0);tl.set('#g-r'+i,{opacity:0},0);` }, "s15");
+  assert.match(g.html, /id='s15-g-dot'/);
+  assert.match(g.html, /url\('#s15-g-grad'\)/);
+  assert.match(g.html, /href='#s15-g-dot'/);
+  assert.match(g.html, /id="s15-g-b"/);
+  assert.match(g.js, /'#s15-g-dot'/);
+  assert.match(g.js, /'#s15-g-r'\+i/);
+});

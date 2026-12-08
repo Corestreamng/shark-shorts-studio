@@ -1,11 +1,11 @@
 import { existsSync, writeFileSync } from "node:fs";
 import { ensureDir, log, readJson, run, writeJson, round } from "../lib/util.ts";
 import { synthesize } from "../providers/tts.ts";
+import { paceOf } from "./pace.ts";
 import { isFresh, musicFile, nodeInputs, record } from "../engine/graph.ts";
 import type { Project } from "../project.ts";
 import type { Script, Timing, Word } from "../types.ts";
 
-const TAIL = 0.28;   // breathing room after each scene's speech
 const MIN_SCENE = 1.8;
 
 interface SceneAudio { file: string; duration: number; words: Word[] }
@@ -20,7 +20,7 @@ export async function voiceStage(pr: Project, force = false) {
     const id = `voice:${sc.id}`;
     if (!force && isFresh(pr, id)) { reused++; continue; }
     const inputs = nodeInputs(pr, id);
-    const v = sc.lines?.length ? await voiceLines(pr, script, sc.lines, `${dir}/${sc.id}`) : await synthesize(pr.config.providers.tts, sc.narration, `${dir}/${sc.id}`, { ...pr.config.voice });
+    const v = sc.lines?.length ? await voiceLines(pr, script, sc.lines, `${dir}/${sc.id}`) : await synthesize(pr.config.providers.tts, sc.narration, `${dir}/${sc.id}`, { ...pr.config.voice, ...delivery(pr) });
     writeJson(pr.p("audio", `${sc.id}.json`), { file: v.file, duration: v.duration, words: v.words } satisfies SceneAudio);
     record(pr, id, inputs);
     made++; log.info(`${sc.id}: voiced (${v.duration.toFixed(1)}s)`);
@@ -36,8 +36,12 @@ const LINE_GAP = 0.22; // a breath between speakers
 export function voiceFor(pr: Project, script: Script, speaker: string) {
   const role = speaker === "narrator" ? "narrator" : (script.cast?.find(c => c.id === speaker)?.voice ?? "narrator");
   const r = pr.config.voice.roles?.[role] ?? {};
-  return { ...pr.config.voice, piperModel: r.piperModel ?? pr.config.voice.piperModel, voiceId: r.elevenlabsVoiceId ?? pr.config.voice.elevenlabsVoiceId };
+  return { ...pr.config.voice, ...delivery(pr), piperModel: r.piperModel ?? pr.config.voice.piperModel, kokoroVoice: r.kokoroVoice ?? pr.config.voice.kokoroVoice, voiceId: r.elevenlabsVoiceId ?? pr.config.voice.elevenlabsVoiceId };
 }
+
+/** The art style's delivery (pace) for the TTS engine. */
+export const delivery = (pr: Project) => { const p = paceOf(pr.config, pr.style?.delivery); return { lengthScale: p.lengthScale, sentencePause: p.sentencePause }; };
+export const sceneTail = (pr: Project) => paceOf(pr.config, pr.style?.delivery).sceneTail;
 
 /** Dialogue scene: each line in its speaker's voice, joined with short gaps into one scene clip with shifted word times. */
 async function voiceLines(pr: Project, script: Script, lines: { speaker: string; text: string }[], outBase: string): Promise<SceneAudio> {
@@ -67,7 +71,7 @@ export function mixStage(pr: Project, force = false) {
   let t = 0;
   for (const sc of script.scenes) {
     const a = readJson<SceneAudio>(pr.p("audio", `${sc.id}.json`));
-    const dur = round(Math.max(MIN_SCENE, a.duration + TAIL));
+    const dur = round(Math.max(MIN_SCENE, a.duration + sceneTail(pr)));
     timing.scenes.push({ id: sc.id, start: round(t), duration: dur, audio: a.file });
     for (const w of a.words) timing.words.push({ text: w.text, start: round(t + w.start), end: round(t + w.end) });
     parts.push({ file: a.file, dur });

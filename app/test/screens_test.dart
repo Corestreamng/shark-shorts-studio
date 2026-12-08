@@ -8,6 +8,8 @@ import 'package:shorts_studio/screens/project_screen.dart';
 import 'package:shorts_studio/screens/home_screen.dart';
 import 'package:shorts_studio/state.dart';
 import 'package:shorts_studio/screens/style_picker.dart';
+import 'package:shorts_studio/screens/pace_card.dart';
+import 'package:shorts_studio/screens/presenter_picker.dart';
 
 Json fixture(String n) => jsonDecode(File('test/fixtures/$n.json').readAsStringSync()) as Json;
 
@@ -88,6 +90,51 @@ void main() {
     await pumpAt(t, const Size(1280, 800), () => const HomeScreen(), seeded());
     expect(find.text('Your shorts'), findsOneWidget);
   });
+
+  const pace = {
+    'current': {'lengthScale': 1.45, 'sentencePause': 0.3, 'sceneTail': 0.35, 'wordsPerSecond': 2.0},
+    'defaults': {'lengthScale': 1.45, 'sentencePause': 0.3, 'sceneTail': 0.35, 'wordsPerSecond': 2.0},
+    'limits': {'lengthScale': [0.7, 2.0], 'sentencePause': [0, 1.5], 'sceneTail': [0, 2], 'wordsPerSecond': [1, 4]},
+    'sample': 'A sample sentence.',
+  };
+  for (final size in const [Size(390, 844), Size(1280, 800)]) {
+    testWidgets('pace card renders, marks unsaved changes at $size', (t) async {
+      await pumpAt(t, size, () => Scaffold(body: SingleChildScrollView(child: PaceCard(pace: pace, onSaved: (_) {}))), seeded());
+      expect(find.text('Narration pace'), findsOneWidget);
+      expect(find.byType(Slider), findsNWidgets(4));
+      expect(find.text('Play sample'), findsOneWidget);
+      expect(find.text('not saved'), findsNothing);
+      await t.drag(find.byType(Slider).first, const Offset(60, 0));
+      await t.pump();
+      expect(find.text('not saved'), findsOneWidget);
+      expect(find.textContaining('default 1.45'), findsOneWidget);
+      expect(t.takeException(), isNull);
+    });
+  }
+
+  for (final size in const [Size(390, 844), Size(1280, 800)]) {
+    testWidgets('presenter tiles pick none/default at $size', (t) async {
+      var picked = '';
+      await pumpAt(t, size, () => Scaffold(body: SingleChildScrollView(child: PresenterTiles(list: const [], selected: 'none', extra: const ['default', 'My default'], onPick: (id) => picked = id))), seeded());
+      expect(find.text('No presenter'), findsOneWidget);
+      await t.tap(find.text('My default'));
+      expect(picked, 'default');
+      expect(t.takeException(), isNull);
+    });
+    testWidgets('direction card shows the palette and re-pick buttons at $size', (t) async {
+      final s = seeded();
+      s.project = {...s.project!, 'artStyle': {'id': 'night-lab', 'label': 'Night lab', 'graphics': 'code'}, 'direction': {
+        'concept': 'A field notebook on warm paper', 'mode': 'light',
+        'palette': {'ground': '#f4f1ea', 'ink': '#1b1c20', 'accent': '#b5452b', 'accent2': '#2f6b5a', 'dim': '#6b6f78', 'grid': '#d4d0c6'},
+        'fonts': {'caption': 'Playfair Display', 'value': 'Playfair Display', 'label': 'Space Mono'}, 'captionStyle': 'serif-fill', 'motif': 'paper'}};
+      await pumpAt(t, size, () => const Scaffold(body: SingleChildScrollView(child: DirectionCard())), s);
+      expect(find.text('A field notebook on warm paper'), findsOneWidget);
+      expect(find.text('New look'), findsOneWidget);
+      expect(find.text('Light'), findsOneWidget);
+      expect(find.textContaining('Playfair Display'), findsOneWidget);
+      expect(t.takeException(), isNull);
+    });
+  }
 }
 
 Object? tester(WidgetTester t) => t.takeException();

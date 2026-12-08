@@ -10,6 +10,9 @@
  * that caused it (the "backtrace").
  */
 import { existsSync, readFileSync, readdirSync, writeFileSync, mkdirSync } from "node:fs";
+import { paceOf } from "../pipeline/pace.ts";
+import { beatsFor, presenterBrief, presenterKey } from "../pipeline/presenters.ts";
+import { loadDirection } from "../pipeline/direction.ts";
 import { join, dirname } from "node:path";
 import { ROOT, readJson } from "../lib/util.ts";
 import { fileHash, hashOf, sha } from "./hash.ts";
@@ -90,11 +93,13 @@ export function musicFile(pr: Project): string | null {
 export function voiceEngine(pr: Project) {
   const { tts } = pr.config.providers, v = pr.config.voice;
   return hashOf({ tts, language: v.language,
-    voice: tts === "elevenlabs" ? v.elevenlabsVoiceId : tts === "piper" ? v.piperModel : undefined,
-    wps: tts === "silent" ? v.wordsPerSecond : undefined });
+    voice: tts === "elevenlabs" ? v.elevenlabsVoiceId : tts === "piper" ? v.piperModel : tts === "kokoro" ? (v.kokoroVoice ?? "af_heart") : undefined,
+    wps: tts === "silent" ? v.wordsPerSecond : undefined,
+    pace: (({ lengthScale, sentencePause }) => [lengthScale, sentencePause])(paceOf(pr.config, pr.style?.delivery)) });
 }
 
 const COMPOSE_SRC = join(ROOT, "src", "pipeline", "compose.ts");
+const PRESENTER_SRC = join(ROOT, "src", "pipeline", "presenters.ts");
 const sceneIds = (pr: Project) => readScript(pr)?.scenes.map(s => s.id) ?? [];
 
 // ---------- inputs & outputs per node
@@ -113,9 +118,12 @@ export function nodeInputs(pr: Project, id: string): Record<string, string> {
       locks: hashOf(s && sid ? usedLockPhrases(s, sid) : null),
       // Code-drawn diagrams are keyed to the narration's words and the on-screen text, so those matter too.
       ...(pr.style?.graphics === "code" ? { graphics: hashOf({ v: 1, n: scene?.narration, o: scene?.onScreen }) } : {}),
+      ...(pr.style?.graphics === "code" ? { direction: hashOf((d => d ? { m: d.mode, p: d.palette, f: d.fonts, mo: d.motif, n: d.drawingNotes } : null)(loadDirection(pr))) } : {}),
+      // The presenter's place in this scene shapes the composition (only when it is on screen, so toggling it elsewhere doesn't redraw).
+      ...(pr.style?.graphics === "code" && s && sid && presenterBrief(pr, s, sid) ? { presenter: hashOf(presenterBrief(pr, s, sid)) } : {}),
     };
     case "mix": {
-      const o: Record<string, string> = { music: musicFile(pr) ? fileHash(musicFile(pr)!) : "none", audioCfg: hashOf(pr.config.audio) };
+      const o: Record<string, string> = { music: musicFile(pr) ? fileHash(musicFile(pr)!) : "none", audioCfg: hashOf(pr.config.audio), tail: String(paceOf(pr.config, pr.style?.delivery).sceneTail) };
       for (const x of sceneIds(pr)) o[`voice:${x}`] = nodeOutput(pr, `voice:${x}`);
       return o;
     }
@@ -124,6 +132,8 @@ export function nodeInputs(pr: Project, id: string): Record<string, string> {
         look: hashOf({ hook: s?.hook, scenes: s?.scenes.map(x => ({ id: x.id, onScreen: x.onScreen, motion: x.visual.motion })) }),
         theme: hashOf({ t: pr.format.theme, c: pr.format.captionChunk, v: pr.config.video, ch: pr.config.channel, m: pr.style?.motion ?? null, x: pr.style?.texture ?? null }),
         mix: nodeOutput(pr, "mix"), composer: fileHash(COMPOSE_SRC),
+        direction: hashOf(loadDirection(pr) ? { ...loadDirection(pr), at: 0, provider: 0 } : null),
+        presenter: hashOf(s ? { k: presenterKey(pr), b: beatsFor(pr, s), src: fileHash(PRESENTER_SRC) } : null),
       };
       for (const x of sceneIds(pr)) o[`visual:${x}`] = nodeOutput(pr, `visual:${x}`);
       return o;

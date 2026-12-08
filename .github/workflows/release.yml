@@ -1,0 +1,103 @@
+# Push a tag like v0.2.0 (matching package.json "version") to publish a release:
+#   shorts-studio-web.tar.gz  prebuilt web app (npm run setup fetches it when Flutter isn't installed)
+#   shorts-studio.apk         Android app
+#   ghcr.io/<owner>/shorts-studio:<version> and :latest   the server image (linux/amd64 + linux/arm64)
+# release-verify.yml then installs the published release from scratch on Linux, macOS and Windows.
+name: Release
+on:
+  push: { tags: ["v*"] }
+  workflow_dispatch:
+    inputs: { tag: { description: "existing tag to (re)publish, e.g. v0.2.0", required: true } }
+
+permissions: { contents: write, packages: write }
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs: { tag: ${{ steps.v.outputs.tag }}, version: ${{ steps.v.outputs.version }} }
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ inputs.tag || github.ref }}" }
+      - id: v
+        run: |
+          tag="${{ inputs.tag || github.ref_name }}"
+          version=$(node -p 'require("./package.json").version')
+          [ "$tag" = "v$version" ] || { echo "::error::tag $tag does not match package.json version $version"; exit 1; }
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"; echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  app:
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ needs.check.outputs.tag }}" }
+      - uses: subosito/flutter-action@v2
+        with: { flutter-version: 3.41.6, channel: stable, cache: true }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - name: release signing key (repo secrets ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD)
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          PW: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KS" ]; then echo "::warning::no signing secrets: the APK is debug-signed, so phones can't update it in place"; exit 0; fi
+          echo "$KS" | base64 -d > "$RUNNER_TEMP/release.jks"
+          printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=shorts-studio\nkeyPassword=%s\n' "$RUNNER_TEMP/release.jks" "$PW" "$PW" > app/android/key.properties
+      - working-directory: app
+        run: |
+          flutter pub get
+          flutter test
+          flutter build web --release --no-web-resources-cdn
+          flutter build apk --release
+      - run: |
+          mkdir dist
+          tar -czf dist/shorts-studio-web.tar.gz -C app/build web
+          cp app/build/app/outputs/flutter-apk/app-release.apk dist/shorts-studio.apk
+          (cd dist && sha256sum * > SHA256SUMS.txt)
+      - uses: actions/upload-artifact@v4
+        with: { name: dist, path: dist }
+      - uses: actions/upload-artifact@v4
+        with: { name: web, path: app/build/web }
+
+  publish:
+    needs: [check, app]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ needs.check.outputs.tag }}" }
+      - uses: actions/download-artifact@v4
+        with: { name: dist, path: dist }
+      - name: GitHub release
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          tag=${{ needs.check.outputs.tag }}
+          notes="Install: see README → Install. Server image: ghcr.io/${GITHUB_REPOSITORY,,}:${{ needs.check.outputs.version }}"
+          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --title "shorts-studio $tag" --notes "$notes" --verify-tag
+          gh release upload "$tag" dist/* --clobber
+
+  image:
+    needs: [check, app]
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ needs.check.outputs.tag }}" }
+      - uses: actions/download-artifact@v4
+        with: { name: web, path: app/build/web }
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with: { registry: ghcr.io, username: "${{ github.actor }}", password: "${{ github.token }}" }
+      - id: img
+        run: echo "name=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: |
+            ${{ steps.img.outputs.name }}:${{ needs.check.outputs.version }}
+            ${{ steps.img.outputs.name }}:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

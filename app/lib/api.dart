@@ -80,6 +80,22 @@ class Api {
   Future<Json> settings() async => (await _send('GET', '/settings')) as Json;
   Future<Json> saveSettings(Json body) async => (await _send('PUT', '/settings', body: body)) as Json;
   Future<Json> saveKeys(Map<String, String> keys) async => (await _send('PUT', '/settings/keys', body: keys)) as Json;
+  /// Voice a sample sentence at [pace] (not saved). Returns words, duration, wordsPerSecond and an `audio` path.
+  Future<Json> previewPace(Json pace, {String? text, String? voice}) async =>
+      (await _send('POST', '/settings/pace-preview', body: {'pace': pace, if (text != null && text.trim().isNotEmpty) 'text': text, 'voice': ?voice})) as Json;
+  Future<Json> presenters() async => (await _send('GET', '/presenters')) as Json;
+  Future<Json> uploadPresenter(String id, Uint8List bytes, String mime) async =>
+      (await _send('PUT', '/presenters/$id', bytes: bytes, headers: {'Content-Type': mime})) as Json;
+  Future<Json> deletePresenter(String id) async => (await _send('DELETE', '/presenters/$id')) as Json;
+  String presenterPreviewUrl(String path, [int bust = 0]) => mediaUrl(path, bust);
+  /// [presenter] is 'none', 'default' or {'id': …, 'side'?: …, 'frequency'?: …, 'prop'?: …}. Returns the project.
+  Future<Json> setProjectPresenter(String slug, Object presenter) async =>
+      (await _send('PUT', '/projects/$slug/presenter', body: {'presenter': presenter})) as Json;
+  /// Re-pick this video's art direction from its script (an AI call). Returns the project.
+  Future<Json> direct(String slug, {String? mode}) async =>
+      (await _send('POST', '/projects/$slug/direct', body: {'mode': ?mode})) as Json;
+  /// Save [pace] as the default; null resets to the measured defaults.
+  Future<Json> savePace(Json? pace) async => (await _send('PUT', '/settings', body: {'voice': {'pace': pace}})) as Json;
 
   String mediaUrl(String path, [int bust = 0]) => '$base/api$path?token=${Uri.encodeComponent(token)}${bust > 0 ? '&v=$bust' : ''}';
   String videoUrl(String slug, int bust) => mediaUrl('/projects/$slug/video', bust);

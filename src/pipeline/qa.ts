@@ -58,9 +58,12 @@ export function scriptChecks(script: Script, timing: Timing | null, maxHook: num
 
 /** Luma 0-255 of a single frame, via a 1x1 gray downscale. */
 function frameLuma(mp4: string, t: number): number | null {
-  const r = run("ffmpeg", ["-v", "error", "-ss", t.toFixed(2), "-i", mp4, "-frames:v", "1", "-vf", "scale=1:1,format=gray", "-f", "rawvideo", "-"], { allowFail: true });
+  // Brightest region, not the mean: a dark art direction with sparse line art has a low average but is not black.
+  const r = run("ffmpeg", ["-v", "error", "-ss", t.toFixed(2), "-i", mp4, "-frames:v", "1", "-vf", "scale=36:64:flags=area,format=gray", "-f", "rawvideo", "-"], { allowFail: true });
   const buf = Buffer.from(r.stdout, "latin1");
-  return buf.length ? buf[0] : null;
+  if (!buf.length) return null;
+  const v = [...buf].sort((x, y) => y - x);
+  return v[Math.floor(v.length * 0.01)];   // 99th percentile: ignores a stray hot pixel
 }
 
 export function qaStage(pr: Project, force = false): boolean {
@@ -111,10 +114,10 @@ export function qaStage(pr: Project, force = false): boolean {
       const mid = sc.start + sc.duration / 2;
       run("ffmpeg", ["-y", "-v", "error", "-ss", mid.toFixed(2), "-i", mp4, "-frames:v", "1", "-vf", "scale=360:-1", pr.p("out", "frames", `${sc.id}.jpg`)], { allowFail: true });
       const l = frameLuma(mp4, mid);
-      if (l !== null && l < 6) dark.push(sc.id);
+      if (l !== null && l < 24) dark.push(sc.id);
     }
     const first = frameLuma(mp4, 0.05);
-    add("first-frame", first !== null && first >= 6, first === null ? "could not read frame 0" : first < 6 ? "frame 0 is black — platforms use it as the thumbnail" : "frame 0 is visible (good thumbnail)", "warn", { field: "pipeline" });
+    add("first-frame", first !== null && first >= 24, first === null ? "could not read frame 0" : first < 24 ? "frame 0 is black — platforms use it as the thumbnail" : "frame 0 is visible (good thumbnail)", "warn", { field: "pipeline" });
     add("scene-frames", dark.length === 0, dark.length ? `scene(s) render black: ${dark.join(", ")}` : `checked ${timing.scenes.length} scene frames`, "fail", { field: "visual", scenes: dark });
   }
   writeJson(pr.p("qa.json"), { at: new Date().toISOString(), checks, frames: timing.scenes.map(s => ({ scene: s.id, start: round(s.start), duration: round(s.duration) })) });

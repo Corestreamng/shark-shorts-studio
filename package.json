@@ -3,9 +3,12 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Script-to-MP4 pipeline for monetizable YouTube Shorts / TikTok / Reels (how-to, animated stories, mythic realistic).",
-  "engines": { "node": ">=22.19" },
+  "description": "Script-to-video studio for explainers and shorts: AI script with web fact-checking, natural local voice, live-drawn animated diagrams, presenters, QA gate. CLI + web/Android app.",
+  "engines": {
+    "node": ">=22.19"
+  },
   "scripts": {
+    "setup": "node src/setup.ts",
     "studio": "node src/cli.ts",
     "eval": "node src/cli.ts eval",
     "doctor": "node src/cli.ts doctor",
@@ -19,5 +22,9 @@
   },
   "devDependencies": {
     "hyperframes": "0.10.20"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/walshak/shorts-studio"
   }
 }

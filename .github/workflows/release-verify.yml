@@ -1,0 +1,50 @@
+# After a release is published: install it exactly the way the README tells a new user to
+# (download the release source, npm install, npm run setup, doctor), then render a video, on every OS.
+name: Release verify
+on:
+  release: { types: [published] }
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+  workflow_dispatch:
+    inputs: { tag: { description: "release tag to verify (default: latest)", required: false } }
+
+jobs:
+  fresh-install:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    name: fresh install · ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix: { os: [ubuntu-latest, macos-latest, windows-latest] }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    env: { GH_TOKEN: "${{ github.token }}", HYPERFRAMES_NO_TELEMETRY: "1" }
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: ffmpeg
+        run: |
+          case "$RUNNER_OS" in
+            Linux) sudo apt-get update -q && sudo apt-get install -yq ffmpeg ;;
+            macOS) brew install ffmpeg ;;
+            Windows) choco install ffmpeg -y --no-progress ;;
+          esac
+      - name: download the release (no git clone)
+        run: |
+          tag="${{ inputs.tag }}"; [ -n "$tag" ] || tag=$(gh release view -R "$GITHUB_REPOSITORY" --json tagName -q .tagName)
+          echo "verifying $tag"
+          gh release download "$tag" -R "$GITHUB_REPOSITORY" --archive tar.gz -O src.tar.gz
+          mkdir studio && tar -xzf src.tar.gz -C studio --strip-components 1
+      - name: install, as in the README
+        working-directory: studio
+        run: |
+          npm install
+          npm run setup -- --small
+          npm run doctor
+          test -f app/build/web/index.html   # the web app came from the release
+      - name: render a video
+        working-directory: studio
+        run: node scripts/smoke.ts

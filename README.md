@@ -1,29 +1,70 @@
 # shorts-studio
 
-Script → voice → visuals → HyperFrames composition → 1080x1920 MP4 → QA gate → publish kit.
-Formats: `howto`, `animated-story`, `mythic`.
+Topic → fact-checked script → natural narration → animated video (live-drawn diagrams, presenters, read-along captions) → 1080x1920 MP4 → QA gate → publish kit.
+One engine, used from a command line (CLI) or from the studio app (web, Android).
+Formats: `explainer` (2-3 min, live diagrams), `howto`, `animated-story`, `stickman-doc`, `drama`, `mythic`.
+
+[![CI](https://github.com/walshak/shorts-studio/actions/workflows/ci.yml/badge.svg)](https://github.com/walshak/shorts-studio/actions/workflows/ci.yml)
+CI renders a real video on Linux, macOS and Windows on every push. It also builds the web app, the Android app and the server image.
+
+## Install
+
+You need:
+- **Node.js 22.19+** ([nodejs.org](https://nodejs.org)).
+- **ffmpeg**: Linux `sudo apt install ffmpeg` · macOS `brew install ffmpeg` · Windows `winget install Gyan.FFmpeg`.
+- **Python 3.10+**, for the local voice: macOS `brew install python@3.12` · Windows `winget install Python.Python.3.12` · Linux usually has it (`sudo apt install python3-venv`).
+- **A script writer**: [Claude Code](https://claude.com/claude-code), logged in (recommended; it also fact-checks on the web), or an API key you add later in Settings (Anthropic, Gemini, OpenAI).
+- Google Chrome or Chromium is recommended. Without it, the renderer downloads its own browser.
+
+Get the code, either way:
+
+```bash
+git clone https://github.com/walshak/shorts-studio.git && cd shorts-studio
+# or: download "Source code" from https://github.com/walshak/shorts-studio/releases/latest, unpack it, cd into it
+```
+
+Then:
 
 ```bash
 npm install
-npm run doctor
-npm run new -- howto "how to peel garlic in 10 seconds"
-npm run run -- <slug>          # all stages; outputs in projects/<slug>/out/
+npm run setup      # local voice (Kokoro, ~340 MB) + the studio app; safe to re-run; resumes downloads
+npm run doctor     # every line should be ✓
+```
+
+`npm run setup -- --small` uses the half-size voice model (~180 MB, same voices). Use `--voice none` to skip the local voice, or `--app build` to build the app with your own Flutter.
+Models live outside the repo: Linux `~/.local/share/shorts-studio`, macOS `~/Library/Application Support/shorts-studio`, Windows `%LOCALAPPDATA%\shorts-studio`. Set `SHORTS_STUDIO_DATA` to put them elsewhere, e.g. an external drive.
+
+## Make a video (CLI)
+
+```bash
+npm run new -- explainer "why GPS satellites would drift 10 km a day without relativity" --style night-lab
+npm run run -- <slug>            # every step; the video lands in projects/<slug>/out/
 npm run studio -- list
 ```
 
-Stages run individually with `npm run studio -- <script|voice|visuals|compose|render|qa|meta> <slug> [--force]`.
+Steps run individually with `npm run studio -- <script|voice|visuals|look|compose|render|qa|meta> <slug> [--force]`.
 Each project is a folder: `brief.json → script.json → timing.json + audio/ → assets/ → video/ (HyperFrames project) → out/`.
-Edit any intermediate file (e.g. rewrite a line in `script.json`) and rerun from that stage with `--force`.
+Edit any file in it (e.g. a line in `script.json`) and run again: only the steps affected by the change rebuild.
 
-## The studio app (web + Android)
+## The studio app (web, Android)
+
 ```bash
-cd app && flutter build web --release --no-web-resources-cdn   # once; bundles CanvasKit + fonts so it works offline
-cd .. && npm run serve -- --lan                                  # prints a link with your token
+npm run serve              # this computer: open the printed link
+npm run serve -- --lan     # also reachable from phones on the same Wi-Fi
 ```
-Open the printed link on this computer or on a phone on the same Wi-Fi. The app guides you Script, Voice, Pictures, Video, Publish,
-always showing the next action. Edit any scene and only the affected steps rebuild; "Why?" shows the chain from your edit to each stale step;
-"Edit with AI" proposes a reviewed diff scoped to the scenes you pick; History restores any earlier script.
-Android: `cd app && flutter build apk`, then enter the server address and token on the connect screen.
+
+The app walks you through Script, Voice, Pictures, Video, Publish, always showing the next action. It's the same engine as the CLI, so the results are identical.
+
+**Phone:** install `shorts-studio.apk` from the [latest release](https://github.com/walshak/shorts-studio/releases/latest), or just open the printed link in the phone's browser. Enter the server address and token on the connect screen. The phone needs a running engine, either of:
+- **Your own server, reachable from anywhere** (recommended): the Docker image runs the same engine on any always-on machine (home PC, mini PC, a cheap VPS), and the phone connects to it over the internet. See [docs/SERVER.md](docs/SERVER.md).
+- **On the phone itself (Android, experimental):** see [docs/TERMUX.md](docs/TERMUX.md).
+
+## Releases
+
+Push a tag `vX.Y.Z` that matches `package.json`'s version. GitHub Actions ([.github/workflows/release.yml](.github/workflows/release.yml)) then:
+- publishes the release with the prebuilt web app (which `npm run setup` downloads when Flutter isn't installed), the Android APK, and `SHA256SUMS.txt`;
+- pushes the server image `ghcr.io/walshak/shorts-studio:<version>` (amd64 + arm64);
+- runs `release-verify.yml`, which installs the published release from scratch on Linux, macOS and Windows by following this README, then renders a video.
 
 ## How the flow stays correct
 Every step records a content hash of each of its inputs (`projects/<slug>/manifest.json`). A step is fresh only if all current input hashes match,
@@ -35,15 +76,15 @@ The QA gate also decodes real frames (every scene, plus frame 0 for the thumbnai
 | Slot | Free / cheap | Paid |
 |---|---|---|
 | llm | `auto` (default: API key → `claude` CLI → Gemini key → `gemini` CLI → mock), `claude-cli` (your Claude plan), `gemini` (API key) / `gemini-cli`, `manual`, `mock` | `anthropic` (API key) |
-| tts | `piper` (free, offline), `espeak` | `elevenlabs` (exact word timings) |
+| tts | `auto` (default: Kokoro if installed), `kokoro` (free, natural; `npm run setup`), `piper` (free, lightest), `espeak` | `elevenlabs` (exact word timings) |
 | image | `placeholder` (generated art) or drop `assets/<sceneId>.png\|mp4` | `openai` |
 
-Piper setup (Linux): venv at `~/.local/share/piper/venv` with `pip install piper-tts`, plus a voice `.onnx` from
-`huggingface.co/rhasspy/piper-voices`; set `voice.piperModel`. Check each voice's license before monetizing.
+Voices: Kokoro-82M (Apache-2.0: free for monetized videos) has 28 English narrators (US/UK, female/male). Pick one under Settings → Voice and hear it before saving, or set `voice.kokoroVoice` (e.g. `am_michael`, or a blend `af_heart:0.6,am_michael:0.4`).
+Piper (optional): `pip install piper-tts` into the setup's venv, put a voice `.onnx` from `huggingface.co/rhasspy/piper-voices` in `<data folder>/voices/piper/`, and set `voice.piperModel`. Check each voice's licence before monetizing.
 
 ## Rendering notes
-HyperFrames refuses a group-writable `~/.cache`; the render stage uses `~/.local/share/hyperframes` and the system
-Chrome automatically (override with `HYPERFRAMES_CACHE_DIR` / `HYPERFRAMES_BROWSER_PATH`).
+The render step uses a system Chrome/Chromium/Edge when it finds one (override with `HYPERFRAMES_BROWSER_PATH`) and keeps HyperFrames' cache in the data folder (override with `HYPERFRAMES_CACHE_DIR`).
+Platform check: `node scripts/smoke.ts` renders a short test video end to end. It uses an offline stand-in script, so it tests the machine, not quality.
 
 ## The QA gate (qa.json)
 Blocks on: `[mock]` scripts, wrong resolution, missing audio, duration mismatch. Warns on: weak hook, filler openers,
@@ -74,3 +115,20 @@ batch topic queue · analytics log feeding back into prompts.
 Facts: every real-world claim is checked on the live web (Claude Code with search); "verified" requires a cited https source, and any false or unverified claim blocks a pass. Without a web-capable AI the review falls back to memory and QA warns.
 
 Rules the writer follows live in `formats/craft.md`; the judge's rubric is `formats/rubric.md`.
+
+## Long-form diagram explainers
+
+The `night-lab` style ("Live diagrams") makes 2-3 minute explainers in which every scene is a diagram Claude writes as SVG + GSAP, timed to the exact spoken words. The bar it is validated against is a top creator's science explainer (`references/`, git-ignored). The engine copies that video's craft, not its look.
+
+| Capability | CLI | App |
+|---|---|---|
+| Art direction from the script (light/dark, palette, fonts, backdrop). Contrast is measured and repaired in code | `direct <slug> [--light\|--dark]` | Pictures → Art direction |
+| Presenter: an original rigged character (lip-sync, blinks, moods, gestures, props) or your own image, staged per scene by a director pass (off / aside / host / subject) | `presenters`, `presenter default <name>`, `presenter <slug> <name\|none\|default>`, `presenter add <name> <img>` | Settings → Presenter, Pictures → Presenter chip |
+| Narration pace (speed, pause between sentences, beat after each scene, word budget), with a spoken sample | `pace [--speed 1.45 --pause .3 --tail .35] [--save\|--reset]` | Settings → Narration pace |
+| Look gate: real frames of every scene, HyperFrames checks, the page's runtime errors, and a vision critic; weak scenes are redrawn and a redraw is kept only if it scores higher | `look <slug> [--n 2]` | (runs inside Build) |
+
+Pace defaults were measured against the reference: it speaks at about 2.2 words/s with short, frequent gaps (median about 0.55s, none over 1s). Piper at length-scale 1.45 with 0.3s sentence pauses gives about 2.5 words/s with no gap over 1s, and about 2.0 words/s overall. Scripts are budgeted from that rate.
+
+Presenters: the built-in characters (Dex, Nova, Otto, Juno, Chalk) are original designs. Do not upload images of characters you don't own, such as cartoon or TV characters. They are copyrighted and usually trademarked, and monetized videos using them get claimed or taken down.
+
+Claude usage limits: when the plan's limit is hit, stages stop with the reset time, keep everything already made, and resume where they left off on the next run.

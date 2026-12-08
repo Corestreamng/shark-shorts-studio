@@ -11,6 +11,8 @@ import { readJson, writeJson } from "../lib/util.ts";
 import { completeJson } from "../providers/llm.ts";
 import type { Project } from "../project.ts";
 import type { Script } from "../types.ts";
+import { presenterBrief } from "./presenters.ts";
+import { directionBrief, loadDirection } from "./direction.ts";
 
 export interface Graphic { html: string; js: string; notes?: string; at: string; provider: string }
 
@@ -43,14 +45,14 @@ export function lintGraphic(g: { html: string; js: string }, nWords: number): st
   return out;
 }
 
-const SYSTEM = `You are a motion designer who builds science and tech explainer graphics in code, in the style of the best narrated whiteboard/diagram explainers: a black stage, thin precise linework, live-drawn diagrams, charts with real axes, equations, labelled objects, and nothing decorative that does not explain.
+const SYSTEM = `You are a motion designer who builds science and tech explainer graphics in code, in the style of the best narrated diagram explainers: thin precise linework on a calm ground, live-drawn diagrams, charts with real axes, equations, labelled objects, and nothing decorative that does not explain.
 
 You write ONE scene of a vertical 1080x1920 video. Return HTML (inline SVG and/or absolutely positioned divs) and a JavaScript fragment that adds tweens to an existing GSAP timeline.
 
 STAGE AND SAFE AREA
 - Coordinates are pixels of a 1080x1920 frame. Captions occupy y 290-460 (top); platform UI covers the top 160px, the bottom 400px, the left 120px and the right 160px. Put the diagram inside x 130-920, y 500-1480.
-- Background is already black (var(--ground)). Use the CSS variables: var(--ink) (main lines/text, warm white), var(--accent) (amber: the one thing that matters now), var(--accent2) (cyan: secondary motion), and #5b5f68 / #2a2d33 for dim grid lines and inactive items.
-- Fonts: class="mono" ('IBM Plex Mono') for small UPPERCASE labels (28-32px, letter-spacing .12em, colour #9aa0aa) and axis ticks; class="serif" ('EB Garamond') for headings/values (40-90px). Set fonts ONLY via these two classes. No other fonts. Minimum text size 28px (phone legibility). Dim text no darker than #8a8f99 on black (contrast).
+- The ground is already painted (var(--ground); light or dark per this video's ART DIRECTION below). Colour ONLY with the CSS variables: var(--ink) main lines/text, var(--accent) the one thing that matters now, var(--accent2) secondary motion, var(--dim) labels/inactive items, var(--grid) quiet guide lines. They are contrast-checked for this video's ground.
+- Fonts: class="mono" (this video's label font) for small UPPERCASE labels (28-32px, letter-spacing .12em, fill var(--dim)) and axis ticks; class="serif" (this video's value font) for headings/values (40-90px). Set fonts ONLY via these two classes. No other fonts. Minimum text size 28px (phone legibility).
 - Lines: stroke-width 2-4 for structure, 1-1.5 for grids. Rounded caps. No drop shadows, no gradients except subtle radial glows (opacity <= .25).
 
 WHAT TO DRAW
@@ -101,7 +103,7 @@ ${script.scenes.map(s => `[${s.id}] ${s.narration}`).join("\n")}
 THIS SCENE: ${sc.id} (scene ${i + 1} of ${script.scenes.length})
 Previous scene said: ${neighbour(i - 1)}
 Next scene says: ${neighbour(i + 1)}
-VISUAL BRIEF: ${sc.visual.prompt}${sc.onScreen ? `\nKEY ON-SCREEN TEXT (show it as the heading or a value): ${sc.onScreen}` : ""}
+${directionBrief(loadDirection(pr))}\nVISUAL BRIEF: ${sc.visual.prompt}${sc.onScreen ? `\nKEY ON-SCREEN TEXT (show it as the heading or a value): ${sc.onScreen}` : ""}${presenterBrief(pr, script, sceneId) ? `\n${presenterBrief(pr, script, sceneId)}` : ""}
 NARRATION WORDS (index:word):
 ${words.map((w, k) => `${k}:${w}`).join(" ")}
 
@@ -129,9 +131,9 @@ function mockGraphic(label: string) {
   const esc = label.replace(/[<>&"]/g, "");
   return {
     html: `<svg width="1080" height="1920" viewBox="0 0 1080 1920" style="position:absolute;inset:0">
-  <g id="g-grid" stroke="#2a2d33" stroke-width="1.5">${Array.from({ length: 12 }, (_, k) => `<line x1="${120 + k * 70}" y1="620" x2="${120 + k * 70}" y2="1380"/>`).join("")}${Array.from({ length: 12 }, (_, k) => `<line x1="120" y1="${620 + k * 70}" x2="890" y2="${620 + k * 70}"/>`).join("")}</g>
+  <g id="g-grid" stroke="var(--grid)" stroke-width="1.5">${Array.from({ length: 12 }, (_, k) => `<line x1="${120 + k * 70}" y1="620" x2="${120 + k * 70}" y2="1380"/>`).join("")}${Array.from({ length: 12 }, (_, k) => `<line x1="120" y1="${620 + k * 70}" x2="890" y2="${620 + k * 70}"/>`).join("")}</g>
   <circle id="g-dot" cx="505" cy="1000" r="70" fill="none" stroke="var(--accent)" stroke-width="4"/>
-  <text id="g-lab" x="540" y="560" text-anchor="middle" font-family="IBM Plex Mono" font-size="26" letter-spacing="3" fill="#8a8f99">${esc.toUpperCase()}</text>
+  <text id="g-lab" x="540" y="560" text-anchor="middle" class="mono" font-size="28" letter-spacing="3" fill="var(--dim)">${esc.toUpperCase()}</text>
 </svg>`,
     js: `tl.fromTo("#g-grid",{opacity:0},{opacity:1,duration:.6,ease:"power2.out"},at(0));
 tl.fromTo("#g-dot",{scale:.6,opacity:0,transformOrigin:"50% 50%"},{scale:1,opacity:1,duration:.5,ease:"power3.out"},at(0)+0.2);
@@ -143,7 +145,11 @@ tl.to("#g-dot",{x:120,duration:D-0.6,ease:"sine.inOut"},at(0)+0.6);`,
 
 /** Scope a graphic's ids/selectors to its scene so scenes can't collide. Used by compose. */
 export function scopeGraphic(g: { html: string; js: string }, sid: string) {
-  const html = g.html.replace(/\bid="g-/g, `id="${sid}-g-`).replace(/url\(#g-/g, `url(#${sid}-g-`).replace(/href="#g-/g, `href="#${sid}-g-`);
+  // Both quote styles: models write id='g-x' as often as id="g-x". Unscoped ids silently break every tween on them.
+  const html = g.html
+    .replace(/\bid\s*=\s*(["'])g-/g, `id=$1${sid}-g-`)
+    .replace(/url\(\s*(["']?)#g-/g, `url($1#${sid}-g-`)
+    .replace(/\bhref\s*=\s*(["'])#g-/g, `href=$1#${sid}-g-`);
   const js = g.js.replace(/(["'`])#g-/g, `$1#${sid}-g-`).replace(/(["'`])\.g-/g, `$1#gfx-${sid} .g-`);
   return { html, js };
 }

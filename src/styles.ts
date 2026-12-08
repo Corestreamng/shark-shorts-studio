@@ -18,6 +18,8 @@ export interface ArtStyle {
   captionChunk?: number;
   /** Length target (overrides the format), e.g. long-form diagram explainers run 1.5-3 minutes. */
   targetSeconds?: [number, number];
+  /** Optional pace override for this style (fields it sets win over Settings; see src/pipeline/pace.ts). */
+  delivery?: { lengthScale?: number; sentencePause?: number; sceneTail?: number; wordsPerSecond?: number };
 }
 export interface DramaStyle { id: string; label: string; blurb: string; promise: string; beats: string[]; cliffhanger: string; avoid: string[] }
 

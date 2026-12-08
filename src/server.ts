@@ -5,6 +5,9 @@
  * Every /api call needs the token printed at startup (Authorization: Bearer … or ?token=…).
  * If app/build/web exists it is served at "/", so the phone can simply open the printed URL.
  */
+import { kokoroFiles } from "./lib/paths.ts";
+import { kokoroVoices } from "./providers/tts.ts";
+import { piperVoiceDirs } from "./lib/paths.ts";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { createReadStream, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { extname, join, normalize } from "node:path";
@@ -12,6 +15,9 @@ import { randomBytes, timingSafeEqual } from "node:crypto";
 import { networkInterfaces } from "node:os";
 import { ROOT, loadEnv, logSink, readJson, slugify, writeJson, ensureDir } from "./lib/util.ts";
 import { loadConfig, loadFormat, openProject } from "./project.ts";
+import { directStage, loadDirection } from "./pipeline/direction.ts";
+import { addPresenter, beatsFor, cleanPresenter, listPresenters, presenterFor, presenterImage, presenterPreviewSvg, PRESENTER_ID, removePresenter } from "./pipeline/presenters.ts";
+import { savePace, enginePace, PACE_LIMITS, paceOf, previewPace, SAMPLE_TEXT } from "./pipeline/pace.ts";
 import { runDoctor } from "./lib/doctor.ts";
 import { assetFile, assetMetaPath, assetSource, backtrace, plan, readScript } from "./engine/graph.ts";
 import { commitScript, getRevision, listHistory, restoreRevision } from "./engine/history.ts";
@@ -32,13 +38,22 @@ loadEnv();
 const PORT = Number(process.env.PORT ?? 8787);
 const LAN = process.argv.includes("--lan");
 const TOKEN_FILE = join(ROOT, ".server-token");
-const TOKEN = process.env.STUDIO_TOKEN ?? (existsSync(TOKEN_FILE) ? readFileSync(TOKEN_FILE, "utf8").trim() : (() => { const t = randomBytes(18).toString("base64url"); writeFileSync(TOKEN_FILE, t, { mode: 0o600 }); return t; })());
+// Never an empty or short token: an empty one would let every request in.
+const TOKEN = (() => {
+  const env = process.env.STUDIO_TOKEN?.trim();
+  if (env) { if (env.length < 16) throw new Error("STUDIO_TOKEN must be at least 16 characters."); return env; }
+  const saved = existsSync(TOKEN_FILE) ? readFileSync(TOKEN_FILE, "utf8").trim() : "";
+  if (saved.length >= 16) return saved;
+  const t = randomBytes(18).toString("base64url");
+  writeFileSync(TOKEN_FILE, t, { mode: 0o600 });
+  return t;
+})();
 const WEB = join(ROOT, "app", "build", "web");
 const SLUG = /^[a-z0-9][a-z0-9-]{0,80}$/, SCENE = /^[A-Za-z0-9_-]{1,32}$/;
 const KEYS = ["ANTHROPIC_API_KEY", "GEMINI_API_KEY", "OPENAI_API_KEY", "OPENAI_BASE_URL", "OPENAI_MODEL", "ELEVENLABS_API_KEY", "LLM_COMMAND"];
 
 class HttpError extends Error { status: number; data?: unknown; constructor(status: number, msg: string, data?: unknown) { super(msg); this.status = status; this.data = data; } }
-const MIME: Record<string, string> = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".json": "application/json", ".css": "text/css", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".mp4": "video/mp4", ".mov": "video/quicktime", ".webm": "video/webm", ".svg": "image/svg+xml", ".wasm": "application/wasm", ".ico": "image/x-icon", ".otf": "font/otf", ".ttf": "font/ttf" };
+const MIME: Record<string, string> = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".json": "application/json", ".css": "text/css", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".mp4": "video/mp4", ".wav": "audio/wav", ".m4a": "audio/mp4", ".mp3": "audio/mpeg", ".mov": "video/quicktime", ".webm": "video/webm", ".svg": "image/svg+xml", ".wasm": "application/wasm", ".ico": "image/x-icon", ".otf": "font/otf", ".ttf": "font/ttf" };
 
 // ---------- jobs (one at a time: renders are heavy and stages share process state)
 interface Job { id: string; slug: string; stage: string; state: "running" | "done" | "error"; log: string[]; error?: string; ok?: boolean; startedAt: string; endedAt?: string }
@@ -91,7 +106,7 @@ function sendFile(req: IncomingMessage, res: ServerResponse, file: string) {
 const authed = (req: IncomingMessage, url: URL) => {
   const got = (req.headers.authorization?.replace(/^Bearer\s+/i, "") ?? url.searchParams.get("token") ?? "");
   const a = Buffer.from(got), b = Buffer.from(TOKEN);
-  return a.length === b.length && timingSafeEqual(a, b);
+  return b.length >= 16 && a.length === b.length && timingSafeEqual(a, b);
 };
 
 function projectSummary(slug: string) {
@@ -131,27 +146,37 @@ function projectDetail(slug: string) {
     frames: qa ? (qa.frames as { scene: string }[]).filter(f => existsSync(pr.p("out", "frames", `${f.scene}.jpg`))).map(f => f.scene) : [],
     format: loadFormat(pr.format.id),
     artStyle: pr.style, dramaStyleInfo: pr.dramaStyle,
+    direction: loadDirection(pr),
+    presenter: (() => { const p = presenterFor(pr); const s = readScript(pr); if (!p) return null; const b = s ? beatsFor(pr, s) : []; return { id: p.def.id, label: p.def.label, kind: p.def.kind, side: p.look.side, prop: p.look.prop, frequency: p.frequency, fromProject: (readJson<any>(pr.p("brief.json")).presenter ?? null) !== null, scenes: b.map((x, i) => ({ id: s!.scenes[i].id, ...x })).filter(x => x.pose !== "off") }; })(),
+    presenterOff: readJson<any>(pr.p("brief.json")).presenter === "none",
   };
 }
 
 function settingsView() {
   const cfg = loadConfig();
-  const home = process.env.HOME ?? "";
-  const piperDir = join(home, ".local/share/piper");
-  const voices = existsSync(piperDir) ? readdirSync(piperDir).filter(f => f.endsWith(".onnx")).map(f => ({ name: f.replace(/\.onnx$/, ""), path: join(piperDir, f) })) : [];
+  const voices = piperVoiceDirs().flatMap(d => readdirSync(d).filter(f => f.endsWith(".onnx")).map(f => ({ name: f.replace(/\.onnx$/, ""), path: join(d, f) })));
   return {
     config: cfg, keys: Object.fromEntries(KEYS.map(k => [k, k === "OPENAI_BASE_URL" || k === "OPENAI_MODEL" || k === "LLM_COMMAND" ? (process.env[k] ?? "") : !!process.env[k]])),
-    llmProviders: listProviders(cfg.providers.llm), piperVoices: voices, doctor: runDoctor(),
+    llmProviders: listProviders(cfg.providers.llm), piperVoices: voices, kokoro: { installed: !!kokoroFiles(), voices: kokoroVoices() }, doctor: runDoctor(),
     formats: FORMAT_IDS.map(loadFormat),
     artStyles: listArtStyles(), dramaStyles: listDramaStyles(),
+    presenters: presentersView(cfg),
+    pace: { current: paceOf(cfg), defaults: enginePace(cfg.providers.tts), engine: cfg.providers.tts, limits: PACE_LIMITS, sample: SAMPLE_TEXT },
   };
+}
+
+function presentersView(cfg = loadConfig()) {
+  return { default: cleanPresenter(cfg.presenter), list: listPresenters().map(({ file: _f, ...p }) => ({ ...p, preview: `/presenters/${p.id}/preview` })) };
 }
 
 function saveSettings(b: any) {
   const p = join(ROOT, "config", "studio.local.json");
   const cur = existsSync(p) ? readJson<any>(p) : {};
   for (const sec of ["channel", "providers", "voice", "audio"]) if (b[sec] && typeof b[sec] === "object") cur[sec] = { ...cur[sec], ...b[sec] };
+  if (b.presenter && typeof b.presenter === "object") cur.presenter = cleanPresenter(b.presenter, cleanPresenter(cur.presenter));
   writeJson(p, cur);
+  // Pace is validated and clamped; null = back to the measured defaults. Absent = left as it is.
+  if (b.voice && "pace" in b.voice) savePace(b.voice.pace === null ? null : b.voice.pace, loadConfig().providers.tts);
 }
 function saveKeys(b: Record<string, string>) {
   const p = join(ROOT, ".env");
@@ -179,8 +204,39 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL) {
     if (m === "PUT") { saveSettings(await readJsonBody(req)); }
     return send(res, 200, settingsView());
   }
+  // Hear a pace before saving it: synthesise a sample sentence, return its measured rate and a URL to the audio.
+  if (seg[0] === "settings" && seg[1] === "pace-preview" && m === "POST") {
+    const b = await readJsonBody(req);
+    let r;
+    try { r = await previewPace(loadConfig(), b?.pace ?? {}, typeof b?.text === "string" ? b.text : undefined, typeof b?.voice === "string" && /^[\w:.,\/\\ -]{1,300}$/.test(b.voice) ? b.voice : undefined); }
+    catch (e: any) { throw new HttpError(400, `Could not voice the sample: ${String(e.message).slice(0, 300)}`); }
+    const { file: _f, ...out } = r;
+    return send(res, 200, { ...out, audio: `/settings/pace-preview.${r.file.split(".").pop()}` });
+  }
+  if (seg[0] === "settings" && /^pace-preview\.(wav|mp3)$/.test(seg[1] ?? "") && m === "GET") return sendFile(req, res, join(ROOT, ".cache", seg[1]));
   if (seg[0] === "settings" && seg[1] === "keys" && m === "PUT") { saveKeys(await readJsonBody(req)); return send(res, 200, settingsView()); }
 
+  if (seg[0] === "presenters") {
+    if (!seg[1] && m === "GET") return send(res, 200, presentersView());
+    const id = seg[1] ?? "";
+    if (!PRESENTER_ID.test(id)) throw new HttpError(400, "Bad presenter name");
+    if (seg[2] === "preview" && m === "GET") {
+      const svg = presenterPreviewSvg(id, url.searchParams.get("seed") ?? "preview");
+      if (svg) { res.writeHead(200, { "content-type": "image/svg+xml", "cache-control": "no-cache" }); return res.end(svg); }
+      const f = presenterImage(id);
+      if (!f) throw new HttpError(404, "No such presenter");
+      return sendFile(req, res, f);
+    }
+    if (!seg[2] && m === "PUT") {
+      const type = String(req.headers["content-type"] ?? "").split(";")[0];
+      const ext = ({ "image/png": ".png", "image/webp": ".webp", "image/jpeg": ".jpg" } as Record<string, string>)[type];
+      if (!ext) throw new HttpError(415, "Upload a PNG, WebP or JPG image.");
+      try { addPresenter(id, await readBody(req, 9 << 20), ext); } catch (e: any) { throw new HttpError(400, e.message); }
+      return send(res, 200, presentersView());
+    }
+    if (!seg[2] && m === "DELETE") { try { removePresenter(id); } catch (e: any) { throw new HttpError(400, e.message); } return send(res, 200, presentersView()); }
+    throw new HttpError(404, "Unknown route");
+  }
   if (seg[0] !== "projects") throw new HttpError(404, "Unknown route");
   if (!seg[1]) {
     if (m === "GET") {
@@ -239,6 +295,27 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL) {
       const b = await readJsonBody(req);
       try { setStyles(slug, { style: b.style, dramaStyle: b.dramaStyle }); } catch (e: any) { throw new HttpError(400, e.message); }
       return send(res, 200, { brief: readJson(join(ROOT, "projects", slug, "brief.json")), plan: plan(openProject(slug)) });
+    }
+    case "presenter": {
+      // body: {presenter: "none" | "default" | {id, side?, frequency?, prop?}}
+      if (m !== "PUT") break;
+      const b = await readJsonBody(req);
+      const brief = readJson<any>(pr.p("brief.json"));
+      if (b.presenter === "default") delete brief.presenter;
+      else if (b.presenter === "none") brief.presenter = "none";
+      else if (b.presenter && typeof b.presenter === "object") {
+        if (!listPresenters().some(x => x.id === b.presenter.id)) throw new HttpError(400, "No such presenter");
+        brief.presenter = cleanPresenter(b.presenter, cleanPresenter(pr.config.presenter));
+      } else throw new HttpError(400, "presenter must be \"none\", \"default\" or {id,…}");
+      writeJson(pr.p("brief.json"), brief);
+      return send(res, 200, projectDetail(slug));
+    }
+    case "direct": {
+      // Re-pick the art direction from the script (an AI call, ~30 s). body: {mode?: "light"|"dark"}
+      if (m !== "POST") break;
+      const b = await readJsonBody(req);
+      try { await directStage(pr, { force: true, mode: b.mode === "light" || b.mode === "dark" ? b.mode : undefined }); } catch (e: any) { throw new HttpError(502, e.message); }
+      return send(res, 200, projectDetail(slug));
     }
     case "estimate": return send(res, 200, estimate(pr, url.searchParams.get("stage") ?? "build", url.searchParams.get("force") === "1"));
     case "variants": {
