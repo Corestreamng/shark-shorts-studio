@@ -265,7 +265,7 @@ class PolishCard extends StatelessWidget {
               child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Icon(r['accepted'] == true ? Icons.check_circle : Icons.block, size: 18, color: r['accepted'] == true ? Palette.ok : t.colorScheme.outline),
                 const SizedBox(width: 8),
-                Expanded(child: Text('Round ${r['round']} · ${r['strategy'] == 'remove-unverified' ? 'removed unverified lines' : 'fixed review issues'} — ${r['why']}', style: t.textTheme.bodySmall)),
+                Expanded(child: Text('Round ${r['round']} · ${r['strategy'] == 'ground-in-sources' ? 'grounded claims in sources' : r['strategy'] == 'remove-unverified' ? 'removed unverified lines' : 'fixed review issues'} — ${r['why']}', style: t.textTheme.bodySmall)),
               ]),
             ),
         ],

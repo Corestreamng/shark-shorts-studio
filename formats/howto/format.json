@@ -23,5 +23,6 @@
   "requiresAIDisclosure": false,
   "captionChunk": 3,
   "blurb": "Teach one useful thing in 25-50 seconds. Cheapest to make and the easiest to start with.",
-  "earnTip": "Search-driven topics keep earning for months."
+  "earnTip": "Search-driven topics keep earning for months.",
+  "factual": true
 }

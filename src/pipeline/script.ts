@@ -4,6 +4,7 @@ import { completeJson, resolveLlm } from "../providers/llm.ts";
 import { validateScript } from "./validate.ts";
 import { commitScript } from "../engine/history.ts";
 import { mockScript, systemPrompt } from "./prompts.ts";
+import { evidenceBlock, isFactual, research } from "../engine/evidence.ts";
 import type { Project } from "../project.ts";
 
 /** Generates script.json if missing (or `force`). An existing script is the user's source of truth and is never overwritten silently. */
@@ -20,9 +21,14 @@ export async function scriptStage(pr: Project, force = false) {
     throw new Error(`llm is "manual": write ${pr.p("script.json")} yourself, or paste one in the app.`);
   }
   log.info(`llm: ${setting === "auto" ? `auto → ${resolveLlm(setting)} first` : setting}`);
+  // Informational formats research first: the writer may only state facts that were read and quoted from a source.
+  let evidence = "";
+  if (isFactual(pr) && setting !== "mock") {
+    try { evidence = evidenceBlock(await research(pr, [], 10)); } catch (e: any) { log.warn(`research failed (${String(e.message).split("\n")[0]}); writing without an evidence pack`); }
+  }
   const { value, provider, repaired } = await completeJson(setting, {
     system: systemPrompt(pr.format),
-    user: `Topic: ${brief.topic}\nChannel niche: ${pr.config.channel.niche}\n${brief.notes ? `Notes: ${brief.notes}\n` : ""}Return ONLY the JSON script.`,
+    user: `Topic: ${brief.topic}\nChannel niche: ${pr.config.channel.niche}\n${brief.notes ? `Notes: ${brief.notes}\n` : ""}${evidence ? `\n${evidence}\n\n` : ""}Return ONLY the JSON script.`,
     mock: () => mockScript(brief.topic, pr.format),
   }, validateScript);
   commitScript(pr, value, existsSync(pr.p("script.json")) ? `regenerated with ${provider}` : `generated with ${provider}`);

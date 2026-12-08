@@ -23,10 +23,11 @@ import { accept, duel, type DuelResult } from "./duel.ts";
 import { reviseScript } from "./revise.ts";
 import { guardInventedFigures } from "./stages.ts";
 import { validateScript } from "../pipeline/validate.ts";
+import { evidenceBlock, research } from "./evidence.ts";
 import type { Project } from "../project.ts";
 import type { Script } from "../types.ts";
 
-export interface Round { round: number; strategy: "remove-unverified" | "fix-review-issues"; accepted: boolean; why: string; debtBefore: number; debtAfter: number; duel?: Pick<DuelResult, "decision" | "margin">; changes: number; rev?: number | null }
+export interface Round { round: number; strategy: "ground-in-sources" | "remove-unverified" | "fix-review-issues"; accepted: boolean; why: string; debtBefore: number; debtAfter: number; duel?: Pick<DuelResult, "decision" | "margin">; changes: number; rev?: number | null }
 export interface PolishResult {
   rounds: Round[];
   outcome: "passed" | "no-improving-edit" | "round-limit" | "unchecked" | "nothing-to-fix";
@@ -53,6 +54,7 @@ export async function polishStage(pr: Project, maxRounds = 4): Promise<PolishRes
   }
   let rejections = 0;
   let feedback = "";
+  let tried = new Set<string>(); // strategies already tried on the current champion
   const dir = pr.p("polish");
   mkdirSync(dir, { recursive: true });
 
@@ -61,11 +63,25 @@ export async function polishStage(pr: Project, maxRounds = 4): Promise<PolishRes
     let strategy: Round["strategy"] = "fix-review-issues";
     let cand: Script | null = null;
 
-    if (debt > 0 && rejections === 0) {
+    const debtItems0 = factDebt(champ, ledger).items.filter(i => i.status === "false" || i.status === "unverified");
+    // Facts first: replace failing sentences with researched, quoted facts; only if that loses, fall back to deleting them.
+    if (debt > 0 && !tried.has("ground-in-sources")) {
+      tried.add("ground-in-sources");
+      strategy = "ground-in-sources";
+      const ev = await research(pr, debtItems0.map(i => `${i.text} (${i.basis})`), 8);
+      const instruction = `Replace each sentence below with the evidence-pack sentence that covers the same point (use it verbatim). If no evidence covers a point, delete that sentence and keep the scene flowing with a plain instruction or a filmable beat. Change nothing else.\n${debtItems0.map(i => `- [${i.scene}] "${i.text}"`).join("\n")}\n\n${evidenceBlock(ev)}`;
+      const scenes = [...new Set(debtItems0.map(i => i.scene).filter(Boolean) as string[])];
+      const p = guardInventedFigures(pr, champ, await reviseScript(pr, champ, { instruction, scenes, allowGlobal: debtItems0.some(i => i.field === "hook") }));
+      if (p.changes.length) { cand = p.proposal; log.info(`round ${round}: grounded ${debtItems0.length} sentence(s) in sources (${p.changes.length} change(s))`); }
+    }
+    if (!cand && debt > 0 && !tried.has("remove-unverified")) {
+      tried.add("remove-unverified");
       const r = removeDebt(champ, ledger);
       if (r.removed.length) { strategy = "remove-unverified"; cand = r.script; log.info(`round ${round}: removing ${r.removed.length} unverified/false sentence(s)`); }
     }
     if (!cand) {
+      strategy = "fix-review-issues";
+      tried.add("fix-review-issues");
       let rv = loadReview(pr);
       if (!rv || !rv.fresh) { await reviewStage(pr); rv = loadReview(pr)!; }
       if (rv.verdict === "PASS") { res.outcome = "passed"; break; }
@@ -93,7 +109,7 @@ export async function polishStage(pr: Project, maxRounds = 4): Promise<PolishRes
     if (verdict.ok) {
       const c = commitScript(pr, cand, `polish round ${round}: ${verdict.why}`);
       row.changes = c.changes.length; row.rev = c.rev;
-      champ = c.script; rejections = 0; feedback = "";
+      champ = c.script; rejections = 0; feedback = ""; tried = new Set();
       log.ok(`round ${round}: ACCEPTED — ${verdict.why} (revision ${c.rev})`);
     } else {
       writeJson(`${dir}/rejected-round-${round}.json`, { why: verdict.why, duel: d, script: cand });
@@ -101,7 +117,7 @@ export async function polishStage(pr: Project, maxRounds = 4): Promise<PolishRes
       log.warn(`round ${round}: rejected — ${verdict.why}. Keeping the current script.`);
     }
     res.rounds.push(row);
-    if (rejections >= 2) { res.outcome = "no-improving-edit"; break; }
+    if (rejections >= 3 || (rejections >= 2 && tried.has("fix-review-issues"))) { res.outcome = "no-improving-edit"; break; }
   }
   return finish(pr, res, champ, ledger, original);
 }

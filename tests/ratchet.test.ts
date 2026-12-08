@@ -48,6 +48,7 @@ before(() => {
         return { index, status: "none", basis: "instruction or framing" };
       }) });
     }
+    if (system.includes("You research facts")) { calls.research = (calls.research ?? 0) + 1; return JSON.stringify({ facts: [{ fact: "Low Power Mode reduces background activity.", url: "https://support.apple.com/lpm", quote: "Low Power Mode reduces the amount of power that your iPhone uses." }] }); }
     if (system.includes("You audit citations")) { calls.audit++; const n = user.split("\n").filter(l => /^\d+\./.test(l)).length; return JSON.stringify({ results: Array.from({ length: n }, (_, index) => ({ index, supports: true, quote: "The page says exactly this thing." })) }); }
     if (system.includes("blind judge comparing two versions")) {
       calls.duel++;
@@ -158,4 +159,14 @@ test("an edit that is not clearly better is rejected, saved with the reason, and
     assert.ok(readdirSync(join(dir, "polish")).some(f => f.startsWith("rejected-round-")));
     assert.equal(res.proof, undefined, "no before/after proof when nothing changed");
   } finally { nitpick = false; }
+});
+
+test("research pre-seeds the ledger: an evidence sentence used verbatim is verified without another check", async () => {
+  const { research, loadEvidence } = await import("../src/engine/evidence.ts");
+  const pr = openProject(slug);
+  const ev = await research(pr, ["It saves 40 percent."], 5);
+  assert.ok(ev.some(e => e.id === "e1" && /Low Power Mode/.test(e.fact)));
+  assert.equal(loadLedger(pr)[claimKey("Low Power Mode reduces background activity.")].status, "verified");
+  const again = await research(pr, [], 5);
+  assert.equal(again.length, loadEvidence(pr).length, "known facts are not duplicated");
 });

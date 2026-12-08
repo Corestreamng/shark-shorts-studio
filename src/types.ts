@@ -51,6 +51,8 @@ export interface FormatConfig {
   maxHookSeconds: number;
   motionPool: string[];
   theme: { ground: string; ink: string; accent: string; accent2: string; font: string; captionStyle: "pop" | "bar" };
+  /** Informational format: research an evidence pack first and only state sourced facts. */
+  factual?: boolean;
   /** Whether outputs need AI disclosure on upload. */
   requiresAIDisclosure: boolean;
   /** How many words max per caption chunk. */
