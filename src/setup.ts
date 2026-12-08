@@ -194,7 +194,11 @@ export async function runSetup(argv: string[]) {
   for (const c of d.checks) console.log(`  ${c.ok ? "✓" : c.required ? "✗" : "!"} ${c.label}${c.ok ? "" : ` — ${c.hint}`}`);
   say(d.ready ? "\nReady. Next: npm run new -- explainer \"why the sky is blue\"   (or npm run serve for the app)"
     : "\nAlmost: fix the ✗ items above, then run npm run doctor.");
-  if (voice === "kokoro" && kokoroFiles()) say("Voice: Kokoro is used automatically (Settings → Voice to pick a narrator).");
+  if (voice === "kokoro" && kokoroFiles()) {
+    const tts = d.resolved.tts;
+    say(tts === "kokoro" ? "Voice: Kokoro (Settings → Voice to pick a narrator and hear it)."
+      : `Voice: your settings use "${tts}". To switch to Kokoro: Settings → Voice → Kokoro, or set providers.tts to "kokoro" in config/studio.local.json.`);
+  }
 }
 
 if (process.argv[1]?.endsWith("setup.ts")) {
