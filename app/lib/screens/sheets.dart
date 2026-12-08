@@ -239,7 +239,10 @@ class _HistorySheetState extends State<HistorySheet> {
               leading: CircleAvatar(radius: 16, child: Text('${revs[i]['rev']}', style: const TextStyle(fontSize: 12))),
               title: Text('${revs[i]['reason']}'),
               subtitle: Text(_ago(DateTime.tryParse('${revs[i]['at']}'))),
-              trailing: i == 0 ? const Pill('current') : TextButton(onPressed: busy ? null : () => restore(revs[i]['rev'] as int), child: const Text('Restore')),
+              trailing: i == 0 ? const Pill('current') : Wrap(spacing: 4, children: [
+                Tooltip(message: 'Blind A/B: is the current script better than this one?', child: TextButton(onPressed: busy || Scope.of(context).busy ? null : () async { final rev = revs[i]['rev'] as int; final st = Scope.read(context); final m = ScaffoldMessenger.of(context); Navigator.pop(context); try { await st.run('compare', a: rev); } on ApiException catch (e) { m.showSnackBar(SnackBar(content: Text(e.message))); } }, child: const Text('Compare'))),
+                TextButton(onPressed: busy ? null : () => restore(revs[i]['rev'] as int), child: const Text('Restore')),
+              ]),
             ),
         ])),
       ]),
@@ -254,16 +257,16 @@ class _HistorySheetState extends State<HistorySheet> {
 }
 
 /// Run a pipeline stage. If it would spend money, show exactly what and ask first.
-Future<void> runStage(BuildContext context, String stage, {bool force = false, int? n}) async {
+Future<void> runStage(BuildContext context, String stage, {bool force = false, int? n, int? a, int? b}) async {
   final s = Scope.read(context);
   try {
-    await s.run(stage, force: force, n: n);
+    await s.run(stage, force: force, n: n, a: a, b: b);
   } on ApiException catch (e) {
     if (e.status == 402 && e.data?['estimate'] != null && context.mounted) {
       final ok = await showSheet<bool>(context, (_) => EstimateSheet(estimate: e.data!['estimate'] as Json));
       if (ok == true) {
         try {
-          await s.run(stage, force: force, confirm: true, n: n);
+          await s.run(stage, force: force, confirm: true, n: n, a: a, b: b);
         } on ApiException catch (e2) {
           if (context.mounted) toast(context, e2.message, error: true);
         }

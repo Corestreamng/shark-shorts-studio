@@ -22,6 +22,7 @@ import { loadReview, fixPlan } from "./engine/review.ts";
 import { applyVariant, listVariants } from "./engine/variants.ts";
 import { estimate } from "./engine/estimate.ts";
 import { referencePath } from "./engine/benchmark.ts";
+import { factDebt, loadLedger } from "./engine/ledger.ts";
 import type { FormatId } from "./types.ts";
 
 loadEnv();
@@ -41,7 +42,7 @@ interface Job { id: string; slug: string; stage: string; state: "running" | "don
 let job: Job | null = null;
 const jobView = (slug?: string) => (job && (!slug || job.slug === slug) ? job : null);
 
-function startJob(slug: string, stage: string, o: { force: boolean; confirm: boolean; n?: number }): Job {
+function startJob(slug: string, stage: string, o: { force: boolean; confirm: boolean; n?: number; a?: number; b?: number }): Job {
   if (job?.state === "running") throw new HttpError(409, `Busy: "${job.stage}" is running on ${job.slug}.`);
   const pr = openProject(slug);
   try { guardPaid(pr, stage, o); } catch (e) { if (e instanceof PaidConfirmRequired) throw new HttpError(402, e.message, { estimate: e.estimate }); throw e; }
@@ -49,7 +50,7 @@ function startJob(slug: string, stage: string, o: { force: boolean; confirm: boo
   job = j;
   logSink.fn = l => { if (l) { j.log.push(l); if (j.log.length > 400) j.log.shift(); } };
   (async () => {
-    try { j.ok = (await runStage(pr, stage, { force: o.force, n: o.n })).ok; j.state = "done"; }
+    try { j.ok = (await runStage(pr, stage, { force: o.force, n: o.n, a: o.a, b: o.b })).ok; j.state = "done"; }
     catch (e: any) { j.state = "error"; j.error = String(e.message ?? e); j.log.push(`✗ ${j.error}`); }
     finally { j.endedAt = new Date().toISOString(); logSink.fn = null; }
   })();
@@ -120,6 +121,9 @@ function projectDetail(slug: string) {
     variants: listVariants(pr),
     benchmark: existsSync(pr.p("benchmark.json")) ? readJson(pr.p("benchmark.json")) : null,
     hasReference: existsSync(referencePath(pr)),
+    polish: existsSync(pr.p("polish.json")) ? readJson(pr.p("polish.json")) : null,
+    compare: existsSync(pr.p("compare.json")) ? readJson(pr.p("compare.json")) : null,
+    facts: (() => { const s = readScript(pr); if (!s) return null; const d = factDebt(s, loadLedger(pr)); return { debt: d.total, false: d.false, unverified: d.unverified, unchecked: d.unchecked, items: d.items.map(i => ({ scene: i.scene, text: i.text, status: i.status, basis: i.basis, sources: loadLedger(pr)[i.key]?.sources ?? [] })) }; })(),
     frames: qa ? (qa.frames as { scene: string }[]).filter(f => existsSync(pr.p("out", "frames", `${f.scene}.jpg`))).map(f => f.scene) : [],
     format: loadFormat(pr.format.id),
   };
@@ -225,7 +229,7 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL) {
     case "run": {
       if (m !== "POST") break;
       const b = await readJsonBody(req);
-      return send(res, 202, startJob(slug, String(b.stage ?? "build"), { force: !!b.force, confirm: !!b.confirm, n: Number(b.n) || undefined }));
+      return send(res, 202, startJob(slug, String(b.stage ?? "build"), { force: !!b.force, confirm: !!b.confirm, n: Number(b.n) || undefined, a: Number(b.a) || undefined, b: Number(b.b) || undefined }));
     }
     case "job": return send(res, 200, jobView(slug));
     case "estimate": return send(res, 200, estimate(pr, url.searchParams.get("stage") ?? "build", url.searchParams.get("force") === "1"));

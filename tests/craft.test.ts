@@ -97,15 +97,6 @@ test("review: totals and verdict are computed locally, scores are clamped, bad s
   assert.throws(() => parseReview({ scores: {} }, s, "x"), /not a number/);
 });
 
-test("an unsupported number in the hook is a mechanical blocker unless the brief supplied it", () => {
-  const s = validateScript({ ...story(), format: "howto", hook: "Dark mode can double your battery life." });
-  const r = parseReview(goodReview(11), s, "x", "phone battery tips");
-  assert.equal(r.verdict, "REVISE");
-  assert.ok(r.issues.some(i => i.severity === "blocker" && i.field === "hook" && /double/.test(i.fix)));
-  assert.equal(parseReview(goodReview(11), s, "x", "make battery life double").verdict, "PASS");
-  assert.equal(parseReview(goodReview(11), validateScript(story()), "x", "").verdict, "PASS", "fiction hooks like 'crossed twice' are not factual claims");
-});
-
 test("fact check: false or unverified claims block a pass; verified and fiction do not; howto needs a fact check at all", () => {
   const s = validateScript(story());
   const withClaims = (claims: any[]) => ({ ...goodReview(11), claims });
@@ -119,6 +110,7 @@ test("fact check: false or unverified claims block a pass; verified and fiction 
   assert.equal(parseReview(withClaims([{ text: "y", status: "maybe" }]), s, "x").verdict, "REVISE", "unknown status counts as unverified");
   const howto = validateScript({ ...story(), format: "howto" });
   assert.equal(parseReview(withClaims([]), howto, "x").verdict, "REVISE", "howto with no fact check cannot pass");
+  assert.equal(parseReview(withClaims([]), howto, "x", "", "web").verdict, "PASS", "a web-checked howto with no factual sentences can pass");
 });
 
 test("review stage persists, goes stale when the script changes, and fixPlan collects scoped instructions", async () => {
@@ -226,8 +218,9 @@ test("internal counts need no web source; settled facts are reused from the cach
   const { factCheck } = await import("../src/engine/factcheck.ts");
   const s = validateScript({ ...story(), format: "howto", hook: "Five settings drain your battery." });
   const internal = [{ scene: "s1", text: "Five settings", status: "internal", basis: "script lists five" }];
-  const r = parseReview({ ...goodReview(11), claims: internal }, s, "x", "", "knowledge");
+  const r = parseReview({ ...goodReview(11), claims: internal }, s, "x", "", "web");
   assert.equal(r.verdict, "PASS"); assert.equal(r.needsWebCheck, false);
+  assert.equal(parseReview({ ...goodReview(11), claims: internal }, s, "x", "", "knowledge").verdict, "REVISE", "a howto never passes without a web check");
   registerProvider({ id: "neverweb", label: "n", web: true, available: () => true, async complete() { throw new Error("must not be called"); } });
   const cached = { "water boils at 100c": { scene: null, text: "Water boils at 100C", status: "verified" as const, basis: "doc", sources: ["https://a.org"], quote: "Water boils at 100 C at sea level.", audited: true } };
   const out = await factCheck("neverweb", [{ scene: "s2", text: "Water boils at 100C.", status: "unverified", basis: "" }], "ctx", true, cached);

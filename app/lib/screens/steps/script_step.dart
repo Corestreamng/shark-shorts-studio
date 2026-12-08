@@ -166,6 +166,7 @@ class _ScriptStepState extends State<ScriptStep> {
       ]),
       const SizedBox(height: 12),
       ReviewCard(onFix: (scenes, instruction, allowGlobal, title) => aiEdit(scenes: scenes, initial: instruction, allowGlobal: allowGlobal, title: title)),
+      const PolishCard(),
       if (s.variants.isNotEmpty) ...[const SizedBox(height: 12), const VersionsCard()],
       const SizedBox(height: 12),
       Section(

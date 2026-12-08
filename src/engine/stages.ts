@@ -21,7 +21,7 @@ import { metaStage } from "../pipeline/meta.ts";
 import type { Project } from "../project.ts";
 import type { Script } from "../types.ts";
 
-export const STAGES = ["build", "draft", "script", "review", "polish", "variants", "voice", "visuals", "compose", "render", "qa", "meta", "benchmark"] as const;
+export const STAGES = ["build", "draft", "script", "review", "polish", "compare", "variants", "voice", "visuals", "compose", "render", "qa", "meta", "benchmark"] as const;
 export type Stage = (typeof STAGES)[number];
 const PAID_STAGES = new Set(["build", "draft", "voice", "visuals"]);
 
@@ -37,7 +37,7 @@ export function guardPaid(pr: Project, stage: string, o: { force?: boolean; conf
   if (e.paid) throw new PaidConfirmRequired(e);
 }
 
-export async function runStage(pr: Project, stage: string, o: { force?: boolean; n?: number } = {}): Promise<{ ok?: boolean }> {
+export async function runStage(pr: Project, stage: string, o: { force?: boolean; n?: number; a?: number; b?: number } = {}): Promise<{ ok?: boolean }> {
   const force = !!o.force;
   switch (stage as Stage) {
     case "build": return { ok: (await build(pr, { force })).ok };
@@ -45,6 +45,7 @@ export async function runStage(pr: Project, stage: string, o: { force?: boolean;
     case "script": await scriptStage(pr, true); return {};
     case "review": await reviewStage(pr); return {};
     case "polish": await polishStage(pr, o.n ?? 3); return {};
+    case "compare": await compareStage(pr, o.a ?? 1, o.b); return {};
     case "variants": await variantsStage(pr, o.n ?? 3); return {};
     case "voice": await voiceStage(pr, force); return {};
     case "visuals": await visualsStage(pr, force); return {};
@@ -91,4 +92,20 @@ export function guardInventedFigures(pr: Project, before: Script, p: Proposal): 
     check(`${sc.id} on-screen text`, old.onScreen, sc.onScreen, v => { sc.onScreen = v; });
   }
   return { ...p, proposal: next, changes: diffScripts(before, next), warnings };
+}
+
+/** Blind duel between two saved revisions (b defaults to the current script). Answers "did my edits help?". */
+export async function compareStage(pr: Project, a: number, b?: number) {
+  const { getRevision, listHistory } = await import("./history.ts");
+  const { duel } = await import("./duel.ts");
+  const { log, writeJson } = await import("../lib/util.ts");
+  const revB = b ?? listHistory(pr).at(-1)!.rev;
+  log.step(`compare revision ${a} vs ${revB} (blind, both orders)`);
+  const d = await duel(pr, getRevision(pr, a).script, getRevision(pr, revB).script);
+  const verdict = d.decision === "challenger" ? `revision ${revB} is better` : d.decision === "champion" ? `revision ${a} is better` : "no clear difference";
+  log[d.decision === "tie" ? "info" : "ok"](`${verdict} (${d.margin >= 0 ? "+" : ""}${d.margin} for ${revB})`);
+  for (const r of d.runs) log.info(`${r.order}: ${r.champion} vs ${r.challenger} — ${r.reason}`);
+  const out = { at: new Date().toISOString(), a, b: revB, verdict, ...d };
+  writeJson(pr.p("compare.json"), out);
+  return out;
 }

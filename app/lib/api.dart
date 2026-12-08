@@ -64,8 +64,8 @@ class Api {
   Future<Json> history(String slug, int rev) async => (await _send('GET', '/projects/$slug/history/$rev')) as Json;
   Future<Json> plan(String slug, {String? trace}) async =>
       (await _send('GET', '/projects/$slug/plan${trace != null ? '/${Uri.encodeComponent(trace)}' : ''}')) as Json;
-  Future<Json> run(String slug, String stage, {bool force = false, bool confirm = false, int? n}) async =>
-      (await _send('POST', '/projects/$slug/run', body: {'stage': stage, 'force': force, 'confirm': confirm, 'n': ?n})) as Json;
+  Future<Json> run(String slug, String stage, {bool force = false, bool confirm = false, int? n, int? a, int? b}) async =>
+      (await _send('POST', '/projects/$slug/run', body: {'stage': stage, 'force': force, 'confirm': confirm, 'n': ?n, 'a': ?a, 'b': ?b})) as Json;
   Future<Json> applyVariant(String slug, String id) async => (await _send('POST', '/projects/$slug/variants/$id/apply', body: {})) as Json;
   Future<void> uploadReference(String slug, Uint8List bytes, String mime) =>
       _send('PUT', '/projects/$slug/reference', bytes: bytes, headers: {'Content-Type': mime});

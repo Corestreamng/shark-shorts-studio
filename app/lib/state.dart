@@ -107,8 +107,8 @@ class AppState extends ChangeNotifier {
   }
 
   /// Start a pipeline job and follow it until it ends.
-  Future<void> run(String stage, {bool force = false, bool confirm = false, int? n}) async {
-    job = await api!.run(slug!, stage, force: force, confirm: confirm, n: n);
+  Future<void> run(String stage, {bool force = false, bool confirm = false, int? n, int? a, int? b}) async {
+    job = await api!.run(slug!, stage, force: force, confirm: confirm, n: n, a: a, b: b);
     notifyListeners();
     _startPolling();
   }

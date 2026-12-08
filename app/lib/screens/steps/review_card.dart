@@ -46,7 +46,10 @@ class ReviewCard extends StatelessWidget {
     final scores = r['scores'] as Json;
     final issues = (r['issues'] as List).cast<Json>();
     final fix = r['fix'] as Json;
-    final claims = ((r['claims'] as List?) ?? []).cast<Json>().where((c) => c['status'] != 'fiction' && c['status'] != 'internal').toList();
+    final facts = s.project?['facts'] as Json?;
+    final claims = facts != null
+        ? ((facts['items'] as List?) ?? []).cast<Json>().where((c) => c['status'] != 'none').toList()
+        : ((r['claims'] as List?) ?? []).cast<Json>().where((c) => c['status'] != 'fiction' && c['status'] != 'internal').toList();
     final overfit = ((r['overfit'] as List?) ?? []).cast<Json>();
 
     return Section(
@@ -72,12 +75,12 @@ class ReviewCard extends StatelessWidget {
           }),
           if (claims.isNotEmpty) ...[
             const SizedBox(height: 14),
-            Row(children: [Text('Fact check', style: t.textTheme.labelLarge), const SizedBox(width: 8), r['factCheck'] == 'web' ? const Pill('checked on the web', color: Palette.ok, icon: Icons.public) : const Pill('memory only', color: Palette.warn, icon: Icons.memory)]),
+            Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [Text('Fact check', style: t.textTheme.labelLarge), r['factCheck'] == 'web' ? const Pill('checked on the web', color: Palette.ok, icon: Icons.public) : const Pill('memory only', color: Palette.warn, icon: Icons.memory), if (facts != null) Pill((facts['debt'] as num) == 0 ? 'every claim verified' : '${facts['debt']} to fix', color: (facts['debt'] as num) == 0 ? Palette.ok : Palette.bad)]),
             const SizedBox(height: 6),
             for (final c in claims) Padding(
               padding: const EdgeInsets.only(bottom: 6),
               child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Icon(c['status'] == 'verified' ? Icons.check_circle : (c['status'] == 'false' ? Icons.cancel : Icons.help), size: 18, color: c['status'] == 'verified' ? Palette.ok : (c['status'] == 'false' ? Palette.bad : Palette.warn)),
+                Icon(c['status'] == 'verified' ? Icons.check_circle : (c['status'] == 'false' ? Icons.cancel : (c['status'] == 'unchecked' ? Icons.hourglass_empty : Icons.help)), size: 18, color: c['status'] == 'verified' ? Palette.ok : (c['status'] == 'false' ? Palette.bad : Palette.warn)),
                 const SizedBox(width: 8),
                 Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text('${c['text']}${'${c['basis']}'.isEmpty ? '' : ' — ${c['basis']}'}', style: t.textTheme.bodySmall),
@@ -102,7 +105,7 @@ class ReviewCard extends StatelessWidget {
                 icon: const Icon(Icons.auto_fix_high),
                 label: Text('Fix ${fix['count']} main issue${fix['count'] == 1 ? '' : 's'}'),
               ),
-            if (!pass) FilledButton.tonalIcon(onPressed: s.busy ? null : () => runStage(context, 'polish', n: 3), icon: const Icon(Icons.auto_mode), label: const Text('Make it pass')),
+            if (!pass) Tooltip(message: 'Tries one edit at a time and keeps it only if the facts stay verified and a blind A/B judge prefers it.', child: FilledButton.tonalIcon(onPressed: s.busy ? null : () => runStage(context, 'polish', n: 4), icon: const Icon(Icons.auto_mode), label: const Text('Improve safely'))),
             OutlinedButton.icon(onPressed: s.busy ? null : () => runStage(context, 'review'), icon: const Icon(Icons.refresh), label: Text(fresh ? 'Review again' : 'Run review')),
             OutlinedButton.icon(onPressed: s.busy ? null : () => runStage(context, 'variants', n: 3), icon: const Icon(Icons.auto_awesome_motion), label: const Text('Try 3 versions')),
           ]),
@@ -213,6 +216,63 @@ class _VersionsCardState extends State<VersionsCard> {
               FilledButton.tonal(onPressed: busy != null ? null : () => use('${vs[n]['id']}'), child: busy == vs[n]['id'] ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('Use')),
             ]),
           ),
+      ]),
+    );
+  }
+}
+
+/// What the last polish run kept and rejected, and whether before-vs-after was proven better.
+class PolishCard extends StatelessWidget {
+  const PolishCard({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final s = Scope.of(context);
+    final t = Theme.of(context);
+    final p = s.project?['polish'] as Json?;
+    final c = s.project?['compare'] as Json?;
+    if (p == null && c == null) return const SizedBox.shrink();
+    final rounds = ((p?['rounds'] as List?) ?? []).cast<Json>();
+    final proof = p?['proof'] as Json?;
+    String sign(num m) => m >= 0 ? '+$m' : '$m';
+    Widget proofRow(String label, String decision, num margin) {
+      final good = decision == 'challenger';
+      final color = good ? Palette.ok : (decision == 'tie' ? Palette.warn : Palette.bad);
+      return Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(color: color.withValues(alpha: .08), borderRadius: BorderRadius.circular(12)),
+        child: Row(children: [
+          Icon(good ? Icons.trending_up : (decision == 'tie' ? Icons.trending_flat : Icons.trending_down), color: color),
+          const SizedBox(width: 10),
+          Expanded(child: Text(label, style: t.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600))),
+          Text(sign(margin), style: t.textTheme.labelLarge?.copyWith(color: color)),
+        ]),
+      );
+    }
+    return Section(
+      title: 'Did it get better?',
+      help: 'Judged blind: the AI sees two versions as A and B, twice with the order swapped. A split decision counts as no change.',
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        if (proof != null) ...[
+          proofRow(proof['decision'] == 'challenger' ? 'Polished version beat the original in both orders' : proof['decision'] == 'tie' ? 'No clear quality difference vs the original' : 'The original was preferred', '${proof['decision']}', proof['margin'] as num),
+          const SizedBox(height: 10),
+        ],
+        if (p != null) ...[
+          Text('Fact debt ${(p['start'] as Json)['debt']} → ${(p['end'] as Json)['debt']} · ${rounds.where((r) => r['accepted'] == true).length} of ${rounds.length} edits kept', style: t.textTheme.bodySmall),
+          const SizedBox(height: 6),
+          for (final r in rounds)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Icon(r['accepted'] == true ? Icons.check_circle : Icons.block, size: 18, color: r['accepted'] == true ? Palette.ok : t.colorScheme.outline),
+                const SizedBox(width: 8),
+                Expanded(child: Text('Round ${r['round']} · ${r['strategy'] == 'remove-unverified' ? 'removed unverified lines' : 'fixed review issues'} — ${r['why']}', style: t.textTheme.bodySmall)),
+              ]),
+            ),
+        ],
+        if (c != null) ...[
+          const SizedBox(height: 10),
+          proofRow('Version ${c['a']} vs ${c['b']}: ${c['verdict']}', '${c['decision']}', c['margin'] as num),
+        ],
       ]),
     );
   }

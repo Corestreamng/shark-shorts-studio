@@ -52,6 +52,9 @@ void main() {
       expect(find.text('Quality review'), findsOneWidget);
       expect(find.text('62'), findsOneWidget);
       expect(find.textContaining('Fix 1 main issue'), findsOneWidget);
+      await t.scrollUntilVisible(find.text('Did it get better?'), 300, scrollable: find.byType(Scrollable).first);
+      expect(find.textContaining('beat the original in both orders'), findsOneWidget);
+      expect(find.textContaining('Version 2 vs 5'), findsOneWidget);
       await t.scrollUntilVisible(find.text('Other versions'), 300, scrollable: find.byType(Scrollable).first);
       expect(find.text('Use'), findsWidgets);
       await t.scrollUntilVisible(find.text('Keep the look consistent'), 300, scrollable: find.byType(Scrollable).first);

@@ -28,7 +28,9 @@ WRITE & IMPROVE
   variants <slug> [--n 3]               write several versions, score them blind, rank them
   use <slug> <v1|v2|…>                  use one of the ranked versions
   review <slug>                         independent 100-point review with fixable issues
-  polish <slug> [--rounds 3]            review → fix → re-review until it passes (every round is saved in History)
+  polish <slug> [--rounds 4]            ratchet: keep an edit only if facts don't get worse AND it wins a blind A/B duel
+  compare <slug> <revA> [revB]          blind A/B duel between two revisions (default revB = current)
+  facts <slug> [--recheck]              every spoken sentence and its web fact-check status
   fix <slug> [--minor] [--apply]        propose edits for review issues (shows a diff; --apply saves it)
   revise <slug> "<instruction>" [--scene s2,s3] [--global] [--apply]
   history <slug>   |   restore <slug> <rev>
@@ -111,7 +113,24 @@ async function main() {
       if (r && r.ok === false) process.exitCode = 2;
       return;
     }
-    case "polish": { await paidRun(pos[0], "polish", { n: Number(opts["--rounds"]) || 3 }); return; }
+    case "polish": { await paidRun(pos[0], "polish", { n: Number(opts["--rounds"]) || 4 }); return; }
+    case "compare": {
+      const { compareStage } = await import("./engine/stages.ts");
+      if (!pos[1]) return console.log("usage: compare <slug> <revA> [revB]");
+      await compareStage(openProject(pos[0]), Number(pos[1]), pos[2] ? Number(pos[2]) : undefined);
+      return;
+    }
+    case "facts": {
+      const { ensureLedger, factDebt } = await import("./engine/ledger.ts");
+      const pr = openProject(pos[0]); const s = readScript(pr)!;
+      const { ledger, web } = await ensureLedger(pr, s, { recheck: !!opts["--recheck"] });
+      if (!web) console.log("(web checking unavailable: unchecked sentences stay unchecked)");
+      const d = factDebt(s, ledger);
+      const icon: Record<string, string> = { verified: "✓", none: "·", false: "✗", unverified: "?", unchecked: "…" };
+      for (const i of d.items) console.log(`${icon[i.status]} ${String(i.scene ?? "").padEnd(4)} ${i.text}${i.status === "verified" ? `\n         ${ledger[i.key].sources[0]}` : i.basis && i.status !== "none" ? `\n         ${i.basis}` : ""}`);
+      console.log(`\nfact debt: ${d.total} (${d.false} false, ${d.unverified} unverified, ${d.unchecked} unchecked)`);
+      return;
+    }
     case "variants": { await paidRun(pos[0], "variants", { n: Number(opts["--n"]) || 3 }); return; }
     case "use": {
       const r = applyVariant(openProject(pos[0]), pos[1]);

@@ -20,14 +20,14 @@ Hard rule: a precise or comparative claim in the hook (a percentage, a multiplie
 
 Issue severities: blocker (breaks the video or violates the brief), major (clearly hurts retention or clarity), minor (polish), note (observation).
 Never put a number, percentage or statistic in a fix or example unless the topic or notes supplied it; suggest concrete scenes and actions instead.
-Each issue needs: severity, scene (a scene id or null for global), field (one of hook, narration, onScreen, visual, locks, cta, title, structure), evidence (quote), impact, fix (one imperative editing instruction that a writer can apply), rule (the craft principle).
+Each issue needs: kind ("invariant" = breaks the brief, a fact, the logic, continuity or the format's promise; "craft" = a clear craft-rule violation that hurts retention or clarity; "taste" = a preference another good editor might not share — taste issues are never blocker or major), keep (what the fix must NOT damage: the lines or beats that already work), severity, scene (a scene id or null for global), field (one of hook, narration, onScreen, visual, locks, cta, title, structure), evidence (quote), impact, fix (one imperative editing instruction that a writer can apply), rule (the craft principle).
 
 Overfit tags (only if clearly evidenced, with a quote): forced_choice, forced_evidence_procedure, forced_deadline, mechanical_rule_display, generic_template.
 
 Return ONLY JSON:
 {
  "scores": { "hook": {"score": 0, "evidence": ""}, "causality": {...}, "specificity": {...}, "voice": {...}, "visual": {...}, "pacing": {...}, "fidelity": {...}, "format_fit": {...} },
- "issues": [ {"severity":"major","scene":"s2","field":"narration","evidence":"","impact":"","fix":"","rule":""} ],
+ "issues": [ {"kind":"craft","severity":"major","scene":"s2","field":"narration","evidence":"","impact":"","fix":"","keep":"","rule":""} ],
  "claims": [ {"scene":"s2","text":"quoted claim","status":"verified|false|unverified|internal|fiction","basis":"why"} ],
  "overfit": [ {"tag":"forced_deadline","evidence":""} ]
 }
