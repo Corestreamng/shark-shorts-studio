@@ -233,3 +233,17 @@ test("internal counts need no web source; settled facts are reused from the cach
   const out = await factCheck("neverweb", [{ scene: "s2", text: "Water boils at 100C.", status: "unverified", basis: "" }], "ctx", true, cached);
   assert.equal(out[0].status, "verified"); assert.equal(out[0].audited, true);
 });
+
+test("a fix can never add a number the topic and notes did not supply", async () => {
+  const { guardInventedFigures } = await import("../src/engine/stages.ts");
+  const pr = openProject(slug);
+  const before = validateScript({ ...story(), format: "howto" });
+  const proposal = JSON.parse(JSON.stringify(before));
+  proposal.hook = "Your phone hit 7 percent by lunchtime.";
+  proposal.scenes[1].narration = "Scene 2 beat, sharper now.";
+  const out = guardInventedFigures(pr, before, { proposal, changes: [], warnings: [], reverted: [], provider: "x", repaired: false } as any);
+  assert.equal(out.proposal.hook, before.hook, "hook with an invented number is put back");
+  assert.equal(out.proposal.scenes[1].narration, "Scene 2 beat, sharper now.", "clean edits survive");
+  assert.ok(out.warnings.some(w => /7/.test(w)));
+  assert.deepEqual(out.changes.map(c => c.field), ["narration"]);
+});

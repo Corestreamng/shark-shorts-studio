@@ -2,7 +2,10 @@
 import { build } from "./build.ts";
 import { estimate, type Estimate } from "./estimate.ts";
 import { benchmarkStage } from "./benchmark.ts";
-import { loadReview, reviewStage, fixPlan, type Severity } from "./review.ts";
+import { loadReview, reviewStage, fixPlan, newFigures, type Severity } from "./review.ts";
+import { diffScripts } from "./history.ts";
+import { readJson } from "../lib/util.ts";
+import { existsSync } from "node:fs";
 import { polishStage } from "./polish.ts";
 import { variantsStage } from "./variants.ts";
 import { commitScript } from "./history.ts";
@@ -16,6 +19,7 @@ import { renderStage } from "../pipeline/render.ts";
 import { qaStage } from "../pipeline/qa.ts";
 import { metaStage } from "../pipeline/meta.ts";
 import type { Project } from "../project.ts";
+import type { Script } from "../types.ts";
 
 export const STAGES = ["build", "draft", "script", "review", "polish", "variants", "voice", "visuals", "compose", "render", "qa", "meta", "benchmark"] as const;
 export type Stage = (typeof STAGES)[number];
@@ -61,9 +65,30 @@ export async function proposeFixes(pr: Project, minSeverity: Severity = "major")
   if (!fp.count) return null;
   const script = readScript(pr)!;
   const p = await reviseScript(pr, script, { instruction: fp.instruction, scenes: fp.scenes, allowGlobal: fp.allowGlobal });
-  return { ...p, instruction: fp.instruction };
+  return { ...guardInventedFigures(pr, script, p), instruction: fp.instruction };
 }
 
 export function applyProposal(pr: Project, proposal: Proposal, reason: string) {
   return commitScript(pr, proposal.proposal, reason);
+}
+
+/** A fix may delete or soften a claim but must never introduce a new number or comparison. Offending fields are put back. */
+export function guardInventedFigures(pr: Project, before: Script, p: Proposal): Proposal {
+  const brief = existsSync(pr.p("brief.json")) ? readJson<{ topic: string; notes?: string }>(pr.p("brief.json")) : { topic: "" };
+  const b = `${brief.topic} ${brief.notes ?? ""}`;
+  const next: Script = JSON.parse(JSON.stringify(p.proposal));
+  const warnings = [...p.warnings];
+  const check = (label: string, prev: string | undefined, cur: string | undefined, put: (v: string | undefined) => void) => {
+    if (cur === undefined || cur === prev) return;
+    const bad = newFigures(prev ?? "", cur, b);
+    if (bad.length) { put(prev); warnings.push(`${label}: the AI added ${bad.map(x => `"${x}"`).join(", ")} (not in your topic or notes), so that field was left as it was.`); }
+  };
+  for (const f of ["hook", "title", "cta"] as const) check(f, before[f], next[f], v => { (next as any)[f] = v; });
+  for (const sc of next.scenes) {
+    const old = before.scenes.find(x => x.id === sc.id);
+    if (!old) continue;
+    check(`${sc.id} narration`, old.narration, sc.narration, v => { sc.narration = v!; });
+    check(`${sc.id} on-screen text`, old.onScreen, sc.onScreen, v => { sc.onScreen = v; });
+  }
+  return { ...p, proposal: next, changes: diffScripts(before, next), warnings };
 }

@@ -32,7 +32,11 @@ export interface Review {
 const SEV: Severity[] = ["blocker", "major", "minor", "note"];
 const FIELDS = ["hook", "narration", "onScreen", "visual", "locks", "cta", "title", "structure"];
 
-const CLAIM = /\d|\b(percent|double[sd]?|triple[sd]?|(?:two|three|four|five|six|seven|eight|nine|ten|hundred|thousand|million)(?:\s+times)?)\b/i;
+export const CLAIM = /\d|\b(percent|double[sd]?|triple[sd]?|(?:two|three|four|five|six|seven|eight|nine|ten|hundred|thousand|million)(?:\s+times)?)\b/i;
+
+const figures = (t: string) => new Set([...t.matchAll(new RegExp(CLAIM.source, "gi"))].map(m => m[0].toLowerCase()));
+/** Numbers/comparisons in `next` that neither `prev` nor the brief contained. */
+export const newFigures = (prev: string, next: string, brief = "") => { const had = figures(`${prev} ${brief}`); return [...figures(next)].filter(f => !had.has(f)); };
 
 /** Mechanical guard: numeric/comparative claims in the hook that the brief did not supply are blockers. */
 export function unsupportedHookClaim(hook: string, brief: string): string | null {

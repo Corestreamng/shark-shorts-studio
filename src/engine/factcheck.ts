@@ -9,7 +9,7 @@ export const canCheckWeb = (setting: string) => resolveChain(setting).some(p => 
 
 const SYSTEM = `You are a fact checker for short videos. For EACH numbered claim, search the web and read at least one authoritative source (official documentation, manufacturer, government, standards body, peer-reviewed or well-established reference). Do not rely on memory alone.
 Status:
-- "verified": a source you actually opened supports the claim as worded, including any number. Put the source URL(s) in sources.
+- "verified": a source you actually opened supports the substance of the claim. Any number in the claim must match the source exactly; the wording need not. Put the source URL(s) in sources.
 - "false": sources contradict it, or it is a common myth. Say what is actually true in basis.
 - "unverified": you could not find a source for the exact wording, or sources disagree, or it varies by device/context in a way the claim ignores. Say what is missing.
 Never mark "verified" without a URL you used. Prefer "unverified" over a guess.
@@ -51,7 +51,7 @@ export async function factCheck(setting: string, claims: Claim[], context: strin
   return audit ? auditSources(setting, out, cache) : out;
 }
 
-const AUDIT = `You audit citations. For each item, OPEN the URL and read the page. Decide whether the page itself states the claim as worded (same facts and same numbers), not merely something related.
+const AUDIT = `You audit citations. For each item, OPEN the URL and read the page. Decide whether the page itself states the same substance as the claim (same facts; any number must match exactly). Different wording is fine. Something merely related, or a different effect or setting, is not.
 Return ONLY JSON: {"results":[{"index":0,"supports":true,"quote":"exact sentence on the page","note":"why not, if false"}]}
 "supports" is true only if you can quote a sentence that backs the claim. If the page cannot be opened, or says something different, or only hints at it, supports is false.`;
 
