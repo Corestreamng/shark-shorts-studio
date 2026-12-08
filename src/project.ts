@@ -50,7 +50,7 @@ export function openProject(slug: string): Project {
   const styleId = b.style ?? format.defaultStyle;
   const style = styleId ? loadArtStyle(styleId) : null;
   // The art style's palette and font replace the format theme, so one switch restyles the whole video.
-  const fmt = style ? { ...format, theme: { ...format.theme, ...style.theme } } : format;
+  const fmt = style ? { ...format, theme: { ...format.theme, ...style.theme }, ...(style.targetSeconds ? { targetSeconds: style.targetSeconds } : {}) } : format;
   const dramaStyle = b.dramaStyle && usesDramaStyle(b.format) ? loadDramaStyle(b.dramaStyle) : null;
   return { slug, dir, p: (...parts) => join(dir, ...parts), config: loadConfig(), format: fmt, style, dramaStyle };
 }

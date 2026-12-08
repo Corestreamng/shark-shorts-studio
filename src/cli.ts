@@ -42,6 +42,7 @@ WRITE & IMPROVE
 
 BUILD
   voice | visuals | compose | render | qa | meta <slug> [--force] [--yes]
+  look <slug> [--n 2]                   diagram styles: grade every scene from real frames, redraw weak ones
   plan <slug>                           what is up to date, what will run, and why
   trace <slug> [node]                   follow a stale step back to the edit that caused it
   estimate <slug> [stage]               what paid services a run would use
@@ -129,7 +130,7 @@ async function main() {
       if (r && r.ok === false) process.exitCode = 2;
       return;
     }
-    case "script": case "review": case "voice": case "visuals": case "compose": case "render": case "qa": case "meta": case "benchmark": {
+    case "script": case "review": case "voice": case "visuals": case "compose": case "look": case "render": case "qa": case "meta": case "benchmark": {
       const r = await paidRun(pos[0], cmd);
       if (r && r.ok === false) process.exitCode = 2;
       return;

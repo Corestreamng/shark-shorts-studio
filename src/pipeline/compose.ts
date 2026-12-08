@@ -1,3 +1,4 @@
+import { loadGraphic, scopeGraphic, usesCodeGraphics } from "./graphics.ts";
 import { copyFileSync, existsSync, mkdirSync, writeFileSync, readdirSync } from "node:fs";
 import { extname, join } from "node:path";
 import { ROOT, ensureDir, escapeHtml, log, readJson, round, writeJson } from "../lib/util.ts";
@@ -58,6 +59,12 @@ export function composeStage(pr: Project, force = false) {
   const adir = ensureDir(join(vdir, "assets"));
 
   copyFileSync(join(ROOT, "node_modules", "gsap", "dist", "gsap.min.js"), join(vdir, "gsap.min.js"));
+  const codeGfx = usesCodeGraphics(pr);
+  if (codeGfx) {
+    for (const pl of ["DrawSVGPlugin", "MotionPathPlugin"]) copyFileSync(join(ROOT, "node_modules", "gsap", "dist", `${pl}.min.js`), join(vdir, `${pl}.min.js`));
+    copyFileSync(join(ROOT, "src", "pipeline", "kit.js"), join(vdir, "kit.js"));
+  }
+  const gfxJs: string[] = [];
   copyFileSync(pr.p("audio", "mix.m4a"), join(adir, "mix.m4a"));
   writeJson(join(vdir, "meta.json"), { id: pr.slug, name: script.title, createdAt: new Date().toISOString() });
   writeJson(join(vdir, "hyperframes.json"), {
@@ -73,7 +80,17 @@ export function composeStage(pr: Project, force = false) {
     const tm = timing.scenes[i];
     const asset = findAsset(pr.p("assets"), sc.id);
     let media: string;
-    if (asset) {
+    const gfx = !asset && codeGfx ? loadGraphic(pr, sc.id) : null;
+    if (gfx) {
+      const g = scopeGraphic(gfx, sc.id);
+      media = `<div class="media gfx" id="m-${sc.id}"><div class="gfx-in" id="gfx-${sc.id}">${g.html}</div></div>`;
+      // Words of this scene → absolute times, so the diagram reacts to the exact word being spoken.
+      const ws = timing.words.filter(w => w.start >= tm.start - 0.01 && w.start < tm.start + tm.duration - 0.01).map(w => round(w.start));
+      const n = sc.narration.trim().split(/\s+/).filter(Boolean).length;
+      const map = Array.from({ length: n }, (_, k) => ws.length ? ws[Math.min(ws.length - 1, Math.round(k * (ws.length - 1) / Math.max(1, n - 1)))] : tm.start);
+      if (ws.length === n) for (let k = 0; k < n; k++) map[k] = ws[k];
+      gfxJs.push(`try{(function(tl,$,at,D,W,H,K){\n${g.js}\n})(tl,function(q){return document.querySelectorAll(scopeSel("${sc.id}",q))},function(i){var m=${JSON.stringify(map)};i=Math.max(0,Math.min(m.length-1,Math.round(i)));return m[i]},${tm.duration},${W},${H},makeKit("${sc.id}"));}catch(e){console.error("graphic ${sc.id}",e)}`);
+    } else if (asset) {
       const name = `${sc.id}${extname(asset).toLowerCase()}`;
       copyFileSync(asset, join(adir, name));
       media = /\.(mp4|mov|webm)$/i.test(name)
@@ -85,7 +102,7 @@ export function composeStage(pr: Project, force = false) {
         <i class="orb o1"></i><i class="orb o2"></i><i class="orb o3"></i>
         <p class="ph">${escapeHtml(sc.visual.prompt)}</p></div>`;
     }
-    const label = sc.onScreen ?? (i === 0 && !pr.format.dialogue ? script.hook : "");
+    const label = gfx ? "" : sc.onScreen ?? (i === 0 && !pr.format.dialogue ? script.hook : "");
     const m = sc.visual.motion ?? pr.format.motionPool[i % pr.format.motionPool.length];
     const d = tm.duration, s = tm.start;
     const mv: Record<string, [string, string]> = {
@@ -96,14 +113,14 @@ export function composeStage(pr: Project, force = false) {
       "rise": ["{scale:1.12,x:0,y:40}", "{scale:1.12,x:0,y:-40}"],
       "static": ["{scale:1,x:0,y:0}", "{scale:1,x:0,y:0}"],
     };
-    const [a, b] = mv[m] ?? mv["push-in"];
+    const [a, b] = gfx ? ["{scale:1,x:0,y:0}", "{scale:1.035,x:0,y:-10}"] : mv[m] ?? mv["push-in"];
     motionTween.push(`tl.fromTo("#m-${sc.id}", ${a}, Object.assign(${b}, {duration:${d}, ease:"${st.camera}"}), ${s});`);
     // Scene 1 must be fully visible on frame 0 (platforms use it as the thumbnail); later scenes cross-fade in.
     if (i > 0 && st.transition === "fade") motionTween.push(`tl.fromTo("#sc-${sc.id}", {opacity:0}, {opacity:1, duration:0.18, ease:"power1.out"}, ${s});`);
     if (i > 0 && st.transition === "wipe") motionTween.push(`tl.fromTo("#sc-${sc.id}", {clipPath:"inset(0% 0% 0% 100%)"}, {clipPath:"inset(0% 0% 0% 0%)", duration:0.32, ease:"power3.inOut"}, ${round(Math.max(0, s - 0.16))});`);
     if (label) motionTween.push(...titleIn(`lb-${sc.id}`, label, i, i === 0 ? 0 : round(s + 0.08)));
     return `<div class="clip scene" id="sc-${sc.id}" data-start="${s}" data-duration="${d}" data-track-index="0">
-      <div class="frame">${media}</div><div class="shade"></div>
+      <div class="frame">${media}</div>${gfx ? "" : `<div class="shade"></div>`}
       ${label ? `<div class="label${isExplainer && i > 0 ? " callout" : ""}" id="lb-${sc.id}">${label.split(/\s+/).map((w, wi) => `<span class="lw" id="lb-${sc.id}-${wi}">${escapeHtml(w)}</span>`).join(" ")}</div>` : ""}
     </div>`;
   }).join("\n");
@@ -117,7 +134,8 @@ export function composeStage(pr: Project, force = false) {
   }
   const hasDialogue = script.scenes.some(sc => sc.lines?.length) && speakers.length === timing.words.length;
   const castIdx = new Map((script.cast ?? []).map((c, k) => [c.id, k]));
-  const chunks = chunkWords(timing.words, pr.format.captionChunk, hasDialogue ? speakers : undefined);
+  const fill = th.captionStyle === "serif-fill";
+  const chunks = chunkWords(timing.words, pr.style?.captionChunk ?? pr.format.captionChunk, hasDialogue ? speakers : undefined);
   let wordCursor = 0;
   const capTween: string[] = [];
   const capHtml = chunks.map((ch, ci) => {
@@ -126,6 +144,14 @@ export function composeStage(pr: Project, force = false) {
     const end = Math.max(ch[ch.length - 1].end + 0.12, Math.min(nextStart, ch[ch.length - 1].end + 0.6));
     const dur = round(Math.min(end, nextStart) - start);
     const words = ch.map((w, wi) => `<span class="w" id="w${ci}_${wi}">${escapeHtml(w.text)}</span>`).join(" ");
+    if (fill) {
+      // Serif "read-along": the whole line appears dim, each word fills to full ink as it is spoken and stays lit.
+      capTween.push(`tl.fromTo("#c${ci}", {opacity:0,y:8}, {opacity:1,y:0,duration:0.22,ease:"power2.out"}, ${round(Math.max(0, start - 0.05))});`);
+      ch.forEach((w, wi) => capTween.push(`tl.to("#w${ci}_${wi}", {color:"${th.ink}", duration:0.18, ease:"power1.out"}, ${round(w.start)});`));
+      const spk = hasDialogue ? speakers[wordCursor] : undefined; void spk;
+      wordCursor += ch.length;
+      return `<div class="clip cap serif-fill" id="c${ci}" data-start="${round(Math.max(0, start - 0.05))}" data-duration="${round(dur + 0.05)}" data-track-index="2">${words}</div>`;
+    }
     capTween.push(`tl.fromTo("#c${ci}", {y:24,opacity:0,scale:.94}, {y:0,opacity:1,scale:1,duration:0.14,ease:"power3.out"}, ${round(start)});`);
     ch.forEach((w, wi) => {
       capTween.push(`tl.to("#w${ci}_${wi}", {color:"${th.accent}", scale:1.1, duration:0.08, ease:"power2.out"}, ${round(w.start)});`);
@@ -144,7 +170,7 @@ export function composeStage(pr: Project, force = false) {
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=${W}, height=${H}" />
-<script src="gsap.min.js"></script>
+<script src="gsap.min.js"></script>${codeGfx ? `\n<script src="DrawSVGPlugin.min.js"></script>\n<script src="MotionPathPlugin.min.js"></script>\n<script src="kit.js"></script>` : ""}
 <style>
 :root{--ground:${th.ground};--ink:${th.ink};--accent:${th.accent};--accent2:${th.accent2};--font:${th.font.includes(",") ? th.font : `'${th.font}', Inter, sans-serif`}}
 *{margin:0;padding:0;box-sizing:border-box}
@@ -180,6 +206,13 @@ html,body{width:${W}px;height:${H}px;overflow:hidden;background:var(--ground)}
 .tex.grid{opacity:.16;background-image:repeating-linear-gradient(0deg,var(--ink) 0 2px,transparent 2px 60px),repeating-linear-gradient(90deg,var(--ink) 0 2px,transparent 2px 60px)}
 .cap.bar{font-size:68px;text-transform:none;font-weight:700;background:rgba(0,0,0,.55);padding:26px 34px;border-radius:18px;left:110px;right:170px}
 .w{display:inline-block;color:var(--ink);transform-origin:50% 80%;margin:0 .06em}
+.gfx{inset:0;width:100%;height:100%;background:var(--ground)}
+.gfx-in{position:absolute;inset:0}
+.gfx-in svg{overflow:visible}
+.gfx-in,.gfx-in .serif,.gfx-in [font-family*="Garamond"]{font-family:'EB Garamond',Georgia,serif}
+.gfx-in .mono,.gfx-in [font-family*="Mono"],.gfx-in [font-family*="mono"]{font-family:'IBM Plex Mono',monospace}
+.cap.serif-fill{top:300px;bottom:auto;left:130px;right:170px;font-family:'EB Garamond',Georgia,serif;font-size:60px;font-weight:500;line-height:1.2;letter-spacing:0;text-transform:none;text-shadow:0 2px 18px rgba(0,0,0,.9)}
+.cap.serif-fill .w{color:#6a6e77;margin:0 .1em}
 .wm{position:absolute;left:90px;top:120px;font-size:30px;font-weight:700;opacity:.55}
 .bar-progress{position:absolute;left:0;top:0;height:8px;width:100%;background:var(--accent);transform-origin:0 50%}
 </style>
@@ -190,15 +223,17 @@ ${sceneHtml}
 ${capHtml}
 ${texture !== "none" ? `<div class="tex ${texture}"></div>` : ""}
 ${wm}
-<div class="bar-progress" id="prog"></div>
+${codeGfx ? "" : `<div class="bar-progress" id="prog"></div>`}
 <audio id="mix" src="assets/mix.m4a" data-start="0" data-duration="${timing.total}" data-track-index="9"></audio>
 </div>
 <script>
 window.__timelines = window.__timelines || {};
 const tl = gsap.timeline({ paused: true });
-tl.fromTo("#prog", {scaleX:0}, {scaleX:1, duration:${timing.total}, ease:"none"}, 0);
+${codeGfx ? `if (window.DrawSVGPlugin) gsap.registerPlugin(DrawSVGPlugin); if (window.MotionPathPlugin) gsap.registerPlugin(MotionPathPlugin);
+function scopeSel(sid,q){return String(q).replace(/#g-/g,"#"+sid+"-g-").replace(/(^|[\\s,>+~])\\.g-/g,"$1#gfx-"+sid+" .g-")}` : `tl.fromTo("#prog", {scaleX:0}, {scaleX:1, duration:${timing.total}, ease:"none"}, 0);`}
 ${motionTween.join("\n")}
 ${capTween.join("\n")}
+${gfxJs.join("\n")}
 window.__timelines["main"] = tl;
 tl.seek(0);
 </script>

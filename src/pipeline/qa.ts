@@ -94,7 +94,11 @@ export function qaStage(pr: Project, force = false): boolean {
     const v = probeVideo(mp4), dur = probeDuration(mp4), mb = statSync(mp4).size / 1e6;
     add("resolution", v.width === pr.config.video.width && v.height === pr.config.video.height, `${v.width}x${v.height} (want ${pr.config.video.width}x${pr.config.video.height})`);
     add("duration-matches", Math.abs(dur - timing.total) < 0.6, `video ${dur.toFixed(2)}s vs plan ${timing.total}s`);
-    add("under-60s", dur < 60, `${dur.toFixed(1)}s (Shorts-safe < 60s)`, "warn", { field: "narration" });
+    if (pr.style?.graphics === "code") {
+      const lk = existsSync(pr.p("look.json")) ? readJson<{ passed: boolean; average: number; scenes: { id: string; score: number }[] }>(pr.p("look.json")) : null;
+      add("look-review", !!lk?.passed, lk ? `diagrams average ${lk.average}/10; below 8: ${lk.scenes.filter(s => s.score < 8).map(s => `${s.id} (${s.score})`).join(", ") || "none"}` : "run the look review (every scene graded from real frames)", "warn");
+    }
+    add("platform-length", dur <= 180, `${dur.toFixed(1)}s (YouTube Shorts allow up to 3 min; TikTok/Reels longer)`, "warn", { field: "narration" });
     add("has-audio", hasAudioStream(mp4), "audio stream present");
     const lufs = measureLufs(mp4);
     add("loudness", lufs !== null && Math.abs(lufs - pr.config.audio.targetLufs) <= 2.5,

@@ -1,0 +1,28 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { lintGraphic, scopeGraphic } from "../src/pipeline/graphics.ts";
+
+test("graphic lint accepts kit code and rejects unsafe or nondeterministic code", () => {
+  const ok = { html: `<svg id="g-stage"></svg>`, js: `K.grid({id:"g-sheet"}); K.draw(tl,".g-gl",at(0),1); tl.fromTo("#g-x",{opacity:0},{opacity:1,duration:.4},at(2));` };
+  assert.deepEqual(lintGraphic(ok, 5), []);
+  const bad = (js: string, html = "<svg></svg>") => lintGraphic({ html, js }, 5);
+  assert.ok(bad("fetch('x')").length);
+  assert.ok(bad("var r=Math.random()").length);
+  assert.ok(bad("setTimeout(()=>{},1)").length);
+  assert.ok(bad("window.x=1").length);
+  assert.ok(bad("while(true){}").length);
+  assert.ok(bad("tl.to('#g-a',{x:1},at(9))").some(p => p.includes("past the last word")));
+  assert.ok(bad("gsap.to('#g-a',{x:1})").length);
+  assert.ok(bad("tl.to(", "<svg></svg>").some(p => p.includes("parse")));
+  assert.ok(bad("", `<img src="https://example.com/a.png">`).some(p => p.includes("URL")));
+  assert.ok(bad("", `<svg onload="x()"></svg>`).length);
+});
+
+test("graphic scoping prefixes ids, url refs and selectors per scene", () => {
+  const g = scopeGraphic({ html: `<path id="g-a" fill="url(#g-grad)"/><use href="#g-a"/>`, js: `tl.to("#g-a",{x:1},at(0)); tl.to('.g-dot',{y:1},at(1));` }, "s4");
+  assert.match(g.html, /id="s4-g-a"/);
+  assert.match(g.html, /url\(#s4-g-grad\)/);
+  assert.match(g.html, /href="#s4-g-a"/);
+  assert.match(g.js, /"#s4-g-a"/);
+  assert.match(g.js, /'#gfx-s4 \.g-dot'/);
+});

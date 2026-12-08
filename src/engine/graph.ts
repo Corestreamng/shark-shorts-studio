@@ -111,6 +111,8 @@ export function nodeInputs(pr: Project, id: string): Record<string, string> {
     case "visual": return {
       prompt: hashOf(scene?.visual.prompt ?? null), style: hashOf(s?.styleBible ?? null), artStyle: hashOf(pr.style?.imagePrompt ?? null), provider: pr.config.providers.image,
       locks: hashOf(s && sid ? usedLockPhrases(s, sid) : null),
+      // Code-drawn diagrams are keyed to the narration's words and the on-screen text, so those matter too.
+      ...(pr.style?.graphics === "code" ? { graphics: hashOf({ v: 1, n: scene?.narration, o: scene?.onScreen }) } : {}),
     };
     case "mix": {
       const o: Record<string, string> = { music: musicFile(pr) ? fileHash(musicFile(pr)!) : "none", audioCfg: hashOf(pr.config.audio) };
@@ -146,7 +148,11 @@ export function nodeOutput(pr: Project, id: string): string {
     }
     case "mix": return existsSync(pr.p("timing.json")) && existsSync(pr.p("audio", "mix.m4a"))
       ? hashOf({ t: fileHash(pr.p("timing.json")), a: fileHash(pr.p("audio", "mix.m4a")) }) : "missing";
-    case "visual": { const a = assetFile(pr, sid); return a ? fileHash(a) : (loadManifest(pr)[id] ? "placeholder" : "missing"); }
+    case "visual": {
+      const a = assetFile(pr, sid);
+      const g = pr.p("assets", `${sid}.graphic.json`);
+      return a ? fileHash(a) : existsSync(g) ? fileHash(g) : (loadManifest(pr)[id] ? "placeholder" : "missing");
+    }
     case "compose": return fileHash(pr.p("video", "index.html"));
     case "render": return fileHash(pr.p("out", `${pr.slug}.mp4`));
     case "qa": return fileHash(pr.p("qa.json"));
@@ -220,7 +226,7 @@ export function plan(pr: Project): Plan {
 function describeChange(id: string, key: string): string {
   const kind = kindOf(id);
   if (kind === "voice") return key === "narration" ? "The narration for this scene was edited." : key === "lines" ? "A line, its speaker or a cast voice changed." : "The voice engine or voice model changed.";
-  if (kind === "visual") return key === "prompt" ? "The picture prompt was edited." : key === "style" ? "The style guide changed." : key === "locks" ? "A character/look lock used in this scene changed." : key === "artStyle" ? "The art style changed." : "The image provider changed.";
+  if (kind === "visual") return key === "prompt" ? "The picture prompt was edited." : key === "style" ? "The style guide changed." : key === "locks" ? "A character/look lock used in this scene changed." : key === "artStyle" ? "The art style changed." : key === "graphics" ? "The narration or on-screen text the diagram is timed to changed." : "The image provider changed.";
   if (kind === "mix") return key.startsWith("voice:") ? `Voice for scene ${key.slice(6)} changed.` : key === "music" ? "The music bed changed." : "Audio settings changed.";
   if (kind === "compose") return key.startsWith("visual:") ? `Picture for scene ${key.slice(7)} changed.` : key === "mix" ? "Audio changed." : key === "look" ? "On-screen text or camera motion was edited." : key === "theme" ? "The art style, theme, size or channel settings changed." : "The layout engine was updated.";
   if (kind === "render") return "The layout changed.";

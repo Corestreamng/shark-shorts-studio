@@ -1,0 +1,149 @@
+/**
+ * Code-drawn motion graphics: for styles with `graphics: "code"`, every scene's visual is an animated diagram that the
+ * LLM writes as SVG/HTML + a GSAP timeline fragment, keyed to the WORDS of that scene's narration (not seconds), so it
+ * stays in sync after any re-voicing. The result is plain data (assets/<scene>.graphic.json) that compose embeds.
+ *
+ * Safety/determinism: the code runs inside the renderer's page, so it is linted: no network, no timers, no randomness,
+ * no clock, no DOM escapes, bounded size; it must parse; ids/selectors are scoped to the scene.
+ */
+import { existsSync } from "node:fs";
+import { readJson, writeJson } from "../lib/util.ts";
+import { completeJson } from "../providers/llm.ts";
+import type { Project } from "../project.ts";
+import type { Script } from "../types.ts";
+
+export interface Graphic { html: string; js: string; notes?: string; at: string; provider: string }
+
+export const graphicPath = (pr: Project, sceneId: string) => pr.p("assets", `${sceneId}.graphic.json`);
+export const loadGraphic = (pr: Project, sceneId: string): Graphic | null => (existsSync(graphicPath(pr, sceneId)) ? readJson<Graphic>(graphicPath(pr, sceneId)) : null);
+export const usesCodeGraphics = (pr: Project) => pr.style?.graphics === "code";
+
+const FORBIDDEN: [RegExp, string][] = [
+  [/<\s*script/i, "no <script> tags (put code in js)"],
+  [/<\s*(iframe|object|embed|link|meta|base|style)\b/i, "no iframe/object/embed/link/meta/base/style tags (use inline style attributes)"],
+  [/\bon[a-z]+\s*=/i, "no inline event handlers"],
+  [/(https?:)?\/\/[a-z0-9.-]+\.[a-z]{2,}/i, "no external URLs (everything must be drawn in code)"],
+  [/javascript:/i, "no javascript: URLs"],
+  [/\b(fetch|XMLHttpRequest|WebSocket|import\s*\(|require\s*\(|eval\s*\(|Function\s*\(|setTimeout|setInterval|requestAnimationFrame|localStorage|sessionStorage|document\.cookie|window\.|globalThis|parent\.|top\.)/, "no network, timers, eval or global access"],
+  [/\bMath\.random\b|\bDate\b|performance\.now/, "must be deterministic (no Math.random, Date or performance.now)"],
+  [/\bwhile\s*\(/, "no while loops (use bounded for loops)"],
+];
+
+/** Lint the LLM output. Returns problems (empty = OK). */
+export function lintGraphic(g: { html: string; js: string }, nWords: number): string[] {
+  const out: string[] = [];
+  const both = `${g.html}\n${g.js}`;
+  if (!g.html.trim()) out.push("html is empty");
+  if (both.length > 24000) out.push(`too large (${both.length} chars, max 24000)`);
+  for (const [re, why] of FORBIDDEN) if (re.test(both)) out.push(why);
+  try { new Function("tl", "$", "at", "D", "W", "H", "K", g.js); } catch (e: any) { out.push(`js does not parse: ${e.message}`); }
+  for (const m of g.js.matchAll(/for\s*\([^;]*;[^;]*<\s*=?\s*(\d+)/g)) if (Number(m[1]) > 400) out.push("loops must stay under 400 iterations");
+  for (const m of g.js.matchAll(/\bat\(\s*(\d+)\s*\)/g)) if (Number(m[1]) >= nWords) out.push(`at(${m[1]}) is past the last word (the scene has ${nWords} words, indexes 0-${nWords - 1})`);
+  if (/\bgsap\.(to|from|fromTo|set|timeline)\b/.test(g.js)) out.push("put every tween on tl (tl.to/tl.fromTo/tl.set) with an explicit position, never gsap.to");
+  return out;
+}
+
+const SYSTEM = `You are a motion designer who builds science and tech explainer graphics in code, in the style of the best narrated whiteboard/diagram explainers: a black stage, thin precise linework, live-drawn diagrams, charts with real axes, equations, labelled objects, and nothing decorative that does not explain.
+
+You write ONE scene of a vertical 1080x1920 video. Return HTML (inline SVG and/or absolutely positioned divs) and a JavaScript fragment that adds tweens to an existing GSAP timeline.
+
+STAGE AND SAFE AREA
+- Coordinates are pixels of a 1080x1920 frame. Captions occupy y 290-460 (top); platform UI covers the top 160px, the bottom 400px, the left 120px and the right 160px. Put the diagram inside x 130-920, y 500-1480.
+- Background is already black (var(--ground)). Use the CSS variables: var(--ink) (main lines/text, warm white), var(--accent) (amber: the one thing that matters now), var(--accent2) (cyan: secondary motion), and #5b5f68 / #2a2d33 for dim grid lines and inactive items.
+- Fonts: class="mono" ('IBM Plex Mono') for small UPPERCASE labels (28-32px, letter-spacing .12em, colour #9aa0aa) and axis ticks; class="serif" ('EB Garamond') for headings/values (40-90px). Set fonts ONLY via these two classes. No other fonts. Minimum text size 28px (phone legibility). Dim text no darker than #8a8f99 on black (contrast).
+- Lines: stroke-width 2-4 for structure, 1-1.5 for grids. Rounded caps. No drop shadows, no gradients except subtle radial glows (opacity <= .25).
+
+WHAT TO DRAW
+- Draw the mechanism the narration explains, literally: the object, its parts, the forces/flows/steps, a chart, an equation, a before/after. One clear idea per scene. Label things with short mono captions.
+- Prefer: perspective grids, cross-sections, plotted curves with labelled axes, timelines, counters that tick to a value, arrows that draw on, objects that move along paths, highlighted regions.
+- Real numbers only if they appear in the narration or the visual brief. If the brief is approximate, label it "not to scale" or "illustrative".
+- Never draw logos or brand marks, real people's faces, or text paragraphs. No emoji.
+
+TIMING (critical)
+- The narration of this scene is given as numbered words. at(i) returns the absolute time (seconds) when word i starts being spoken. D is the scene duration; at(0) is the scene start.
+- Reveal each element exactly when the word that names it is spoken: tl.fromTo("#g-earth",{opacity:0,scale:.9},{opacity:1,scale:1,duration:.5,ease:"power3.out"}, at(7)).
+- Everything must be visible by at(0)+0.4 at the latest EXCEPT elements revealed on a cue. Something should be moving gently at every moment (a slow drift, a ticking counter, a path being traced) so the frame is never dead.
+- Every tween goes on tl with an explicit absolute position (at(i), or at(0)+x). Never gsap.to, never relative "+=" positions, never repeat:-1 (use a finite repeat that ends before at(0)+D).
+
+MOTION CRAFT
+- Eases: entrances power3.out/expo.out (0.35-0.7s); continuous motion sine.inOut or none; never bounce/elastic for diagrams.
+- Draw lines on with stroke-dasharray/stroke-dashoffset (set dasharray to the path length you compute or a generous constant like 2000 and animate dashoffset from 2000 to 0).
+- Vary the entrance per element (draw-on, scale from .9, fade+rise 20px, mask wipe). Stagger lists 0.06-0.12s.
+- Counters: animate a proxy object and write its value in onUpdate into the element's textContent with toFixed.
+
+DIAGRAM KIT (K) — tested building blocks; prefer them over hand-drawing the same thing. They draw into the scene when your js runs, so hide/reveal them with tweens (fromTo opacity 0→1 at the cue word). Ids you pass start with "g-".
+- K.grid({id,cx:540,horizon:700,width:1400,near:1,far:6,lines:16,dip:{x:0,z:3,depth:1.2,r:0.9}}) perspective sheet; dip makes a gravity well. K.on(gridId,u,v) → [x,y] screen point on it (u -1..1 across, v 0..1 near→far).
+- K.globe({id,cx,cy,r}) stylised planet (no real map). K.clock({id,cx,cy,r}) analogue clock; K.tick(tl,id,at,dur,turns) runs it (different turns = clocks running at different rates).
+- K.plot({id,x,y,w,h,xr:[a,b],yr:[a,b],f:(x)=>y | points:[[x,y]...],xticks:[..],yticks:[..],xlabel,ylabel,color}) chart with axes; the curve is "#<id>-curve"; K.at(plotId,x,y) → screen point.
+- K.arrow({id,x1,y1,x2,y2,color}) ("#<id>-line", "#<id>-head"); K.orbit({id,cx,cy,rx,ry,dashed}) ("#<id>-path"); K.along(tl,"#g-sat","#g-orb-path",at,dur) moves along it.
+- K.label({id,x,y,text,kind:"mono"|"serif",size,color,anchor,in:"#g-group"}).
+- Animation helpers: K.draw(tl,sel,at,dur) draws strokes on; K.count(tl,sel,from,to,at,dur,{digits,suffix,prefix}) counts text; K.show(tl,sel,at,{y,scale,stagger}); K.hide(tl,sel,at); K.pulse(tl,sel,at).
+- Mix freely with your own SVG in the html. Your html may be just <svg id="g-stage" width="1080" height="1920" viewBox="0 0 1080 1920"> with your own elements, and the kit adds its own layer.
+
+CODE CONTRACT
+- All ids MUST start with "g-". The js receives: tl (GSAP timeline), K (the kit), $(sel) (querySelectorAll scoped to this scene), at(i), D, W=1080, H=1920. Select with strings like "#g-orbit" (they are scoped automatically) or with $(".g-tick").
+- Allowed in js: K.*, tl.to/tl.fromTo/tl.set, $(...), arithmetic, Math (not Math.random), bounded for loops (< 400), do not create DOM yourself (use the html or K).
+- Not allowed: <script>, <style>, external URLs or images, fetch, timers, Date, Math.random, window/document globals, while loops.
+
+Return ONLY JSON: {"html":"...","js":"...","notes":"one line: what the viewer sees"}`;
+
+/** Build (or rebuild) the graphic for one scene. Retries with the lint problems fed back. */
+export async function generateGraphic(pr: Project, script: Script, sceneId: string, o: { previous?: Graphic | null; feedback?: string[] } = {}): Promise<Graphic> {
+  const i = script.scenes.findIndex(s => s.id === sceneId);
+  const sc = script.scenes[i];
+  const words = sc.narration.trim().split(/\s+/).filter(Boolean);
+  const neighbour = (k: number) => script.scenes[k] ? `${script.scenes[k].narration}` : "(none)";
+  const brief = readJson<{ topic: string; notes?: string }>(pr.p("brief.json"));
+  const user = `VIDEO TOPIC: ${brief.topic}
+WHOLE SCRIPT (context; draw only this scene):
+${script.scenes.map(s => `[${s.id}] ${s.narration}`).join("\n")}
+
+THIS SCENE: ${sc.id} (scene ${i + 1} of ${script.scenes.length})
+Previous scene said: ${neighbour(i - 1)}
+Next scene says: ${neighbour(i + 1)}
+VISUAL BRIEF: ${sc.visual.prompt}${sc.onScreen ? `\nKEY ON-SCREEN TEXT (show it as the heading or a value): ${sc.onScreen}` : ""}
+NARRATION WORDS (index:word):
+${words.map((w, k) => `${k}:${w}`).join(" ")}
+
+${o.previous && o.feedback?.length ? `\nYOUR PREVIOUS VERSION OF THIS SCENE (rendered and reviewed):\nHTML:\n${o.previous.html}\nJS:\n${o.previous.js}\n\nREVIEW OF THE RENDERED FRAMES — fix every point, keep what works:\n${o.feedback.map(f => `- ${f}`).join("\n")}\n` : ""}
+Return ONLY the JSON.`;
+  let feedback = "";
+  let last: string[] = [];
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const r = await completeJson(pr.config.providers.llm, { system: SYSTEM, user: user + feedback, mock: () => mockGraphic(sc.onScreen ?? sc.narration.split(/\s+/).slice(0, 4).join(" ")) }, raw => {
+      const html = String((raw as any)?.html ?? ""), js = String((raw as any)?.js ?? "");
+      return { html, js, notes: String((raw as any)?.notes ?? "").slice(0, 300) };
+    });
+    last = lintGraphic(r.value, words.length);
+    if (!last.length) {
+      const g: Graphic = { ...r.value, at: new Date().toISOString(), provider: r.provider };
+      writeJson(graphicPath(pr, sceneId), g);
+      return g;
+    }
+    feedback = `\n\nYOUR PREVIOUS ANSWER WAS REJECTED. Fix these problems and return the whole JSON again:\n${last.map(p => `- ${p}`).join("\n")}`;
+  }
+  throw new Error(`graphic for ${sceneId} failed the code checks: ${last.join("; ")}`);
+}
+
+function mockGraphic(label: string) {
+  const esc = label.replace(/[<>&"]/g, "");
+  return {
+    html: `<svg width="1080" height="1920" viewBox="0 0 1080 1920" style="position:absolute;inset:0">
+  <g id="g-grid" stroke="#2a2d33" stroke-width="1.5">${Array.from({ length: 12 }, (_, k) => `<line x1="${120 + k * 70}" y1="620" x2="${120 + k * 70}" y2="1380"/>`).join("")}${Array.from({ length: 12 }, (_, k) => `<line x1="120" y1="${620 + k * 70}" x2="890" y2="${620 + k * 70}"/>`).join("")}</g>
+  <circle id="g-dot" cx="505" cy="1000" r="70" fill="none" stroke="var(--accent)" stroke-width="4"/>
+  <text id="g-lab" x="540" y="560" text-anchor="middle" font-family="IBM Plex Mono" font-size="26" letter-spacing="3" fill="#8a8f99">${esc.toUpperCase()}</text>
+</svg>`,
+    js: `tl.fromTo("#g-grid",{opacity:0},{opacity:1,duration:.6,ease:"power2.out"},at(0));
+tl.fromTo("#g-dot",{scale:.6,opacity:0,transformOrigin:"50% 50%"},{scale:1,opacity:1,duration:.5,ease:"power3.out"},at(0)+0.2);
+tl.fromTo("#g-lab",{opacity:0,y:16},{opacity:1,y:0,duration:.4,ease:"power3.out"},at(0)+0.1);
+tl.to("#g-dot",{x:120,duration:D-0.6,ease:"sine.inOut"},at(0)+0.6);`,
+    notes: "mock grid with a moving ring",
+  };
+}
+
+/** Scope a graphic's ids/selectors to its scene so scenes can't collide. Used by compose. */
+export function scopeGraphic(g: { html: string; js: string }, sid: string) {
+  const html = g.html.replace(/\bid="g-/g, `id="${sid}-g-`).replace(/url\(#g-/g, `url(#${sid}-g-`).replace(/href="#g-/g, `href="#${sid}-g-`);
+  const js = g.js.replace(/(["'`])#g-/g, `$1#${sid}-g-`).replace(/(["'`])\.g-/g, `$1#gfx-${sid} .g-`);
+  return { html, js };
+}

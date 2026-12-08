@@ -15,13 +15,14 @@ import { scriptStage } from "../pipeline/script.ts";
 import { voiceStage } from "../pipeline/voice.ts";
 import { visualsStage } from "../pipeline/visuals.ts";
 import { composeStage } from "../pipeline/compose.ts";
+import { lookStage } from "../pipeline/look.ts";
 import { renderStage } from "../pipeline/render.ts";
 import { qaStage } from "../pipeline/qa.ts";
 import { metaStage } from "../pipeline/meta.ts";
 import type { Project } from "../project.ts";
 import type { Script } from "../types.ts";
 
-export const STAGES = ["build", "draft", "script", "review", "polish", "compare", "variants", "voice", "visuals", "compose", "render", "qa", "meta", "benchmark"] as const;
+export const STAGES = ["build", "draft", "script", "review", "polish", "compare", "variants", "voice", "visuals", "compose", "look", "render", "qa", "meta", "benchmark"] as const;
 export type Stage = (typeof STAGES)[number];
 const PAID_STAGES = new Set(["build", "draft", "voice", "visuals"]);
 
@@ -50,6 +51,7 @@ export async function runStage(pr: Project, stage: string, o: { force?: boolean;
     case "voice": await voiceStage(pr, force); return {};
     case "visuals": await visualsStage(pr, force); return {};
     case "compose": composeStage(pr, force); return {};
+    case "look": await lookStage(pr, o.n ?? 2); return {};
     case "render": composeStage(pr); renderStage(pr, force); return {};
     case "qa": return { ok: qaStage(pr, force) };
     case "meta": metaStage(pr, force); return {};

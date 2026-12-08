@@ -59,7 +59,7 @@ export interface FormatConfig {
   targetSeconds: [number, number];
   maxHookSeconds: number;
   motionPool: string[];
-  theme: { ground: string; ink: string; accent: string; accent2: string; font: string; captionStyle: "pop" | "bar" | "bar-light" };
+  theme: { ground: string; ink: string; accent: string; accent2: string; font: string; captionStyle: "pop" | "bar" | "bar-light" | "serif-fill" };
   /** Informational format: research an evidence pack first and only state sourced facts. */
   factual?: boolean;
   /** Art style used when the project doesn't pick one. */

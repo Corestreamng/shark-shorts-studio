@@ -1,0 +1,39 @@
+{
+  "id": "night-lab",
+  "label": "Night lab diagrams",
+  "blurb": "Black stage, thin grids, live-drawn diagrams, charts and equations; serif captions that fill in as they are spoken. Every scene is animated graphics Claude draws for the exact words.",
+  "formats": [
+    "explainer",
+    "stickman-doc",
+    "howto"
+  ],
+  "imagePrompt": "Clean scientific illustration on a pure black background, thin light linework, no text, vertical 9:16",
+  "graphics": "code",
+  "captionChunk": 7,
+  "theme": {
+    "ground": "#07080b",
+    "ink": "#ecebe6",
+    "accent": "#e3a857",
+    "accent2": "#7fd0e0",
+    "font": "EB Garamond, Georgia, serif",
+    "captionStyle": "serif-fill"
+  },
+  "texture": "none",
+  "motion": {
+    "camera": "sine.inOut",
+    "arrive": "power3.out",
+    "title": "word-ink",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#07080b",
+    "#ecebe6",
+    "#e3a857",
+    "#7fd0e0"
+  ],
+  "targetSeconds": [
+    90,
+    170
+  ]
+}

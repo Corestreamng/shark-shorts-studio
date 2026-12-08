@@ -6,6 +6,11 @@ import { renderStage } from "../pipeline/render.ts";
 import { qaStage } from "../pipeline/qa.ts";
 import { metaStage } from "../pipeline/meta.ts";
 import { plan } from "./graph.ts";
+import { lookStage, lookPath } from "../pipeline/look.ts";
+import { graphicPath, usesCodeGraphics } from "../pipeline/graphics.ts";
+import { existsSync, statSync } from "node:fs";
+import { readJson } from "../lib/util.ts";
+import type { Script } from "../types.ts";
 import type { Project } from "../project.ts";
 
 /**
@@ -18,6 +23,13 @@ export async function build(pr: Project, o: { force?: boolean; noRender?: boolea
   await voiceStage(pr, o.force);
   await visualsStage(pr, o.force);
   composeStage(pr, o.force);
+  // Diagram styles: every scene's frames are reviewed (and weak scenes redrawn) whenever any diagram changed.
+  if (usesCodeGraphics(pr) && pr.config.providers.llm !== "mock" && process.env.STUDIO_LLM !== "mock") {
+    const lp = lookPath(pr);
+    const t = existsSync(lp) ? statSync(lp).mtimeMs : 0;
+    const ids = readJson<Script>(pr.p("script.json")).scenes.map(s => s.id);
+    if (o.force || ids.some(id => existsSync(graphicPath(pr, id)) && statSync(graphicPath(pr, id)).mtimeMs > t)) await lookStage(pr, 2);
+  }
   let ok = true;
   if (!o.noRender) {
     renderStage(pr, o.force);

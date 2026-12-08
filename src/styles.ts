@@ -12,6 +12,12 @@ export interface ArtStyle {
   texture: "none" | "grain" | "paper" | "grid";
   motion: { camera: string; arrive: string; title: "blur-words" | "line-blur" | "word-ink" | "pop" | "slot"; transition: "cut" | "fade" | "wipe"; pace: "brisk" | "steady" | "gentle" | "tense" };
   swatch: string[];
+  /** "code": each scene is an animated diagram Claude writes (SVG + GSAP), timed to the narration's words. */
+  graphics?: "code";
+  /** Words per caption chunk (overrides the format). */
+  captionChunk?: number;
+  /** Length target (overrides the format), e.g. long-form diagram explainers run 1.5-3 minutes. */
+  targetSeconds?: [number, number];
 }
 export interface DramaStyle { id: string; label: string; blurb: string; promise: string; beats: string[]; cliffhanger: string; avoid: string[] }
 

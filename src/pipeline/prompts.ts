@@ -11,6 +11,7 @@ export interface Styles { style?: ArtStyle | null; dramaStyle?: DramaStyle | nul
 export function systemPrompt(format: FormatConfig, st: Styles = {}) {
   const parts = [basePrompt(format)];
   if (st.style) parts.push(`ART STYLE: ${st.style.label}. ${st.style.blurb}\nWrite every visual.prompt so it can be drawn or shot in this medium (${st.style.imagePrompt}). Do not repeat the style words in each prompt; they are added automatically.`);
+  if (st.style?.graphics === "code") parts.push(`DIAGRAM SCENES: every scene is an animated diagram drawn in code, not a photo. Write each visual.prompt as a precise DIAGRAM BRIEF: what is drawn (objects, axes, labels, an equation), what moves, and which spoken word triggers each reveal. One idea per scene. Scenes are short (1-2 sentences, 4-9 seconds) so the picture changes with the thought, and consecutive scenes should feel continuous (the same object carried forward, zoomed, re-labelled). Use onScreen for the single key value or term the diagram headlines (e.g. "≈ 470 ns", "space-time"). Structure the video like a great science explainer: a startling concrete claim, the common picture and why it is only an analogy, the real mechanism built step by step, the measurable consequence with real numbers, a mind-bending extreme case, and a closing line that reframes everything. Use 14-24 scenes.`);
   if (st.dramaStyle) parts.push(dramaBrief(st.dramaStyle));
   return parts.join("\n\n");
 }

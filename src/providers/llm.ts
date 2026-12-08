@@ -5,11 +5,13 @@
  * providers.llm in config:  "auto" (default chain) | "claude-cli" | "claude-cli,gemini" (explicit chain)
  */
 import { tmpdir } from "node:os";
+import { readFileSync } from "node:fs";
+import { dirname } from "node:path";
 import { hasBin, runAsync } from "../lib/util.ts";
 import { extractJson } from "../pipeline/validate.ts";
 
-export interface LlmRequest { system: string; user: string; /** needs live web search/fetch (only providers with `web` are used) */ web?: boolean; /** offline stand-in for the "mock" provider */ mock?: () => unknown }
-export interface LlmProvider { id: string; label: string; /** can search and read the web */ web?: boolean; available(): boolean; complete(r: LlmRequest): Promise<string> }
+export interface LlmRequest { system: string; user: string; /** needs live web search/fetch (only providers with `web` are used) */ web?: boolean; /** image files to look at (only providers with `vision` are used) */ images?: string[]; /** offline stand-in for the "mock" provider */ mock?: () => unknown }
+export interface LlmProvider { id: string; label: string; /** can search and read the web */ web?: boolean; /** can look at images */ vision?: boolean; available(): boolean; complete(r: LlmRequest): Promise<string> }
 
 const registry = new Map<string, LlmProvider>();
 export const registerProvider = (p: LlmProvider) => registry.set(p.id, p);
@@ -21,12 +23,17 @@ const fail = (what: string, r: { status: number | null; stderr?: string; stdout?
 
 // ---- primary: Claude Code CLI (uses your Claude login; no API key)
 registerProvider({
-  id: "claude-cli", label: "Claude Code", web: true, available: () => hasBin("claude"),
-  async complete({ system, user, web }) {
+  id: "claude-cli", label: "Claude Code", web: true, vision: true, available: () => hasBin("claude"),
+  async complete({ system, user, web, images }) {
     const args = ["-p", "--no-session-persistence", "--system-prompt", system];
-    // Plain calls get no tools at all; fact checks get web search/fetch only (never files or shell).
-    args.push("--tools", web ? "WebSearch,WebFetch" : "");
-    if (web) args.push("--allowedTools", "WebSearch", "WebFetch");
+    // Plain calls get no tools at all; fact checks get web search/fetch only; visual review gets Read on the frame folder only.
+    if (images?.length) {
+      args.push("--tools", "Read", "--allowedTools", "Read", "--add-dir", ...[...new Set(images.map(f => dirname(f)))]);
+      user = `${user}\n\nLOOK AT THESE IMAGES with the Read tool before answering (absolute paths):\n${images.map(f => `- ${f}`).join("\n")}`;
+    } else {
+      args.push("--tools", web ? "WebSearch,WebFetch" : "");
+      if (web) args.push("--allowedTools", "WebSearch", "WebFetch");
+    }
     if (process.env.CLAUDE_CLI_MODEL) args.push("--model", process.env.CLAUDE_CLI_MODEL);
     const r = await runAsync("claude", args, { input: user, cwd: tmpdir(), timeout: TIMEOUT });
     if (r.status !== 0) throw fail("claude CLI", r);
@@ -35,12 +42,13 @@ registerProvider({
 });
 
 registerProvider({
-  id: "anthropic", label: "Anthropic API", web: true, available: () => !!process.env.ANTHROPIC_API_KEY,
-  async complete({ system, user, web }) {
+  id: "anthropic", label: "Anthropic API", web: true, vision: true, available: () => !!process.env.ANTHROPIC_API_KEY,
+  async complete({ system, user, web, images }) {
+    const content = images?.length ? [...images.map(f => ({ type: "image", source: { type: "base64", media_type: f.endsWith(".png") ? "image/png" : "image/jpeg", data: readFileSync(f).toString("base64") } })), { type: "text", text: user }] : user;
     const res = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
       headers: { "x-api-key": process.env.ANTHROPIC_API_KEY!, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-      body: JSON.stringify({ model: process.env.SCRIPT_MODEL ?? "claude-sonnet-5-5", max_tokens: web ? 8000 : 4000, system, messages: [{ role: "user", content: user }], ...(web ? { tools: [{ type: "web_search_20250305", name: "web_search", max_uses: 8 }] } : {}) }),
+      body: JSON.stringify({ model: process.env.SCRIPT_MODEL ?? "claude-sonnet-5-5", max_tokens: web ? 8000 : 4000, system, messages: [{ role: "user", content }], ...(web ? { tools: [{ type: "web_search_20250305", name: "web_search", max_uses: 8 }] } : {}) }),
     });
     if (!res.ok) throw new Error(`Anthropic API ${res.status}: ${(await res.text()).slice(0, 300)}`);
     const b = await res.json() as { content: { type: string; text?: string }[] };
@@ -131,7 +139,8 @@ export interface Attempt { provider: string; ok: boolean; error?: string }
  * validation error; if it still fails we move to the next provider.
  */
 export async function completeJson<T>(setting: string, req: LlmRequest, validate: (x: unknown) => T) {
-  const chain = resolveChain(setting).filter(p => !req.web || p.web);
+  const chain = resolveChain(setting).filter(p => (!req.web || p.web) && (!req.images?.length || p.vision));
+  if (req.images?.length && !chain.length) throw new Error("No AI that can look at images is available (needs Claude Code or the Anthropic API).");
   if (req.web && !chain.length) throw new Error("No web-capable AI is available (needs Claude Code).");
   if (!chain.length) throw new Error("No LLM is available. Install/login to Claude Code (`claude`), or add a key in Settings.");
   const attempts: Attempt[] = [];
