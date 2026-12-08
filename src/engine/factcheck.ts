@@ -31,9 +31,13 @@ export function parseChecked(raw: any, n: number): Checked[] {
 }
 
 /** Checks claims in small batches; returns the claims with web-backed status and sources. */
-export async function factCheck(setting: string, claims: Claim[], context: string, audit = true): Promise<Claim[]> {
+export const claimKey = (t: string) => t.toLowerCase().replace(/[^a-z0-9% ]+/g, " ").replace(/\s+/g, " ").trim();
+
+export async function factCheck(setting: string, claims: Claim[], context: string, audit = true, cache: Record<string, Claim> = {}): Promise<Claim[]> {
   const out = claims.map(c => ({ ...c }));
-  const todo = out.map((c, i) => ({ c, i })).filter(x => x.c.status !== "fiction");
+  // Results already established for this exact wording are reused, so a re-review never flips a settled fact.
+  for (const c of out) { const hit = cache[claimKey(c.text)]; if (hit && c.status !== "fiction" && c.status !== "internal") Object.assign(c, { status: hit.status, basis: hit.basis, sources: hit.sources, quote: hit.quote, audited: hit.audited }); }
+  const todo = out.map((c, i) => ({ c, i })).filter(x => x.c.status !== "fiction" && x.c.status !== "internal" && !cache[claimKey(x.c.text)]);
   for (let k = 0; k < todo.length; k += 5) {
     const batch = todo.slice(k, k + 5);
     const user = `Context: ${context}\n\nClaims:\n${batch.map((x, n) => `${n}. ${x.c.text}`).join("\n")}\n\nReturn ONLY the JSON.`;
@@ -44,7 +48,7 @@ export async function factCheck(setting: string, claims: Claim[], context: strin
     }
     for (const x of batch) if (!x.c.sources) { x.c.status = "unverified"; x.c.basis = x.c.basis || "the fact checker returned no result for this claim"; }
   }
-  return audit ? auditSources(setting, out) : out;
+  return audit ? auditSources(setting, out, cache) : out;
 }
 
 const AUDIT = `You audit citations. For each item, OPEN the URL and read the page. Decide whether the page itself states the claim as worded (same facts and same numbers), not merely something related.
@@ -52,9 +56,9 @@ Return ONLY JSON: {"results":[{"index":0,"supports":true,"quote":"exact sentence
 "supports" is true only if you can quote a sentence that backs the claim. If the page cannot be opened, or says something different, or only hints at it, supports is false.`;
 
 /** Second, independent pass: a fresh session re-opens every cited page and must quote it. Unsupported verifications are downgraded. */
-export async function auditSources(setting: string, claims: Claim[]): Promise<Claim[]> {
+export async function auditSources(setting: string, claims: Claim[], cache: Record<string, Claim> = {}): Promise<Claim[]> {
   const out = claims.map(c => ({ ...c }));
-  const todo = out.map((c, i) => ({ c, i })).filter(x => x.c.status === "verified" && x.c.sources?.length);
+  const todo = out.map((c, i) => ({ c, i })).filter(x => x.c.status === "verified" && x.c.sources?.length && !cache[claimKey(x.c.text)]);
   for (let k = 0; k < todo.length; k += 5) {
     const batch = todo.slice(k, k + 5);
     const user = batch.map((x, n) => `${n}. CLAIM: ${x.c.text}\n   URL: ${x.c.sources![0]}`).join("\n");

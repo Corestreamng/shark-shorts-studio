@@ -46,7 +46,7 @@ class ReviewCard extends StatelessWidget {
     final scores = r['scores'] as Json;
     final issues = (r['issues'] as List).cast<Json>();
     final fix = r['fix'] as Json;
-    final claims = ((r['claims'] as List?) ?? []).cast<Json>().where((c) => c['status'] != 'fiction').toList();
+    final claims = ((r['claims'] as List?) ?? []).cast<Json>().where((c) => c['status'] != 'fiction' && c['status'] != 'internal').toList();
     final overfit = ((r['overfit'] as List?) ?? []).cast<Json>();
 
     return Section(

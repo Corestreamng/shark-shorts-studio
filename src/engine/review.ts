@@ -8,7 +8,7 @@ import { ROOT, log, readJson, writeJson } from "../lib/util.ts";
 import { hashOf } from "./hash.ts";
 import { completeJson, resolveChain } from "../providers/llm.ts";
 import { listHistory } from "./history.ts";
-import { canCheckWeb, factCheck } from "./factcheck.ts";
+import { canCheckWeb, claimKey, factCheck } from "./factcheck.ts";
 import { validateScript } from "../pipeline/validate.ts";
 import type { Project } from "../project.ts";
 import type { Script } from "../types.ts";
@@ -17,7 +17,7 @@ export const DIMENSIONS = { hook: 15, causality: 15, specificity: 15, voice: 10,
 export type Dim = keyof typeof DIMENSIONS;
 export type Severity = "blocker" | "major" | "minor" | "note";
 export interface ReviewIssue { severity: Severity; scene: string | null; field: string; evidence: string; impact: string; fix: string; rule: string }
-export interface Claim { scene: string | null; text: string; status: "verified" | "false" | "unverified" | "fiction"; basis: string; sources?: string[]; quote?: string; audited?: boolean }
+export interface Claim { scene: string | null; text: string; status: "verified" | "false" | "unverified" | "internal" | "fiction"; basis: string; sources?: string[]; quote?: string; audited?: boolean }
 export interface Review {
   claims: Claim[];
   /** how facts were checked: live web sources, or the model's own knowledge only */
@@ -62,7 +62,7 @@ export function parseReview(raw: any, script: Script, provider: string, brief = 
     evidence: String(i?.evidence ?? "").slice(0, 400), impact: String(i?.impact ?? "").slice(0, 400),
     fix: String(i?.fix ?? "").slice(0, 500), rule: String(i?.rule ?? "").slice(0, 200),
   })).filter((i: ReviewIssue) => i.fix);
-  const ST = ["verified", "false", "unverified", "fiction"];
+  const ST = ["verified", "false", "unverified", "internal", "fiction"];
   const claims: Claim[] = (Array.isArray(raw.claims) ? raw.claims : []).slice(0, 40).map((c: any) => ({
     scene: typeof c?.scene === "string" && ids.has(c.scene) ? c.scene : null,
     text: String(c?.text ?? "").slice(0, 300), status: ST.includes(c?.status) ? c.status : "unverified", basis: String(c?.basis ?? "").slice(0, 300),
@@ -78,12 +78,13 @@ export function parseReview(raw: any, script: Script, provider: string, brief = 
   }
   if (script.format === "howto" && !claims.length && !issues.some(i => i.rule === "facts are checked before posting"))
     issues.push({ severity: "blocker", scene: null, field: "structure", evidence: "no fact check returned", impact: "The reviewer did not list or check any factual claims, so nothing here is verified.", fix: "Run the review again and check each factual claim.", rule: "facts are checked before posting" });
-  const claim = script.format === "howto" ? unsupportedHookClaim(script.hook, brief) : null;
+  const claim = script.format === "howto" && !claims.some(c => c.status === "internal") ? unsupportedHookClaim(script.hook, brief) : null;
   if (claim && !issues.some(i => i.severity === "blocker" && i.field === "hook"))
     issues.push({ severity: "blocker", scene: script.scenes[0]?.id ?? null, field: "hook", evidence: script.hook, impact: `The hook states "${claim}" without a source in the topic or notes; viewers who check will not trust the rest.`, fix: `Rewrite the hook without the unsupported claim "${claim}". Promise the result or tension instead of a number.`, rule: "no invented numbers" });
   issues.sort((a, b) => SEV.indexOf(a.severity) - SEV.indexOf(b.severity));
   const overfit = (Array.isArray(raw.overfit) ? raw.overfit : []).filter((o: any) => o?.tag && o?.evidence).map((o: any) => ({ tag: String(o.tag), evidence: String(o.evidence).slice(0, 300) }));
-  const unchecked = checkedWith !== "web" && claims.some(c => c.status !== "fiction"); // real-world claims never pass on memory alone
+  const needsSource = (c: Claim) => c.status !== "fiction" && c.status !== "internal";
+  const unchecked = checkedWith !== "web" && claims.some(needsSource); // real-world claims never pass on memory alone
   const verdict = total >= 75 && !issues.some(i => i.severity === "blocker") && !unchecked ? "PASS" : "REVISE";
   return { at: new Date().toISOString(), scriptHash: hashOf(script), provider, scores, total, verdict, issues, overfit, claims, factCheck: checkedWith, needsWebCheck: unchecked };
 }
@@ -105,11 +106,15 @@ export async function judgeScript(pr: Project, script: Script, setting = judgeSe
   const r = await completeJson(setting, { system: rubric, user, mock: () => mockReview(script) }, raw => { parseReview(raw, script, "?", briefText); return raw as any; });
   let checkedWith: "web" | "knowledge" = "knowledge";
   const raw = r.value;
-  if (opts.web !== false && canCheckWeb(pr.config.providers.llm) && Array.isArray(raw.claims) && raw.claims.some((c: any) => c?.status !== "fiction")) {
+  if (opts.web !== false && canCheckWeb(pr.config.providers.llm) && Array.isArray(raw.claims) && raw.claims.some((c: any) => c?.status !== "fiction" && c?.status !== "internal")) {
     try {
       log.info("checking facts on the web…");
       const base = parseReview(raw, script, r.provider, briefText).claims;
-      raw.claims = await factCheck(pr.config.providers.llm, base, `${pr.format.label} about: ${brief.topic}`);
+      const cachePath = pr.p("facts.json");
+      const cache = existsSync(cachePath) ? readJson<Record<string, Claim>>(cachePath) : {};
+      raw.claims = await factCheck(pr.config.providers.llm, base, `${pr.format.label} about: ${brief.topic}`, true, cache);
+      for (const c of raw.claims as Claim[]) if ((c.status === "verified" && c.audited) || c.status === "false") cache[claimKey(c.text)] = { ...c, scene: null };
+      writeJson(cachePath, cache);
       checkedWith = "web";
     } catch (e: any) { log.warn(`web fact check unavailable (${String(e.message).split("\n")[0]}); using the reviewer's own knowledge only`); }
   }
@@ -127,7 +132,7 @@ export async function reviewStage(pr: Project) {
   const r = await judgeScript(pr, script);
   writeJson(pr.p("review.json"), r);
   log.ok(`${r.total}/100 · ${r.verdict} · ${r.issues.length} issue(s) · judged by ${r.provider}`);
-  const cl = r.claims.filter(c => c.status !== "fiction");
+  const cl = r.claims.filter(c => c.status !== "fiction" && c.status !== "internal");
   if (cl.length) log.info(`fact check (${r.factCheck === "web" ? "web sources" : "model knowledge only"}): ${cl.filter(c => c.status === "verified").length} verified, ${cl.filter(c => c.status === "false").length} false, ${cl.filter(c => c.status === "unverified").length} unverified`);
   for (const i of r.issues.slice(0, 6)) log.info(`${i.severity.toUpperCase().padEnd(7)} ${i.scene ?? "global"} ${i.field}: ${i.fix}`);
   return r;
@@ -147,6 +152,6 @@ export function fixPlan(r: Review, minSeverity: Severity = "major") {
   const global = keep.some(i => !i.scene);
   return {
     count: keep.length, scenes, allowGlobal: global,
-    instruction: keep.length ? "Fix these review issues without changing anything else:\n" + keep.map((i, n) => `${n + 1}. [${i.scene ?? "global"}/${i.field}] ${i.fix}`).join("\n") : "",
+    instruction: keep.length ? "Fix these review issues without changing anything else. When a claim cannot be verified, DELETE it and replace it with a concrete, filmable beat (an action, object or on-screen text that makes no factual assertion). Never add new numbers, percentages, causes or effects, and never reword a claim into another unverified claim.\n" + keep.map((i, n) => `${n + 1}. [${i.scene ?? "global"}/${i.field}] ${i.fix}`).join("\n") : "",
   };
 }

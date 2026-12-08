@@ -221,3 +221,15 @@ test("source audit: unconfirmed citations are downgraded; confirmed ones keep th
   assert.match(out[1].basis, /does not clearly state/);
   assert.match(out[2].basis, /returned no result/);
 });
+
+test("internal counts need no web source; settled facts are reused from the cache instead of re-judged", async () => {
+  const { factCheck } = await import("../src/engine/factcheck.ts");
+  const s = validateScript({ ...story(), format: "howto", hook: "Five settings drain your battery." });
+  const internal = [{ scene: "s1", text: "Five settings", status: "internal", basis: "script lists five" }];
+  const r = parseReview({ ...goodReview(11), claims: internal }, s, "x", "", "knowledge");
+  assert.equal(r.verdict, "PASS"); assert.equal(r.needsWebCheck, false);
+  registerProvider({ id: "neverweb", label: "n", web: true, available: () => true, async complete() { throw new Error("must not be called"); } });
+  const cached = { "water boils at 100c": { scene: null, text: "Water boils at 100C", status: "verified" as const, basis: "doc", sources: ["https://a.org"], quote: "Water boils at 100 C at sea level.", audited: true } };
+  const out = await factCheck("neverweb", [{ scene: "s2", text: "Water boils at 100C.", status: "unverified", basis: "" }], "ctx", true, cached);
+  assert.equal(out[0].status, "verified"); assert.equal(out[0].audited, true);
+});
