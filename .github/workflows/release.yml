@@ -50,8 +50,8 @@ jobs:
         run: |
           flutter pub get
           flutter test
-          flutter build web --release --no-web-resources-cdn
-          for i in 1 2 3; do flutter build apk --release && break || { echo "attempt $i failed"; [ $i = 3 ] && exit 1; sleep 20; }; done
+          flutter build web --release --no-web-resources-cdn --build-name=${{ needs.check.outputs.version }}
+          for i in 1 2 3; do flutter build apk --release --build-name=${{ needs.check.outputs.version }} --build-number=$(node -e 'const [a,b,c]=process.argv[1].split(".").map(Number);console.log(a*10000+b*100+c)' ${{ needs.check.outputs.version }}) && break || { echo "attempt $i failed"; [ $i = 3 ] && exit 1; sleep 20; }; done
       - run: |
           mkdir dist
           tar -czf dist/shorts-studio-web.tar.gz -C app/build web
