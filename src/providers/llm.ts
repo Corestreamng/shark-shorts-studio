@@ -4,9 +4,9 @@
  *
  * providers.llm in config:  "auto" (default chain) | "claude-cli" | "claude-cli,gemini" (explicit chain)
  */
-import { tmpdir } from "node:os";
-import { readFileSync } from "node:fs";
-import { dirname } from "node:path";
+import { homedir, tmpdir } from "node:os";
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { hasBin, runAsync } from "../lib/util.ts";
 import { extractJson } from "../pipeline/validate.ts";
 
@@ -99,7 +99,9 @@ registerProvider({
 registerProvider({
   id: "gemini-cli", label: "Gemini CLI", available: () => hasBin("gemini"),
   async complete({ system, user }) {
-    const r = await runAsync("gemini", ["-p", `${system}\n\n---\n${user}`], { cwd: tmpdir(), timeout: TIMEOUT });
+    const args = ["-p", `${system}\n\n---\n${user}`];
+    if (process.env.GEMINI_CLI_MODEL) args.push("-m", process.env.GEMINI_CLI_MODEL);
+    const r = await runAsync("gemini", args, { cwd: tmpdir(), timeout: TIMEOUT });
     if (r.status !== 0) throw fail("gemini CLI", r);
     return r.stdout;
   },
@@ -150,12 +152,267 @@ export function resolveChain(setting: string): LlmProvider[] {
     return p;
   }).filter(p => explicit || p.available());
 }
-/** For the UI/doctor: every provider and whether it is usable right now. */
+export interface DiscoveredModel { id: string; label?: string }
+export interface ProviderModelCatalog {
+  current: string;
+  isDefault: boolean;
+  envKey?: string;
+  baseUrl?: string;
+  available: boolean;
+  models: DiscoveredModel[];
+  error?: string;
+}
+export interface LocalLlmSource {
+  id: string;
+  label: string;
+  provider: "openai" | "command";
+  baseUrl?: string;
+  command?: string;
+  reachable: boolean;
+  models: DiscoveredModel[];
+}
+
+function claudeCliConfiguredModel(): string {
+  try {
+    const f = join(homedir(), ".claude", "settings.json");
+    if (!existsSync(f)) return "";
+    const j = JSON.parse(readFileSync(f, "utf8")) as { model?: string };
+    return typeof j.model === "string" ? j.model.trim() : "";
+  } catch {
+    return "";
+  }
+}
+
+export function activeModelOf(id: string): { model: string; isDefault: boolean; envKey?: string; baseUrl?: string } {
+  switch (id) {
+    case "claude-cli": {
+      const explicit = process.env.CLAUDE_CLI_MODEL?.trim() ?? "";
+      const fallback = claudeCliConfiguredModel() || "default";
+      return { model: explicit || fallback, isDefault: !explicit, envKey: "CLAUDE_CLI_MODEL" };
+    }
+    case "anthropic": {
+      const explicit = process.env.SCRIPT_MODEL?.trim() ?? "";
+      return { model: explicit || "claude-sonnet-5-5", isDefault: !explicit, envKey: "SCRIPT_MODEL" };
+    }
+    case "gemini": {
+      const explicit = process.env.GEMINI_MODEL?.trim() ?? "";
+      return { model: explicit || "gemini-flash-latest", isDefault: !explicit, envKey: "GEMINI_MODEL" };
+    }
+    case "gemini-cli": {
+      const explicit = process.env.GEMINI_CLI_MODEL?.trim() ?? "";
+      return { model: explicit || "default", isDefault: !explicit, envKey: "GEMINI_CLI_MODEL" };
+    }
+    case "openai": {
+      const explicit = process.env.OPENAI_MODEL?.trim() ?? "";
+      const baseUrl = (process.env.OPENAI_BASE_URL ?? "https://api.openai.com/v1").replace(/\/$/, "");
+      return { model: explicit || "gpt-4o-mini", isDefault: !explicit, envKey: "OPENAI_MODEL", baseUrl };
+    }
+    case "command": {
+      const cmd = process.env.LLM_COMMAND?.trim() ?? "";
+      return { model: cmd, isDefault: false, envKey: "LLM_COMMAND" };
+    }
+    default:
+      return { model: "", isDefault: true };
+  }
+}
+
+/** For the UI/doctor: every provider, whether it is usable right now, and which model it resolves to. */
 export function listProviders(setting: string) {
   const chain = new Set(resolveChain(setting).map(p => p.id));
-  return [...registry.values()].filter(p => p.id !== "mock").map(p => ({ id: p.id, label: p.label, available: p.available(), inChain: chain.has(p.id) }));
+  return [...registry.values()].filter(p => p.id !== "mock").map(p => {
+    const m = activeModelOf(p.id);
+    return { id: p.id, label: p.label, available: p.available(), inChain: chain.has(p.id), model: m.model, isDefault: m.isDefault, envKey: m.envKey, ...(m.baseUrl ? { baseUrl: m.baseUrl } : {}) };
+  });
 }
 export const resolveLlm = (setting: string) => resolveChain(setting)[0]?.id ?? "none";
+
+async function fetchJson(url: string, init: RequestInit = {}, timeoutMs = 5000): Promise<any> {
+  const res = await fetch(url, { ...init, signal: AbortSignal.timeout(timeoutMs) });
+  if (!res.ok) throw new Error(`HTTP ${res.status}: ${(await res.text()).slice(0, 180)}`);
+  return await res.json();
+}
+
+function dedupeModels(list: DiscoveredModel[]): DiscoveredModel[] {
+  const seen = new Set<string>();
+  const out: DiscoveredModel[] = [];
+  for (const m of list) {
+    const id = m.id.trim();
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    out.push({ id, ...(m.label && m.label !== id ? { label: m.label } : {}) });
+  }
+  return out;
+}
+
+async function fetchOpenAiCompatModels(baseUrl: string, apiKey?: string, timeoutMs = 4000): Promise<DiscoveredModel[]> {
+  const clean = baseUrl.replace(/\/+$/, "");
+  const headers: Record<string, string> = apiKey ? { authorization: `Bearer ${apiKey}` } : {};
+  try {
+    const j = await fetchJson(`${clean}/models`, { headers }, timeoutMs);
+    const arr = Array.isArray(j?.data) ? j.data : (Array.isArray(j?.models) ? j.models : []);
+    if (arr.length) return dedupeModels(arr.map((x: any) => ({ id: String(x.id ?? x.name ?? ""), label: typeof x.display_name === "string" ? x.display_name : undefined })));
+  } catch (e) {
+    // Some local Ollama URLs end cleanly with /v1 or without /v1; try Ollama /api/tags before failing.
+    try {
+      const origin = new URL(clean).origin;
+      const tags = await fetchJson(`${origin}/api/tags`, {}, timeoutMs);
+      if (Array.isArray(tags?.models)) return dedupeModels(tags.models.map((x: any) => ({ id: String(x.name ?? x.model ?? "") })));
+    } catch {
+      throw e;
+    }
+  }
+  return [];
+}
+
+/** Probe local LLM runtimes (Ollama, LM Studio) cleanly with short localhost timeouts. */
+export async function detectLocalSources(): Promise<LocalLlmSource[]> {
+  const sources: LocalLlmSource[] = [];
+  const probes = await Promise.all([
+    (async (): Promise<LocalLlmSource> => {
+      try {
+        const j = await fetchJson("http://127.0.0.1:11434/api/tags", {}, 900);
+        const models = dedupeModels(((j?.models as any[]) ?? []).map(m => ({ id: String(m.name ?? m.model ?? "") })));
+        return { id: "ollama", label: "Ollama (local)", provider: "openai", baseUrl: "http://127.0.0.1:11434/v1", reachable: true, models };
+      } catch {
+        return { id: "ollama", label: "Ollama (local)", provider: "openai", baseUrl: "http://127.0.0.1:11434/v1", reachable: false, models: [] };
+      }
+    })(),
+    (async (): Promise<LocalLlmSource> => {
+      try {
+        const j = await fetchJson("http://127.0.0.1:1234/v1/models", {}, 900);
+        const models = dedupeModels(((j?.data as any[]) ?? []).map(m => ({ id: String(m.id ?? "") })));
+        return { id: "lmstudio", label: "LM Studio (local)", provider: "openai", baseUrl: "http://127.0.0.1:1234/v1", reachable: true, models };
+      } catch {
+        return { id: "lmstudio", label: "LM Studio (local)", provider: "openai", baseUrl: "http://127.0.0.1:1234/v1", reachable: false, models: [] };
+      }
+    })(),
+  ]);
+  for (const s of probes) if (s.reachable) sources.push(s);
+  if (!sources.some(s => s.id === "ollama") && hasBin("ollama")) {
+    const r = await runAsync("ollama", ["list"], { timeout: 1500 });
+    if (r.status === 0) {
+      const models = dedupeModels(r.stdout.split(/\r?\n/).slice(1).map(l => l.trim().split(/\s+/)[0]).filter(Boolean).map(id => ({ id })));
+      sources.push({ id: "ollama-cli", label: "Ollama CLI", provider: "openai", baseUrl: "http://127.0.0.1:11434/v1", reachable: false, models });
+    }
+  }
+  return sources;
+}
+
+/** Dynamically query available models for connected providers and running local sources. */
+export async function discoverProviderModels(setting: string, opts: { provider?: string; baseUrl?: string } = {}) {
+  const only = opts.provider?.trim();
+  const want = (id: string) => !only || only === id;
+  const result: Record<string, ProviderModelCatalog> = {};
+
+  const jobs: Promise<void>[] = [];
+
+  if (want("claude-cli")) {
+    const cur = activeModelOf("claude-cli");
+    const avail = registry.get("claude-cli")!.available();
+    const list: DiscoveredModel[] = [
+      { id: "default", label: "CLI default" },
+      { id: "sonnet", label: "Claude Sonnet (alias)" },
+      { id: "opus", label: "Claude Opus (alias)" },
+      { id: "haiku", label: "Claude Haiku (alias)" },
+    ];
+    if (cur.model && cur.model !== "default") list.unshift({ id: cur.model });
+    result["claude-cli"] = { ...cur, available: avail, models: avail ? dedupeModels(list) : [] };
+  }
+
+  if (want("gemini-cli")) {
+    const cur = activeModelOf("gemini-cli");
+    const avail = registry.get("gemini-cli")!.available();
+    const list: DiscoveredModel[] = [
+      { id: "default", label: "Gemini CLI default" },
+      { id: "gemini-2.5-flash", label: "Gemini 2.5 Flash" },
+      { id: "gemini-2.5-pro", label: "Gemini 2.5 Pro" },
+      { id: "gemini-2.5-flash-lite", label: "Gemini 2.5 Flash-Lite" },
+    ];
+    if (cur.model && cur.model !== "default") list.unshift({ id: cur.model });
+    result["gemini-cli"] = { ...cur, available: avail, models: avail ? dedupeModels(list) : [] };
+  }
+
+  if (want("gemini")) {
+    const cur = activeModelOf("gemini");
+    const key = (process.env.GEMINI_API_KEY ?? process.env.GOOGLE_API_KEY)?.trim();
+    if (!key) {
+      result.gemini = { ...cur, available: false, models: [] };
+    } else {
+      jobs.push((async () => {
+        try {
+          const j = await fetchJson("https://generativelanguage.googleapis.com/v1beta/models?pageSize=100", { headers: { "x-goog-api-key": key } });
+          const raw = ((j?.models as any[]) ?? []).filter(m => !Array.isArray(m.supportedGenerationMethods) || m.supportedGenerationMethods.includes("generateContent"));
+          const mapped = raw.map(m => ({ id: String(m.name ?? "").replace(/^models\//, ""), label: typeof m.displayName === "string" ? m.displayName : undefined }));
+          mapped.unshift({ id: "gemini-flash-latest", label: "Gemini Flash Latest (default)" }, { id: "gemini-pro-latest", label: "Gemini Pro Latest" });
+          if (cur.model) mapped.unshift({ id: cur.model });
+          result.gemini = { ...cur, available: true, models: dedupeModels(mapped) };
+        } catch (e: any) {
+          result.gemini = { ...cur, available: true, models: dedupeModels([{ id: cur.model }, { id: "gemini-flash-latest", label: "Gemini Flash Latest (default)" }]), error: String(e?.message ?? e) };
+        }
+      })());
+    }
+  }
+
+  if (want("anthropic")) {
+    const cur = activeModelOf("anthropic");
+    const key = process.env.ANTHROPIC_API_KEY?.trim();
+    if (!key) {
+      result.anthropic = { ...cur, available: false, models: [] };
+    } else {
+      jobs.push((async () => {
+        try {
+          const j = await fetchJson("https://api.anthropic.com/v1/models?limit=50", { headers: { "x-api-key": key, "anthropic-version": "2023-06-01" } });
+          const mapped = ((j?.data as any[]) ?? []).map(m => ({ id: String(m.id ?? ""), label: typeof m.display_name === "string" ? m.display_name : undefined }));
+          if (cur.model) mapped.unshift({ id: cur.model });
+          result.anthropic = { ...cur, available: true, models: dedupeModels(mapped) };
+        } catch (e: any) {
+          result.anthropic = { ...cur, available: true, models: dedupeModels([{ id: cur.model }]), error: String(e?.message ?? e) };
+        }
+      })());
+    }
+  }
+
+  if (want("openai")) {
+    const cur = activeModelOf("openai");
+    const baseUrl = (opts.baseUrl?.trim() || process.env.OPENAI_BASE_URL?.trim() || "https://api.openai.com/v1").replace(/\/+$/, "");
+    const key = process.env.OPENAI_API_KEY?.trim();
+    const configured = !!(key || process.env.OPENAI_BASE_URL?.trim() || opts.baseUrl?.trim());
+    if (!configured) {
+      result.openai = { ...cur, baseUrl, available: false, models: [] };
+    } else {
+      jobs.push((async () => {
+        try {
+          const models = await fetchOpenAiCompatModels(baseUrl, key);
+          if (cur.model && (!opts.baseUrl || opts.baseUrl.trim() === cur.baseUrl)) models.unshift({ id: cur.model });
+          result.openai = { ...cur, baseUrl, available: true, models: dedupeModels(models) };
+        } catch (e: any) {
+          result.openai = { ...cur, baseUrl, available: !!(key || process.env.OPENAI_BASE_URL?.trim()), models: cur.model ? [{ id: cur.model }] : [], error: String(e?.message ?? e) };
+        }
+      })());
+    }
+  }
+
+  let localSources: LocalLlmSource[] = [];
+  jobs.push((async () => { localSources = await detectLocalSources(); })());
+  await Promise.all(jobs);
+
+  const resolvedId = resolveLlm(setting);
+  const activeMeta = activeModelOf(resolvedId);
+  const providerObj = registry.get(resolvedId);
+
+  return {
+    active: {
+      provider: resolvedId,
+      label: providerObj?.label ?? resolvedId,
+      model: activeMeta.model,
+      isDefault: activeMeta.isDefault,
+      ...(activeMeta.envKey ? { envKey: activeMeta.envKey } : {}),
+      ...(activeMeta.baseUrl ? { baseUrl: activeMeta.baseUrl } : {}),
+    },
+    providers: result,
+    localSources,
+  };
+}
 
 export interface Attempt { provider: string; ok: boolean; error?: string }
 /**

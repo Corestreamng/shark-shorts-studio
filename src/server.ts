@@ -24,7 +24,7 @@ import { runDoctor } from "./lib/doctor.ts";
 import { assetFile, assetMetaPath, assetSource, backtrace, plan, readScript } from "./engine/graph.ts";
 import { commitScript, getRevision, listHistory, restoreRevision } from "./engine/history.ts";
 import { reviseScript } from "./engine/revise.ts";
-import { listProviders } from "./providers/llm.ts";
+import { discoverProviderModels, listProviders } from "./providers/llm.ts";
 import { PaidConfirmRequired, guardPaid, proposeFixes } from "./engine/stages.ts";
 import { loadReview, fixPlan } from "./engine/review.ts";
 import { applyVariant, listVariants } from "./engine/variants.ts";
@@ -53,8 +53,8 @@ const TOKEN = (() => {
 })();
 const WEB = existsSync(join(ROOT, "app", "build", "web")) ? join(ROOT, "app", "build", "web") : join(ROOT, "web");
 const SLUG = /^[a-z0-9][a-z0-9-]{0,80}$/, SCENE = /^[A-Za-z0-9_-]{1,32}$/;
-const KEYS = ["ANTHROPIC_API_KEY", "GEMINI_API_KEY", "OPENAI_API_KEY", "OPENAI_BASE_URL", "OPENAI_MODEL", "CLAUDE_CLI_MODEL", "SCRIPT_MODEL", "GEMINI_MODEL", "ELEVENLABS_API_KEY", "LLM_COMMAND"];
-const PLAIN_KEYS = new Set(["OPENAI_BASE_URL", "OPENAI_MODEL", "CLAUDE_CLI_MODEL", "SCRIPT_MODEL", "GEMINI_MODEL", "LLM_COMMAND"]);
+const KEYS = ["ANTHROPIC_API_KEY", "GEMINI_API_KEY", "OPENAI_API_KEY", "OPENAI_BASE_URL", "OPENAI_MODEL", "CLAUDE_CLI_MODEL", "SCRIPT_MODEL", "GEMINI_MODEL", "GEMINI_CLI_MODEL", "ELEVENLABS_API_KEY", "LLM_COMMAND"];
+const PLAIN_KEYS = new Set(["OPENAI_BASE_URL", "OPENAI_MODEL", "CLAUDE_CLI_MODEL", "SCRIPT_MODEL", "GEMINI_MODEL", "GEMINI_CLI_MODEL", "LLM_COMMAND"]);
 
 class HttpError extends Error { status: number; data?: unknown; constructor(status: number, msg: string, data?: unknown) { super(msg); this.status = status; this.data = data; } }
 const MIME: Record<string, string> = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".json": "application/json", ".css": "text/css", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".mp4": "video/mp4", ".wav": "audio/wav", ".m4a": "audio/mp4", ".mp3": "audio/mpeg", ".mov": "video/quicktime", ".webm": "video/webm", ".svg": "image/svg+xml", ".wasm": "application/wasm", ".ico": "image/x-icon", ".otf": "font/otf", ".ttf": "font/ttf" };
@@ -229,10 +229,21 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL) {
     if (m === "POST") { const b = await readJsonBody(req); return send(res, 202, startJob("_setup", "setup-voice", { force: false, confirm: true, small: !!b?.small } as any)); }
     return send(res, 200, { job: jobView("_setup"), installed: !!kokoroFiles() });
   }
+  if (seg[0] === "settings" && seg[1] === "models" && m === "GET") {
+    const cfg = loadConfig();
+    return send(res, 200, await discoverProviderModels(cfg.providers.llm, {
+      provider: url.searchParams.get("provider") ?? undefined,
+      baseUrl: url.searchParams.get("baseUrl") ?? undefined,
+    }));
+  }
   if (seg[0] === "settings" && seg[1] === "pace-preview" && m === "POST") {
     const b = await readJsonBody(req);
+    const cfg = loadConfig();
+    if (typeof b?.engine === "string" && ["silent", "kokoro", "piper", "elevenlabs", "espeak"].includes(b.engine)) {
+      cfg.providers.tts = b.engine as typeof cfg.providers.tts;
+    }
     let r;
-    try { r = await previewPace(loadConfig(), b?.pace ?? {}, typeof b?.text === "string" ? b.text : undefined, typeof b?.voice === "string" && /^[\w:.,\/\\ -]{1,300}$/.test(b.voice) ? b.voice : undefined); }
+    try { r = await previewPace(cfg, b?.pace ?? {}, typeof b?.text === "string" ? b.text : undefined, typeof b?.voice === "string" && /^[\w:.,\/\\ -]{1,300}$/.test(b.voice) ? b.voice : undefined); }
     catch (e: any) { throw new HttpError(400, `Could not voice the sample: ${String(e.message).slice(0, 300)}`); }
     const { file: _f, ...out } = r;
     return send(res, 200, { ...out, audio: `/settings/pace-preview.${r.file.split(".").pop()}` });

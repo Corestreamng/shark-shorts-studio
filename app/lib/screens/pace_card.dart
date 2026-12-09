@@ -1,16 +1,18 @@
 import 'package:flutter/material.dart';
-import 'package:video_player/video_player.dart';
 import '../api.dart';
 import '../main.dart';
 import '../widgets/common.dart';
+import '../widgets/sample_player.dart';
 
 /// Narration pace: speed, pause between sentences, beat after each scene — with a spoken sample before saving.
 class PaceCard extends StatefulWidget {
-  const PaceCard({super.key, required this.pace, required this.onSaved});
+  const PaceCard({super.key, required this.pace, required this.onSaved, this.engine, this.voice});
 
   /// The `pace` block of GET /settings: {current, defaults, limits, sample}.
   final Json pace;
   final void Function(Json settings) onSaved;
+  final String? engine;
+  final String? voice;
 
   @override
   State<PaceCard> createState() => _PaceCardState();
@@ -32,9 +34,9 @@ const _knobs = [
 class _PaceCardState extends State<PaceCard> {
   late Map<String, double> v;
   final text = TextEditingController();
+  final player = SampleAudioPlayer();
   Json? result;
   bool busy = false;
-  VideoPlayerController? player;
   int plays = 0;
 
   Json get _limits => widget.pace['limits'] as Json;
@@ -48,7 +50,7 @@ class _PaceCardState extends State<PaceCard> {
 
   @override
   void dispose() {
-    player?.dispose();
+    player.dispose();
     text.dispose();
     super.dispose();
   }
@@ -62,18 +64,23 @@ class _PaceCardState extends State<PaceCard> {
     final api = Scope.read(context).api!;
     setState(() => busy = true);
     try {
-      final r = await api.previewPace(v, text: text.text);
-      await player?.dispose();
-      final c = VideoPlayerController.networkUrl(Uri.parse(api.mediaUrl('${r['audio']}', ++plays)));
-      await c.initialize();
-      await c.play();
-      setState(() { result = r; player = c; });
+      final r = await api.previewPace(v, text: text.text, engine: widget.engine, voice: widget.voice);
+      await player.playUrl(api.mediaUrl('${r['audio']}', ++plays));
+      if (mounted) setState(() => result = r);
     } on ApiException catch (e) {
       if (mounted) toast(context, e.message, error: true);
     } catch (e) {
       if (mounted) toast(context, 'Could not play the sample: $e', error: true);
     } finally {
       if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Future<void> _replay() async {
+    try {
+      await player.replay();
+    } catch (e) {
+      if (mounted) toast(context, 'Could not replay the sample: $e', error: true);
     }
   }
 
@@ -114,7 +121,7 @@ class _PaceCardState extends State<PaceCard> {
             icon: busy ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.play_arrow),
             label: Text(busy ? 'Voicing…' : 'Play sample'),
           ),
-          if (player != null) IconButton(tooltip: 'Replay', onPressed: () { player!.seekTo(Duration.zero); player!.play(); }, icon: const Icon(Icons.replay)),
+          if (player.canReplay) IconButton(tooltip: 'Replay', onPressed: _replay, icon: const Icon(Icons.replay)),
           FilledButton(onPressed: _dirty ? () => _save(v) : null, child: const Text('Save pace')),
           TextButton(onPressed: () => _save(null), child: const Text('Reset to defaults')),
         ]),
@@ -161,24 +168,25 @@ String kokoroLabel(String id) {
 
 /// Pick a Kokoro narrator and hear it say the sample at the current pace before saving.
 class KokoroVoicePicker extends StatefulWidget {
-  const KokoroVoicePicker({super.key, required this.voices, required this.value, required this.onChanged, this.pace});
+  const KokoroVoicePicker({super.key, required this.voices, required this.value, required this.onChanged, this.pace, this.engine});
   final List<String> voices;
   final String value;
   final ValueChanged<String> onChanged;
   final Json? pace;
+  final String? engine;
 
   @override
   State<KokoroVoicePicker> createState() => _KokoroVoicePickerState();
 }
 
 class _KokoroVoicePickerState extends State<KokoroVoicePicker> {
-  VideoPlayerController? player;
+  final player = SampleAudioPlayer();
   bool busy = false;
   int plays = 0;
 
   @override
   void dispose() {
-    player?.dispose();
+    player.dispose();
     super.dispose();
   }
 
@@ -186,12 +194,9 @@ class _KokoroVoicePickerState extends State<KokoroVoicePicker> {
     final api = Scope.read(context).api!;
     setState(() => busy = true);
     try {
-      final r = await api.previewPace(widget.pace ?? {}, voice: widget.value);
-      await player?.dispose();
-      final c = VideoPlayerController.networkUrl(Uri.parse(api.mediaUrl('${r['audio']}', ++plays)));
-      await c.initialize();
-      await c.play();
-      setState(() => player = c);
+      final r = await api.previewPace(widget.pace ?? {}, voice: widget.value, engine: widget.engine);
+      await player.playUrl(api.mediaUrl('${r['audio']}', ++plays));
+      if (mounted) setState(() {});
     } on ApiException catch (e) {
       if (mounted) toast(context, e.message, error: true);
     } catch (e) {

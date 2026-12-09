@@ -16,6 +16,7 @@ import 'package:shark_shorts_studio/widgets/about_card.dart';
 import 'package:shark_shorts_studio/screens/guide_screen.dart';
 import 'package:shark_shorts_studio/screens/presenter_picker.dart';
 import 'package:shark_shorts_studio/screens/resources_screen.dart';
+import 'package:shark_shorts_studio/screens/settings_screen.dart';
 
 Json fixture(String n) => jsonDecode(File('test/fixtures/$n.json').readAsStringSync()) as Json;
 
@@ -252,6 +253,59 @@ void main() {
       expect(find.text('Monetize OK'), findsWidgets);
       await t.scrollUntilVisible(find.text('Built-in tools'), 300, scrollable: find.byType(Scrollable).first);
       expect(find.text('Node.js'), findsOneWidget);
+      expect(t.takeException(), isNull);
+    });
+  }
+
+  for (final size in const [Size(390, 844), Size(1280, 800)]) {
+    testWidgets('settings screen shows active model and dynamic local/provider models at $size', (t) async {
+      final st = fixture('settings');
+      st['config'] = {
+        ...st['config'] as Json,
+        'providers': {'llm': 'gemini', 'tts': 'piper', 'image': 'placeholder'},
+      };
+      st['doctor'] = {
+        ...st['doctor'] as Json,
+        'resolved': {'llm': 'gemini', 'llmModel': 'gemini-2.5-flash', 'tts': 'piper', 'image': 'placeholder'},
+      };
+      st['llmProviders'] = [
+        {'id': 'claude-cli', 'label': 'Claude Code', 'available': false, 'inChain': false, 'model': 'default', 'isDefault': true, 'envKey': 'CLAUDE_CLI_MODEL'},
+        {'id': 'gemini', 'label': 'Gemini API', 'available': true, 'inChain': true, 'model': 'gemini-2.5-flash', 'isDefault': false, 'envKey': 'GEMINI_MODEL'},
+      ];
+      final models = <String, dynamic>{
+        'active': {'provider': 'gemini', 'label': 'Gemini API', 'model': 'gemini-2.5-flash', 'isDefault': false, 'envKey': 'GEMINI_MODEL'},
+        'providers': {
+          'gemini': {
+            'current': 'gemini-2.5-flash',
+            'isDefault': false,
+            'envKey': 'GEMINI_MODEL',
+            'available': true,
+            'models': [
+              {'id': 'gemini-2.5-flash', 'label': 'Gemini 2.5 Flash'},
+              {'id': 'gemini-2.5-pro', 'label': 'Gemini 2.5 Pro'},
+            ],
+          },
+        },
+        'localSources': [
+          {
+            'id': 'ollama',
+            'label': 'Ollama (local)',
+            'provider': 'openai',
+            'baseUrl': 'http://127.0.0.1:11434/v1',
+            'reachable': true,
+            'models': [
+              {'id': 'qwen2.5:14b'},
+              {'id': 'llama3.2'},
+            ],
+          },
+        ],
+      };
+      await pumpAt(t, size, () => SettingsScreen(initial: st, initialModels: models), seeded());
+      await t.scrollUntilVisible(find.text('Script writer (AI)'), 300, scrollable: find.byType(Scrollable).first);
+      expect(find.textContaining('Using: Gemini API'), findsOneWidget);
+      expect(find.text('gemini-2.5-flash'), findsWidgets);
+      expect(find.text('Detected local AI sources'), findsOneWidget);
+      expect(find.text('qwen2.5:14b'), findsOneWidget);
       expect(t.takeException(), isNull);
     });
   }

@@ -4,6 +4,7 @@ import '../../api.dart';
 import '../../main.dart';
 import '../../theme.dart';
 import '../../widgets/common.dart';
+import '../../widgets/video_opener.dart';
 import '../project_screen.dart';
 import '../sheets.dart';
 
@@ -130,37 +131,86 @@ class _Player extends StatefulWidget {
 }
 
 class _PlayerState extends State<_Player> {
-  late final VideoPlayerController c;
+  VideoPlayerController? c;
   bool ready = false;
   bool failed = false;
+  bool opening = false;
 
   @override
   void initState() {
     super.initState();
-    c = VideoPlayerController.networkUrl(Uri.parse(widget.url))
-      ..setLooping(true)
-      ..initialize().then((_) { if (mounted) setState(() => ready = true); }).catchError((_) { if (mounted) setState(() => failed = true); });
-    c.addListener(() { if (mounted) setState(() {}); });
+    if (!desktopVideoUnsupported) {
+      c = VideoPlayerController.networkUrl(Uri.parse(widget.url))
+        ..setLooping(true)
+        ..initialize().then((_) { if (mounted) setState(() => ready = true); }).catchError((_) { if (mounted) setState(() => failed = true); });
+      c!.addListener(() { if (mounted) setState(() {}); });
+    }
   }
 
   @override
   void dispose() {
-    c.dispose();
+    c?.dispose();
     super.dispose();
+  }
+
+  Future<void> _openExternal() async {
+    setState(() => opening = true);
+    try {
+      await openDesktopVideo(widget.url);
+    } catch (e) {
+      if (mounted) toast(context, 'Could not open video: $e', error: true);
+    } finally {
+      if (mounted) setState(() => opening = false);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    if (desktopVideoUnsupported) {
+      return AspectRatio(
+        aspectRatio: 9 / 16,
+        child: Padding(
+          padding: const EdgeInsets.all(18),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(Icons.play_circle_outline, size: 52, color: Palette.seafoam),
+              const SizedBox(height: 12),
+              Text('Rendered video ready', textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleSmall?.copyWith(color: Colors.white, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 6),
+              Text(
+                'Inline video preview uses your system player on desktop.',
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(color: const Color(0xFFBFEEE8)),
+              ),
+              const SizedBox(height: 16),
+              FilledButton.icon(
+                onPressed: opening ? null : _openExternal,
+                icon: opening ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.open_in_new),
+                label: Text(opening ? 'Opening…' : 'Watch video'),
+              ),
+              const SizedBox(height: 8),
+              TextButton.icon(
+                onPressed: () => copyText(context, widget.url, 'Copied video URL'),
+                icon: const Icon(Icons.copy, size: 16),
+                label: const Text('Copy video URL'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
     if (failed) return const AspectRatio(aspectRatio: 9 / 16, child: Center(child: Text("Couldn't load the video")));
-    if (!ready) return const AspectRatio(aspectRatio: 9 / 16, child: Center(child: CircularProgressIndicator()));
+    if (!ready || c == null) return const AspectRatio(aspectRatio: 9 / 16, child: Center(child: CircularProgressIndicator()));
+    final ctrl = c!;
     return ClipRRect(
       borderRadius: BorderRadius.circular(16),
       child: AspectRatio(
-        aspectRatio: c.value.aspectRatio,
+        aspectRatio: ctrl.value.aspectRatio,
         child: Stack(alignment: Alignment.bottomCenter, children: [
-          GestureDetector(onTap: () => c.value.isPlaying ? c.pause() : c.play(), child: VideoPlayer(c)),
-          if (!c.value.isPlaying) IgnorePointer(child: Center(child: Container(padding: const EdgeInsets.all(14), decoration: const BoxDecoration(color: Colors.black54, shape: BoxShape.circle), child: const Icon(Icons.play_arrow, color: Colors.white, size: 38)))),
-          VideoProgressIndicator(c, allowScrubbing: true, padding: EdgeInsets.zero),
+          GestureDetector(onTap: () => ctrl.value.isPlaying ? ctrl.pause() : ctrl.play(), child: VideoPlayer(ctrl)),
+          if (!ctrl.value.isPlaying) IgnorePointer(child: Center(child: Container(padding: const EdgeInsets.all(14), decoration: const BoxDecoration(color: Colors.black54, shape: BoxShape.circle), child: const Icon(Icons.play_arrow, color: Colors.white, size: 38)))),
+          VideoProgressIndicator(ctrl, allowScrubbing: true, padding: EdgeInsets.zero),
         ]),
       ),
     );

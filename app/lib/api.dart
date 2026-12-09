@@ -78,11 +78,16 @@ class Api {
       _send('PUT', '/projects/$slug/assets/$scene', bytes: bytes, headers: {'Content-Type': mime});
   Future<void> removeAsset(String slug, String scene) => _send('DELETE', '/projects/$slug/assets/$scene');
   Future<Json> settings() async => (await _send('GET', '/settings')) as Json;
+  Future<Json> llmModels({String? provider, String? baseUrl}) async {
+    final q = <String, String>{if (provider != null && provider.isNotEmpty) 'provider': provider, if (baseUrl != null && baseUrl.trim().isNotEmpty) 'baseUrl': baseUrl.trim()};
+    final qs = q.isEmpty ? '' : '?${Uri(queryParameters: q).query}';
+    return (await _send('GET', '/settings/models$qs')) as Json;
+  }
   Future<Json> saveSettings(Json body) async => (await _send('PUT', '/settings', body: body)) as Json;
   Future<Json> saveKeys(Map<String, String> keys) async => (await _send('PUT', '/settings/keys', body: keys)) as Json;
   /// Voice a sample sentence at [pace] (not saved). Returns words, duration, wordsPerSecond and an `audio` path.
-  Future<Json> previewPace(Json pace, {String? text, String? voice}) async =>
-      (await _send('POST', '/settings/pace-preview', body: {'pace': pace, if (text != null && text.trim().isNotEmpty) 'text': text, 'voice': ?voice})) as Json;
+  Future<Json> previewPace(Json pace, {String? text, String? voice, String? engine}) async =>
+      (await _send('POST', '/settings/pace-preview', body: {'pace': pace, if (text != null && text.trim().isNotEmpty) 'text': text, 'voice': ?voice, 'engine': ?engine})) as Json;
   Future<Json> presenters() async => (await _send('GET', '/presenters')) as Json;
   Future<Json> uploadPresenter(String id, Uint8List bytes, String mime) async =>
       (await _send('PUT', '/presenters/$id', bytes: bytes, headers: {'Content-Type': mime})) as Json;

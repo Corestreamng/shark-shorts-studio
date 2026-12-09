@@ -10,48 +10,78 @@ import 'presenter_picker.dart';
 import 'resources_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
-  const SettingsScreen({super.key});
+  const SettingsScreen({super.key, this.initial, this.initialModels});
+  final Json? initial;
+  final Json? initialModels;
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
   Json? st;
+  Json? modelCatalog;
+  bool loadingModels = false;
   String? error;
-  final k = {for (final n in ['ANTHROPIC_API_KEY', 'GEMINI_API_KEY', 'OPENAI_API_KEY', 'OPENAI_BASE_URL', 'OPENAI_MODEL', 'CLAUDE_CLI_MODEL', 'SCRIPT_MODEL', 'GEMINI_MODEL', 'ELEVENLABS_API_KEY', 'LLM_COMMAND']) n: TextEditingController()};
+  final k = {for (final n in ['ANTHROPIC_API_KEY', 'GEMINI_API_KEY', 'OPENAI_API_KEY', 'OPENAI_BASE_URL', 'OPENAI_MODEL', 'CLAUDE_CLI_MODEL', 'SCRIPT_MODEL', 'GEMINI_MODEL', 'GEMINI_CLI_MODEL', 'ELEVENLABS_API_KEY', 'LLM_COMMAND']) n: TextEditingController()};
   final name = TextEditingController(), handle = TextEditingController(), niche = TextEditingController();
   String llm = 'auto', tts = 'silent', image = 'placeholder', piperModel = '', kokoroVoice = 'af_heart';
 
   @override
   void initState() {
     super.initState();
-    _load();
+    if (widget.initialModels != null) modelCatalog = widget.initialModels;
+    if (widget.initial != null) {
+      _applyInitial(widget.initial!);
+    } else {
+      _load();
+    }
+  }
+
+  void _applyInitial(Json r) {
+    final cfg = r['config'] as Json;
+    final pv = cfg['providers'] as Json, ch = cfg['channel'] as Json, vo = cfg['voice'] as Json;
+    final keys = r['keys'] as Json;
+    st = r;
+    llm = '${pv['llm']}';
+    tts = '${pv['tts']}';
+    image = '${pv['image']}';
+    piperModel = '${vo['piperModel'] ?? ''}';
+    kokoroVoice = '${vo['kokoroVoice'] ?? 'af_heart'}';
+    name.text = '${ch['name']}';
+    handle.text = '${ch['handle']}';
+    niche.text = '${ch['niche']}';
+    for (final n in ['OPENAI_BASE_URL', 'OPENAI_MODEL', 'CLAUDE_CLI_MODEL', 'SCRIPT_MODEL', 'GEMINI_MODEL', 'GEMINI_CLI_MODEL', 'LLM_COMMAND']) {
+      k[n]!.text = '${keys[n] ?? ''}';
+    }
   }
 
   Future<void> _load() async {
     try {
       final r = await Scope.read(context).api!.settings();
       _apply(r);
+      _refreshModels();
     } on ApiException catch (e) {
       setState(() => error = e.message);
     }
   }
 
+  Future<void> _refreshModels({String? baseUrl}) async {
+    if (!mounted) return;
+    setState(() => loadingModels = true);
+    try {
+      final base = baseUrl ?? (k['OPENAI_BASE_URL']!.text.trim().isNotEmpty ? k['OPENAI_BASE_URL']!.text.trim() : null);
+      final r = await Scope.read(context).api!.llmModels(baseUrl: base);
+      if (mounted) setState(() => modelCatalog = r);
+    } on ApiException {
+      // ignore transient or older server without /settings/models
+    } finally {
+      if (mounted) setState(() => loadingModels = false);
+    }
+  }
+
   void _apply(Json r) {
-    final cfg = r['config'] as Json;
-    final pv = cfg['providers'] as Json, ch = cfg['channel'] as Json, vo = cfg['voice'] as Json;
-    final keys = r['keys'] as Json;
     setState(() {
-      st = r;
-      llm = '${pv['llm']}';
-      tts = '${pv['tts']}';
-      image = '${pv['image']}';
-      piperModel = '${vo['piperModel'] ?? ''}';
-      kokoroVoice = '${vo['kokoroVoice'] ?? 'af_heart'}';
-      name.text = '${ch['name']}';
-      handle.text = '${ch['handle']}';
-      niche.text = '${ch['niche']}';
-      for (final n in ['OPENAI_BASE_URL', 'OPENAI_MODEL', 'CLAUDE_CLI_MODEL', 'SCRIPT_MODEL', 'GEMINI_MODEL', 'LLM_COMMAND']) { k[n]!.text = '${keys[n] ?? ''}'; }
+      _applyInitial(r);
     });
   }
 
@@ -61,6 +91,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       final r = await f(state.api!);
       _apply(r);
       await state.refreshProjects();
+      await _refreshModels();
       if (mounted) toast(context, ok);
     } on ApiException catch (e) {
       if (mounted) toast(context, e.message, error: true);
@@ -96,7 +127,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 const SizedBox(height: 12),
                 _voice(t),
                 const SizedBox(height: 12),
-                if (st!['pace'] is Map) PaceCard(key: ValueKey(st!['pace'].toString()), pace: st!['pace'] as Json, onSaved: _apply),
+                if (st!['pace'] is Map) PaceCard(key: ValueKey('${st!['pace']}-$tts-$kokoroVoice-$piperModel'), pace: st!['pace'] as Json, engine: tts, voice: tts == 'kokoro' ? kokoroVoice : (tts == 'piper' && piperModel.isNotEmpty ? piperModel : null), onSaved: _apply),
                 if (st!['pace'] is Map) const SizedBox(height: 12),
                 if (st!['presenters'] is Map) PresenterSettingsCard(key: ValueKey(st!['presenters'].toString()), view: st!['presenters'] as Json, onSaved: _apply),
                 if (st!['presenters'] is Map) const SizedBox(height: 12),
@@ -212,25 +243,151 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Widget _writer(ThemeData t) {
+    final tk = AbyssalTokens.of(context);
     final provs = (st!['llmProviders'] as List).cast<Json>();
     final keys = st!['keys'] as Json;
+    final resolved = (st!['doctor'] as Json?)?['resolved'] as Json?;
+    final resolvedId = '${resolved?['llm'] ?? 'none'}';
+    final effectiveId = llm == 'auto' ? resolvedId : llm;
+    final effInfo = provs.cast<Json?>().firstWhere((p) => p!['id'] == effectiveId, orElse: () => null);
+    final catProviders = (modelCatalog?['providers'] as Json?) ?? {};
+    final catActive = modelCatalog?['active'] as Json?;
+    final localSources = ((modelCatalog?['localSources'] as List?) ?? const []).cast<Json>();
+
+    final activeProviderLabel = '${catActive?['label'] ?? effInfo?['label'] ?? resolvedId}';
+    final activeModelName = '${catActive?['model'] ?? effInfo?['model'] ?? resolved?['llmModel'] ?? ''}';
+    final activeIsDefault = catActive != null ? (catActive['isDefault'] == true) : (effInfo?['isDefault'] != false);
+    final activeEnvKey = '${effInfo?['envKey'] ?? _envKeyFor(effectiveId) ?? ''}';
+
+    final effCatalog = catProviders[effectiveId] as Json?;
+    final effModels = ((effCatalog?['models'] as List?) ?? const []).cast<Json>();
+    final effCurrent = activeEnvKey.isNotEmpty && k[activeEnvKey]!.text.trim().isNotEmpty
+        ? k[activeEnvKey]!.text.trim()
+        : '${effCatalog?['current'] ?? effInfo?['model'] ?? ''}';
+
     return Section(
       title: 'Script writer (AI)',
       help: 'Any of these works. “Automatic” tries them in order, Claude Code first, and falls back if one fails.',
+      trailing: IconButton(
+        tooltip: 'Refresh available & local models',
+        onPressed: loadingModels ? null : () => _refreshModels(),
+        icon: loadingModels
+            ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+            : const Icon(Icons.refresh),
+      ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            color: tk.isDark ? const Color(0xFF050C14) : tk.reef,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: tk.seafoam.withValues(alpha: resolvedId == 'none' ? .2 : .45)),
+          ),
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Pill(
+                resolvedId == 'none' ? 'No AI connected' : 'Using: $activeProviderLabel',
+                color: resolvedId == 'none' ? Palette.bad : tk.ok,
+                icon: resolvedId == 'none' ? Icons.warning_amber_rounded : Icons.smart_toy_outlined,
+              ),
+              if (activeModelName.isNotEmpty)
+                Pill(
+                  activeIsDefault ? '$activeModelName (default)' : activeModelName,
+                  color: tk.seafoam,
+                  icon: Icons.memory,
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
         DropdownButtonFormField<String>(
           initialValue: ['auto', ...provs.map((p) => '${p['id']}')].contains(llm) ? llm : 'auto',
+          isExpanded: true,
           decoration: const InputDecoration(labelText: 'Use'),
           items: [
-            const DropdownMenuItem(value: 'auto', child: Text('Automatic (Claude Code first)')),
-            for (final p in provs) DropdownMenuItem(value: '${p['id']}', child: Text('${p['label']}${p['available'] == true ? '' : ' — not connected'}')),
+            const DropdownMenuItem(value: 'auto', child: Text('Automatic (Claude Code first)', overflow: TextOverflow.ellipsis)),
+            for (final p in provs) DropdownMenuItem(value: '${p['id']}', child: Text('${p['label']}${p['available'] == true ? '' : ' — not connected'}', overflow: TextOverflow.ellipsis)),
           ],
           onChanged: (v) => setState(() => llm = v ?? 'auto'),
         ),
+        if (activeEnvKey.isNotEmpty && (effModels.isNotEmpty || effCurrent.isNotEmpty)) ...[
+          const SizedBox(height: 10),
+          _dynamicModelDropdown(
+            t: t,
+            label: 'Model for $activeProviderLabel',
+            envKey: activeEnvKey,
+            current: effCurrent,
+            models: effModels,
+          ),
+        ],
+        if ('${effCatalog?['error'] ?? ''}'.isNotEmpty) ...[
+          const SizedBox(height: 6),
+          Text('Could not fetch live models: ${effCatalog!['error']}', style: t.textTheme.bodySmall?.copyWith(color: Palette.warn)),
+        ],
         const SizedBox(height: 10),
-        Wrap(spacing: 8, runSpacing: 6, children: [for (final p in provs) Pill('${p['label']}', color: p['available'] == true ? Palette.ok : t.colorScheme.outline, icon: p['available'] == true ? Icons.check : Icons.remove)]),
+        Wrap(spacing: 8, runSpacing: 6, children: [
+          for (final p in provs)
+            Pill(
+              p['available'] == true && '${p['model'] ?? ''}'.isNotEmpty
+                  ? '${p['label']} · ${p['model']}'
+                  : '${p['label']}',
+              color: p['available'] == true ? Palette.ok : t.colorScheme.outline,
+              icon: p['available'] == true ? Icons.check : Icons.remove,
+            ),
+        ]),
+        if (localSources.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: tk.reef.withValues(alpha: .6),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: tk.border),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Detected local AI sources', style: t.textTheme.labelLarge?.copyWith(color: tk.seafoam)),
+                const SizedBox(height: 6),
+                for (final src in localSources) ...[
+                  Text('${src['label']} · ${src['baseUrl']}', style: t.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 4),
+                  Wrap(spacing: 6, runSpacing: 6, children: [
+                    for (final m in ((src['models'] as List?) ?? const []).cast<Json>())
+                      ActionChip(
+                        avatar: const Icon(Icons.memory, size: 15),
+                        label: Text('${m['id']}'),
+                        onPressed: () => _useLocalSource('${src['baseUrl']}', '${m['id']}'),
+                      ),
+                  ]),
+                  const SizedBox(height: 6),
+                ],
+              ],
+            ),
+          ),
+        ],
         const SizedBox(height: 10),
-        FilledButton.tonal(onPressed: () => _save((a) => a.saveSettings({'providers': {'llm': llm}}), 'Saved'), child: const Text('Save choice')),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          FilledButton.tonal(
+            onPressed: () async {
+              if (activeEnvKey.isNotEmpty) {
+                await _saveKeys([activeEnvKey]);
+              }
+              await _save((a) => a.saveSettings({'providers': {'llm': llm}}), 'Saved');
+            },
+            child: const Text('Save choice'),
+          ),
+          OutlinedButton.icon(
+            onPressed: loadingModels ? null : () => _refreshModels(),
+            icon: const Icon(Icons.radar, size: 18),
+            label: Text(loadingModels ? 'Scanning…' : 'Load / scan models'),
+          ),
+        ]),
         const SizedBox(height: 4),
         ExpansionTile(
           tilePadding: EdgeInsets.zero,
@@ -238,12 +395,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
           subtitle: const Text('Claude Code needs no key — just be logged in on the computer.'),
           children: [
             _secret('Anthropic API key', 'ANTHROPIC_API_KEY', keys),
-            TextField(controller: k['SCRIPT_MODEL'], decoration: const InputDecoration(labelText: 'Anthropic model (optional)', hintText: 'claude-sonnet-5-5')),
+            _modelFieldWithCatalog(t, 'anthropic', 'SCRIPT_MODEL', 'Anthropic model (optional)', 'claude-sonnet-5-5', catProviders),
             const SizedBox(height: 10),
-            TextField(controller: k['CLAUDE_CLI_MODEL'], decoration: const InputDecoration(labelText: 'Claude Code CLI model (optional)', hintText: 'sonnet, opus…')),
+            _modelFieldWithCatalog(t, 'claude-cli', 'CLAUDE_CLI_MODEL', 'Claude Code CLI model (optional)', 'sonnet, opus…', catProviders),
             const SizedBox(height: 10),
             _secret('Gemini API key (free at aistudio.google.com)', 'GEMINI_API_KEY', keys),
-            TextField(controller: k['GEMINI_MODEL'], decoration: const InputDecoration(labelText: 'Gemini model (optional)', hintText: 'gemini-flash-latest')),
+            _modelFieldWithCatalog(t, 'gemini', 'GEMINI_MODEL', 'Gemini model (optional)', 'gemini-flash-latest', catProviders),
+            const SizedBox(height: 10),
+            _modelFieldWithCatalog(t, 'gemini-cli', 'GEMINI_CLI_MODEL', 'Gemini CLI model (optional)', 'gemini-2.5-flash', catProviders),
             const SizedBox(height: 10),
             const Divider(),
             Text('OpenAI or any compatible server (Ollama, LM Studio, OpenRouter…)', style: t.textTheme.labelLarge),
@@ -251,15 +410,92 @@ class _SettingsScreenState extends State<SettingsScreen> {
             _secret('API key (optional for local servers)', 'OPENAI_API_KEY', keys),
             TextField(controller: k['OPENAI_BASE_URL'], decoration: const InputDecoration(labelText: 'Base URL', hintText: 'http://localhost:11434/v1')),
             const SizedBox(height: 10),
-            TextField(controller: k['OPENAI_MODEL'], decoration: const InputDecoration(labelText: 'Model', hintText: 'llama3.1')),
+            _modelFieldWithCatalog(t, 'openai', 'OPENAI_MODEL', 'Model', 'llama3.1', catProviders),
             const SizedBox(height: 10),
             TextField(controller: k['LLM_COMMAND'], decoration: const InputDecoration(labelText: 'Or a custom command', hintText: 'ollama run llama3', helperText: 'The prompt goes to stdin, the answer comes from stdout.')),
             const SizedBox(height: 12),
-            Align(alignment: Alignment.centerRight, child: FilledButton(onPressed: () => _saveKeys(['ANTHROPIC_API_KEY', 'GEMINI_API_KEY', 'OPENAI_API_KEY', 'OPENAI_BASE_URL', 'OPENAI_MODEL', 'CLAUDE_CLI_MODEL', 'SCRIPT_MODEL', 'GEMINI_MODEL', 'LLM_COMMAND']), child: const Text('Save connections'))),
+            Align(alignment: Alignment.centerRight, child: FilledButton(onPressed: () => _saveKeys(['ANTHROPIC_API_KEY', 'GEMINI_API_KEY', 'OPENAI_API_KEY', 'OPENAI_BASE_URL', 'OPENAI_MODEL', 'CLAUDE_CLI_MODEL', 'SCRIPT_MODEL', 'GEMINI_MODEL', 'GEMINI_CLI_MODEL', 'LLM_COMMAND']), child: const Text('Save connections'))),
             const SizedBox(height: 8),
           ],
         ),
       ]),
+    );
+  }
+
+  String? _envKeyFor(String id) => switch (id) {
+        'claude-cli' => 'CLAUDE_CLI_MODEL',
+        'anthropic' => 'SCRIPT_MODEL',
+        'gemini' => 'GEMINI_MODEL',
+        'gemini-cli' => 'GEMINI_CLI_MODEL',
+        'openai' => 'OPENAI_MODEL',
+        _ => null,
+      };
+
+  Future<void> _useLocalSource(String baseUrl, String model) async {
+    setState(() {
+      k['OPENAI_BASE_URL']!.text = baseUrl;
+      k['OPENAI_MODEL']!.text = model;
+      llm = 'openai';
+    });
+    await _saveKeys(['OPENAI_BASE_URL', 'OPENAI_MODEL']);
+    await _save((a) => a.saveSettings({'providers': {'llm': 'openai'}}), 'Using local $model');
+  }
+
+  Widget _dynamicModelDropdown({
+    required ThemeData t,
+    required String label,
+    required String envKey,
+    required String current,
+    required List<Json> models,
+  }) {
+    final ids = <String>{for (final m in models) '${m['id']}'};
+    if (current.isNotEmpty) ids.add(current);
+    final items = [
+      for (final id in ids)
+        () {
+          final match = models.cast<Json?>().firstWhere((m) => m!['id'] == id, orElse: () => null);
+          final sub = match?['label'] as String?;
+          return DropdownMenuItem<String>(
+            value: id,
+            child: Text(sub != null && sub != id ? '$id — $sub' : id, overflow: TextOverflow.ellipsis),
+          );
+        }(),
+    ];
+    return DropdownButtonFormField<String>(
+      key: ValueKey('$envKey-$current-${ids.length}'),
+      initialValue: ids.contains(current) ? current : (ids.isNotEmpty ? ids.first : null),
+      isExpanded: true,
+      decoration: InputDecoration(labelText: label),
+      items: items,
+      onChanged: (v) {
+        if (v == null) return;
+        setState(() => k[envKey]!.text = v == 'default' ? '' : v);
+      },
+    );
+  }
+
+  Widget _modelFieldWithCatalog(ThemeData t, String providerId, String envKey, String label, String hint, Json catProviders) {
+    final cat = catProviders[providerId] as Json?;
+    final models = ((cat?['models'] as List?) ?? const []).cast<Json>();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        TextField(controller: k[envKey], decoration: InputDecoration(labelText: label, hintText: hint)),
+        if (models.isNotEmpty) ...[
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 6,
+            runSpacing: 4,
+            children: [
+              for (final m in models.take(12))
+                ActionChip(
+                  label: Text('${m['id']}', style: const TextStyle(fontSize: 12)),
+                  onPressed: () => setState(() => k[envKey]!.text = '${m['id']}' == 'default' ? '' : '${m['id']}'),
+                ),
+            ],
+          ),
+        ],
+      ],
     );
   }
 
@@ -280,13 +516,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         DropdownButtonFormField<String>(
           initialValue: const ['silent', 'kokoro', 'piper', 'espeak', 'elevenlabs'].contains(tts) ? tts : 'silent',
+          isExpanded: true,
           decoration: const InputDecoration(labelText: 'Voice engine'),
           items: const [
-            DropdownMenuItem(value: 'kokoro', child: Text('Kokoro — free, natural (recommended)')),
-            DropdownMenuItem(value: 'piper', child: Text('Piper — free, lightest')),
-            DropdownMenuItem(value: 'elevenlabs', child: Text('ElevenLabs — paid, best quality')),
-            DropdownMenuItem(value: 'espeak', child: Text('eSpeak — free, robotic')),
-            DropdownMenuItem(value: 'silent', child: Text('No voice (drafts only)')),
+            DropdownMenuItem(value: 'kokoro', child: Text('Kokoro — free, natural (recommended)', overflow: TextOverflow.ellipsis)),
+            DropdownMenuItem(value: 'piper', child: Text('Piper — free, lightest', overflow: TextOverflow.ellipsis)),
+            DropdownMenuItem(value: 'elevenlabs', child: Text('ElevenLabs — paid, best quality', overflow: TextOverflow.ellipsis)),
+            DropdownMenuItem(value: 'espeak', child: Text('eSpeak — free, robotic', overflow: TextOverflow.ellipsis)),
+            DropdownMenuItem(value: 'silent', child: Text('No voice (drafts only)', overflow: TextOverflow.ellipsis)),
           ],
           onChanged: (v) => setState(() => tts = v ?? 'silent'),
         ),
@@ -295,8 +532,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
           if (voices.isEmpty) Text('No Piper voice found. Kokoro (npm run setup) sounds better; see the README for Piper.', style: t.textTheme.bodySmall?.copyWith(color: Palette.warn))
           else DropdownButtonFormField<String>(
             initialValue: voices.any((v) => v['path'] == piperModel) ? piperModel : null,
+            isExpanded: true,
             decoration: const InputDecoration(labelText: 'Piper voice'),
-            items: [for (final v in voices) DropdownMenuItem(value: '${v['path']}', child: Text('${v['name']}'))],
+            items: [for (final v in voices) DropdownMenuItem(value: '${v['path']}', child: Text('${v['name']}', overflow: TextOverflow.ellipsis))],
             onChanged: (v) => setState(() => piperModel = v ?? ''),
           ),
         ],
@@ -307,6 +545,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             voices: ((st!['kokoro']['voices'] as List?) ?? const []).cast<String>(),
             value: kokoroVoice,
             pace: st!['pace']?['current'] as Json?,
+            engine: tts,
             onChanged: (v) => setState(() => kokoroVoice = v),
           ),
         ],
@@ -351,8 +590,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         DropdownButtonFormField<String>(
           initialValue: const ['placeholder', 'openai'].contains(image) ? image : 'placeholder',
+          isExpanded: true,
           decoration: const InputDecoration(labelText: 'Image source'),
-          items: const [DropdownMenuItem(value: 'placeholder', child: Text('Placeholder art / my uploads')), DropdownMenuItem(value: 'openai', child: Text('OpenAI image generation (paid)'))],
+          items: const [
+            DropdownMenuItem(value: 'placeholder', child: Text('Placeholder art / my uploads', overflow: TextOverflow.ellipsis)),
+            DropdownMenuItem(value: 'openai', child: Text('OpenAI image generation (paid)', overflow: TextOverflow.ellipsis)),
+          ],
           onChanged: (v) => setState(() => image = v ?? 'placeholder'),
         ),
         if (image == 'openai') ...[const SizedBox(height: 10), _secret('OpenAI API key', 'OPENAI_API_KEY', keys)],
