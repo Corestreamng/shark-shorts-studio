@@ -1,0 +1,43 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="Shark Shorts Studio"
+           Manufacturer="walshak &amp; Corestreamng"
+           Version="$(var.Version)"
+           UpgradeCode="7E2C9A41-8B5D-4F1E-9C3A-2D6B1A4F8E90"
+           Scope="perMachine">
+    <MajorUpgrade DowngradeErrorMessage="A newer version of [ProductName] is already installed." />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="mszip" />
+    <Icon Id="AppIcon.ico" SourceFile="$(var.IconFile)" />
+    <Property Id="ARPPRODUCTICON" Value="AppIcon.ico" />
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="Shark Shorts Studio">
+        <Files Include="$(var.SourceDir)\**" />
+      </Directory>
+    </StandardDirectory>
+
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Directory Id="AppMenuFolder" Name="Shark Shorts Studio">
+        <Component Id="StartMenuShortcut" Guid="4A91E7C2-3D08-4B6E-A12F-8F7C6D5E4B3A">
+          <Shortcut Id="StartShortcut"
+                    Name="Shark Shorts Studio"
+                    Target="[INSTALLFOLDER]shark_shorts_studio.exe"
+                    WorkingDirectory="INSTALLFOLDER"
+                    Icon="AppIcon.ico" />
+          <RemoveFolder Id="RemoveAppMenu" On="uninstall" />
+          <RegistryValue Root="HKCU" Key="Software\SharkShortsStudio" Name="installed" Type="integer" Value="1" KeyPath="yes" />
+        </Component>
+      </Directory>
+    </StandardDirectory>
+
+    <StandardDirectory Id="DesktopFolder">
+      <Component Id="DesktopShortcut" Guid="9B12F4E3-6C7A-4D8E-B501-3E2A1C9D8F7B">
+        <Shortcut Id="DeskShortcut"
+                  Name="Shark Shorts Studio"
+                  Target="[INSTALLFOLDER]shark_shorts_studio.exe"
+                  WorkingDirectory="INSTALLFOLDER"
+                  Icon="AppIcon.ico" />
+        <RegistryValue Root="HKCU" Key="Software\SharkShortsStudio" Name="desktop" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </StandardDirectory>
+  </Package>
+</Wix>

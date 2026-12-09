@@ -13,3 +13,6 @@ presenters/
 .studio-data/
 .hyperframes/
 /out/
+/dist/
+/dist-stage/
+/dist-desktop/

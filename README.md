@@ -5,13 +5,23 @@
 Made by [walshak](https://github.com/walshak) and [Corestreamng](https://github.com/Corestreamng).
 
 Topic → fact-checked script → natural narration → animated video (live-drawn diagrams, presenters, read-along captions) → 1080x1920 MP4 → QA gate → publish kit.
-One engine, used from a command line (CLI) or from the studio app (web, Android).
+One engine, used from a command line (CLI) or from the studio app (Linux, macOS, Windows, web, Android).
 Formats: `explainer` (2-3 min, live diagrams), `howto`, `animated-story`, `stickman-doc`, `drama`, `mythic`.
 
 [![CI](https://github.com/Corestreamng/shark-shorts-studio/actions/workflows/ci.yml/badge.svg)](https://github.com/Corestreamng/shark-shorts-studio/actions/workflows/ci.yml)
 CI renders a real video on Linux, macOS and Windows on every push. It also builds the web app, the Android app and the server image.
 
 ## Install
+
+### Desktop app (easiest — Linux, macOS, Windows)
+
+Download the installer from the [latest release](https://github.com/Corestreamng/shark-shorts-studio/releases/latest). It ships with the Flutter studio app **plus** the isolated Node.js, FFmpeg, and Python voice runtime — nothing needs to be installed separately, and voices/renderer download into your data folder on first use inside **Settings → Resources & models**:
+
+- **Linux:** `.deb`, `.rpm`, `.AppImage`, or `.tar.gz`
+- **macOS:** `.dmg` (unsigned: right-click → **Open** on first launch)
+- **Windows:** `.msi` (unsigned: click **More info → Run anyway** on SmartScreen)
+
+### From source / CLI / server
 
 You need:
 - **Node.js 22.19+** ([nodejs.org](https://nodejs.org)).
@@ -66,7 +76,7 @@ The app walks you through Script, Voice, Pictures, Video, Publish, always showin
 ## Releases
 
 Push a tag `vX.Y.Z` that matches `package.json`'s version. GitHub Actions ([.github/workflows/release.yml](.github/workflows/release.yml)) then:
-- publishes the release with the prebuilt web app (which `npm run setup` downloads when Flutter isn't installed), the Android APK, and `SHA256SUMS.txt`;
+- publishes the desktop installers (`.deb`, `.rpm`, `.AppImage`, `.tar.gz`, `.dmg`, `.msi`), the prebuilt web app (which `npm run setup` downloads when Flutter isn't installed), the Android APK, and `SHA256SUMS.txt`;
 - pushes the server image `ghcr.io/corestreamng/shark-shorts-studio:<version>` (amd64 + arm64);
 - runs `release-verify.yml`, which installs the published release from scratch on Linux, macOS and Windows by following this README, then renders a video.
 

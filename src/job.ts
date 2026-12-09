@@ -14,6 +14,16 @@ try {
     await runSetup(["--voice", "kokoro", "--app", "skip", ...(a.small ? ["--small"] : [])]);
     process.exit(0);
   }
+  if (a.stage === "resource") {
+    const { runResource } = await import("./resources.ts");
+    await runResource(a.action === "remove" ? "remove" : "install", String(a.id ?? ""), a.params ?? {});
+    process.exit(0);
+  }
+  if (a.stage === "move-data-dir") {
+    const { moveDataDir } = await import("./resources.ts");
+    await moveDataDir(String(a.to ?? ""), !!a.move);
+    process.exit(0);
+  }
   const r = await runStage(openProject(String(a.slug)), String(a.stage ?? "build"), { force: !!a.force, n: a.n, a: a.a, b: a.b });
   process.exit(r.ok === false ? 2 : 0);
 } catch (e: any) {

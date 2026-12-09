@@ -7,6 +7,7 @@ stdout: {"items": [{"out", "duration"}], "voices": [...]}   (one JSON line)
 import json
 import sys
 
+import numpy as np
 import soundfile as sf
 from kokoro_onnx import Kokoro
 
@@ -29,6 +30,11 @@ def main():
     out = []
     for it in req["items"]:
         samples, sr = k.create(it["text"], voice=voice, speed=float(req.get("speed", 1.0)), lang=req.get("lang", "en-us"))
+        if len(samples) == 0 or not np.isfinite(samples).any():
+            samples, sr = k.create(it["text"], voice=voice, speed=float(req.get("speed", 1.0)), lang=req.get("lang", "en-us"), trim=False)
+        samples = np.nan_to_num(samples, nan=0.0, posinf=0.0, neginf=0.0)
+        if len(samples) == 0:
+            samples = np.zeros(int(0.1 * sr), dtype=np.float32)
         sf.write(it["out"], samples, sr)
         out.append({"out": it["out"], "duration": len(samples) / sr})
     print(json.dumps({"items": out, "voices": []}))

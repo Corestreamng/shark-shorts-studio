@@ -8,6 +8,7 @@
  */
 import { pathToFileURL } from "node:url";
 import { chromePath, hyperframesCmd } from "../lib/paths.ts";
+import { browserStatus } from "../resources.ts";
 /** [cmd, args] for a HyperFrames subcommand, run through node so it works on every OS. */
 const hf = (sub: string, args: string[]): [string, string[]] => { const c = hyperframesCmd(); if (!c) throw new Error("hyperframes not installed: run npm install"); return [c[0], [...c[1], sub, ...args]]; };
 import { existsSync, mkdirSync, rmSync } from "node:fs";
@@ -101,7 +102,7 @@ async function checkFindings(pr: Project, timing: Timing, script: Script): Promi
  */
 export function consoleErrors(pr: Project): Record<string, string[]> {
   const out: Record<string, string[]> = {};
-  const chrome = process.env.CHROME_BIN ?? chromePath();
+  const chrome = process.env.CHROME_BIN ?? chromePath() ?? browserStatus().path ?? null;
   if (!chrome) return out;
   const r = run(chrome, ["--headless=new", "--no-sandbox", "--disable-gpu", "--allow-file-access-from-files", "--enable-logging=stderr", "--v=0", "--virtual-time-budget=2000", "--dump-dom", pathToFileURL(pr.p("video", "index.html")).href], { allowFail: true, timeout: 90_000 });
   for (const line of String(r.stderr ?? "").split("\n")) {

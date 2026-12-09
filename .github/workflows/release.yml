@@ -1,6 +1,9 @@
 # Push a tag like v0.2.0 (matching package.json "version") to publish a release:
-#   shark-shorts-studio-web.tar.gz  prebuilt web app (npm run setup fetches it when Flutter isn't installed)
-#   shark-shorts-studio.apk         Android app
+#   shark-shorts-studio-web.tar.gz             prebuilt web app
+#   shark-shorts-studio.apk                    Android app
+#   shark-shorts-studio-linux-x64.{deb,rpm,AppImage,tar.gz}   complete Linux desktop app
+#   shark-shorts-studio-macos-arm64.dmg        complete macOS desktop app (unsigned)
+#   shark-shorts-studio-windows-x64.msi        complete Windows desktop app (unsigned)
 #   ghcr.io/<owner>/shark-shorts-studio:<version> and :latest   the server image (linux/amd64 + linux/arm64)
 # release-verify.yml then installs the published release from scratch on Linux, macOS and Windows.
 name: Release
@@ -56,25 +59,101 @@ jobs:
           mkdir dist
           tar -czf dist/shark-shorts-studio-web.tar.gz -C app/build web
           cp app/build/app/outputs/flutter-apk/app-release.apk dist/shark-shorts-studio.apk
-          (cd dist && sha256sum * > SHA256SUMS.txt)
       - uses: actions/upload-artifact@v4
         with: { name: dist, path: dist }
       - uses: actions/upload-artifact@v4
         with: { name: web, path: app/build/web }
 
+  desktop-linux:
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ needs.check.outputs.tag }}" }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - uses: subosito/flutter-action@v2
+        with: { flutter-version: 3.41.6, channel: stable, cache: true }
+      - name: Linux desktop build & packaging deps
+        run: sudo apt-get update -q && sudo apt-get install -yq libgtk-3-dev ninja-build clang cmake pkg-config rpm
+      - run: npm ci
+      - working-directory: app
+        run: |
+          flutter pub get
+          flutter build linux --release --build-name=${{ needs.check.outputs.version }} --build-number=$(node -e 'const [a,b,c]=process.argv[1].split(".").map(Number);console.log(a*10000+b*100+c)' ${{ needs.check.outputs.version }})
+      - run: |
+          node scripts/bundle.ts --target linux-x64 --out dist-stage/linux-x64
+          bash scripts/package-linux.sh dist-stage/linux-x64 dist-desktop ${{ needs.check.outputs.version }} x64
+      - uses: actions/upload-artifact@v4
+        with: { name: dist-desktop-linux, path: dist-desktop }
+
+  desktop-macos:
+    needs: check
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ needs.check.outputs.tag }}" }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - uses: subosito/flutter-action@v2
+        with: { flutter-version: 3.41.6, channel: stable, cache: true }
+      - run: npm ci
+      - working-directory: app
+        run: |
+          flutter pub get
+          flutter build macos --release --build-name=${{ needs.check.outputs.version }} --build-number=$(node -e 'const [a,b,c]=process.argv[1].split(".").map(Number);console.log(a*10000+b*100+c)' ${{ needs.check.outputs.version }})
+      - run: |
+          arch=$(node -p 'process.arch')
+          node scripts/bundle.ts --target "darwin-$arch" --out "dist-stage/darwin-$arch"
+          bash scripts/package-macos.sh "dist-stage/darwin-$arch" dist-desktop "${{ needs.check.outputs.version }}" "$arch"
+      - uses: actions/upload-artifact@v4
+        with: { name: dist-desktop-macos, path: dist-desktop }
+
+  desktop-windows:
+    needs: check
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ needs.check.outputs.tag }}" }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - uses: subosito/flutter-action@v2
+        with: { flutter-version: 3.41.6, channel: stable, cache: true }
+      - run: npm ci
+      - working-directory: app
+        run: |
+          flutter pub get
+          flutter build windows --release --build-name=${{ needs.check.outputs.version }} --build-number=$(node -e 'const [a,b,c]=process.argv[1].split(".").map(Number);console.log(a*10000+b*100+c)' ${{ needs.check.outputs.version }})
+      - run: |
+          dotnet tool install --global wix --version 5.0.2
+          node scripts/bundle.ts --target win32-x64 --out dist-stage/win32-x64
+          pwsh -File scripts/package-windows.ps1 -BundleDir dist-stage/win32-x64 -OutDir dist-desktop -Version ${{ needs.check.outputs.version }} -Arch x64
+      - uses: actions/upload-artifact@v4
+        with: { name: dist-desktop-windows, path: dist-desktop }
+
   publish:
-    needs: [check, app]
+    needs: [check, app, desktop-linux, desktop-macos, desktop-windows]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with: { ref: "${{ needs.check.outputs.tag }}" }
       - uses: actions/download-artifact@v4
         with: { name: dist, path: dist }
-      - name: GitHub release
+      - uses: actions/download-artifact@v4
+        with: { name: dist-desktop-linux, path: dist }
+      - uses: actions/download-artifact@v4
+        with: { name: dist-desktop-macos, path: dist }
+      - uses: actions/download-artifact@v4
+        with: { name: dist-desktop-windows, path: dist }
+      - name: Checksums and GitHub release
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
+          (cd dist && sha256sum * > SHA256SUMS.txt)
           tag=${{ needs.check.outputs.tag }}
-          notes="Install: see README → Install. Server image: ghcr.io/${GITHUB_REPOSITORY,,}:${{ needs.check.outputs.version }}"
+          notes="Install: see README → Install. Server image: ghcr.io/${GITHUB_REPOSITORY,,}:${{ needs.check.outputs.version }}. Desktop installers are unsigned for now (macOS: right-click → Open; Windows: More info → Run anyway)."
           gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --title "Shark Shorts Studio $tag" --notes "$notes" --verify-tag
           gh release upload "$tag" dist/* --clobber
 

@@ -16,6 +16,7 @@ import { referencePath } from "./engine/benchmark.ts";
 import { runEval } from "./eval.ts";
 import { createProject, setStyles } from "./engine/brief.ts";
 import { listArtStyles, listDramaStyles, usesDramaStyle } from "./styles.ts";
+import { listPiperVoices, moveDataDir, resourcesView, runResource, RESOURCE_IDS } from "./resources.ts";
 import type { FormatId } from "./types.ts";
 
 loadEnv();
@@ -62,6 +63,10 @@ STUDY & CHECK
   pace [--speed 1.45] [--pause 0.3] [--tail 0.35] [--wps 2.0] [--text "…"] [--save | --reset]
                                         hear the narration pace on a sample sentence; --save makes it the default
   doctor                                check tools and AI/voice connections
+  resources                             list installed models, voices, browser, tools and data folder
+  resources install|remove <id> [...]   manage kokoro-model, kokoro-voices, piper, piper-voices, browser
+  resources piper [--lang xx] [--q txt] browse downloadable Piper voices
+  resources data-dir <path> [--move]    point to (or move) the data folder
   serve [--lan]                         start the app server
 
 Paid steps (ElevenLabs, OpenAI images) ask for --yes the first time they would run.
@@ -69,7 +74,7 @@ Paid steps (ElevenLabs, OpenAI images) ask for --yes the first time they would r
 
 const argv = process.argv.slice(2);
 const cmd = argv[0];
-const VALUE_FLAGS = new Set(["--notes", "--scene", "--n", "--rounds", "--format", "--limit", "--style", "--drama-style", "--speed", "--pause", "--tail", "--wps", "--text", "--side", "--frequency", "--prop"]);
+const VALUE_FLAGS = new Set(["--notes", "--scene", "--n", "--rounds", "--format", "--limit", "--style", "--drama-style", "--speed", "--pause", "--tail", "--wps", "--text", "--side", "--frequency", "--prop", "--variant", "--pack", "--key", "--lang", "--q"]);
 const opts: Record<string, string | true> = {};
 const pos: string[] = [];
 for (let i = 1; i < argv.length; i++) {
@@ -309,6 +314,42 @@ async function main() {
       for (const c of d.checks) console.log(`${c.ok ? "✓" : "✗"} ${c.label}${!c.ok && c.hint ? `  → ${c.hint}` : ""}`);
       console.log(`\nllm=${d.resolved.llm} tts=${d.resolved.tts} image=${d.resolved.image} · ${d.ready ? "ready for real videos" : "dry-run only until the ✗ items are fixed"}`);
       return;
+    }
+    case "resources": {
+      const sub = pos[0] ?? "list";
+      if (sub === "list") {
+        const v = resourcesView();
+        console.log(`data folder: ${v.dataDir} (${v.dataSizeMB} MB used${v.freeGB !== null ? `, ${v.freeGB} GB free` : ""})\n`);
+        for (const it of v.items) {
+          const mark = it.status === "installed" ? "✓" : it.status === "missing" ? "·" : "ℹ";
+          console.log(`${mark} ${it.id.padEnd(15)} ${it.title}${it.detail ? ` — ${it.detail}` : ""} [${it.license}; monetize: ${it.commercial}]`);
+        }
+        return;
+      }
+      if (sub === "piper") {
+        const list = await listPiperVoices({ family: typeof opts["--lang"] === "string" ? opts["--lang"] : undefined, q: typeof opts["--q"] === "string" ? opts["--q"] : undefined });
+        for (const v of list.slice(0, 40)) console.log(`${v.installed ? "✓" : "·"} ${v.key.padEnd(32)} ${v.language.padEnd(28)} ${v.quality.padEnd(7)} ${v.sizeMB} MB`);
+        if (list.length > 40) console.log(`… ${list.length - 40} more (narrow with --lang or --q)`);
+        return;
+      }
+      if (sub === "data-dir") {
+        if (!pos[1]) return console.log("usage: resources data-dir <path> [--move]");
+        await moveDataDir(pos[1], !!opts["--move"]);
+        return;
+      }
+      if (sub === "install" || sub === "remove") {
+        const id = pos[1];
+        if (!id || !RESOURCE_IDS.includes(id)) return console.log(`usage: resources ${sub} <${RESOURCE_IDS.join("|")}> [--variant full|small] [--pack es,fr] [--key <voice>]`);
+        const packArg = typeof opts["--pack"] === "string" ? opts["--pack"] : undefined;
+        await runResource(sub, id, {
+          variant: typeof opts["--variant"] === "string" ? opts["--variant"] : undefined,
+          pack: packArg,
+          packs: packArg ? packArg.split(",").map(s => s.trim()).filter(Boolean) : undefined,
+          key: typeof opts["--key"] === "string" ? opts["--key"] : pos[2],
+        });
+        return;
+      }
+      return console.log("usage: resources [list | install <id> | remove <id> | piper | data-dir <path>]");
     }
     case "serve": { await import("./server.ts"); return; }
     default: console.log(HELP);

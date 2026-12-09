@@ -18,14 +18,14 @@ process.env.STUDIO_IMAGE = "placeholder";
 
 const { createProject } = await import("../src/engine/brief.ts");
 const { openProject } = await import("../src/project.ts");
-const { ROOT } = await import("../src/lib/util.ts");
+const { WORK } = await import("../src/lib/util.ts");
 const { scriptStage } = await import("../src/pipeline/script.ts");
 const { voiceStage } = await import("../src/pipeline/voice.ts");
 const { visualsStage } = await import("../src/pipeline/visuals.ts");
 const { composeStage } = await import("../src/pipeline/compose.ts");
 const { renderStage } = await import("../src/pipeline/render.ts");
 
-const slug = createProject({ format: "howto", topic: `platform smoke test ${process.platform} ${Date.now()}` });
+const slug = createProject({ format: "howto", topic: `platform smoke test on ${process.platform}` });
 const pr = openProject(slug);
 const t0 = Date.now();
 try {
@@ -48,5 +48,5 @@ try {
   if (problems.length) throw new Error(problems.join("; "));
   console.log(`\nSMOKE OK (${process.platform}/${process.arch}): ${v.width}x${v.height}, ${dur.toFixed(1)}s, voice=${process.env.STUDIO_TTS}, in ${((Date.now() - t0) / 1000).toFixed(0)}s`);
 } finally {
-  if (!process.env.SMOKE_KEEP) rmSync(join(ROOT, "projects", slug), { recursive: true, force: true });
+  if (!process.env.SMOKE_KEEP) rmSync(join(WORK, "projects", slug), { recursive: true, force: true });
 }

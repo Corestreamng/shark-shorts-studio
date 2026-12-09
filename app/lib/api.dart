@@ -97,6 +97,18 @@ class Api {
   /// Save [pace] as the default; null resets to the measured defaults.
   Future<Json> installVoice({bool small = false}) async => (await _send('POST', '/settings/install-voice', body: {'small': small})) as Json;
   Future<Json> voiceInstallStatus() async => (await _send('GET', '/settings/install-voice')) as Json;
+  Future<Json> resources() async => (await _send('GET', '/resources')) as Json;
+  Future<Json> piperVoices({String? family, String? query}) async {
+    final q = <String, String>{if (family != null && family.isNotEmpty) 'family': family, if (query != null && query.trim().isNotEmpty) 'q': query.trim()};
+    final qs = q.isEmpty ? '' : '?${Uri(queryParameters: q).query}';
+    return (await _send('GET', '/resources/piper-voices$qs')) as Json;
+  }
+  Future<Json> installResource(String id, {Json params = const {}}) async =>
+      (await _send('POST', '/resources/install', body: {'id': id, ...params})) as Json;
+  Future<Json> removeResource(String id, {Json params = const {}}) async =>
+      (await _send('POST', '/resources/remove', body: {'id': id, ...params})) as Json;
+  Future<Json> moveDataDir(String to, {bool move = true}) async =>
+      (await _send('POST', '/resources/data-dir', body: {'to': to, 'move': move})) as Json;
   Future<Json> savePace(Json? pace) async => (await _send('PUT', '/settings', body: {'voice': {'pace': pace}})) as Json;
 
   String mediaUrl(String path, [int bust = 0]) => '$base/api$path?token=${Uri.encodeComponent(token)}${bust > 0 ? '&v=$bust' : ''}';

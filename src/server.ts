@@ -32,6 +32,7 @@ import { estimate } from "./engine/estimate.ts";
 import { referencePath } from "./engine/benchmark.ts";
 import { factDebt, loadLedger } from "./engine/ledger.ts";
 import { createProject, setStyles } from "./engine/brief.ts";
+import { listPiperVoices, resourcesView, runResource } from "./resources.ts";
 import { listArtStyles, listDramaStyles } from "./styles.ts";
 import { FORMAT_IDS } from "./types.ts";
 import type { FormatId } from "./types.ts";
@@ -52,7 +53,8 @@ const TOKEN = (() => {
 })();
 const WEB = join(ROOT, "app", "build", "web");
 const SLUG = /^[a-z0-9][a-z0-9-]{0,80}$/, SCENE = /^[A-Za-z0-9_-]{1,32}$/;
-const KEYS = ["ANTHROPIC_API_KEY", "GEMINI_API_KEY", "OPENAI_API_KEY", "OPENAI_BASE_URL", "OPENAI_MODEL", "ELEVENLABS_API_KEY", "LLM_COMMAND"];
+const KEYS = ["ANTHROPIC_API_KEY", "GEMINI_API_KEY", "OPENAI_API_KEY", "OPENAI_BASE_URL", "OPENAI_MODEL", "CLAUDE_CLI_MODEL", "SCRIPT_MODEL", "GEMINI_MODEL", "ELEVENLABS_API_KEY", "LLM_COMMAND"];
+const PLAIN_KEYS = new Set(["OPENAI_BASE_URL", "OPENAI_MODEL", "CLAUDE_CLI_MODEL", "SCRIPT_MODEL", "GEMINI_MODEL", "LLM_COMMAND"]);
 
 class HttpError extends Error { status: number; data?: unknown; constructor(status: number, msg: string, data?: unknown) { super(msg); this.status = status; this.data = data; } }
 const MIME: Record<string, string> = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".json": "application/json", ".css": "text/css", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".mp4": "video/mp4", ".wav": "audio/wav", ".m4a": "audio/mp4", ".mp3": "audio/mpeg", ".mov": "video/quicktime", ".webm": "video/webm", ".svg": "image/svg+xml", ".wasm": "application/wasm", ".ico": "image/x-icon", ".otf": "font/otf", ".ttf": "font/ttf" };
@@ -64,15 +66,16 @@ let jobChild: ChildProcess | null = null;
 process.on("exit", () => { try { jobChild?.kill(); } catch { /* already gone */ } });
 const jobView = (slug?: string) => (job && (!slug || job.slug === slug) ? job : null);
 
-function startJob(slug: string, stage: string, o: { force: boolean; confirm: boolean; n?: number; a?: number; b?: number }): Job {
+function startJob(slug: string, stage: string, o: { force: boolean; confirm: boolean; n?: number; a?: number; b?: number; [k: string]: unknown }): Job {
   if (job?.state === "running") throw new HttpError(409, `Busy: "${job.stage}" is running on ${job.slug}.`);
-  const setup = stage === "setup-voice";   // not tied to a project
-  const pr = setup ? null : openProject(slug);
+  const systemJob = stage === "setup-voice" || stage === "resource" || stage === "move-data-dir";   // not tied to a project
+  const pr = systemJob ? null : openProject(slug);
   try { if (pr) guardPaid(pr, stage, o); } catch (e) { if (e instanceof PaidConfirmRequired) throw new HttpError(402, e.message, { estimate: e.estimate }); throw e; }
   const j: Job = { id: randomBytes(4).toString("hex"), slug, stage, state: "running", log: [], startedAt: new Date().toISOString() };
   job = j;
   // The job runs in its own process: render/voice/ffmpeg steps are synchronous and would freeze this API (and the phone app) for minutes.
-  const child = spawn(process.execPath, [join(ROOT, "src", "job.ts"), JSON.stringify({ slug, stage, force: o.force, n: o.n, a: o.a, b: o.b, small: setup && (o as any).small })], { cwd: ROOT, env: toolEnv(), stdio: ["ignore", "pipe", "pipe"] });
+  const payload = { slug, stage, force: o.force, n: o.n, a: o.a, b: o.b, small: !!o.small, action: o.action, id: o.id, params: o.params, to: o.to, move: !!o.move };
+  const child = spawn(process.execPath, [join(ROOT, "src", "job.ts"), JSON.stringify(payload)], { cwd: ROOT, env: toolEnv(), stdio: ["ignore", "pipe", "pipe"] });
   jobChild = child;
   const feed = (buf: Buffer) => { for (const l of String(buf).split(/\r?\n/)) { const t = l.trim(); if (t) { j.log.push(t); if (j.log.length > 400) j.log.shift(); } } };
   child.stdout.on("data", feed); child.stderr.on("data", feed);
@@ -169,7 +172,7 @@ function settingsView() {
   const cfg = loadConfig();
   const voices = piperVoiceDirs().flatMap(d => readdirSync(d).filter(f => f.endsWith(".onnx")).map(f => ({ name: f.replace(/\.onnx$/, ""), path: join(d, f) })));
   return {
-    config: cfg, keys: Object.fromEntries(KEYS.map(k => [k, k === "OPENAI_BASE_URL" || k === "OPENAI_MODEL" || k === "LLM_COMMAND" ? (process.env[k] ?? "") : !!process.env[k]])),
+    config: cfg, keys: Object.fromEntries(KEYS.map(k => [k, PLAIN_KEYS.has(k) ? (process.env[k] ?? "") : !!process.env[k]])),
     llmProviders: listProviders(cfg.providers.llm), piperVoices: voices, kokoro: { installed: !!kokoroFiles(), voices: kokoroVoices() }, doctor: runDoctor(),
     formats: FORMAT_IDS.map(loadFormat),
     artStyles: listArtStyles(), dramaStyles: listDramaStyles(),
@@ -232,6 +235,28 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL) {
   }
   if (seg[0] === "settings" && /^pace-preview\.(wav|mp3)$/.test(seg[1] ?? "") && m === "GET") return sendFile(req, res, join(WORK, ".cache", seg[1]));
   if (seg[0] === "settings" && seg[1] === "keys" && m === "PUT") { saveKeys(await readJsonBody(req)); return send(res, 200, settingsView()); }
+
+  if (seg[0] === "resources") {
+    if (!seg[1] && m === "GET") return send(res, 200, { ...resourcesView(), job: jobView("_resources") });
+    if (seg[1] === "piper-voices" && m === "GET") {
+      try { return send(res, 200, { voices: await listPiperVoices({ family: url.searchParams.get("family") ?? undefined, q: url.searchParams.get("q") ?? undefined }) }); }
+      catch (e: any) { throw new HttpError(502, e.message); }
+    }
+    if (seg[1] === "install" && m === "POST") {
+      const b = await readJsonBody(req);
+      return send(res, 202, startJob("_resources", "resource", { force: false, confirm: true, action: "install", id: String(b?.id ?? ""), params: b ?? {} }));
+    }
+    if (seg[1] === "remove" && m === "POST") {
+      const b = await readJsonBody(req);
+      try { await runResource("remove", String(b?.id ?? ""), b ?? {}); return send(res, 200, { ...resourcesView(), job: jobView("_resources") }); }
+      catch (e: any) { throw new HttpError(400, e.message); }
+    }
+    if (seg[1] === "data-dir" && m === "POST") {
+      const b = await readJsonBody(req);
+      return send(res, 202, startJob("_resources", "move-data-dir", { force: false, confirm: true, to: String(b?.to ?? ""), move: !!b?.move }));
+    }
+    throw new HttpError(404, "Unknown route");
+  }
 
   if (seg[0] === "presenters") {
     if (!seg[1] && m === "GET") return send(res, 200, presentersView());

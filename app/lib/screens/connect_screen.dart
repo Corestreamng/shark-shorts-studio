@@ -23,7 +23,8 @@ class _ConnectScreenState extends State<ConnectScreen> {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context);
-    final err = Scope.of(context).connectError;
+    final s = Scope.of(context);
+    final err = s.connectError ?? s.engineError;
     return Scaffold(
       body: SafeArea(
         child: Center(

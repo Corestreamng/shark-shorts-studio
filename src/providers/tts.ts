@@ -4,7 +4,8 @@ import { makeSilence, probeDuration } from "../lib/media.ts";
 import { run } from "../lib/util.ts";
 import { toolEnv } from "../lib/runtime.ts";
 import { join } from "node:path";
-import { kokoroFiles, venvBin, voicesDir } from "../lib/paths.ts";
+import { kokoroFiles, piperManagedBin, venvBin, voicesDir } from "../lib/paths.ts";
+import { kokoroLangOf } from "../resources.ts";
 import type { Word } from "../types.ts";
 
 export interface SceneVoice { file: string; duration: number; words: Word[] /* relative to scene start */ }
@@ -52,6 +53,8 @@ async function espeak(text: string, outBase: string, o: TtsOpts): Promise<SceneV
 
 function piperBin() {
   if (process.env.PIPER_BIN) return process.env.PIPER_BIN;
+  const managed = piperManagedBin();
+  if (managed) return managed;
   for (const c of [venvBin("piper"), join(process.env.HOME ?? "", ".local/share/piper/venv/bin/piper")]) if (existsSync(c)) return c;
   return "piper";
 }
@@ -100,7 +103,8 @@ function joinSentences(parts: string[], outBase: string, pause: number, synthOne
   for (const [i, s] of parts.entries()) {
     const f = made?.[i].f ?? `${outBase}.s${i}.wav`;
     if (!made) synthOne!(s, f);
-    const d = made?.[i].d ?? probeDuration(f);
+    let d = made?.[i].d ?? probeDuration(f);
+    if (!Number.isFinite(d) || d <= 0.01) { d = 0.1; makeSilence(f, d); }
     for (const w of estimateWords(s, d)) words.push({ text: w.text, start: t + w.start, end: t + w.end });
     clips.push({ f, d });
     t += d + (i < parts.length - 1 ? pause : 0);
@@ -117,7 +121,9 @@ async function kokoro(text: string, outBase: string, o: TtsOpts): Promise<SceneV
   if (!k) throw new Error("Kokoro is not installed: run `npm run setup` (or pick another voice engine in Settings).");
   const parts = (o.sentencePause ?? 0) > 0 ? sentences(text) : [text];
   const items = parts.map((t, i) => ({ text: t, out: parts.length > 1 ? `${outBase}.s${i}.wav` : `${outBase}.raw.wav` }));
-  const req = { model: k.model, voices: k.voices, voice: o.kokoroVoice || "af_heart", speed: 1 / (o.lengthScale || 1), lang: o.language?.startsWith("en") ? (o.language.includes("gb") ? "en-gb" : "en-us") : o.language, items };
+  const fallbackLang = o.language?.startsWith("en") ? (o.language.includes("gb") ? "en-gb" : "en-us") : (o.language || "en-us");
+  const lang = kokoroLangOf(o.kokoroVoice || "af_heart", fallbackLang);
+  const req = { model: k.model, voices: k.voices, voice: o.kokoroVoice || "af_heart", speed: 1 / (o.lengthScale || 1), lang, items };
   const r = spawnSync(k.python, ["-I", k.script], { input: JSON.stringify(req), encoding: "utf8", maxBuffer: 1 << 24, env: toolEnv() });
   if (r.status !== 0) throw new Error(`kokoro failed: ${(r.stderr || r.stdout).slice(-600)}`);
   const res = JSON.parse(r.stdout.trim().split("\n").pop()!) as { items: { out: string; duration: number }[] };

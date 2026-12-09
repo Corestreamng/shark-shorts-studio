@@ -1,3 +1,4 @@
+import 'dart:ui' show AppExitResponse;
 import 'package:flutter/material.dart';
 import 'state.dart';
 import 'screens/connect_screen.dart';
@@ -21,15 +22,23 @@ class StudioApp extends StatefulWidget {
 class _StudioAppState extends State<StudioApp> {
   final state = AppState();
   bool ready = false;
+  late final AppLifecycleListener _lifecycle;
 
   @override
   void initState() {
     super.initState();
+    _lifecycle = AppLifecycleListener(
+      onExitRequested: () async {
+        await state.stopEngine();
+        return AppExitResponse.exit;
+      },
+    );
     state.restore().whenComplete(() => setState(() => ready = true));
   }
 
   @override
   void dispose() {
+    _lifecycle.dispose();
     state.dispose();
     super.dispose();
   }

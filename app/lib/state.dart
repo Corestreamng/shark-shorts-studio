@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'api.dart';
+import 'engine_stub.dart' if (dart.library.io) 'engine_io.dart';
 
 /// App-wide state: connection, project list, and the open project with its running job.
 class AppState extends ChangeNotifier {
@@ -18,6 +19,9 @@ class AppState extends ChangeNotifier {
   int mediaVersion = 1;
   Timer? _poll;
 
+  final _engine = LocalEngine();
+  bool get hasLocalEngine => _engine.managed;
+  String? get engineError => _engine.lastError;
   bool get connected => api != null;
   Json? get review => project?['review'] as Json?;
   List<Json> get variants => ((project?['variants'] as List?) ?? []).cast<Json>();
@@ -26,6 +30,11 @@ class AppState extends ChangeNotifier {
   bool get busy => job != null && job!['state'] == 'running';
 
   Future<void> restore() async {
+    final local = await _engine.start();
+    if (local != null && await connect(local.url, local.token, quiet: true, persist: false)) {
+      notifyListeners();
+      return;
+    }
     final p = await SharedPreferences.getInstance();
     var url = p.getString('url');
     var token = p.getString('token');
@@ -43,15 +52,17 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<bool> connect(String url, String token, {bool quiet = false}) async {
+  Future<bool> connect(String url, String token, {bool quiet = false, bool persist = true}) async {
     final a = Api(url.trim(), token.trim());
     try {
       health = await a.health();
       api = a;
       connectError = null;
-      final p = await SharedPreferences.getInstance();
-      await p.setString('url', a.base);
-      await p.setString('token', a.token);
+      if (persist) {
+        final p = await SharedPreferences.getInstance();
+        await p.setString('url', a.base);
+        await p.setString('token', a.token);
+      }
       await refreshProjects();
       notifyListeners();
       return true;
@@ -64,12 +75,15 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> disconnect() async {
+    await _engine.stop();
     final p = await SharedPreferences.getInstance();
     await p.remove('token');
     api = null;
     projects = [];
     notifyListeners();
   }
+
+  Future<void> stopEngine() => _engine.stop();
 
   Future<void> refreshProjects() async {
     loading = true;
@@ -135,6 +149,7 @@ class AppState extends ChangeNotifier {
   @override
   void dispose() {
     _poll?.cancel();
+    unawaited(_engine.stop());
     super.dispose();
   }
 }

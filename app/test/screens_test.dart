@@ -12,6 +12,7 @@ import 'package:shark_shorts_studio/screens/pace_card.dart';
 import 'package:shark_shorts_studio/widgets/about_card.dart';
 import 'package:shark_shorts_studio/screens/guide_screen.dart';
 import 'package:shark_shorts_studio/screens/presenter_picker.dart';
+import 'package:shark_shorts_studio/screens/resources_screen.dart';
 
 Json fixture(String n) => jsonDecode(File('test/fixtures/$n.json').readAsStringSync()) as Json;
 
@@ -157,6 +158,67 @@ void main() {
       expect(find.textContaining('Kokoro is free'), findsOneWidget);
       await t.scrollUntilVisible(find.text('What the marks mean'), 300, scrollable: find.byType(Scrollable).first);
       expect(find.text('What the marks mean'), findsOneWidget);
+      expect(t.takeException(), isNull);
+    });
+  }
+
+  for (final size in const [Size(390, 844), Size(1280, 800)]) {
+    testWidgets('resources screen shows data folder, models, voices and licenses at $size', (t) async {
+      final sample = <String, dynamic>{
+        'dataDir': '/tmp/shark-data',
+        'dataSizeMB': 420,
+        'freeGB': 50.2,
+        'bundled': false,
+        'items': [
+          {
+            'id': 'kokoro-model',
+            'group': 'Voice',
+            'title': 'Kokoro voice model',
+            'description': 'The free, natural narrator.',
+            'license': 'Apache-2.0',
+            'commercial': 'yes',
+            'status': 'installed',
+            'variants': [
+              {'id': 'full', 'label': 'Full quality', 'sizeMB': 326, 'installed': true},
+              {'id': 'small', 'label': 'Smaller (half-size)', 'sizeMB': 163, 'installed': false},
+            ],
+          },
+          {
+            'id': 'kokoro-voices',
+            'group': 'Voice',
+            'title': 'Kokoro narrators (by language)',
+            'description': 'English voices come with the model.',
+            'license': 'Apache-2.0',
+            'commercial': 'yes',
+            'status': 'installed',
+            'needsModel': false,
+            'packs': [
+              {'id': 'en-US', 'label': 'English (US)', 'base': true, 'voices': ['af_heart'], 'installed': true},
+              {'id': 'es', 'label': 'Spanish', 'base': false, 'voices': ['ef_dora'], 'installed': false},
+            ],
+          },
+          {
+            'id': 'tools',
+            'group': 'Tools',
+            'title': 'Built-in tools',
+            'description': 'Isolated tools.',
+            'license': 'Node MIT · Python PSF · FFmpeg GPL-3.0',
+            'commercial': 'yes',
+            'status': 'info',
+            'tools': [
+              {'name': 'Node.js', 'source': 'app', 'detail': 'v24.0.0'},
+              {'name': 'ffmpeg', 'source': 'bundled', 'detail': '7.1'},
+            ],
+          },
+        ],
+      };
+      await pumpAt(t, size, () => ResourcesScreen(initial: sample), seeded());
+      expect(find.text('Data folder'), findsOneWidget);
+      expect(find.text('/tmp/shark-data'), findsOneWidget);
+      expect(find.text('Kokoro voice model'), findsOneWidget);
+      expect(find.text('Monetize OK'), findsWidgets);
+      await t.scrollUntilVisible(find.text('Built-in tools'), 300, scrollable: find.byType(Scrollable).first);
+      expect(find.text('Node.js'), findsOneWidget);
       expect(t.takeException(), isNull);
     });
   }

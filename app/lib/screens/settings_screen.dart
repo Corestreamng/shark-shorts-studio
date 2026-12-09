@@ -6,6 +6,7 @@ import '../widgets/common.dart';
 import '../widgets/voice_installer.dart';
 import 'pace_card.dart';
 import 'presenter_picker.dart';
+import 'resources_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -16,7 +17,7 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> {
   Json? st;
   String? error;
-  final k = {for (final n in ['ANTHROPIC_API_KEY', 'GEMINI_API_KEY', 'OPENAI_API_KEY', 'OPENAI_BASE_URL', 'OPENAI_MODEL', 'ELEVENLABS_API_KEY', 'LLM_COMMAND']) n: TextEditingController()};
+  final k = {for (final n in ['ANTHROPIC_API_KEY', 'GEMINI_API_KEY', 'OPENAI_API_KEY', 'OPENAI_BASE_URL', 'OPENAI_MODEL', 'CLAUDE_CLI_MODEL', 'SCRIPT_MODEL', 'GEMINI_MODEL', 'ELEVENLABS_API_KEY', 'LLM_COMMAND']) n: TextEditingController()};
   final name = TextEditingController(), handle = TextEditingController(), niche = TextEditingController();
   String llm = 'auto', tts = 'silent', image = 'placeholder', piperModel = '', kokoroVoice = 'af_heart';
 
@@ -49,7 +50,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       name.text = '${ch['name']}';
       handle.text = '${ch['handle']}';
       niche.text = '${ch['niche']}';
-      for (final n in ['OPENAI_BASE_URL', 'OPENAI_MODEL', 'LLM_COMMAND']) { k[n]!.text = '${keys[n] ?? ''}'; }
+      for (final n in ['OPENAI_BASE_URL', 'OPENAI_MODEL', 'CLAUDE_CLI_MODEL', 'SCRIPT_MODEL', 'GEMINI_MODEL', 'LLM_COMMAND']) { k[n]!.text = '${keys[n] ?? ''}'; }
     });
   }
 
@@ -87,6 +88,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
           : ListView(children: [
               Constrained(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 _health(t),
+                const SizedBox(height: 12),
+                _resourcesCard(t),
                 const SizedBox(height: 12),
                 _writer(t),
                 const SizedBox(height: 12),
@@ -171,7 +174,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
           subtitle: const Text('Claude Code needs no key — just be logged in on the computer.'),
           children: [
             _secret('Anthropic API key', 'ANTHROPIC_API_KEY', keys),
+            TextField(controller: k['SCRIPT_MODEL'], decoration: const InputDecoration(labelText: 'Anthropic model (optional)', hintText: 'claude-sonnet-5-5')),
+            const SizedBox(height: 10),
+            TextField(controller: k['CLAUDE_CLI_MODEL'], decoration: const InputDecoration(labelText: 'Claude Code CLI model (optional)', hintText: 'sonnet, opus…')),
+            const SizedBox(height: 10),
             _secret('Gemini API key (free at aistudio.google.com)', 'GEMINI_API_KEY', keys),
+            TextField(controller: k['GEMINI_MODEL'], decoration: const InputDecoration(labelText: 'Gemini model (optional)', hintText: 'gemini-flash-latest')),
+            const SizedBox(height: 10),
             const Divider(),
             Text('OpenAI or any compatible server (Ollama, LM Studio, OpenRouter…)', style: t.textTheme.labelLarge),
             const SizedBox(height: 8),
@@ -182,7 +191,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             const SizedBox(height: 10),
             TextField(controller: k['LLM_COMMAND'], decoration: const InputDecoration(labelText: 'Or a custom command', hintText: 'ollama run llama3', helperText: 'The prompt goes to stdin, the answer comes from stdout.')),
             const SizedBox(height: 12),
-            Align(alignment: Alignment.centerRight, child: FilledButton(onPressed: () => _saveKeys(['ANTHROPIC_API_KEY', 'GEMINI_API_KEY', 'OPENAI_API_KEY', 'OPENAI_BASE_URL', 'OPENAI_MODEL', 'LLM_COMMAND']), child: const Text('Save connections'))),
+            Align(alignment: Alignment.centerRight, child: FilledButton(onPressed: () => _saveKeys(['ANTHROPIC_API_KEY', 'GEMINI_API_KEY', 'OPENAI_API_KEY', 'OPENAI_BASE_URL', 'OPENAI_MODEL', 'CLAUDE_CLI_MODEL', 'SCRIPT_MODEL', 'GEMINI_MODEL', 'LLM_COMMAND']), child: const Text('Save connections'))),
             const SizedBox(height: 8),
           ],
         ),
@@ -246,7 +255,27 @@ class _SettingsScreenState extends State<SettingsScreen> {
           },
           child: const Text('Save voice'),
         )),
+        const SizedBox(height: 12),
+        if (tts == 'piper' && voices.isEmpty)
+          OutlinedButton.icon(onPressed: _openResources, icon: const Icon(Icons.extension_outlined), label: const Text('Download Piper in Resources & models')),
       ]),
+    );
+  }
+
+  Future<void> _openResources() async {
+    await Navigator.push(context, MaterialPageRoute(builder: (_) => const ResourcesScreen()));
+    if (mounted) _load();
+  }
+
+  Widget _resourcesCard(ThemeData t) {
+    return Section(
+      title: 'Resources & models',
+      help: 'Install or remove voice models, extra languages, Piper voices, the renderer browser, or move your data folder.',
+      child: FilledButton.tonalIcon(
+        onPressed: _openResources,
+        icon: const Icon(Icons.storage_outlined),
+        label: const Text('Manage resources & models'),
+      ),
     );
   }
 

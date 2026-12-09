@@ -2,10 +2,10 @@
  * Where shark-shorts-studio keeps things outside the repo (voices, models, caches), per OS.
  * Override everything with SHARK_SHORTS_STUDIO_DATA (the older SHORTS_STUDIO_DATA still works).
  */
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { homedir, platform } from "node:os";
 import { join } from "node:path";
-import { ROOT, hasBin } from "./util.ts";
+import { ROOT, WORK, hasBin } from "./util.ts";
 import { bundled } from "./runtime.ts";
 
 export const IS_WIN = platform() === "win32";
@@ -15,8 +15,21 @@ export const IS_MAC = platform() === "darwin";
  * The data folder. Installs made before the rename keep using their existing "shorts-studio" folder
  * (so a downloaded voice isn't orphaned); new installs use "shark-shorts-studio".
  */
+const localConfig = () => join(WORK, "config", "studio.local.json");
+/** A data folder chosen in the app (Resources → Data folder), stored in the local settings. */
+function configuredDataDir(): string | undefined {
+  try { const d = JSON.parse(readFileSync(localConfig(), "utf8")).dataDir; return typeof d === "string" && d ? d : undefined; } catch { return undefined; }
+}
+export function setConfiguredDataDir(dir: string) {
+  let cur: any = {};
+  try { cur = JSON.parse(readFileSync(localConfig(), "utf8")); } catch { /* new file */ }
+  cur.dataDir = dir;
+  mkdirSync(join(localConfig(), ".."), { recursive: true });
+  writeFileSync(localConfig(), JSON.stringify(cur, null, 2) + "\n");
+}
+
 export function dataDir(): string {
-  const env = process.env.SHARK_SHORTS_STUDIO_DATA ?? process.env.SHORTS_STUDIO_DATA;
+  const env = process.env.SHARK_SHORTS_STUDIO_DATA ?? process.env.SHORTS_STUDIO_DATA ?? configuredDataDir();
   if (env) return env;
   const h = homedir();
   const root = IS_WIN ? (process.env.LOCALAPPDATA ?? join(h, "AppData", "Local"))
@@ -62,4 +75,10 @@ export function kokoroFiles(): { python: string; script: string; model: string; 
 export function hyperframesCmd(): [string, string[]] | null {
   const entry = join(ROOT, "node_modules", "hyperframes", "bin", "hyperframes.mjs");
   return existsSync(entry) ? [process.execPath, [entry]] : null;
+}
+
+/** Piper installed by the app's Resources screen (inside the data folder), or null. */
+export function piperManagedBin(): string | null {
+  const f = join(voicesDir(), "piper-bin", "piper", IS_WIN ? "piper.exe" : "piper");
+  return existsSync(f) ? f : null;
 }
