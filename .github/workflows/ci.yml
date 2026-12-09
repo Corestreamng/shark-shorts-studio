@@ -73,7 +73,8 @@ jobs:
       - run: flutter analyze
       - run: flutter test
       - run: flutter build web --release --no-web-resources-cdn
-      - run: flutter build apk --release
+      - name: build apk (retried, as Gradle's plugin server sometimes drops a download)
+        run: for i in 1 2 3; do flutter build apk --release && break || { echo "attempt $i failed"; [ $i = 3 ] && exit 1; sleep 20; }; done
       - uses: actions/upload-artifact@v4
         with:
           name: app-builds
