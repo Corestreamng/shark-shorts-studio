@@ -1,6 +1,6 @@
 {
   "name": "shorts-studio",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "type": "module",
   "description": "Shark Shorts Studio: script-to-video studio for explainers and shorts. Fact-checked scripts, natural local voice, live-drawn animated diagrams, presenters, QA gate. CLI + web/Android app.",
