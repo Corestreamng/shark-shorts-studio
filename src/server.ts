@@ -13,7 +13,8 @@ import { createReadStream, existsSync, mkdirSync, readFileSync, readdirSync, rmS
 import { extname, join, normalize } from "node:path";
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { networkInterfaces } from "node:os";
-import { ROOT, loadEnv, logSink, readJson, slugify, writeJson, ensureDir } from "./lib/util.ts";
+import { spawn, type ChildProcess } from "node:child_process";
+import { ROOT, loadEnv, readJson, slugify, writeJson, ensureDir } from "./lib/util.ts";
 import { loadConfig, loadFormat, openProject } from "./project.ts";
 import { directStage, loadDirection } from "./pipeline/direction.ts";
 import { addPresenter, beatsFor, cleanPresenter, listPresenters, presenterFor, presenterImage, presenterPreviewSvg, PRESENTER_ID, removePresenter } from "./pipeline/presenters.ts";
@@ -23,7 +24,7 @@ import { assetFile, assetMetaPath, assetSource, backtrace, plan, readScript } fr
 import { commitScript, getRevision, listHistory, restoreRevision } from "./engine/history.ts";
 import { reviseScript } from "./engine/revise.ts";
 import { listProviders } from "./providers/llm.ts";
-import { PaidConfirmRequired, guardPaid, proposeFixes, runStage } from "./engine/stages.ts";
+import { PaidConfirmRequired, guardPaid, proposeFixes } from "./engine/stages.ts";
 import { loadReview, fixPlan } from "./engine/review.ts";
 import { applyVariant, listVariants } from "./engine/variants.ts";
 import { estimate } from "./engine/estimate.ts";
@@ -58,6 +59,8 @@ const MIME: Record<string, string> = { ".html": "text/html", ".js": "text/javasc
 // ---------- jobs (one at a time: renders are heavy and stages share process state)
 interface Job { id: string; slug: string; stage: string; state: "running" | "done" | "error"; log: string[]; error?: string; ok?: boolean; startedAt: string; endedAt?: string }
 let job: Job | null = null;
+let jobChild: ChildProcess | null = null;
+process.on("exit", () => { try { jobChild?.kill(); } catch { /* already gone */ } });
 const jobView = (slug?: string) => (job && (!slug || job.slug === slug) ? job : null);
 
 function startJob(slug: string, stage: string, o: { force: boolean; confirm: boolean; n?: number; a?: number; b?: number }): Job {
@@ -66,12 +69,20 @@ function startJob(slug: string, stage: string, o: { force: boolean; confirm: boo
   try { guardPaid(pr, stage, o); } catch (e) { if (e instanceof PaidConfirmRequired) throw new HttpError(402, e.message, { estimate: e.estimate }); throw e; }
   const j: Job = { id: randomBytes(4).toString("hex"), slug, stage, state: "running", log: [], startedAt: new Date().toISOString() };
   job = j;
-  logSink.fn = l => { if (l) { j.log.push(l); if (j.log.length > 400) j.log.shift(); } };
-  (async () => {
-    try { j.ok = (await runStage(pr, stage, { force: o.force, n: o.n, a: o.a, b: o.b })).ok; j.state = "done"; }
-    catch (e: any) { j.state = "error"; j.error = String(e.message ?? e); j.log.push(`✗ ${j.error}`); }
-    finally { j.endedAt = new Date().toISOString(); logSink.fn = null; }
-  })();
+  // The job runs in its own process: render/voice/ffmpeg steps are synchronous and would freeze this API (and the phone app) for minutes.
+  const child = spawn(process.execPath, [join(ROOT, "src", "job.ts"), JSON.stringify({ slug, stage, force: o.force, n: o.n, a: o.a, b: o.b })], { cwd: ROOT, env: process.env, stdio: ["ignore", "pipe", "pipe"] });
+  jobChild = child;
+  const feed = (buf: Buffer) => { for (const l of String(buf).split(/\r?\n/)) { const t = l.trim(); if (t) { j.log.push(t); if (j.log.length > 400) j.log.shift(); } } };
+  child.stdout.on("data", feed); child.stderr.on("data", feed);
+  child.on("error", e => { j.state = "error"; j.error = String(e.message); j.log.push(`✗ ${j.error}`); j.endedAt = new Date().toISOString(); });
+  child.on("close", code => {
+    if (j.state === "running") {
+      if (code === 0 || code === 2) { j.ok = code === 0; j.state = "done"; }
+      else { j.state = "error"; j.error = [...j.log].reverse().find(l => l.startsWith("✗"))?.replace(/^✗\s*/, "") ?? `the job stopped unexpectedly (exit ${code})`; if (!j.log.some(l => l.startsWith("✗"))) j.log.push(`✗ ${j.error}`); }
+    }
+    j.endedAt = new Date().toISOString();
+    if (jobChild === child) jobChild = null;
+  });
   return j;
 }
 
