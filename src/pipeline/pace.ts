@@ -14,7 +14,7 @@
  */
 import { existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { ROOT, readJson, round, writeJson } from "../lib/util.ts";
+import { ROOT, readJson, round, writeJson, WORK } from "../lib/util.ts";
 import { synthesize } from "../providers/tts.ts";
 import type { StudioConfig } from "../types.ts";
 
@@ -52,7 +52,7 @@ export function paceOf(cfg: StudioConfig, styleDelivery?: Partial<Pace> | null):
 export async function previewPace(cfg: StudioConfig, pace: Partial<Pace>, text = SAMPLE_TEXT, voice?: string) {
   const p = cleanPace(pace, paceOf(cfg));
   const t = String(text || SAMPLE_TEXT).replace(/\s+/g, " ").trim().slice(0, 400);
-  const dir = join(ROOT, ".cache");
+  const dir = join(WORK, ".cache");
   if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
   const v = await synthesize(cfg.providers.tts, t, join(dir, "pace-preview"), { ...cfg.voice, ...(voice ? { kokoroVoice: voice, piperModel: cfg.providers.tts === "piper" ? voice : cfg.voice.piperModel } : {}), lengthScale: p.lengthScale, sentencePause: p.sentencePause });
   const words = t.split(/\s+/).filter(Boolean).length;
@@ -65,7 +65,7 @@ export async function previewPace(cfg: StudioConfig, pace: Partial<Pace>, text =
 
 /** Save a pace to the local settings (null = back to the measured defaults). Returns the pace now in effect. */
 export function savePace(p: Partial<Pace> | null, engine = "piper"): Pace {
-  const f = join(ROOT, "config", "studio.local.json");
+  const f = join(WORK, "config", "studio.local.json");
   const cur = existsSync(f) ? readJson<any>(f) : {};
   cur.voice ??= {};
   const prev = cur.voice.pace && (cur.voice.pace.engine ?? "piper") === engine ? cur.voice.pace : undefined;

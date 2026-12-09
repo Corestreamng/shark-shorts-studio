@@ -5,6 +5,7 @@
  * Every /api call needs the token printed at startup (Authorization: Bearer … or ?token=…).
  * If app/build/web exists it is served at "/", so the phone can simply open the printed URL.
  */
+import { toolEnv } from "./lib/runtime.ts";
 import { kokoroFiles } from "./lib/paths.ts";
 import { kokoroVoices } from "./providers/tts.ts";
 import { piperVoiceDirs } from "./lib/paths.ts";
@@ -14,7 +15,7 @@ import { extname, join, normalize } from "node:path";
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { networkInterfaces } from "node:os";
 import { spawn, type ChildProcess } from "node:child_process";
-import { ROOT, loadEnv, readJson, slugify, writeJson, ensureDir } from "./lib/util.ts";
+import { ROOT, loadEnv, readJson, slugify, writeJson, ensureDir, WORK } from "./lib/util.ts";
 import { loadConfig, loadFormat, openProject } from "./project.ts";
 import { directStage, loadDirection } from "./pipeline/direction.ts";
 import { addPresenter, beatsFor, cleanPresenter, listPresenters, presenterFor, presenterImage, presenterPreviewSvg, PRESENTER_ID, removePresenter } from "./pipeline/presenters.ts";
@@ -38,7 +39,7 @@ import type { FormatId } from "./types.ts";
 loadEnv();
 const PORT = Number(process.env.PORT ?? 8787);
 const LAN = process.argv.includes("--lan");
-const TOKEN_FILE = join(ROOT, ".server-token");
+const TOKEN_FILE = join(WORK, ".server-token");
 // Never an empty or short token: an empty one would let every request in.
 const TOKEN = (() => {
   const env = process.env.STUDIO_TOKEN?.trim();
@@ -65,12 +66,13 @@ const jobView = (slug?: string) => (job && (!slug || job.slug === slug) ? job : 
 
 function startJob(slug: string, stage: string, o: { force: boolean; confirm: boolean; n?: number; a?: number; b?: number }): Job {
   if (job?.state === "running") throw new HttpError(409, `Busy: "${job.stage}" is running on ${job.slug}.`);
-  const pr = openProject(slug);
-  try { guardPaid(pr, stage, o); } catch (e) { if (e instanceof PaidConfirmRequired) throw new HttpError(402, e.message, { estimate: e.estimate }); throw e; }
+  const setup = stage === "setup-voice";   // not tied to a project
+  const pr = setup ? null : openProject(slug);
+  try { if (pr) guardPaid(pr, stage, o); } catch (e) { if (e instanceof PaidConfirmRequired) throw new HttpError(402, e.message, { estimate: e.estimate }); throw e; }
   const j: Job = { id: randomBytes(4).toString("hex"), slug, stage, state: "running", log: [], startedAt: new Date().toISOString() };
   job = j;
   // The job runs in its own process: render/voice/ffmpeg steps are synchronous and would freeze this API (and the phone app) for minutes.
-  const child = spawn(process.execPath, [join(ROOT, "src", "job.ts"), JSON.stringify({ slug, stage, force: o.force, n: o.n, a: o.a, b: o.b })], { cwd: ROOT, env: process.env, stdio: ["ignore", "pipe", "pipe"] });
+  const child = spawn(process.execPath, [join(ROOT, "src", "job.ts"), JSON.stringify({ slug, stage, force: o.force, n: o.n, a: o.a, b: o.b, small: setup && (o as any).small })], { cwd: ROOT, env: toolEnv(), stdio: ["ignore", "pipe", "pipe"] });
   jobChild = child;
   const feed = (buf: Buffer) => { for (const l of String(buf).split(/\r?\n/)) { const t = l.trim(); if (t) { j.log.push(t); if (j.log.length > 400) j.log.shift(); } } };
   child.stdout.on("data", feed); child.stderr.on("data", feed);
@@ -121,7 +123,7 @@ const authed = (req: IncomingMessage, url: URL) => {
 };
 
 function projectSummary(slug: string) {
-  const dir = join(ROOT, "projects", slug);
+  const dir = join(WORK, "projects", slug);
   const brief = readJson<{ format: string; topic: string; createdAt?: string }>(join(dir, "brief.json"));
   const pr = openProject(slug);
   const script = readScript(pr);
@@ -181,7 +183,7 @@ function presentersView(cfg = loadConfig()) {
 }
 
 function saveSettings(b: any) {
-  const p = join(ROOT, "config", "studio.local.json");
+  const p = join(WORK, "config", "studio.local.json");
   const cur = existsSync(p) ? readJson<any>(p) : {};
   for (const sec of ["channel", "providers", "voice", "audio"]) if (b[sec] && typeof b[sec] === "object") cur[sec] = { ...cur[sec], ...b[sec] };
   if (b.presenter && typeof b.presenter === "object") cur.presenter = cleanPresenter(b.presenter, cleanPresenter(cur.presenter));
@@ -190,7 +192,7 @@ function saveSettings(b: any) {
   if (b.voice && "pace" in b.voice) savePace(b.voice.pace === null ? null : b.voice.pace, loadConfig().providers.tts);
 }
 function saveKeys(b: Record<string, string>) {
-  const p = join(ROOT, ".env");
+  const p = join(WORK, ".env");
   const lines = existsSync(p) ? readFileSync(p, "utf8").split("\n") : [];
   for (const [k, v] of Object.entries(b)) {
     if (!KEYS.includes(k) || typeof v !== "string" || /[\r\n]/.test(v)) continue;
@@ -207,7 +209,7 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL) {
   const seg = url.pathname.replace(/^\/api\/?/, "").split("/").filter(Boolean);
   const m = req.method ?? "GET";
   const slugOf = (s?: string) => { if (!s || !SLUG.test(s)) throw new HttpError(400, "Bad project id"); return s; };
-  const need = (slug: string) => { if (!existsSync(join(ROOT, "projects", slug, "brief.json"))) throw new HttpError(404, "No such project"); return slug; };
+  const need = (slug: string) => { if (!existsSync(join(WORK, "projects", slug, "brief.json"))) throw new HttpError(404, "No such project"); return slug; };
 
   if (seg[0] === "health" && m === "GET") return send(res, 200, { ok: true, doctor: runDoctor(), job: jobView() });
   if (seg[0] === "catalog" && m === "GET") return send(res, 200, { formats: FORMAT_IDS.map(loadFormat), artStyles: listArtStyles(), dramaStyles: listDramaStyles() });
@@ -216,6 +218,10 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL) {
     return send(res, 200, settingsView());
   }
   // Hear a pace before saving it: synthesise a sample sentence, return its measured rate and a URL to the audio.
+  if (seg[0] === "settings" && seg[1] === "install-voice") {
+    if (m === "POST") { const b = await readJsonBody(req); return send(res, 202, startJob("_setup", "setup-voice", { force: false, confirm: true, small: !!b?.small } as any)); }
+    return send(res, 200, { job: jobView("_setup"), installed: !!kokoroFiles() });
+  }
   if (seg[0] === "settings" && seg[1] === "pace-preview" && m === "POST") {
     const b = await readJsonBody(req);
     let r;
@@ -224,7 +230,7 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL) {
     const { file: _f, ...out } = r;
     return send(res, 200, { ...out, audio: `/settings/pace-preview.${r.file.split(".").pop()}` });
   }
-  if (seg[0] === "settings" && /^pace-preview\.(wav|mp3)$/.test(seg[1] ?? "") && m === "GET") return sendFile(req, res, join(ROOT, ".cache", seg[1]));
+  if (seg[0] === "settings" && /^pace-preview\.(wav|mp3)$/.test(seg[1] ?? "") && m === "GET") return sendFile(req, res, join(WORK, ".cache", seg[1]));
   if (seg[0] === "settings" && seg[1] === "keys" && m === "PUT") { saveKeys(await readJsonBody(req)); return send(res, 200, settingsView()); }
 
   if (seg[0] === "presenters") {
@@ -251,7 +257,7 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL) {
   if (seg[0] !== "projects") throw new HttpError(404, "Unknown route");
   if (!seg[1]) {
     if (m === "GET") {
-      const base = join(ROOT, "projects");
+      const base = join(WORK, "projects");
       const list = readdirSync(base).filter(n => existsSync(join(base, n, "brief.json"))).map(projectSummary)
         .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
       return send(res, 200, list);
@@ -268,7 +274,7 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL) {
   const sub = seg[2];
   if (!sub) {
     if (m === "GET") return send(res, 200, projectDetail(slug));
-    if (m === "DELETE") { if (job?.state === "running" && job.slug === slug) throw new HttpError(409, "A job is running on this project."); rmSync(join(ROOT, "projects", slug), { recursive: true, force: true }); return send(res, 200, { ok: true }); }
+    if (m === "DELETE") { if (job?.state === "running" && job.slug === slug) throw new HttpError(409, "A job is running on this project."); rmSync(join(WORK, "projects", slug), { recursive: true, force: true }); return send(res, 200, { ok: true }); }
   }
   const pr = openProject(slug);
   switch (sub) {
@@ -305,7 +311,7 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL) {
       if (m !== "PUT") break;
       const b = await readJsonBody(req);
       try { setStyles(slug, { style: b.style, dramaStyle: b.dramaStyle }); } catch (e: any) { throw new HttpError(400, e.message); }
-      return send(res, 200, { brief: readJson(join(ROOT, "projects", slug, "brief.json")), plan: plan(openProject(slug)) });
+      return send(res, 200, { brief: readJson(join(WORK, "projects", slug, "brief.json")), plan: plan(openProject(slug)) });
     }
     case "presenter": {
       // body: {presenter: "none" | "default" | {id, side?, frequency?, prop?}}

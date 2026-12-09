@@ -14,7 +14,7 @@ import { paceOf } from "../pipeline/pace.ts";
 import { beatsFor, presenterBrief, presenterKey } from "../pipeline/presenters.ts";
 import { loadDirection } from "../pipeline/direction.ts";
 import { join, dirname } from "node:path";
-import { ROOT, readJson } from "../lib/util.ts";
+import { ROOT, readJson, WORK } from "../lib/util.ts";
 import { fileHash, hashOf, sha } from "./hash.ts";
 import { usedLockPhrases } from "../pipeline/prompts.ts";
 import type { Project } from "../project.ts";
@@ -82,7 +82,7 @@ export function assetSource(pr: Project, sceneId: string): "upload" | "generated
 }
 
 export function musicFile(pr: Project): string | null {
-  for (const d of [pr.p("assets"), join(ROOT, "assets", "music", pr.format.id), join(ROOT, "assets", "music")]) {
+  for (const d of [pr.p("assets"), join(WORK, "assets", "music", pr.format.id), join(WORK, "assets", "music")]) {
     if (!existsSync(d)) continue;
     const f = readdirSync(d).find(n => /\.(mp3|wav|m4a|ogg)$/i.test(n));
     if (f) return join(d, f);

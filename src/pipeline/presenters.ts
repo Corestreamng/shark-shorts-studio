@@ -18,7 +18,7 @@
 import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { extname, join } from "node:path";
 import { createHash } from "node:crypto";
-import { ROOT, readJson, round } from "../lib/util.ts";
+import { ROOT, readJson, round, WORK } from "../lib/util.ts";
 import type { Project } from "../project.ts";
 import type { Scene, Script, Timing } from "../types.ts";
 
@@ -47,7 +47,7 @@ export const PROPS: Prop[] = ["laptop", "tablet", "clipboard", "mug", "none"];
 export const DEFAULT_PRESENTER: PresenterSetting = { id: "none", side: "auto", frequency: "normal", vary: true };
 export const SHARE: Record<PresenterSetting["frequency"], number> = { rare: 0.15, normal: 0.28, often: 0.45 };
 export const PRESENTER_ID = /^[a-z0-9][a-z0-9-]{0,31}$/;
-const DIR = join(ROOT, "presenters");
+const DIR = join(WORK, "presenters");
 const IMAGE_EXT = [".png", ".webp", ".jpg", ".jpeg"];
 
 // ---------------------------------------------------------------- characters (original designs)

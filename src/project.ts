@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { kokoroFiles } from "./lib/paths.ts";
 import { existsSync } from "node:fs";
-import { ROOT, readJson } from "./lib/util.ts";
+import { ROOT, readJson, WORK } from "./lib/util.ts";
 import { FORMAT_IDS, type FormatConfig, type FormatId, type StudioConfig } from "./types.ts";
 import { loadArtStyle, loadDramaStyle, usesDramaStyle, type ArtStyle, type DramaStyle } from "./styles.ts";
 
@@ -20,7 +20,7 @@ export interface Brief { format: FormatId; topic: string; notes?: string; style?
 
 export function loadConfig(): StudioConfig {
   const base = readJson<StudioConfig>(join(ROOT, "config", "studio.json"));
-  const local = join(ROOT, "config", "studio.local.json");
+  const local = join(WORK, "config", "studio.local.json");
   const o = existsSync(local) ? readJson<Partial<StudioConfig>>(local) : {};
   const cfg = {
     channel: { ...base.channel, ...o.channel },
@@ -46,7 +46,7 @@ export function loadFormat(id: FormatId): FormatConfig {
 }
 
 export function openProject(slug: string): Project {
-  const dir = join(ROOT, "projects", slug);
+  const dir = join(WORK, "projects", slug);
   const brief = join(dir, "brief.json");
   if (!existsSync(brief)) throw new Error(`No project "${slug}". Create it with: npm run new -- <format> "<topic>"`);
   const b = readJson<Brief>(brief);

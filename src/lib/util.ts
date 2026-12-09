@@ -2,8 +2,16 @@ import { mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { spawn, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { resolveTool, toolEnv, bundled } from "./runtime.ts";
 
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
+/**
+ * Where everything the user creates lives: projects, local settings, keys (.env), the server token, uploads, caches.
+ * Defaults to the repo folder; an installed app or the Docker image points it at a writable data folder
+ * (SHARK_SHORTS_STUDIO_HOME) while ROOT stays the read-only code.
+ */
+export const WORK = resolve(process.env.SHARK_SHORTS_STUDIO_HOME ?? ROOT);
+if (WORK !== ROOT) mkdirSync(WORK, { recursive: true });
 
 /** Optional listener so the API server can stream stage logs to the app. */
 export const logSink: { fn: ((line: string) => void) | null } = { fn: null };
@@ -42,8 +50,8 @@ function winSpawn(cmd: string, args: string[]): { cmd: string; args: string[]; s
 }
 
 export function run(cmd: string, args: string[], opts: { cwd?: string; allowFail?: boolean; timeout?: number } = {}) {
-  const w = winSpawn(cmd, args);
-  const r = spawnSync(w.cmd, w.args, { cwd: opts.cwd, env: process.env, encoding: "utf8", maxBuffer: 64 * 1024 * 1024, timeout: opts.timeout, shell: w.shell });
+  const w = winSpawn(resolveTool(cmd), args);
+  const r = spawnSync(w.cmd, w.args, { cwd: opts.cwd, env: toolEnv(), encoding: "utf8", maxBuffer: 64 * 1024 * 1024, timeout: opts.timeout, shell: w.shell });
   if (r.status !== 0 && !opts.allowFail) {
     throw new Error(`${cmd} ${args.join(" ")} failed (${r.status})\n${r.stderr?.slice(-1500) ?? ""}`);
   }
@@ -51,6 +59,7 @@ export function run(cmd: string, args: string[], opts: { cwd?: string; allowFail
 }
 
 export function hasBin(name: string) {
+  if ((name === "ffmpeg" || name === "ffprobe") && bundled(name)) return true;
   return spawnSync(process.platform === "win32" ? "where" : "which", [name], { encoding: "utf8" }).status === 0;
 }
 
@@ -60,7 +69,7 @@ export function slugify(s: string) {
 
 /** Tiny .env loader (no dependency). Real env vars win. */
 export function loadEnv() {
-  const p = join(ROOT, ".env");
+  const p = join(WORK, ".env");
   if (!existsSync(p)) return;
   for (const line of readFileSync(p, "utf8").split("\n")) {
     const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/);
@@ -77,8 +86,8 @@ export function round(n: number, d = 3) { const f = 10 ** d; return Math.round(n
 /** Non-blocking subprocess (keeps the API server responsive during long LLM calls). Optional stdin. */
 export function runAsync(cmd: string, args: string[], o: { input?: string; cwd?: string; timeout?: number } = {}): Promise<{ status: number | null; stdout: string; stderr: string }> {
   return new Promise(resolve => {
-    const w = winSpawn(cmd, args);
-    const p = spawn(w.cmd, w.args, { cwd: o.cwd, stdio: ["pipe", "pipe", "pipe"], shell: w.shell });
+    const w = winSpawn(resolveTool(cmd), args);
+    const p = spawn(w.cmd, w.args, { cwd: o.cwd, env: toolEnv(), stdio: ["pipe", "pipe", "pipe"], shell: w.shell });
     let stdout = "", stderr = "", done = false;
     const finish = (status: number | null) => { if (!done) { done = true; clearTimeout(t); resolve({ status, stdout, stderr }); } };
     const t = setTimeout(() => { p.kill("SIGKILL"); stderr += "\n(timed out)"; finish(null); }, o.timeout ?? 240_000);

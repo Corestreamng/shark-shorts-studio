@@ -3,6 +3,7 @@ import '../api.dart';
 import '../main.dart';
 import '../widgets/about_card.dart';
 import '../widgets/common.dart';
+import '../widgets/voice_installer.dart';
 import 'pace_card.dart';
 import 'presenter_picker.dart';
 
@@ -228,7 +229,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ],
         if (tts == 'kokoro') ...[
           const SizedBox(height: 10),
-          if (st!['kokoro']?['installed'] != true) Text('Kokoro is not installed yet. In the shark-shorts-studio folder run: npm run setup', style: t.textTheme.bodySmall?.copyWith(color: Palette.warn))
+          if (st!['kokoro']?['installed'] != true) VoiceInstaller(onDone: _load)
           else KokoroVoicePicker(
             voices: ((st!['kokoro']['voices'] as List?) ?? const []).cast<String>(),
             value: kokoroVoice,

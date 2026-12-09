@@ -1,7 +1,7 @@
 /** Creating projects and changing their art/drama style — shared by the CLI and the API so both validate identically. */
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { ROOT, ensureDir, readJson, slugify, writeJson } from "../lib/util.ts";
+import { ROOT, ensureDir, readJson, slugify, writeJson, WORK } from "../lib/util.ts";
 import { loadFormat, type Brief } from "../project.ts";
 import { loadArtStyle, loadDramaStyle, usesDramaStyle } from "../styles.ts";
 import type { FormatId } from "../types.ts";
@@ -24,16 +24,16 @@ export function createProject(b: { format: FormatId; topic: string; notes?: stri
   checkStyles(b.format, b.style || undefined, b.dramaStyle || undefined);
   const base = `${new Date().toISOString().slice(0, 10)}-${slugify(topic)}`;
   let slug = base, n = 2;
-  while (existsSync(join(ROOT, "projects", slug))) slug = `${base}-${n++}`;
-  ensureDir(join(ROOT, "projects", slug));
+  while (existsSync(join(WORK, "projects", slug))) slug = `${base}-${n++}`;
+  ensureDir(join(WORK, "projects", slug));
   const brief: Brief = { format: b.format, topic, notes: b.notes ? String(b.notes).slice(0, 1000) : undefined, style: b.style || undefined, dramaStyle: b.dramaStyle || undefined, createdAt: new Date().toISOString() };
-  writeJson(join(ROOT, "projects", slug, "brief.json"), brief);
+  writeJson(join(WORK, "projects", slug, "brief.json"), brief);
   return slug;
 }
 
 /** Change a project's art and/or drama style. Pictures and layout are re-planned through the dependency graph. */
 export function setStyles(slug: string, o: { style?: string | null; dramaStyle?: string | null }) {
-  const p = join(ROOT, "projects", slug, "brief.json");
+  const p = join(WORK, "projects", slug, "brief.json");
   const b = readJson<Brief>(p);
   const next = { ...b };
   if (o.style !== undefined) next.style = o.style || undefined;

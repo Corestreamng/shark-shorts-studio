@@ -6,6 +6,7 @@ import { existsSync } from "node:fs";
 import { homedir, platform } from "node:os";
 import { join } from "node:path";
 import { ROOT, hasBin } from "./util.ts";
+import { bundled } from "./runtime.ts";
 
 export const IS_WIN = platform() === "win32";
 export const IS_MAC = platform() === "darwin";
@@ -52,7 +53,7 @@ export function kokoroFiles(): { python: string; script: string; model: string; 
   const dir = join(voicesDir(), "kokoro");
   const model = process.env.KOKORO_MODEL ?? ["kokoro-v1.0.onnx", "kokoro-v1.0.fp16.onnx", "kokoro-v1.0.int8.onnx"].map(f => join(dir, f)).find(existsSync);
   const voices = process.env.KOKORO_VOICES ?? join(dir, "voices-v1.0.bin");
-  const python = venvBin("python");
+  const python = bundled("python") ?? venvBin("python");
   if (!model || !existsSync(model) || !existsSync(voices) || !existsSync(python)) return null;
   return { python, script: join(ROOT, "src", "providers", "kokoro_tts.py"), model, voices };
 }

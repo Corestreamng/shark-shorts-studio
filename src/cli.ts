@@ -2,7 +2,7 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFi
 import { dirname, extname, join } from "node:path";
 import { directStage } from "./pipeline/direction.ts";
 import { addPresenter, cleanPresenter, listPresenters, presenterFor, presenterPreviewSvg, removePresenter } from "./pipeline/presenters.ts";
-import { ROOT, loadEnv, readJson, slugify, writeJson, ensureDir } from "./lib/util.ts";
+import { ROOT, loadEnv, readJson, slugify, writeJson, ensureDir, WORK } from "./lib/util.ts";
 import { loadConfig, loadFormat, openProject } from "./project.ts";
 import { previewPace, savePace, type Pace } from "./pipeline/pace.ts";
 import { runDoctor } from "./lib/doctor.ts";
@@ -124,7 +124,7 @@ async function main() {
       if (opts["--tail"]) want.sceneTail = Number(opts["--tail"]);
       if (opts["--wps"]) want.wordsPerSecond = Number(opts["--wps"]);
       const r = await previewPace(cfg, want, opts["--text"] as string | undefined);
-      const out = ensureDir(join(ROOT, "out"));
+      const out = ensureDir(join(WORK, "out"));
       const file = join(out, `pace-preview.${r.file.split(".").pop()}`);
       copyFileSync(r.file, file);
       console.log(`pace: speed ${r.pace.lengthScale} (phoneme length; higher = slower) · ${r.pace.sentencePause}s between sentences · ${r.pace.sceneTail}s after each scene`);
@@ -256,11 +256,11 @@ async function main() {
       const [a, b, c] = pos;
       if (a === "add") { if (!b || !c) return console.log("usage: presenter add <name> <image.png>"); addPresenter(b, readFileSync(c), extname(c)); return console.log(`added presenter "${b}". Use it: presenter default ${b}`); }
       if (a === "remove") { removePresenter(b); return console.log(`removed "${b}"`); }
-      if (a === "preview") { const svg = presenterPreviewSvg(b ?? "", "preview"); if (!svg) return console.log("built-in characters only: " + listPresenters().filter(p => p.kind === "character").map(p => p.id).join(", ")); const f = join(ensureDir(join(ROOT, "out")), `presenter-${b}.svg`); writeFileSync(f, svg); return console.log(f); }
+      if (a === "preview") { const svg = presenterPreviewSvg(b ?? "", "preview"); if (!svg) return console.log("built-in characters only: " + listPresenters().filter(p => p.kind === "character").map(p => p.id).join(", ")); const f = join(ensureDir(join(WORK, "out")), `presenter-${b}.svg`); writeFileSync(f, svg); return console.log(f); }
       if (a === "default") {
         if (!b) return console.log("usage: presenter default <name|none> [--side …] [--frequency …] [--prop …] [--no-vary]");
         if (b !== "none" && !listPresenters().some(p => p.id === b)) return console.log(`no presenter "${b}" — see: presenters`);
-        const f = join(ROOT, "config", "studio.local.json"), cur = existsSync(f) ? readJson<any>(f) : {};
+        const f = join(WORK, "config", "studio.local.json"), cur = existsSync(f) ? readJson<any>(f) : {};
         cur.presenter = cleanPresenter({ id: b, side: opts["--side"], frequency: opts["--frequency"], prop: opts["--prop"], ...(opts["--no-vary"] ? { vary: false } : {}) }, cleanPresenter(cur.presenter));
         writeJson(f, cur);
         return console.log(`default presenter: ${cur.presenter.id} · side ${cur.presenter.side} · ${cur.presenter.frequency}${cur.presenter.prop ? ` · prop ${cur.presenter.prop}` : ""}${cur.presenter.vary ? " · varies per video" : ""}`);
@@ -296,7 +296,7 @@ async function main() {
     }
     case "eval": { await runEval({ format: typeof opts["--format"] === "string" ? (opts["--format"] as string) : undefined, limit: Number(opts["--limit"]) || undefined }); return; }
     case "list": {
-      const base = join(ROOT, "projects");
+      const base = join(WORK, "projects");
       for (const s of readdirSync(base).filter(n => existsSync(join(base, n, "brief.json")))) {
         const has = (f: string) => existsSync(join(base, s, f)) ? "✓" : "·";
         const rv = loadReview(openProject(s));

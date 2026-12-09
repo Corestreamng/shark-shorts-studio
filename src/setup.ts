@@ -17,6 +17,7 @@ import { pipeline } from "node:stream/promises";
 import { spawnSync } from "node:child_process";
 import { ROOT, hasBin } from "./lib/util.ts";
 import { IS_WIN, dataDir, kokoroFiles, venvBin, venvDir, voicesDir } from "./lib/paths.ts";
+import { bundled, toolEnv } from "./lib/runtime.ts";
 
 /** Kokoro-82M v1.0 (Apache-2.0), ONNX export pinned to one Hugging Face commit. */
 const KOKORO_REV = "1939ad2a8e416c0acfeecc08a694d14ef25f2231";
@@ -111,14 +112,20 @@ function sh(cmd: string, args: string[], opts: { cwd?: string } = {}) {
 
 async function setupKokoro(small: boolean) {
   say("▶ voice: Kokoro-82M (Apache-2.0, free for commercial use)");
-  if (!existsSync(venvBin("python"))) {
-    const py = findPython();
-    if (!py) throw new Error(`Python 3.10-3.13 is needed for the local voice (a newer Python isn't supported yet). Install it (${IS_WIN ? "winget install Python.Python.3.12" : process.platform === "darwin" ? "brew install python@3.12" : "sudo apt install python3 python3-venv"}) and run setup again, or use --voice none.`);
-    say(`  creating the voice environment in ${venvDir()}`);
-    sh(py[0], [...py[1], "-m", "venv", venvDir()]);
+  const own = bundled("python");   // the installed app ships its own Python with kokoro-onnx already installed
+  if (own) {
+    if (spawnSync(own, ["-I", "-c", "import kokoro_onnx, soundfile"], { encoding: "utf8", env: toolEnv() }).status !== 0) throw new Error("the bundled Python is missing its voice packages; reinstall the app.");
+  } else {
+    if (!existsSync(venvBin("python"))) {
+      const py = findPython();
+      if (!py) throw new Error(`Python 3.10-3.13 is needed for the local voice (a newer Python isn't supported yet). Install it (${IS_WIN ? "winget install Python.Python.3.12" : process.platform === "darwin" ? "brew install python@3.12" : "sudo apt install python3 python3-venv"}) and run setup again, or use --voice none.`);
+      say(`  creating the voice environment in ${venvDir()}`);
+      sh(py[0], [...py[1], "-m", "venv", venvDir()]);
+    }
+    const have = spawnSync(venvBin("python"), ["-c", "import kokoro_onnx, soundfile"], { encoding: "utf8" }).status === 0;
+    if (!have) { say("  installing Python packages (kokoro-onnx, soundfile)…"); sh(venvBin("python"), ["-m", "pip", "install", "-q", "--disable-pip-version-check", ...PY_PACKAGES]); }
+
   }
-  const have = spawnSync(venvBin("python"), ["-c", "import kokoro_onnx, soundfile"], { encoding: "utf8" }).status === 0;
-  if (!have) { say("  installing Python packages (kokoro-onnx, soundfile)…"); sh(venvBin("python"), ["-m", "pip", "install", "-q", "--disable-pip-version-check", ...PY_PACKAGES]); }
   ok("Python packages");
 
   const dir = join(voicesDir(), "kokoro");
@@ -132,7 +139,7 @@ async function setupKokoro(small: boolean) {
     say(`  voices: ${Object.keys(KOKORO_VOICES).length} English voices`);
     for (const [v, sha] of Object.entries(KOKORO_VOICES)) await download(`${KOKORO_BASE}/voices/${v}.bin`, join(dir, "raw", `${v}.bin`), sha, v);
     // Pack them the way kokoro-onnx loads voices: one .npz, each voice shaped (510, 1, 256).
-    const r = spawnSync(venvBin("python"), ["-I", "-c", [
+    const r = spawnSync(kokoroFiles()?.python ?? own ?? venvBin("python"), ["-I", "-c", [
       "import numpy as np, os, sys",
       "d = sys.argv[1]; out = sys.argv[2]",
       "v = {f[:-4]: np.fromfile(os.path.join(d, f), dtype=np.float32).reshape(-1, 1, 256) for f in sorted(os.listdir(d)) if f.endswith('.bin')}",

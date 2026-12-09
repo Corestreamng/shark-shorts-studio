@@ -95,6 +95,8 @@ class Api {
   Future<Json> direct(String slug, {String? mode}) async =>
       (await _send('POST', '/projects/$slug/direct', body: {'mode': ?mode})) as Json;
   /// Save [pace] as the default; null resets to the measured defaults.
+  Future<Json> installVoice({bool small = false}) async => (await _send('POST', '/settings/install-voice', body: {'small': small})) as Json;
+  Future<Json> voiceInstallStatus() async => (await _send('GET', '/settings/install-voice')) as Json;
   Future<Json> savePace(Json? pace) async => (await _send('PUT', '/settings', body: {'voice': {'pace': pace}})) as Json;
 
   String mediaUrl(String path, [int bust = 0]) => '$base/api$path?token=${Uri.encodeComponent(token)}${bust > 0 ? '&v=$bust' : ''}';

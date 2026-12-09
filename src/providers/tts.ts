@@ -2,6 +2,7 @@ import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { makeSilence, probeDuration } from "../lib/media.ts";
 import { run } from "../lib/util.ts";
+import { toolEnv } from "../lib/runtime.ts";
 import { join } from "node:path";
 import { kokoroFiles, venvBin, voicesDir } from "../lib/paths.ts";
 import type { Word } from "../types.ts";
@@ -78,14 +79,14 @@ async function piper(text: string, outBase: string, o: TtsOpts): Promise<SceneVo
   const pause = o.sentencePause ?? 0;
   const parts = pause > 0 ? sentences(text) : [text];
   if (parts.length < 2) {
-    const r = spawnSync(piperBin(), [...flags, "--output_file", file], { input: text, encoding: "utf8" });
+    const r = spawnSync(piperBin(), [...flags, "--output_file", file], { input: text, encoding: "utf8", env: toolEnv() });
     if (r.status !== 0) throw new Error(`piper failed: ${r.stderr?.slice(-500)}`);
     const duration = probeDuration(file);
     return { file, duration, words: estimateWords(text, duration) };
   }
   // Paced delivery: each sentence on its own, joined with an exact pause, so every word time stays exact.
   return joinSentences(parts, outBase, pause, (sent, f) => {
-    const r = spawnSync(piperBin(), [...flags, "--output_file", f], { input: sent, encoding: "utf8" });
+    const r = spawnSync(piperBin(), [...flags, "--output_file", f], { input: sent, encoding: "utf8", env: toolEnv() });
     if (r.status !== 0) throw new Error(`piper failed: ${r.stderr?.slice(-500)}`);
   });
 }
@@ -117,7 +118,7 @@ async function kokoro(text: string, outBase: string, o: TtsOpts): Promise<SceneV
   const parts = (o.sentencePause ?? 0) > 0 ? sentences(text) : [text];
   const items = parts.map((t, i) => ({ text: t, out: parts.length > 1 ? `${outBase}.s${i}.wav` : `${outBase}.raw.wav` }));
   const req = { model: k.model, voices: k.voices, voice: o.kokoroVoice || "af_heart", speed: 1 / (o.lengthScale || 1), lang: o.language?.startsWith("en") ? (o.language.includes("gb") ? "en-gb" : "en-us") : o.language, items };
-  const r = spawnSync(k.python, [k.script], { input: JSON.stringify(req), encoding: "utf8", maxBuffer: 1 << 24 });
+  const r = spawnSync(k.python, ["-I", k.script], { input: JSON.stringify(req), encoding: "utf8", maxBuffer: 1 << 24, env: toolEnv() });
   if (r.status !== 0) throw new Error(`kokoro failed: ${(r.stderr || r.stdout).slice(-600)}`);
   const res = JSON.parse(r.stdout.trim().split("\n").pop()!) as { items: { out: string; duration: number }[] };
   if (parts.length > 1) return joinSentences(parts, outBase, o.sentencePause ?? 0, null, res.items.map(x => ({ f: x.out, d: x.duration })));
@@ -134,7 +135,7 @@ export function kokoroVoices(): string[] {
   if (!k) return [];
   const cache = join(voicesDir(), "kokoro", "voices.json");
   if (existsSync(cache)) try { return JSON.parse(readFileSync(cache, "utf8")); } catch { /* rebuild */ }
-  const r = spawnSync(k.python, [k.script], { input: JSON.stringify({ model: k.model, voices: k.voices, list: true, items: [] }), encoding: "utf8" });
+  const r = spawnSync(k.python, ["-I", k.script], { env: toolEnv(), input: JSON.stringify({ model: k.model, voices: k.voices, list: true, items: [] }), encoding: "utf8" });
   try { const v = JSON.parse(r.stdout.trim().split("\n").pop()!).voices as string[]; if (v.length) writeFileSync(cache, JSON.stringify(v)); return v; } catch { return []; }
 }
 
