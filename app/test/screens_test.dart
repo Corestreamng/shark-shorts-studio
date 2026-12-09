@@ -89,10 +89,21 @@ void main() {
     });
   }
 
-  testWidgets('home lists projects', (t) async {
-    await pumpAt(t, const Size(1280, 800), () => const HomeScreen(), seeded());
-    expect(find.text('Your shorts'), findsOneWidget);
-  });
+  for (final size in const [Size(390, 844), Size(1280, 800)]) {
+    testWidgets('home lists projects and status bar at $size', (t) async {
+      final s = seeded();
+      s.health = {
+        ...s.health!,
+        'workspace': '/tmp/shark-ws',
+        'lan': {'port': 8787, 'urls': ['http://192.168.1.50:8787'], 'web': true},
+      };
+      await pumpAt(t, size, () => const HomeScreen(), s);
+      expect(find.text('Your shorts'), findsOneWidget);
+      expect(find.textContaining('Phone server'), findsOneWidget);
+      expect(find.textContaining('CLI'), findsOneWidget);
+      expect(t.takeException(), isNull);
+    });
+  }
 
   const pace = {
     'current': {'lengthScale': 1.45, 'sentencePause': 0.3, 'sceneTail': 0.35, 'wordsPerSecond': 2.0},

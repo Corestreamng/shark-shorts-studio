@@ -21,6 +21,7 @@ class AppState extends ChangeNotifier {
 
   final _engine = LocalEngine();
   bool get hasLocalEngine => _engine.managed;
+  bool get canStartLocalEngine => _engine.available;
   String? get engineError => _engine.lastError;
   bool get connected => api != null;
   Json? get review => project?['review'] as Json?;
@@ -81,6 +82,14 @@ class AppState extends ChangeNotifier {
     api = null;
     projects = [];
     notifyListeners();
+  }
+
+  Future<bool> retryLocalEngine() async {
+    await _engine.stop();
+    final local = await _engine.start();
+    if (local != null) return connect(local.url, local.token, quiet: false, persist: false);
+    notifyListeners();
+    return false;
   }
 
   Future<void> stopEngine() => _engine.stop();

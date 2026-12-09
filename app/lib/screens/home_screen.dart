@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'guide_screen.dart';
 import '../api.dart';
 import '../main.dart';
+import '../state.dart';
 import '../widgets/common.dart';
 import 'new_project_sheet.dart';
 import 'project_screen.dart';
@@ -36,6 +37,8 @@ class HomeScreen extends StatelessWidget {
         child: ListView(padding: const EdgeInsets.only(bottom: 100), children: [
           Constrained(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              _StudioStatusBar(problems: problems),
+              const SizedBox(height: 12),
               if (problems.isNotEmpty) ...[
                 _SetupBanner(problems: problems),
                 const SizedBox(height: 14),
@@ -55,6 +58,129 @@ class HomeScreen extends StatelessWidget {
       ),
     );
   }
+}
+
+class _StudioStatusBar extends StatelessWidget {
+  const _StudioStatusBar({required this.problems});
+  final List<Json> problems;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = Scope.of(context);
+    final t = Theme.of(context);
+    final lan = s.health?['lan'] as Json?;
+    final urls = ((lan?['urls'] as List?) ?? const []).cast<String>();
+    final host = Uri.tryParse(s.api?.base ?? '')?.authority ?? '';
+    final ready = problems.isEmpty;
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        child: Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+          _StatusChip(
+            icon: s.hasLocalEngine ? Icons.computer : Icons.dns_outlined,
+            color: Palette.ok,
+            label: s.hasLocalEngine ? 'Desktop studio · running' : 'Engine · $host',
+            onTap: () => _showAccessSheet(context, s),
+          ),
+          if (lan != null)
+            _StatusChip(
+              icon: Icons.phonelink,
+              color: t.colorScheme.primary,
+              label: urls.isNotEmpty ? 'Phone server · ${urls.first.replaceFirst('http://', '')}' : 'Phone server · port ${lan['port']}',
+              onTap: () => _showAccessSheet(context, s),
+            ),
+          _StatusChip(
+            icon: Icons.terminal,
+            color: t.colorScheme.secondary,
+            label: 'CLI · shark-shorts-studio-cli',
+            onTap: () => _showAccessSheet(context, s),
+          ),
+          _StatusChip(
+            icon: ready ? Icons.check_circle_outline : Icons.warning_amber_rounded,
+            color: ready ? Palette.ok : Palette.warn,
+            label: ready ? 'Ready for videos' : '${problems.length} setup item(s)',
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsScreen())),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+class _StatusChip extends StatelessWidget {
+  const _StatusChip({required this.icon, required this.color, required this.label, required this.onTap});
+  final IconData icon;
+  final Color color;
+  final String label;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(99),
+      onTap: onTap,
+      child: Pill(label, color: color, icon: icon),
+    );
+  }
+}
+
+void _showAccessSheet(BuildContext context, AppState s) {
+  final lan = s.health?['lan'] as Json?;
+  final urls = ((lan?['urls'] as List?) ?? const []).cast<String>();
+  final token = s.api?.token ?? '';
+  final workspace = '${s.health?['workspace'] ?? ''}';
+  showSheet(
+    context,
+    (c) => Padding(
+      padding: const EdgeInsets.all(20),
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('Studio, Mobile & CLI', style: Theme.of(c).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+        const SizedBox(height: 6),
+        Text(
+          s.hasLocalEngine
+              ? 'This desktop app runs the studio engine locally, serves mobile clients on your Wi-Fi, and shares the same workspace with the CLI.'
+              : 'Connected to ${s.api?.base ?? ''}.',
+        ),
+        const SizedBox(height: 14),
+        if (lan != null) ...[
+          Text('Phone app / mobile browser (same Wi-Fi)', style: Theme.of(c).textTheme.labelLarge),
+          const SizedBox(height: 6),
+          if (urls.isEmpty) Text('Local server: ${s.api?.base}', style: const TextStyle(fontFamily: 'monospace', fontSize: 12))
+          else for (final u in urls)
+            Row(children: [
+              Expanded(child: SelectableText(lan['web'] == true ? '$u/?token=$token' : u, style: const TextStyle(fontFamily: 'monospace', fontSize: 12))),
+              IconButton(tooltip: 'Copy URL', icon: const Icon(Icons.copy, size: 18), onPressed: () => copyText(c, u, 'Copied server URL')),
+            ]),
+          Row(children: [
+            Expanded(child: SelectableText('Token: $token', style: const TextStyle(fontFamily: 'monospace', fontSize: 12))),
+            IconButton(tooltip: 'Copy token', icon: const Icon(Icons.key, size: 18), onPressed: () => copyText(c, token, 'Copied token')),
+          ]),
+          const SizedBox(height: 12),
+        ],
+        Text('CLI (shares the same projects & models)', style: Theme.of(c).textTheme.labelLarge),
+        const SizedBox(height: 6),
+        Row(children: [
+          const Expanded(child: SelectableText('shark-shorts-studio-cli doctor', style: TextStyle(fontFamily: 'monospace', fontSize: 12))),
+          IconButton(tooltip: 'Copy command', icon: const Icon(Icons.copy, size: 18), onPressed: () => copyText(c, 'shark-shorts-studio-cli doctor', 'Copied CLI command')),
+        ]),
+        if (workspace.isNotEmpty) ...[
+          const SizedBox(height: 4),
+          SelectableText('Workspace: $workspace', style: Theme.of(c).textTheme.bodySmall?.copyWith(fontFamily: 'monospace')),
+        ],
+        const SizedBox(height: 14),
+        Align(
+          alignment: Alignment.centerRight,
+          child: FilledButton.tonal(
+            onPressed: () {
+              Navigator.pop(c);
+              Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsScreen()));
+            },
+            child: const Text('Open Settings'),
+          ),
+        ),
+      ]),
+    ),
+  );
 }
 
 class _SetupBanner extends StatelessWidget {

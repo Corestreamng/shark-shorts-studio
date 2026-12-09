@@ -217,7 +217,7 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL) {
   if (seg[0] === "health" && m === "GET") {
     const port = (server.address() as any)?.port ?? PORT;
     const ips = LAN ? Object.values(networkInterfaces()).flat().filter(i => i && i.family === "IPv4" && !i.internal).map(i => i!.address) : [];
-    return send(res, 200, { ok: true, doctor: runDoctor(), job: jobView(), lan: LAN ? { port, urls: ips.map(ip => `http://${ip}:${port}`), web: existsSync(WEB) } : null });
+    return send(res, 200, { ok: true, doctor: runDoctor(), job: jobView(), workspace: WORK, lan: LAN ? { port, urls: ips.map(ip => `http://${ip}:${port}`), web: existsSync(WEB) } : null });
   }
   if (seg[0] === "catalog" && m === "GET") return send(res, 200, { formats: FORMAT_IDS.map(loadFormat), artStyles: listArtStyles(), dramaStyles: listDramaStyles() });
   if (seg[0] === "settings" && !seg[1]) {

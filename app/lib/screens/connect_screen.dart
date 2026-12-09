@@ -20,6 +20,12 @@ class _ConnectScreenState extends State<ConnectScreen> {
     if (mounted) setState(() => busy = false);
   }
 
+  Future<void> startLocal() async {
+    setState(() => busy = true);
+    await Scope.read(context).retryLocalEngine();
+    if (mounted) setState(() => busy = false);
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context);
@@ -40,6 +46,21 @@ class _ConnectScreenState extends State<ConnectScreen> {
                 Text('Connect to the studio server that renders your videos: your computer, or a server you run.', style: t.textTheme.bodyLarge?.copyWith(color: t.colorScheme.onSurfaceVariant)),
                 TextButton.icon(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const GuideScreen())), icon: const Icon(Icons.help_outline, size: 18), label: const Text('Read the guide')),
                 const SizedBox(height: 14),
+                if (s.canStartLocalEngine) ...[
+                  Section(
+                    title: 'Built-in studio engine',
+                    help: 'Run the full desktop studio, LAN phone server, and CLI right on this computer.',
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.tonalIcon(
+                        onPressed: busy ? null : startLocal,
+                        icon: const Icon(Icons.play_arrow),
+                        label: const Text('Start built-in engine'),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                ],
                 Section(
                   title: '1 · Start the server',
                   help: 'In the shark-shorts-studio folder run this. It prints a token.',

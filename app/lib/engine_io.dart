@@ -11,6 +11,7 @@ class LocalEngine {
   final List<String> _logs = [];
 
   bool get managed => _managed;
+  bool get available => isDesktop && _findEngineDir() != null;
   String? get lastError => _lastError;
 
   static bool get isDesktop => Platform.isLinux || Platform.isWindows || Platform.isMacOS;

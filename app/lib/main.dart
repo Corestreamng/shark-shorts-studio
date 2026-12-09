@@ -72,7 +72,17 @@ class _StudioAppState extends State<StudioApp> {
         theme: _theme(Brightness.light),
         darkTheme: _theme(Brightness.dark),
         home: !ready
-            ? const Scaffold(body: Center(child: CircularProgressIndicator()))
+            ? Scaffold(
+                body: Center(
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    ClipRRect(borderRadius: BorderRadius.circular(14), child: Image.asset('assets/brand/logo.png', width: 56, height: 56)),
+                    const SizedBox(height: 16),
+                    const CircularProgressIndicator(),
+                    const SizedBox(height: 12),
+                    Text(state.canStartLocalEngine ? 'Starting built-in studio engine…' : 'Connecting…'),
+                  ]),
+                ),
+              )
             : Builder(builder: (c) => Scope.of(c).connected ? const HomeScreen() : const ConnectScreen()),
       ),
     );
