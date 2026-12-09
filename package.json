@@ -26,5 +26,11 @@
   "repository": {
     "type": "git",
     "url": "https://github.com/walshak/shorts-studio"
+  },
+  "shortsStudio": {
+    "releaseRepos": [
+      "https://github.com/walshak/shorts-studio",
+      "https://github.com/Corestreamng/shorts-studio"
+    ]
   }
 }

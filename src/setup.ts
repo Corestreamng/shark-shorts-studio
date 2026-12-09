@@ -65,6 +65,7 @@ export async function download(url: string, dest: string, sha?: string, label = 
       const have = existsSync(part) ? statSync(part).size : 0;
       const r = await fetch(url, { headers: have ? { range: `bytes=${have}-` } : {}, redirect: "follow" });
       if (r.status === 416) { /* already complete */ }
+      else if (r.status === 404 || r.status === 403 || r.status === 401) throw Object.assign(new Error(`HTTP ${r.status}`), { final: true });
       else if (!r.ok || !r.body) throw new Error(`HTTP ${r.status}`);
       else {
         const append = r.status === 206;
@@ -83,7 +84,7 @@ export async function download(url: string, dest: string, sha?: string, label = 
       renameSync(part, dest);
       return;
     } catch (e: any) {
-      if (attempt >= 4) throw new Error(`could not download ${label}: ${e.message}`);
+      if (e.final || attempt >= 4) throw new Error(`could not download ${label}: ${e.message}`);
       warn(`${label}: ${e.message}; retrying (${attempt}/3)…`);
       await new Promise(r => setTimeout(r, 3000 * attempt));
     }
@@ -162,14 +163,21 @@ async function setupApp(mode: string) {
   }
   // No Flutter here: fetch the prebuilt app from the GitHub release that matches this version.
   const pkg = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"));
-  const repo = String(pkg.repository?.url ?? pkg.repository ?? "").replace(/^git\+/, "").replace(/\.git$/, "");
-  if (!repo) return warn("no repository in package.json; build the app with --app build");
+  // Release sources, in order: SHORTS_STUDIO_REPO, the repository in package.json, then listed mirrors.
+  const norm = (u: string) => String(u).replace(/^git\+/, "").replace(/\.git$/, "").replace(/\/$/, "");
+  const repos = [...new Set([process.env.SHORTS_STUDIO_REPO, pkg.repository?.url ?? pkg.repository, ...(pkg.shortsStudio?.releaseRepos ?? [])].filter(Boolean).map(r => norm(String(r)).replace(/^(?!https?:)/, "https://github.com/")))];
+  if (!repos.length) return warn("no release source in package.json; build the app with --app build");
   const tgz = join(dataDir(), `shorts-studio-web-${pkg.version}.tar.gz`);
-  try {
-    await download(`${repo}/releases/download/v${pkg.version}/shorts-studio-web.tar.gz`, tgz, undefined, "web app");
-  } catch {
-    await download(`${repo}/releases/latest/download/shorts-studio-web.tar.gz`, tgz, undefined, "web app (latest release)");
+  const errors: string[] = [];
+  let got = false;
+  for (const repo of repos) {
+    for (const path of [`releases/download/v${pkg.version}`, "releases/latest/download"]) {
+      try { await download(`${repo}/${path}/shorts-studio-web.tar.gz`, tgz, undefined, `web app (${repo.replace("https://github.com/", "")})`); got = true; break; }
+      catch (e: any) { errors.push(`${repo}/${path}: ${e.message}`); }
+    }
+    if (got) break;
   }
+  if (!got) throw new Error(`no release has the web app yet (${errors.slice(-2).join("; ")})`);
   mkdirSync(join(ROOT, "app", "build"), { recursive: true });
   // Windows ships bsdtar as System32\tar.exe; a GNU tar earlier on PATH (Git Bash) misreads "C:\" as a remote host.
   const tar = IS_WIN ? join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe") : "tar";
