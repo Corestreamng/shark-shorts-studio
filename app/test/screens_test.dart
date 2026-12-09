@@ -9,6 +9,8 @@ import 'package:shorts_studio/screens/home_screen.dart';
 import 'package:shorts_studio/state.dart';
 import 'package:shorts_studio/screens/style_picker.dart';
 import 'package:shorts_studio/screens/pace_card.dart';
+import 'package:shorts_studio/widgets/about_card.dart';
+import 'package:shorts_studio/screens/guide_screen.dart';
 import 'package:shorts_studio/screens/presenter_picker.dart';
 
 Json fixture(String n) => jsonDecode(File('test/fixtures/$n.json').readAsStringSync()) as Json;
@@ -132,6 +134,29 @@ void main() {
       expect(find.text('New look'), findsOneWidget);
       expect(find.text('Light'), findsOneWidget);
       expect(find.textContaining('Playfair Display'), findsOneWidget);
+      expect(t.takeException(), isNull);
+    });
+  }
+
+  testWidgets('about card credits both authors', (t) async {
+    await pumpAt(t, const Size(390, 844), () => const Scaffold(body: AboutCard()), seeded());
+    expect(find.text('Shark Shorts Studio'), findsOneWidget);
+    expect(find.textContaining('walshak'), findsWidgets);
+    expect(find.textContaining('Corestreamng'), findsWidgets);
+    expect(t.takeException(), isNull);
+  });
+
+  for (final size in const [Size(390, 844), Size(1280, 800)]) {
+    testWidgets('guide has all five steps and the marks legend at $size', (t) async {
+      await pumpAt(t, size, () => const GuideScreen(), seeded());
+      for (final step in ['1 · Script', '2 · Voice', '3 · Pictures', '4 · Video', '5 · Publish']) {
+        expect(find.text(step), findsOneWidget);
+      }
+      await t.tap(find.text('2 · Voice'));
+      await t.pumpAndSettle();
+      expect(find.textContaining('Kokoro is free'), findsOneWidget);
+      await t.scrollUntilVisible(find.text('What the marks mean'), 300, scrollable: find.byType(Scrollable).first);
+      expect(find.text('What the marks mean'), findsOneWidget);
       expect(t.takeException(), isNull);
     });
   }

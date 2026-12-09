@@ -58,7 +58,7 @@ class _StudioAppState extends State<StudioApp> {
     return Scope(
       state: state,
       child: MaterialApp(
-        title: 'Shorts Studio',
+        title: 'Shark Shorts Studio',
         debugShowCheckedModeBanner: false,
         theme: _theme(Brightness.light),
         darkTheme: _theme(Brightness.dark),

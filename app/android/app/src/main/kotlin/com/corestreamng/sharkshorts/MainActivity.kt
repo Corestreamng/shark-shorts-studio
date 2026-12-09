@@ -1,4 +1,4 @@
-package com.shortsstudio.shorts_studio
+package com.corestreamng.sharkshorts
 
 import io.flutter.embedding.android.FlutterActivity
 

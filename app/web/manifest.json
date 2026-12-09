@@ -1,11 +1,11 @@
 {
-    "name": "shorts_studio",
-    "short_name": "shorts_studio",
+    "name": "Shark Shorts Studio",
+    "short_name": "Shark Shorts",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
     "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "description": "Script-to-video studio: fact-checked scripts, natural voice, live-drawn animated diagrams. By walshak and Corestreamng.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

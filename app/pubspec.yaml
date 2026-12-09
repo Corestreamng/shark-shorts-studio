@@ -1,5 +1,5 @@
 name: shorts_studio
-description: "A new Flutter project."
+description: "Shark Shorts Studio: script-to-video studio app, by walshak and Corestreamng."
 publish_to: 'none'
 version: 0.1.0+1
 
@@ -22,6 +22,8 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/brand/
   fonts:
     - family: Roboto
       fonts:

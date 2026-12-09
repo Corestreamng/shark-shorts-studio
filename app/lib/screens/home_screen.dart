@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'guide_screen.dart';
 import '../api.dart';
 import '../main.dart';
 import '../widgets/common.dart';
@@ -16,8 +17,9 @@ class HomeScreen extends StatelessWidget {
     final problems = ((doctor['checks'] as List?) ?? []).cast<Json>().where((c) => c['ok'] != true && c['required'] == true).toList();
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Shorts Studio', style: TextStyle(fontWeight: FontWeight.w800)),
+        title: const Text('Shark Shorts Studio', style: TextStyle(fontWeight: FontWeight.w800)),
         actions: [
+          IconButton(tooltip: 'Guide', onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const GuideScreen())), icon: const Icon(Icons.help_outline)),
           IconButton(tooltip: 'Refresh', onPressed: s.refreshProjects, icon: const Icon(Icons.refresh)),
           IconButton(tooltip: 'Settings', onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsScreen())), icon: const Icon(Icons.tune)),
         ],

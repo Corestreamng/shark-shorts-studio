@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../main.dart';
 import '../widgets/common.dart';
+import 'guide_screen.dart';
 
 class ConnectScreen extends StatefulWidget {
   const ConnectScreen({super.key});
@@ -31,12 +32,13 @@ class _ConnectScreenState extends State<ConnectScreen> {
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 480),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Icon(Icons.movie_creation_outlined, size: 44, color: t.colorScheme.primary),
+                ClipRRect(borderRadius: BorderRadius.circular(14), child: Image.asset('assets/brand/logo.png', width: 64, height: 64, semanticLabel: 'Shark Shorts Studio logo')),
                 const SizedBox(height: 12),
-                Text('Shorts Studio', style: t.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w800)),
+                Text('Shark Shorts Studio', style: t.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w800)),
                 const SizedBox(height: 6),
-                Text('Connect to the studio server that renders your videos. It runs on your computer.', style: t.textTheme.bodyLarge?.copyWith(color: t.colorScheme.onSurfaceVariant)),
-                const SizedBox(height: 22),
+                Text('Connect to the studio server that renders your videos: your computer, or a server you run.', style: t.textTheme.bodyLarge?.copyWith(color: t.colorScheme.onSurfaceVariant)),
+                TextButton.icon(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const GuideScreen())), icon: const Icon(Icons.help_outline, size: 18), label: const Text('Read the guide')),
+                const SizedBox(height: 14),
                 Section(
                   title: '1 · Start the server',
                   help: 'In the shorts-studio folder run this. It prints a token.',

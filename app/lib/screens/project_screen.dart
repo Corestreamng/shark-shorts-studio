@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'guide_screen.dart';
 import '../api.dart';
 import '../main.dart';
 import '../widgets/common.dart';
@@ -88,6 +89,7 @@ class _ProjectScreenState extends State<ProjectScreen> {
     final title = '${p?['title'] ?? p?['brief']?['topic'] ?? 'Loading…'}';
     final menu = PopupMenuButton<String>(
       onSelected: (v) async {
+        if (v == 'guide') { Navigator.push(context, MaterialPageRoute(builder: (_) => const GuideScreen())); return; }
         if (v == 'delete') {
           final ok = await showDialog<bool>(context: context, builder: (c) => AlertDialog(
             title: const Text('Delete this short?'),
@@ -106,7 +108,7 @@ class _ProjectScreenState extends State<ProjectScreen> {
           }
         }
       },
-      itemBuilder: (_) => const [PopupMenuItem(value: 'delete', child: Text('Delete short'))],
+      itemBuilder: (_) => const [PopupMenuItem(value: 'guide', child: Text('Guide')), PopupMenuItem(value: 'delete', child: Text('Delete short'))],
     );
 
     if (wide) {
@@ -134,7 +136,7 @@ class _ProjectScreenState extends State<ProjectScreen> {
             for (final id in StepId.values)
               NavigationDestination(
                 icon: Badge(isLabelVisible: statuses[id] != 'todo', backgroundColor: statuses[id] == 'done' ? Palette.ok : Palette.warn, smallSize: 8, child: Icon(id.icon)),
-                label: id.label,
+                label: '${id.index + 1}. ${id.label}',
               ),
           ],
         ),

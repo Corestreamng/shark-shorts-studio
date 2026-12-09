@@ -1,10 +1,14 @@
-# shorts-studio
+<p align="center"><img src="branding/logo.svg" width="120" alt="Shark Shorts Studio logo"></p>
+
+# Shark Shorts Studio
+
+Made by [walshak](https://github.com/walshak) and [Corestreamng](https://github.com/Corestreamng). (The repository, command-line tool and folders are still called `shorts-studio`.)
 
 Topic → fact-checked script → natural narration → animated video (live-drawn diagrams, presenters, read-along captions) → 1080x1920 MP4 → QA gate → publish kit.
 One engine, used from a command line (CLI) or from the studio app (web, Android).
 Formats: `explainer` (2-3 min, live diagrams), `howto`, `animated-story`, `stickman-doc`, `drama`, `mythic`.
 
-[![CI](https://github.com/walshak/shorts-studio/actions/workflows/ci.yml/badge.svg)](https://github.com/walshak/shorts-studio/actions/workflows/ci.yml)
+[![CI](https://github.com/Corestreamng/shorts-studio/actions/workflows/ci.yml/badge.svg)](https://github.com/Corestreamng/shorts-studio/actions/workflows/ci.yml)
 CI renders a real video on Linux, macOS and Windows on every push. It also builds the web app, the Android app and the server image.
 
 ## Install
@@ -20,7 +24,7 @@ Get the code, either way:
 
 ```bash
 git clone https://github.com/walshak/shorts-studio.git && cd shorts-studio
-# or: download "Source code" from https://github.com/walshak/shorts-studio/releases/latest, unpack it, cd into it
+# or: download "Source code" from https://github.com/Corestreamng/shorts-studio/releases/latest, unpack it, cd into it
 ```
 
 Then:
@@ -55,7 +59,7 @@ npm run serve -- --lan     # also reachable from phones on the same Wi-Fi
 
 The app walks you through Script, Voice, Pictures, Video, Publish, always showing the next action. It's the same engine as the CLI, so the results are identical.
 
-**Phone:** install `shorts-studio.apk` from the [latest release](https://github.com/walshak/shorts-studio/releases/latest), or just open the printed link in the phone's browser. Enter the server address and token on the connect screen. The phone needs a running engine, either of:
+**Phone:** install `shorts-studio.apk` from the [latest release](https://github.com/Corestreamng/shorts-studio/releases/latest), or just open the printed link in the phone's browser. Enter the server address and token on the connect screen. The phone needs a running engine, either of:
 - **Your own server, reachable from anywhere** (recommended): the Docker image runs the same engine on any always-on machine (home PC, mini PC, a cheap VPS), and the phone connects to it over the internet. See [docs/SERVER.md](docs/SERVER.md).
 - **On the phone itself (Android, experimental):** see [docs/TERMUX.md](docs/TERMUX.md).
 
@@ -63,7 +67,7 @@ The app walks you through Script, Voice, Pictures, Video, Publish, always showin
 
 Push a tag `vX.Y.Z` that matches `package.json`'s version. GitHub Actions ([.github/workflows/release.yml](.github/workflows/release.yml)) then:
 - publishes the release with the prebuilt web app (which `npm run setup` downloads when Flutter isn't installed), the Android APK, and `SHA256SUMS.txt`;
-- pushes the server image `ghcr.io/walshak/shorts-studio:<version>` (amd64 + arm64);
+- pushes the server image `ghcr.io/corestreamng/shorts-studio:<version>` (amd64 + arm64);
 - runs `release-verify.yml`, which installs the published release from scratch on Linux, macOS and Windows by following this README, then renders a video.
 
 ## How the flow stays correct
@@ -132,3 +136,10 @@ Pace defaults were measured against the reference: it speaks at about 2.2 words/
 Presenters: the built-in characters (Dex, Nova, Otto, Juno, Chalk) are original designs. Do not upload images of characters you don't own, such as cartoon or TV characters. They are copyrighted and usually trademarked, and monetized videos using them get claimed or taken down.
 
 Claude usage limits: when the plan's limit is hit, stages stop with the reset time, keep everything already made, and resume where they left off on the next run.
+
+## Credits
+
+Shark Shorts Studio is made by **walshak** ([github.com/walshak](https://github.com/walshak)) and **Corestreamng** ([github.com/Corestreamng](https://github.com/Corestreamng)).
+Source: [walshak/shorts-studio](https://github.com/walshak/shorts-studio) · [Corestreamng/shorts-studio](https://github.com/Corestreamng/shorts-studio). Releases and CI run on the Corestreamng repository.
+The logo is original artwork in [`branding/`](branding/); `branding/make-icons.sh` regenerates every app icon from it.
+Third-party engines (HyperFrames, GSAP, Kokoro, ffmpeg, Flutter) keep their own licences; see [docs/PLAN-local-engines.md](docs/PLAN-local-engines.md).

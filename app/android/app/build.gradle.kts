@@ -15,7 +15,7 @@ val keyProps = Properties().apply {
 }
 
 android {
-    namespace = "com.shortsstudio.shorts_studio"
+    namespace = "com.corestreamng.sharkshorts"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -29,8 +29,7 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.shortsstudio.shorts_studio"
+        applicationId = "com.corestreamng.sharkshorts"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion

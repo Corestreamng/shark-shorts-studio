@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../api.dart';
 import '../main.dart';
+import '../widgets/about_card.dart';
 import '../widgets/common.dart';
 import 'pace_card.dart';
 import 'presenter_picker.dart';
@@ -115,6 +116,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   help: s.api!.base,
                   child: OutlinedButton.icon(onPressed: () async { await s.disconnect(); if (context.mounted) Navigator.of(context).popUntil((r) => r.isFirst); }, icon: const Icon(Icons.link_off), label: const Text('Disconnect')),
                 ),
+                const SizedBox(height: 12),
+                const AboutCard(),
               ])),
             ]),
     );

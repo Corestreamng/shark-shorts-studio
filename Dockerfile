@@ -1,5 +1,5 @@
 # shorts-studio engine + web app as one server. The phone/desktop app connects to it from anywhere.
-#   docker run -d -p 8787:8787 -v studio:/data -e STUDIO_TOKEN=<long-random> ghcr.io/walshak/shorts-studio
+#   docker run -d -p 8787:8787 -v studio:/data -e STUDIO_TOKEN=<long-random> ghcr.io/corestreamng/shorts-studio
 # See docs/SERVER.md (HTTPS, Claude login, updates).
 FROM node:24-bookworm-slim
 

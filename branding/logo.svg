@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <title>Shark Shorts Studio</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0a1626"/>
+      <stop offset="1" stop-color="#0e5b66"/>
+    </linearGradient>
+    <linearGradient id="fin" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#bfeee8"/>
+    </linearGradient>
+    <clipPath id="sea"><rect x="0" y="330" width="512" height="182"/></clipPath>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <!-- dorsal fin -->
+  <path d="M168 346 C174 246 236 150 352 84 C318 170 326 268 396 346 Z" fill="url(#fin)"/>
+  <!-- play button riding the fin -->
+  <path d="M232 252 L232 316 L290 284 Z" fill="#0e5b66"/>
+  <!-- water -->
+  <path d="M60 346 Q108 322 156 346 T252 346 T348 346 T444 346 T540 346" fill="none" stroke="#5fe3d2" stroke-width="16" stroke-linecap="round"/>
+  <path d="M28 396 Q76 372 124 396 T220 396 T316 396 T412 396 T508 396" fill="none" stroke="#5fe3d2" stroke-opacity=".55" stroke-width="14" stroke-linecap="round"/>
+  <path d="M76 446 Q124 424 172 446 T268 446 T364 446 T460 446" fill="none" stroke="#5fe3d2" stroke-opacity=".28" stroke-width="12" stroke-linecap="round"/>
+</svg>
