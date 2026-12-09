@@ -13,7 +13,7 @@ class ApiException implements Exception {
   String toString() => message;
 }
 
-/// Thin client for the shorts-studio server. Media URLs carry the token as a query param
+/// Thin client for the shark-shorts-studio server. Media URLs carry the token as a query param
 /// because browsers can't attach headers to <img>/<video>.
 class Api {
   Api(String baseUrl, this.token) : base = baseUrl.replaceAll(RegExp(r'/+$'), '');

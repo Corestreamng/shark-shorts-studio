@@ -41,7 +41,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
                 const SizedBox(height: 14),
                 Section(
                   title: '1 · Start the server',
-                  help: 'In the shorts-studio folder run this. It prints a token.',
+                  help: 'In the shark-shorts-studio folder run this. It prints a token.',
                   child: SelectableText('npm run serve -- --lan', style: TextStyle(fontFamily: 'monospace', color: t.colorScheme.primary)),
                 ),
                 const SizedBox(height: 12),

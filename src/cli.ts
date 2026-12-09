@@ -20,7 +20,7 @@ import type { FormatId } from "./types.ts";
 
 loadEnv();
 
-const HELP = `shorts-studio — idea → script → review → voice → pictures → video → quality gate → publish kit
+const HELP = `shark-shorts-studio — idea → script → review → voice → pictures → video → quality gate → publish kit
 Everything here is also in the app (npm run serve). Same engine, same results.
 
 MAKE

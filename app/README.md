@@ -1,3 +1,3 @@
-# shorts_studio
+# shark_shorts_studio
 
 A new Flutter project.

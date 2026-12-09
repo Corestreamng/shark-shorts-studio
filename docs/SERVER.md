@@ -10,14 +10,14 @@ The phone app or any browser connects to it. Output is identical to the desktop 
 docker run -d --name studio --restart unless-stopped \
   -p 8787:8787 -v studio:/data \
   -e STUDIO_TOKEN="$(openssl rand -base64 24)" \
-  ghcr.io/corestreamng/shorts-studio:latest
+  ghcr.io/corestreamng/shark-shorts-studio:latest
 docker logs studio            # shows the link with the token
 ```
 
 Everything you create (projects, settings, keys, the Claude login) lives on the `studio` volume, so updating keeps it:
 
 ```bash
-docker pull ghcr.io/corestreamng/shorts-studio:latest && docker rm -f studio && <the docker run above, with the same STUDIO_TOKEN>
+docker pull ghcr.io/corestreamng/shark-shorts-studio:latest && docker rm -f studio && <the docker run above, with the same STUDIO_TOKEN>
 ```
 
 ## Connect the script writer
@@ -43,6 +43,6 @@ Small VPS plans (1 vCPU) work but are slow. GPU engines (local image/video model
 ## Build the image yourself
 
 ```bash
-docker build -t shorts-studio .                    # downloads the prebuilt web app from the latest release
-docker build --build-arg VOICE_SIZE= -t shorts-studio .   # full-size voice model instead of the half-size one
+docker build -t shark-shorts-studio .                    # downloads the prebuilt web app from the latest release
+docker build --build-arg VOICE_SIZE= -t shark-shorts-studio .   # full-size voice model instead of the half-size one
 ```

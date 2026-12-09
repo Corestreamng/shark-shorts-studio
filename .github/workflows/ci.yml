@@ -19,7 +19,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     env:
-      SHORTS_STUDIO_DATA: ${{ github.workspace }}/.studio-data
+      SHARK_SHORTS_STUDIO_DATA: ${{ github.workspace }}/.studio-data
       HYPERFRAMES_NO_TELEMETRY: "1"
     steps:
       - uses: actions/checkout@v4
@@ -94,13 +94,13 @@ jobs:
         with:
           context: .
           load: true
-          tags: shorts-studio:ci
+          tags: shark-shorts-studio:ci
           build-args: WITH_CLAUDE=0
           cache-from: type=gha
           cache-to: type=gha,mode=max
       - name: boots and answers with a token
         run: |
-          docker run -d --name studio-ci -p 8787:8787 -e STUDIO_TOKEN=ci-token-0123456789abcdef shorts-studio:ci
+          docker run -d --name studio-ci -p 8787:8787 -e STUDIO_TOKEN=ci-token-0123456789abcdef shark-shorts-studio:ci
           for i in $(seq 1 30); do curl -sf "http://127.0.0.1:8787/api/settings?token=ci-token-0123456789abcdef" -o /tmp/s.json && break; sleep 2; done
           docker logs studio-ci | tail -20
           python3 -c "import json; j=json.load(open('/tmp/s.json')); assert j['kokoro']['installed'], 'kokoro missing'; print('settings ok, tts =', j['config']['providers']['tts'])"

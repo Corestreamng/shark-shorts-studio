@@ -15,7 +15,7 @@ class AboutCard extends StatelessWidget {
         const SizedBox(height: 4),
         Text('Made by walshak and Corestreamng.', style: t.textTheme.bodyMedium),
         const SizedBox(height: 8),
-        SelectableText('github.com/walshak/shorts-studio\ngithub.com/Corestreamng/shorts-studio', style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.outline)),
+        SelectableText('github.com/walshak/shark-shorts-studio\ngithub.com/Corestreamng/shark-shorts-studio', style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.outline)),
       ]),
     );
   }

@@ -10,7 +10,7 @@ export function renderStage(pr: Project, force = false) {
   log.step("render");
   const inputsAtStart = nodeInputs(pr, "render");
   const hf = hyperframesCmd();
-  if (!hf) throw new Error("hyperframes not installed: run `npm install` in shorts-studio.");
+  if (!hf) throw new Error("hyperframes not installed: run `npm install` in shark-shorts-studio.");
   const [bin, pre] = hf;
   // HyperFrames refuses a group-writable ~/.cache, so use a private cache and the system Chrome.
   process.env.HYPERFRAMES_CACHE_DIR ??= join(dataDir(), "hyperframes");

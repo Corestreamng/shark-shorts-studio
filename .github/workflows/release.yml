@@ -1,7 +1,7 @@
 # Push a tag like v0.2.0 (matching package.json "version") to publish a release:
-#   shorts-studio-web.tar.gz  prebuilt web app (npm run setup fetches it when Flutter isn't installed)
-#   shorts-studio.apk         Android app
-#   ghcr.io/<owner>/shorts-studio:<version> and :latest   the server image (linux/amd64 + linux/arm64)
+#   shark-shorts-studio-web.tar.gz  prebuilt web app (npm run setup fetches it when Flutter isn't installed)
+#   shark-shorts-studio.apk         Android app
+#   ghcr.io/<owner>/shark-shorts-studio:<version> and :latest   the server image (linux/amd64 + linux/arm64)
 # release-verify.yml then installs the published release from scratch on Linux, macOS and Windows.
 name: Release
 on:
@@ -54,8 +54,8 @@ jobs:
           for i in 1 2 3; do flutter build apk --release --build-name=${{ needs.check.outputs.version }} --build-number=$(node -e 'const [a,b,c]=process.argv[1].split(".").map(Number);console.log(a*10000+b*100+c)' ${{ needs.check.outputs.version }}) && break || { echo "attempt $i failed"; [ $i = 3 ] && exit 1; sleep 20; }; done
       - run: |
           mkdir dist
-          tar -czf dist/shorts-studio-web.tar.gz -C app/build web
-          cp app/build/app/outputs/flutter-apk/app-release.apk dist/shorts-studio.apk
+          tar -czf dist/shark-shorts-studio-web.tar.gz -C app/build web
+          cp app/build/app/outputs/flutter-apk/app-release.apk dist/shark-shorts-studio.apk
           (cd dist && sha256sum * > SHA256SUMS.txt)
       - uses: actions/upload-artifact@v4
         with: { name: dist, path: dist }
@@ -75,7 +75,7 @@ jobs:
         run: |
           tag=${{ needs.check.outputs.tag }}
           notes="Install: see README → Install. Server image: ghcr.io/${GITHUB_REPOSITORY,,}:${{ needs.check.outputs.version }}"
-          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --title "shorts-studio $tag" --notes "$notes" --verify-tag
+          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --title "Shark Shorts Studio $tag" --notes "$notes" --verify-tag
           gh release upload "$tag" dist/* --clobber
 
   image:

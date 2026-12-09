@@ -387,7 +387,7 @@ const server = createServer(async (req, res) => {
       if (!authed(req, url)) throw new HttpError(401, "Missing or wrong token");
       return await api(req, res, url);
     }
-    if (!existsSync(WEB)) { res.writeHead(200, { "content-type": "text/plain" }); return res.end("shorts-studio API is running. Build the app: cd app && flutter build web\n"); }
+    if (!existsSync(WEB)) { res.writeHead(200, { "content-type": "text/plain" }); return res.end("shark-shorts-studio API is running. Build the app: cd app && flutter build web\n"); }
     let p = normalize(join(WEB, decodeURIComponent(url.pathname)));
     if (!p.startsWith(WEB)) throw new HttpError(403, "Forbidden");
     if (!existsSync(p) || statSync(p).isDirectory()) p = join(WEB, "index.html");
@@ -402,7 +402,7 @@ const server = createServer(async (req, res) => {
 server.requestTimeout = 0;
 server.listen(PORT, LAN ? "0.0.0.0" : "127.0.0.1", () => {
   const lan = Object.values(networkInterfaces()).flat().find(i => i && i.family === "IPv4" && !i.internal)?.address;
-  console.log(`\nshorts-studio server\n  token: ${TOKEN}\n  open:  http://127.0.0.1:${PORT}/?token=${TOKEN}`);
+  console.log(`\nshark-shorts-studio server\n  token: ${TOKEN}\n  open:  http://127.0.0.1:${PORT}/?token=${TOKEN}`);
   if (LAN && lan) console.log(`  phone: http://${lan}:${PORT}/?token=${TOKEN}   (same Wi-Fi; anyone with this link can use the server)`);
   console.log(existsSync(WEB) ? "  web app: served at /" : "  web app: not built yet (cd app && flutter build web)");
 });

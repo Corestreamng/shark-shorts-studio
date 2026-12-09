@@ -1,5 +1,5 @@
 {
-  "name": "shorts-studio",
+  "name": "shark-shorts-studio",
   "version": "0.1.1",
   "private": true,
   "type": "module",
@@ -25,14 +25,14 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/walshak/shorts-studio"
+    "url": "https://github.com/walshak/shark-shorts-studio"
   },
-  "shortsStudio": {
+  "sharkShortsStudio": {
     "releaseRepos": [
-      "https://github.com/walshak/shorts-studio",
-      "https://github.com/Corestreamng/shorts-studio"
+      "https://github.com/walshak/shark-shorts-studio",
+      "https://github.com/Corestreamng/shark-shorts-studio"
     ]
   },
   "author": "walshak and Corestreamng",
-  "homepage": "https://github.com/Corestreamng/shorts-studio"
+  "homepage": "https://github.com/Corestreamng/shark-shorts-studio"
 }

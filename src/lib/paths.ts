@@ -1,6 +1,6 @@
 /**
- * Where shorts-studio keeps things outside the repo (voices, models, caches), per OS.
- * Override everything with SHORTS_STUDIO_DATA.
+ * Where shark-shorts-studio keeps things outside the repo (voices, models, caches), per OS.
+ * Override everything with SHARK_SHORTS_STUDIO_DATA (the older SHORTS_STUDIO_DATA still works).
  */
 import { existsSync } from "node:fs";
 import { homedir, platform } from "node:os";
@@ -10,12 +10,19 @@ import { ROOT, hasBin } from "./util.ts";
 export const IS_WIN = platform() === "win32";
 export const IS_MAC = platform() === "darwin";
 
+/**
+ * The data folder. Installs made before the rename keep using their existing "shorts-studio" folder
+ * (so a downloaded voice isn't orphaned); new installs use "shark-shorts-studio".
+ */
 export function dataDir(): string {
-  if (process.env.SHORTS_STUDIO_DATA) return process.env.SHORTS_STUDIO_DATA;
+  const env = process.env.SHARK_SHORTS_STUDIO_DATA ?? process.env.SHORTS_STUDIO_DATA;
+  if (env) return env;
   const h = homedir();
-  if (IS_WIN) return join(process.env.LOCALAPPDATA ?? join(h, "AppData", "Local"), "shorts-studio");
-  if (IS_MAC) return join(h, "Library", "Application Support", "shorts-studio");
-  return join(process.env.XDG_DATA_HOME ?? join(h, ".local", "share"), "shorts-studio");
+  const root = IS_WIN ? (process.env.LOCALAPPDATA ?? join(h, "AppData", "Local"))
+    : IS_MAC ? join(h, "Library", "Application Support")
+    : (process.env.XDG_DATA_HOME ?? join(h, ".local", "share"));
+  const now = join(root, "shark-shorts-studio"), legacy = join(root, "shorts-studio");
+  return !existsSync(now) && existsSync(legacy) ? legacy : now;
 }
 
 /** The managed Python environment that runs the local voice engines. */

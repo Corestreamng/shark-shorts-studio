@@ -228,7 +228,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ],
         if (tts == 'kokoro') ...[
           const SizedBox(height: 10),
-          if (st!['kokoro']?['installed'] != true) Text('Kokoro is not installed yet. In the shorts-studio folder run: npm run setup', style: t.textTheme.bodySmall?.copyWith(color: Palette.warn))
+          if (st!['kokoro']?['installed'] != true) Text('Kokoro is not installed yet. In the shark-shorts-studio folder run: npm run setup', style: t.textTheme.bodySmall?.copyWith(color: Palette.warn))
           else KokoroVoicePicker(
             voices: ((st!['kokoro']['voices'] as List?) ?? const []).cast<String>(),
             value: kokoroVoice,

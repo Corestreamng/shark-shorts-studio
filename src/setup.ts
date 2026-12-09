@@ -7,7 +7,7 @@
  *   npm run setup -- --app build   # build the web app with Flutter instead of downloading it
  *
  * Safe to re-run: finished steps are skipped, interrupted downloads resume, every file is sha256-checked.
- * Models and the Python environment live outside the repo (see src/lib/paths.ts; override with SHORTS_STUDIO_DATA).
+ * Models and the Python environment live outside the repo (see src/lib/paths.ts; override with SHARK_SHORTS_STUDIO_DATA).
  */
 import { createHash } from "node:crypto";
 import { createReadStream, createWriteStream, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync } from "node:fs";
@@ -163,17 +163,18 @@ async function setupApp(mode: string) {
   }
   // No Flutter here: fetch the prebuilt app from the GitHub release that matches this version.
   const pkg = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"));
-  // Release sources, in order: SHORTS_STUDIO_REPO, the repository in package.json, then listed mirrors.
+  // Release sources, in order: SHARK_SHORTS_STUDIO_REPO, the repository in package.json, then listed mirrors.
   const norm = (u: string) => String(u).replace(/^git\+/, "").replace(/\.git$/, "").replace(/\/$/, "");
-  const repos = [...new Set([process.env.SHORTS_STUDIO_REPO, pkg.repository?.url ?? pkg.repository, ...(pkg.shortsStudio?.releaseRepos ?? [])].filter(Boolean).map(r => norm(String(r)).replace(/^(?!https?:)/, "https://github.com/")))];
+  const repos = [...new Set([process.env.SHARK_SHORTS_STUDIO_REPO ?? process.env.SHORTS_STUDIO_REPO, pkg.repository?.url ?? pkg.repository, ...(pkg.sharkShortsStudio?.releaseRepos ?? [])].filter(Boolean).map(r => norm(String(r)).replace(/^(?!https?:)/, "https://github.com/")))];
   if (!repos.length) return warn("no release source in package.json; build the app with --app build");
-  const tgz = join(dataDir(), `shorts-studio-web-${pkg.version}.tar.gz`);
+  const tgz = join(dataDir(), `shark-shorts-studio-web-${pkg.version}.tar.gz`);
   const errors: string[] = [];
   let got = false;
   for (const repo of repos) {
-    for (const path of [`releases/download/v${pkg.version}`, "releases/latest/download"]) {
-      try { await download(`${repo}/${path}/shorts-studio-web.tar.gz`, tgz, undefined, `web app (${repo.replace("https://github.com/", "")})`); got = true; break; }
-      catch (e: any) { errors.push(`${repo}/${path}: ${e.message}`); }
+    // Releases made before the rename (v0.1.0, v0.1.1) used the older asset name.
+    for (const [path, asset] of [`releases/download/v${pkg.version}`, "releases/latest/download"].flatMap(p => ["shark-shorts-studio-web.tar.gz", "shorts-studio-web.tar.gz"].map(a => [p, a]))) {
+      try { await download(`${repo}/${path}/${asset}`, tgz, undefined, `web app (${repo.replace("https://github.com/", "")})`); got = true; break; }
+      catch (e: any) { errors.push(`${repo}/${path}/${asset}: ${e.message}`); }
     }
     if (got) break;
   }
@@ -189,7 +190,7 @@ async function setupApp(mode: string) {
 export async function runSetup(argv: string[]) {
   const arg = (k: string, d: string) => { const i = argv.indexOf(k); return i >= 0 && argv[i + 1] && !argv[i + 1].startsWith("--") ? argv[i + 1] : d; };
   const voice = arg("--voice", "kokoro"), app = arg("--app", "auto"), small = argv.includes("--small");
-  say(`shorts-studio setup · data folder: ${dataDir()}`);
+  say(`shark-shorts-studio setup · data folder: ${dataDir()}`);
 
   const [maj, min] = process.versions.node.split(".").map(Number);
   if (maj < 22 || (maj === 22 && min < 19)) throw new Error(`Node ${process.versions.node} is too old: install Node 22.19+ (https://nodejs.org).`);

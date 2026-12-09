@@ -17,7 +17,7 @@ export function runDoctor() {
   const install = (pkg: Record<string, string>) => pkg[os];
   const checks: DoctorCheck[] = [
     { id: "ffmpeg", ok: hasBin("ffmpeg") && hasBin("ffprobe"), label: "ffmpeg", hint: install({ linux: "sudo apt install ffmpeg  (Fedora: sudo dnf install ffmpeg)", mac: "brew install ffmpeg", win: "winget install Gyan.FFmpeg" }), required: true },
-    { id: "hyperframes", ok: !!hyperframesCmd(), label: "HyperFrames renderer", hint: "run npm install in shorts-studio", required: true },
+    { id: "hyperframes", ok: !!hyperframesCmd(), label: "HyperFrames renderer", hint: "run npm install in shark-shorts-studio", required: true },
     { id: "chrome", ok: !!chromePath(), label: "Chrome for rendering and the look review", hint: install({ linux: "install Google Chrome or Chromium (HyperFrames can also fetch its own for rendering)", mac: "brew install --cask google-chrome", win: "winget install Google.Chrome" }), required: false },
     { id: "llm", ok: llm !== "mock" && (llm !== "anthropic" || !!process.env.ANTHROPIC_API_KEY), label: `Script writer (${llm})`, hint: "connect Claude, Gemini or an API key in Settings", required: true },
     { id: "tts", ok: cfg.providers.tts !== "silent" && (cfg.providers.tts !== "piper" || piperOk) && (cfg.providers.tts !== "kokoro" || !!kokoroFiles()) && (cfg.providers.tts !== "elevenlabs" || !!process.env.ELEVENLABS_API_KEY) && (cfg.providers.tts !== "espeak" || hasBin("espeak-ng")), label: `Voice (${cfg.providers.tts})`, hint: cfg.providers.tts === "kokoro" ? "run npm run setup to install the Kokoro voice" : "run npm run setup (installs the free Kokoro voice), or pick a voice engine in Settings", required: true },

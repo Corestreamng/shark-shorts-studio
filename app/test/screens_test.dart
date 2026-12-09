@@ -2,16 +2,16 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shorts_studio/api.dart';
-import 'package:shorts_studio/main.dart';
-import 'package:shorts_studio/screens/project_screen.dart';
-import 'package:shorts_studio/screens/home_screen.dart';
-import 'package:shorts_studio/state.dart';
-import 'package:shorts_studio/screens/style_picker.dart';
-import 'package:shorts_studio/screens/pace_card.dart';
-import 'package:shorts_studio/widgets/about_card.dart';
-import 'package:shorts_studio/screens/guide_screen.dart';
-import 'package:shorts_studio/screens/presenter_picker.dart';
+import 'package:shark_shorts_studio/api.dart';
+import 'package:shark_shorts_studio/main.dart';
+import 'package:shark_shorts_studio/screens/project_screen.dart';
+import 'package:shark_shorts_studio/screens/home_screen.dart';
+import 'package:shark_shorts_studio/state.dart';
+import 'package:shark_shorts_studio/screens/style_picker.dart';
+import 'package:shark_shorts_studio/screens/pace_card.dart';
+import 'package:shark_shorts_studio/widgets/about_card.dart';
+import 'package:shark_shorts_studio/screens/guide_screen.dart';
+import 'package:shark_shorts_studio/screens/presenter_picker.dart';
 
 Json fixture(String n) => jsonDecode(File('test/fixtures/$n.json').readAsStringSync()) as Json;
 

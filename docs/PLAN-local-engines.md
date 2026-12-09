@@ -10,7 +10,7 @@ Decisions (2026-12-08):
 
 ## 1. Goal
 
-shorts-studio makes publish-ready explainers and AI shorts at the reference quality bar on any machine the user has:
+shark-shorts-studio makes publish-ready explainers and AI shorts at the reference quality bar on any machine the user has:
 
 | Tier | Example | What runs locally |
 |---|---|---|
@@ -29,7 +29,7 @@ Rules carried over from the project:
 ## 2. Architecture changes
 
 ### 2.1 Hardware probe (`src/engine/hardware.ts`)
-Detects once, caches to `~/.config/shorts-studio/hardware.json`, re-probes on demand:
+Detects once, caches to `~/.config/shark-shorts-studio/hardware.json`, re-probes on demand:
 - **NVIDIA:** `nvidia-smi --query-gpu=name,memory.total,driver_version` → CUDA.
 - **AMD:** `rocminfo` / `rocm-smi` on Linux → ROCm. On Windows, DirectML via `dxdiag`/WMI. Vulkan fallback via `vulkaninfo --summary`.
 - **Apple:** `sysctl machdep.cpu.brand_string` + `hw.memsize` → Metal/MPS/MLX. Unified memory counts as VRAM at ~70%.
@@ -51,7 +51,7 @@ Each engine (LLM, TTS, aligner, image, video, lip-sync, music, 3D) declares what
 The router picks the best **installed, licence-allowed, hardware-capable** engine per feature, using the user's choice where one is set. It estimates wall time per video before a build and shows it, e.g. "≈ 2 h 40 min on this laptop", "≈ 9 min on the RTX PC".
 
 ### 2.3 Model manager
-- Store at `~/.local/share/shorts-studio/models` (relocatable to an external drive).
+- Store at `~/.local/share/shark-shorts-studio/models` (relocatable to an external drive).
 - Downloads are sha256-pinned. The licence is shown and accepted per model, recorded in `licenses.json`, and copied into the `out/` credits for each video that used it.
 - Disk budget with an LRU "remove unused models" button.
 

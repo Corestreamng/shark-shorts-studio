@@ -1,5 +1,5 @@
-# shorts-studio engine + web app as one server. The phone/desktop app connects to it from anywhere.
-#   docker run -d -p 8787:8787 -v studio:/data -e STUDIO_TOKEN=<long-random> ghcr.io/corestreamng/shorts-studio
+# shark-shorts-studio engine + web app as one server. The phone/desktop app connects to it from anywhere.
+#   docker run -d -p 8787:8787 -v studio:/data -e STUDIO_TOKEN=<long-random> ghcr.io/corestreamng/shark-shorts-studio
 # See docs/SERVER.md (HTTPS, Claude login, updates).
 FROM node:24-bookworm-slim
 
@@ -7,7 +7,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       ffmpeg chromium python3 python3-venv ca-certificates git fonts-noto-color-emoji tini \
   && rm -rf /var/lib/apt/lists/*
 
-ENV SHORTS_STUDIO_DATA=/opt/studio-data \
+ENV SHARK_SHORTS_STUDIO_DATA=/opt/studio-data \
     HYPERFRAMES_BROWSER_PATH=/usr/bin/chromium \
     CHROME_BIN=/usr/bin/chromium \
     HYPERFRAMES_NO_TELEMETRY=1 \
