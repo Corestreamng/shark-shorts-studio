@@ -1,6 +1,7 @@
 import 'dart:ui' show AppExitResponse;
 import 'package:flutter/material.dart';
 import 'state.dart';
+import 'theme.dart';
 import 'screens/connect_screen.dart';
 import 'screens/home_screen.dart';
 
@@ -43,24 +44,7 @@ class _StudioAppState extends State<StudioApp> {
     super.dispose();
   }
 
-  ThemeData _theme(Brightness b) {
-    final cs = ColorScheme.fromSeed(seedColor: const Color(0xFF6C4DFF), brightness: b);
-    return ThemeData(
-      colorScheme: cs,
-      fontFamily: 'Roboto',
-      useMaterial3: true,
-      visualDensity: VisualDensity.adaptivePlatformDensity,
-      cardTheme: CardThemeData(
-        elevation: 0,
-        color: cs.surfaceContainerLow,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: BorderSide(color: cs.outlineVariant.withValues(alpha: .5))),
-        margin: EdgeInsets.zero,
-      ),
-      inputDecorationTheme: InputDecorationTheme(border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)), isDense: true),
-      filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(minimumSize: const Size(0, 48), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)))),
-      outlinedButtonTheme: OutlinedButtonThemeData(style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)))),
-    );
-  }
+  ThemeData _theme(Brightness b) => AbyssalTheme.build(b);
 
   @override
   Widget build(BuildContext context) {
@@ -72,18 +56,48 @@ class _StudioAppState extends State<StudioApp> {
         theme: _theme(Brightness.light),
         darkTheme: _theme(Brightness.dark),
         home: !ready
-            ? Scaffold(
-                body: Center(
-                  child: Column(mainAxisSize: MainAxisSize.min, children: [
-                    ClipRRect(borderRadius: BorderRadius.circular(14), child: Image.asset('assets/brand/logo.png', width: 56, height: 56)),
-                    const SizedBox(height: 16),
-                    const CircularProgressIndicator(),
-                    const SizedBox(height: 12),
-                    Text(state.canStartLocalEngine ? 'Starting built-in studio engine…' : 'Connecting…'),
-                  ]),
-                ),
-              )
+            ? _SplashScreen(canStartLocalEngine: state.canStartLocalEngine)
             : Builder(builder: (c) => Scope.of(c).connected ? const HomeScreen() : const ConnectScreen()),
+      ),
+    );
+  }
+}
+
+class _SplashScreen extends StatelessWidget {
+  const _SplashScreen({required this.canStartLocalEngine});
+  final bool canStartLocalEngine;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context);
+    return Scaffold(
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          const Positioned.fill(
+            child: IgnorePointer(
+              child: CustomPaint(painter: WavePainter(color: Color(0xFF5FE3D2), finGhost: true)),
+            ),
+          ),
+          Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const SharkLoader(size: 72),
+                  const SizedBox(height: 18),
+                  Text('Shark Shorts Studio', style: t.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 6),
+                  Text(
+                    canStartLocalEngine ? 'Starting built-in studio engine…' : 'Connecting…',
+                    style: t.textTheme.bodyMedium?.copyWith(color: t.colorScheme.onSurfaceVariant),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

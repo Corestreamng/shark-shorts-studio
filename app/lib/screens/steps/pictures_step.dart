@@ -94,9 +94,11 @@ class _Tile extends StatelessWidget {
     Widget pic;
     if (asset == null) {
       pic = Container(
-        decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [cs.primaryContainer, cs.tertiaryContainer])),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [const Color(0xFF0A1626), const Color(0xFF0E5B66).withValues(alpha: .85)]),
+        ),
         padding: const EdgeInsets.all(10),
-        child: Center(child: Text(prompt, maxLines: 6, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: t.textTheme.bodySmall?.copyWith(fontStyle: FontStyle.italic))),
+        child: Center(child: Text(prompt, maxLines: 6, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: t.textTheme.bodySmall?.copyWith(fontStyle: FontStyle.italic, color: const Color(0xFFBFEEE8)))),
       );
     } else if (isVideo) {
       pic = Container(color: cs.surfaceContainerHighest, child: const Center(child: Icon(Icons.videocam, size: 36)));
@@ -105,11 +107,17 @@ class _Tile extends StatelessWidget {
     }
     final pinned = asset?['source'] == 'upload';
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      ClipRRect(borderRadius: BorderRadius.circular(14), child: AspectRatio(aspectRatio: 9 / 14, child: Stack(fit: StackFit.expand, children: [
-        pic,
-        Positioned(left: 8, top: 8, child: Pill('Scene ${sc['id']}', color: Colors.white)),
-        if (pinned) const Positioned(right: 8, top: 8, child: Pill('Pinned', color: Palette.ok, icon: Icons.push_pin)),
-      ]))),
+      Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: pinned ? Palette.ok.withValues(alpha: .6) : Palette.seafoam.withValues(alpha: .28)),
+        ),
+        child: ClipRRect(borderRadius: BorderRadius.circular(13), child: AspectRatio(aspectRatio: 9 / 14, child: Stack(fit: StackFit.expand, children: [
+          pic,
+          Positioned(left: 8, top: 8, child: Pill('Scene ${sc['id']}', color: const Color(0xFFBFEEE8))),
+          if (pinned) const Positioned(right: 8, top: 8, child: Pill('Pinned', color: Palette.ok, icon: Icons.push_pin)),
+        ]))),
+      ),
       const SizedBox(height: 8),
       Row(children: [
         Expanded(child: OutlinedButton(onPressed: onUpload, child: Text(asset == null ? 'Upload' : 'Replace'))),

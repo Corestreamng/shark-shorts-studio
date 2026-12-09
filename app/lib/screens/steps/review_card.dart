@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../api.dart';
 import '../../main.dart';
+import '../../theme.dart';
 import '../../widgets/common.dart';
 import '../sheets.dart';
 
@@ -59,12 +60,29 @@ class ReviewCard extends StatelessWidget {
       child: Opacity(
         opacity: fresh ? 1 : .55,
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Wrap(crossAxisAlignment: WrapCrossAlignment.end, spacing: 4, runSpacing: 4, children: [
-            Text('$total', style: t.textTheme.displaySmall?.copyWith(fontWeight: FontWeight.w800, color: color, height: 1)),
-            Text('/ 100', style: t.textTheme.titleMedium?.copyWith(color: t.colorScheme.onSurfaceVariant)),
-            const SizedBox(width: 12),
-            Text('${issues.length} suggestion${issues.length == 1 ? '' : 's'}', style: t.textTheme.bodySmall),
-          ]),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              ScoreGauge(score: total, color: color, size: 74),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Text('/ 100', style: t.textTheme.titleMedium?.copyWith(color: t.colorScheme.onSurfaceVariant, fontWeight: FontWeight.w700)),
+                        const SizedBox(width: 8),
+                        Pill(pass ? 'PASS' : 'NEEDS WORK', color: color),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Text('${issues.length} suggestion${issues.length == 1 ? '' : 's'}', style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant)),
+                  ],
+                ),
+              ),
+            ],
+          ),
           const SizedBox(height: 14),
           LayoutBuilder(builder: (c, box) {
             final cols = box.maxWidth > 560 ? 4 : 2;

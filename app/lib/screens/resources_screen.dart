@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../api.dart';
 import '../main.dart';
+import '../theme.dart';
 import '../widgets/common.dart';
 
 /// Manage downloadable voices, voice packs, the renderer browser, built-in tools, and the data folder.
@@ -217,20 +218,39 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
   }
 
   Widget _dataFolderCard(ThemeData t) {
+    final tk = AbyssalTokens.of(context);
     final dir = '${data!['dataDir'] ?? ''}';
     final used = data!['dataSizeMB'] ?? 0;
     final free = data!['freeGB'];
     return Section(
       title: 'Data folder',
       help: 'Voices, models and caches live here. Verified downloads are reused and never fetched twice.',
-      trailing: Pill('$used MB', color: t.colorScheme.primary),
+      trailing: Pill('$used MB', color: tk.seafoam, icon: Icons.storage_outlined),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         if (free != null) ...[
-          Pill('$free GB free on disk', color: t.colorScheme.secondary),
-          const SizedBox(height: 8),
+          Pill('$free GB free on disk', color: tk.ok, icon: Icons.sd_storage_outlined),
+          const SizedBox(height: 10),
         ],
-        SelectableText(dir, style: const TextStyle(fontFamily: 'monospace', fontSize: 13)),
-        const SizedBox(height: 10),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            color: tk.isDark ? const Color(0xFF050C14) : tk.reef,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: tk.border),
+          ),
+          child: Row(
+            children: [
+              Expanded(child: SelectableText(dir, style: TextStyle(fontFamily: 'monospace', fontSize: 13, color: tk.fin))),
+              IconButton(
+                tooltip: 'Copy path',
+                icon: const Icon(Icons.copy, size: 18),
+                onPressed: () => copyText(context, dir, 'Copied data folder path'),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
         OutlinedButton.icon(onPressed: _busy ? null : _changeDataDir, icon: const Icon(Icons.drive_file_move_outlined), label: const Text('Change folder')),
       ]),
     );

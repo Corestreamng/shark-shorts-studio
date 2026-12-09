@@ -4,6 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shark_shorts_studio/api.dart';
 import 'package:shark_shorts_studio/main.dart';
+import 'package:shark_shorts_studio/theme.dart';
+import 'package:shark_shorts_studio/widgets/common.dart';
+import 'package:shark_shorts_studio/screens/connect_screen.dart';
 import 'package:shark_shorts_studio/screens/project_screen.dart';
 import 'package:shark_shorts_studio/screens/home_screen.dart';
 import 'package:shark_shorts_studio/state.dart';
@@ -26,11 +29,19 @@ AppState seeded() {
   return s;
 }
 
-Future<void> pumpAt(WidgetTester t, Size size, Widget Function() home, AppState s) async {
+Future<void> pumpAt(WidgetTester t, Size size, Widget Function() home, AppState s, {Brightness brightness = Brightness.dark}) async {
   t.view.physicalSize = size;
   t.view.devicePixelRatio = 1;
   addTearDown(t.view.reset);
-  await t.pumpWidget(Scope(state: s, child: MaterialApp(home: home())));
+  await t.pumpWidget(Scope(
+    state: s,
+    child: MaterialApp(
+      theme: AbyssalTheme.build(Brightness.light),
+      darkTheme: AbyssalTheme.build(Brightness.dark),
+      themeMode: brightness == Brightness.dark ? ThemeMode.dark : ThemeMode.light,
+      home: home(),
+    ),
+  ));
   await t.pump(const Duration(milliseconds: 300));
 }
 
@@ -89,20 +100,31 @@ void main() {
     });
   }
 
-  for (final size in const [Size(390, 844), Size(1280, 800)]) {
-    testWidgets('home lists projects and status bar at $size', (t) async {
-      final s = seeded();
-      s.health = {
-        ...s.health!,
-        'workspace': '/tmp/shark-ws',
-        'lan': {'port': 8787, 'urls': ['http://192.168.1.50:8787'], 'web': true},
-      };
-      await pumpAt(t, size, () => const HomeScreen(), s);
-      expect(find.text('Your shorts'), findsOneWidget);
-      expect(find.textContaining('Phone server'), findsOneWidget);
-      expect(find.textContaining('CLI'), findsOneWidget);
-      expect(t.takeException(), isNull);
-    });
+  for (final b in const [Brightness.dark, Brightness.light]) {
+    for (final size in const [Size(390, 844), Size(1280, 800)]) {
+      testWidgets('home lists projects and status bar ($b) at $size', (t) async {
+        final s = seeded();
+        s.health = {
+          ...s.health!,
+          'workspace': '/tmp/shark-ws',
+          'lan': {'port': 8787, 'urls': ['http://192.168.1.50:8787'], 'web': true},
+        };
+        await pumpAt(t, size, () => const HomeScreen(), s, brightness: b);
+        expect(find.text('Your shorts'), findsOneWidget);
+        expect(find.textContaining('Phone server'), findsOneWidget);
+        expect(find.textContaining('CLI'), findsOneWidget);
+        expect(find.byType(PipelineDots), findsWidgets);
+        expect(t.takeException(), isNull);
+      });
+
+      testWidgets('connect screen renders cleanly ($b) at $size', (t) async {
+        final s = AppState();
+        await pumpAt(t, size, () => const ConnectScreen(), s, brightness: b);
+        expect(find.text('Shark Shorts Studio'), findsOneWidget);
+        expect(find.text('Connect'), findsOneWidget);
+        expect(t.takeException(), isNull);
+      });
+    }
   }
 
   const pace = {

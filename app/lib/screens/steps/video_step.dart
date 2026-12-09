@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 import '../../api.dart';
 import '../../main.dart';
+import '../../theme.dart';
 import '../../widgets/common.dart';
 import '../project_screen.dart';
 import '../sheets.dart';
@@ -59,7 +60,30 @@ class VideoStep extends StatelessWidget {
             title: 'Preview',
             trailing: s.busy ? const Pill('updating…', color: Palette.warn) : (todo.isEmpty ? const Pill('matches your script', color: Palette.ok, icon: Icons.check) : const Pill('out of date', color: Palette.warn)),
             child: Column(children: [
-              Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 300), child: _Player(key: ValueKey('${s.slug}-${s.mediaVersion}'), url: s.api!.videoUrl(s.slug!, s.mediaVersion)))),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF050C14),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: AbyssalTokens.of(context).border),
+                ),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 300),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(color: const Color(0xFF5FE3D2).withValues(alpha: .38), width: 1.5),
+                        boxShadow: [
+                          BoxShadow(color: const Color(0xFF0E5B66).withValues(alpha: .28), blurRadius: 24, offset: const Offset(0, 10)),
+                        ],
+                      ),
+                      child: _Player(key: ValueKey('${s.slug}-${s.mediaVersion}'), url: s.api!.videoUrl(s.slug!, s.mediaVersion)),
+                    ),
+                  ),
+                ),
+              ),
               if (frames.isNotEmpty) ...[
                 const SizedBox(height: 14),
                 Align(alignment: Alignment.centerLeft, child: Text('Frame → script line', style: t.textTheme.labelLarge)),

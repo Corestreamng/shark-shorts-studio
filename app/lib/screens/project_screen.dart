@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'guide_screen.dart';
 import '../api.dart';
 import '../main.dart';
+import '../theme.dart';
 import '../widgets/common.dart';
 import 'sheets.dart';
 import 'steps/script_step.dart';
@@ -115,10 +116,17 @@ class _ProjectScreenState extends State<ProjectScreen> {
       return Scaffold(
         appBar: AppBar(
           leading: BackButton(onPressed: () { s.close(); Navigator.pop(context); s.refreshProjects(); }),
-          title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis), actions: [menu],
+          title: Row(
+            children: [
+              const BrandMark(size: 26),
+              const SizedBox(width: 10),
+              Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800))),
+            ],
+          ),
+          actions: [menu],
         ),
         body: Row(children: [
-          SizedBox(width: 250, child: _Sidebar(step: step, statuses: statuses, onTap: go)),
+          SizedBox(width: 248, child: _Sidebar(step: step, statuses: statuses, onTap: go)),
           const VerticalDivider(width: 1),
           Expanded(child: body),
         ]),
@@ -127,7 +135,7 @@ class _ProjectScreenState extends State<ProjectScreen> {
     return PopScope(
       onPopInvokedWithResult: (_, _) { s.close(); s.refreshProjects(); },
       child: Scaffold(
-        appBar: AppBar(title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis), actions: [menu]),
+        appBar: AppBar(title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800)), actions: [menu]),
         body: body,
         bottomNavigationBar: NavigationBar(
           selectedIndex: step.index,
@@ -136,7 +144,7 @@ class _ProjectScreenState extends State<ProjectScreen> {
             for (final id in StepId.values)
               NavigationDestination(
                 icon: Badge(isLabelVisible: statuses[id] != 'todo', backgroundColor: statuses[id] == 'done' ? Palette.ok : Palette.warn, smallSize: 8, child: Icon(id.icon)),
-                label: '${id.index + 1}. ${id.label}',
+                label: id.label,
               ),
           ],
         ),
@@ -153,25 +161,63 @@ class _Sidebar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    return ListView(padding: const EdgeInsets.all(12), children: [
-      for (final id in StepId.values)
+    final tk = AbyssalTokens.of(context);
+    return Container(
+      color: tk.isDark ? const Color(0xFF081523) : tk.trench,
+      child: ListView(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16), children: [
         Padding(
-          padding: const EdgeInsets.only(bottom: 4),
-          child: ListTile(
-            selected: step == id,
-            selectedTileColor: cs.primaryContainer.withValues(alpha: .6),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-            leading: Icon(id.icon),
-            title: Text('${id.index + 1}. ${id.label}', style: const TextStyle(fontWeight: FontWeight.w600)),
-            trailing: switch (statuses[id]) {
-              'done' => const Icon(Icons.check_circle, color: Palette.ok, size: 20),
-              'stale' => const Icon(Icons.sync_problem, color: Palette.warn, size: 20),
-              _ => Icon(Icons.radio_button_unchecked, color: cs.outline, size: 20),
-            },
-            onTap: () => onTap(id),
-          ),
+          padding: const EdgeInsets.fromLTRB(8, 0, 8, 12),
+          child: Text('WORKBENCH', style: Theme.of(context).textTheme.labelSmall?.copyWith(letterSpacing: 1.4, fontWeight: FontWeight.w700, color: tk.seafoam)),
         ),
-    ]);
+        for (final id in StepId.values) ...[
+          Builder(builder: (context) {
+            final selected = step == id;
+            final st = statuses[id];
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Material(
+                color: selected ? tk.teal.withValues(alpha: tk.isDark ? .42 : .14) : Colors.transparent,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  side: BorderSide(color: selected ? tk.seafoam.withValues(alpha: .65) : Colors.transparent),
+                ),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: () => onTap(id),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 11),
+                    child: Row(
+                      children: [
+                        AnimatedContainer(
+                          duration: const Duration(milliseconds: 180),
+                          width: 3.5,
+                          height: 22,
+                          decoration: BoxDecoration(
+                            color: selected ? tk.seafoam : Colors.transparent,
+                            borderRadius: BorderRadius.circular(99),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Icon(id.icon, size: 20, color: selected ? tk.seafoam : cs.onSurfaceVariant),
+                        const SizedBox(width: 10),
+                        Text('0${id.index + 1}', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: cs.onSurfaceVariant, fontFeatures: const [FontFeature.tabularFigures()])),
+                        const SizedBox(width: 6),
+                        Expanded(child: Text(id.label, style: TextStyle(fontWeight: selected ? FontWeight.w800 : FontWeight.w600, color: selected ? (tk.isDark ? Colors.white : tk.fin) : cs.onSurface))),
+                        switch (st) {
+                          'done' => Icon(Icons.check_circle, color: tk.ok, size: 18),
+                          'stale' => Icon(Icons.sync_problem, color: tk.warn, size: 18),
+                          _ => Icon(Icons.radio_button_unchecked, color: cs.outline, size: 18),
+                        },
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            );
+          }),
+        ],
+      ]),
+    );
   }
 }
 
@@ -180,16 +226,20 @@ class _JobBar extends StatelessWidget {
   final Json job;
   @override
   Widget build(BuildContext context) {
+    final tk = AbyssalTokens.of(context);
     final log = ((job['log'] as List?) ?? []).cast<String>().where((l) => l.trim().isNotEmpty).toList();
     final last = log.isEmpty ? 'Starting…' : log.last.replaceAll(RegExp(r'^[▶✓!\s]+'), '');
-    return Material(
-      color: Theme.of(context).colorScheme.primaryContainer.withValues(alpha: .5),
+    return Container(
+      decoration: BoxDecoration(
+        color: tk.teal.withValues(alpha: tk.isDark ? .35 : .14),
+        border: Border(bottom: BorderSide(color: tk.seafoam.withValues(alpha: .4))),
+      ),
       child: Column(children: [
         const LinearProgressIndicator(minHeight: 3),
         Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8), child: Row(children: [
-          const Icon(Icons.autorenew, size: 16),
+          Icon(Icons.autorenew, size: 16, color: tk.seafoam),
           const SizedBox(width: 8),
-          Expanded(child: Text('Working · $last', maxLines: 1, overflow: TextOverflow.ellipsis)),
+          Expanded(child: Text('Working · $last', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600))),
         ])),
       ]),
     );
@@ -241,7 +291,11 @@ class NextUp extends StatelessWidget {
         ),
     ]);
     return Card(
-      color: color.withValues(alpha: .09),
+      color: color.withValues(alpha: .10),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: color.withValues(alpha: .42)),
+      ),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: LayoutBuilder(builder: (context, box) {
