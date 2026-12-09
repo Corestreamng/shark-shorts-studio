@@ -90,10 +90,15 @@ export async function download(url: string, dest: string, sha?: string, label = 
   }
 }
 
-function findPython(): string | null {
-  for (const c of IS_WIN ? ["py", "python", "python3"] : ["python3", "python"]) {
-    const r = spawnSync(c, [...(c === "py" ? ["-3"] : []), "-c", "import sys; print(sys.version_info[0]*100+sys.version_info[1])"], { encoding: "utf8" });
-    if (r.status === 0 && Number(r.stdout.trim()) >= 310) return c;
+/** kokoro-onnx supports Python 3.10 - 3.13 (a newer system Python must not be picked). Returns [command, leading args]. */
+function findPython(): [string, string[]] | null {
+  const cands: [string, string[]][] = IS_WIN
+    ? [..."13 12 11 10".split(" ").map(v => ["py", [`-3.${v}`]] as [string, string[]]), ["python", []], ["python3", []]]
+    : [..."13 12 11 10".split(" ").map(v => [`python3.${v}`, []] as [string, string[]]), ["python3", []], ["python", []]];
+  for (const [c, pre] of cands) {
+    const r = spawnSync(c, [...pre, "-c", "import sys; print(sys.version_info[0]*100+sys.version_info[1])"], { encoding: "utf8" });
+    const v = Number(r.stdout?.trim());
+    if (r.status === 0 && v >= 310 && v <= 313) return [c, pre];
   }
   return null;
 }
@@ -107,9 +112,9 @@ async function setupKokoro(small: boolean) {
   say("▶ voice: Kokoro-82M (Apache-2.0, free for commercial use)");
   if (!existsSync(venvBin("python"))) {
     const py = findPython();
-    if (!py) throw new Error(`Python 3.10+ is needed for the local voice. Install it (${IS_WIN ? "winget install Python.Python.3.12" : process.platform === "darwin" ? "brew install python@3.12" : "sudo apt install python3 python3-venv"}) and run setup again, or use --voice none.`);
+    if (!py) throw new Error(`Python 3.10-3.13 is needed for the local voice (a newer Python isn't supported yet). Install it (${IS_WIN ? "winget install Python.Python.3.12" : process.platform === "darwin" ? "brew install python@3.12" : "sudo apt install python3 python3-venv"}) and run setup again, or use --voice none.`);
     say(`  creating the voice environment in ${venvDir()}`);
-    sh(py, [...(py === "py" ? ["-3"] : []), "-m", "venv", venvDir()]);
+    sh(py[0], [...py[1], "-m", "venv", venvDir()]);
   }
   const have = spawnSync(venvBin("python"), ["-c", "import kokoro_onnx, soundfile"], { encoding: "utf8" }).status === 0;
   if (!have) { say("  installing Python packages (kokoro-onnx, soundfile)…"); sh(venvBin("python"), ["-m", "pip", "install", "-q", "--disable-pip-version-check", ...PY_PACKAGES]); }

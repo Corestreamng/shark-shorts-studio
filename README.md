@@ -12,7 +12,7 @@ CI renders a real video on Linux, macOS and Windows on every push. It also build
 You need:
 - **Node.js 22.19+** ([nodejs.org](https://nodejs.org)).
 - **ffmpeg**: Linux `sudo apt install ffmpeg` · macOS `brew install ffmpeg` · Windows `winget install Gyan.FFmpeg`.
-- **Python 3.10+**, for the local voice: macOS `brew install python@3.12` · Windows `winget install Python.Python.3.12` · Linux usually has it (`sudo apt install python3-venv`).
+- **Python 3.10 to 3.13**, for the local voice (3.14 is not supported yet): macOS `brew install python@3.12` · Windows `winget install Python.Python.3.12` · Linux usually has it (`sudo apt install python3-venv`).
 - **A script writer**: [Claude Code](https://claude.com/claude-code), logged in (recommended; it also fact-checks on the web), or an API key you add later in Settings (Anthropic, Gemini, OpenAI).
 - Google Chrome or Chromium is recommended. Without it, the renderer downloads its own browser.
 

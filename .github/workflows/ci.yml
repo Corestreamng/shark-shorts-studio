@@ -99,10 +99,10 @@ jobs:
           cache-to: type=gha,mode=max
       - name: boots and answers with a token
         run: |
-          docker run -d --name s -p 8787:8787 -e STUDIO_TOKEN=ci-token-0123456789abcdef shorts-studio:ci
+          docker run -d --name studio-ci -p 8787:8787 -e STUDIO_TOKEN=ci-token-0123456789abcdef shorts-studio:ci
           for i in $(seq 1 30); do curl -sf "http://127.0.0.1:8787/api/settings?token=ci-token-0123456789abcdef" -o /tmp/s.json && break; sleep 2; done
-          docker logs s | tail -20
+          docker logs studio-ci | tail -20
           python3 -c "import json; j=json.load(open('/tmp/s.json')); assert j['kokoro']['installed'], 'kokoro missing'; print('settings ok, tts =', j['config']['providers']['tts'])"
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8787/api/settings)" = 401
       - name: renders inside the container
-        run: docker exec s sh -c 'cd /app && SMOKE_TTS=kokoro node scripts/smoke.ts'
+        run: docker exec studio-ci sh -c 'cd /app && SMOKE_TTS=kokoro node scripts/smoke.ts'
