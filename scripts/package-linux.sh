@@ -4,6 +4,7 @@
 set -euo pipefail
 
 BUNDLE="$(cd "$1" && pwd)"
+test -x "$BUNDLE/engine/runtime/node/bin/node" || { echo "Bundled engine runtime missing in $BUNDLE"; exit 1; }
 OUT="$(mkdir -p "$2" && cd "$2" && pwd)"
 VERSION="${3:-0.1.1}"
 ARCH="${4:-x64}"

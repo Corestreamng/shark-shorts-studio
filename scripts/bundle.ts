@@ -142,7 +142,10 @@ async function main() {
 
   // 2. Copy the engine source, assets, formats, styles, config, and node_modules
   console.log("  copying engine files and node_modules…");
-  for (const d of ["src", "formats", "styles", "branding", "assets"]) cpSync(join(ROOT, d), join(engineDir, d), { recursive: true });
+  for (const d of ["src", "formats", "styles", "branding", "assets"]) {
+    if (existsSync(join(ROOT, d))) cpSync(join(ROOT, d), join(engineDir, d), { recursive: true });
+    else mkdirSync(join(engineDir, d), { recursive: true });
+  }
   for (const f of ["package.json", "package-lock.json"]) copyFileSync(join(ROOT, f), join(engineDir, f));
   mkdirSync(join(engineDir, "config"), { recursive: true });
   copyFileSync(join(ROOT, "config", "studio.json"), join(engineDir, "config", "studio.json"));

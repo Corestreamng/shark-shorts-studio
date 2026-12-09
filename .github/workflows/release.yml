@@ -78,7 +78,9 @@ jobs:
       - uses: subosito/flutter-action@v2
         with: { flutter-version: 3.41.6, channel: stable, cache: true }
       - name: Linux desktop build & packaging deps
-        run: sudo apt-get update -q && sudo apt-get install -yq libgtk-3-dev ninja-build clang cmake pkg-config rpm
+        run: |
+          for i in 1 2 3; do sudo apt-get update -o Acquire::Retries=3 && apt-cache show libgtk-3-dev >/dev/null 2>&1 && break || { sudo rm -rf /var/lib/apt/lists/*; sleep 5; }; done
+          sudo apt-get install -yq libgtk-3-dev ninja-build clang cmake pkg-config rpm
       - run: npm ci
       - working-directory: app
         run: |
@@ -128,12 +130,17 @@ jobs:
       - working-directory: app
         run: |
           flutter pub get
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           flutter build windows --release --build-name=${{ needs.check.outputs.version }} --build-number=${{ needs.check.outputs.build_number }}
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - run: |
           dotnet tool install --global wix --version 5.0.2
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $env:PATH = "$env:USERPROFILE\.dotnet\tools;$env:PATH"
           node scripts/bundle.ts --target win32-x64 --out dist-stage/win32-x64
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           pwsh -File scripts/package-windows.ps1 -BundleDir dist-stage/win32-x64 -OutDir dist-desktop -Version ${{ needs.check.outputs.version }} -Arch x64
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v4
         with: { name: dist-desktop-windows, path: dist-desktop }
 
