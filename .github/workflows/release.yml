@@ -20,6 +20,7 @@ jobs:
     outputs:
       tag: ${{ steps.v.outputs.tag }}
       version: ${{ steps.v.outputs.version }}
+      build_number: ${{ steps.v.outputs.build_number }}
     steps:
       - uses: actions/checkout@v4
         with: { ref: "${{ inputs.tag || github.ref }}" }
@@ -28,7 +29,8 @@ jobs:
           tag="${{ inputs.tag || github.ref_name }}"
           version=$(node -p 'require("./package.json").version')
           [ "$tag" = "v$version" ] || { echo "::error::tag $tag does not match package.json version $version"; exit 1; }
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"; echo "version=$version" >> "$GITHUB_OUTPUT"
+          build_number=$(node -e 'const [a,b,c]=process.argv[1].split(".").map(Number);console.log(a*10000+b*100+c)' "$version")
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"; echo "version=$version" >> "$GITHUB_OUTPUT"; echo "build_number=$build_number" >> "$GITHUB_OUTPUT"
 
   app:
     needs: check
@@ -54,7 +56,7 @@ jobs:
           flutter pub get
           flutter test
           flutter build web --release --no-web-resources-cdn --build-name=${{ needs.check.outputs.version }}
-          for i in 1 2 3; do flutter build apk --release --build-name=${{ needs.check.outputs.version }} --build-number=$(node -e 'const [a,b,c]=process.argv[1].split(".").map(Number);console.log(a*10000+b*100+c)' ${{ needs.check.outputs.version }}) && break || { echo "attempt $i failed"; [ $i = 3 ] && exit 1; sleep 20; }; done
+          for i in 1 2 3; do flutter build apk --release --build-name=${{ needs.check.outputs.version }} --build-number=${{ needs.check.outputs.build_number }} && break || { echo "attempt $i failed"; [ $i = 3 ] && exit 1; sleep 20; }; done
       - run: |
           mkdir dist
           tar -czf dist/shark-shorts-studio-web.tar.gz -C app/build web
@@ -81,7 +83,7 @@ jobs:
       - working-directory: app
         run: |
           flutter pub get
-          flutter build linux --release --build-name=${{ needs.check.outputs.version }} --build-number=$(node -e 'const [a,b,c]=process.argv[1].split(".").map(Number);console.log(a*10000+b*100+c)' ${{ needs.check.outputs.version }})
+          flutter build linux --release --build-name=${{ needs.check.outputs.version }} --build-number=${{ needs.check.outputs.build_number }}
       - run: |
           node scripts/bundle.ts --target linux-x64 --out dist-stage/linux-x64
           bash scripts/package-linux.sh dist-stage/linux-x64 dist-desktop ${{ needs.check.outputs.version }} x64
@@ -103,7 +105,7 @@ jobs:
       - working-directory: app
         run: |
           flutter pub get
-          flutter build macos --release --build-name=${{ needs.check.outputs.version }} --build-number=$(node -e 'const [a,b,c]=process.argv[1].split(".").map(Number);console.log(a*10000+b*100+c)' ${{ needs.check.outputs.version }})
+          flutter build macos --release --build-name=${{ needs.check.outputs.version }} --build-number=${{ needs.check.outputs.build_number }}
       - run: |
           arch=$(node -p 'process.arch')
           node scripts/bundle.ts --target "darwin-$arch" --out "dist-stage/darwin-$arch"
@@ -126,9 +128,10 @@ jobs:
       - working-directory: app
         run: |
           flutter pub get
-          flutter build windows --release --build-name=${{ needs.check.outputs.version }} --build-number=$(node -e 'const [a,b,c]=process.argv[1].split(".").map(Number);console.log(a*10000+b*100+c)' ${{ needs.check.outputs.version }})
+          flutter build windows --release --build-name=${{ needs.check.outputs.version }} --build-number=${{ needs.check.outputs.build_number }}
       - run: |
           dotnet tool install --global wix --version 5.0.2
+          $env:PATH = "$env:USERPROFILE\.dotnet\tools;$env:PATH"
           node scripts/bundle.ts --target win32-x64 --out dist-stage/win32-x64
           pwsh -File scripts/package-windows.ps1 -BundleDir dist-stage/win32-x64 -OutDir dist-desktop -Version ${{ needs.check.outputs.version }} -Arch x64
       - uses: actions/upload-artifact@v4
