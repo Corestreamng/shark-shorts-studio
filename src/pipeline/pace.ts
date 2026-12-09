@@ -8,6 +8,7 @@
  *
  * Piper needs that slowing to sound unhurried; natural engines (Kokoro, ElevenLabs) already breathe, so their
  * defaults run near natural speed with short pauses: slowing them is what makes narration sound dragged.
+ * Kokoro measured 2.8-3.2 words/s overall (GPS sample 2.77, moon-drift script 3.17), so its script budget is 3.0.
  *
  * Order: the engine's default < settings saved for that engine (config voice.pace) < the art style's delivery.
  */
@@ -22,7 +23,7 @@ export interface Pace { lengthScale: number; sentencePause: number; sceneTail: n
 export const DEFAULT_PACE: Pace = { lengthScale: 1.45, sentencePause: 0.3, sceneTail: 0.35, wordsPerSecond: 2.0 };
 const ENGINE_PACE: Record<string, Pace> = {
   piper: DEFAULT_PACE,
-  kokoro: { lengthScale: 0.95, sentencePause: 0.15, sceneTail: 0.25, wordsPerSecond: 2.6 },
+  kokoro: { lengthScale: 0.95, sentencePause: 0.15, sceneTail: 0.25, wordsPerSecond: 3.0 },
   elevenlabs: { lengthScale: 1, sentencePause: 0, sceneTail: 0.25, wordsPerSecond: 2.6 },
 };
 export const enginePace = (engine: string): Pace => ENGINE_PACE[engine] ?? { lengthScale: 1, sentencePause: 0.15, sceneTail: 0.3, wordsPerSecond: 2.4 };
