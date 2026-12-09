@@ -41,6 +41,7 @@ if command -v dpkg-deb >/dev/null 2>&1; then
            "$DEB/usr/share/applications" "$DEB/usr/share/icons/hicolor/512x512/apps"
   cp -a "$BUNDLE/." "$DEB/opt/shark-shorts-studio/"
   ln -s /opt/shark-shorts-studio/shark_shorts_studio "$DEB/usr/bin/shark-shorts-studio"
+  ln -s /opt/shark-shorts-studio/shark-shorts-studio-cli "$DEB/usr/bin/shark-shorts-studio-cli"
   printf '%s' "$DESKTOP_FILE" > "$DEB/usr/share/applications/shark-shorts-studio.desktop"
   cp "$ICON" "$DEB/usr/share/icons/hicolor/512x512/apps/shark-shorts-studio.png"
   cat > "$DEB/DEBIAN/control" <<EOF
@@ -86,6 +87,7 @@ mkdir -p %{buildroot}/opt/shark-shorts-studio %{buildroot}/usr/bin \
          %{buildroot}/usr/share/applications %{buildroot}/usr/share/icons/hicolor/512x512/apps
 cp -a "$BUNDLE/." %{buildroot}/opt/shark-shorts-studio/
 ln -s /opt/shark-shorts-studio/shark_shorts_studio %{buildroot}/usr/bin/shark-shorts-studio
+ln -s /opt/shark-shorts-studio/shark-shorts-studio-cli %{buildroot}/usr/bin/shark-shorts-studio-cli
 cat > %{buildroot}/usr/share/applications/shark-shorts-studio.desktop <<'DESK'
 $DESKTOP_FILE
 DESK
@@ -94,6 +96,7 @@ cp "$ICON" %{buildroot}/usr/share/icons/hicolor/512x512/apps/shark-shorts-studio
 %files
 /opt/shark-shorts-studio
 /usr/bin/shark-shorts-studio
+/usr/bin/shark-shorts-studio-cli
 /usr/share/applications/shark-shorts-studio.desktop
 /usr/share/icons/hicolor/512x512/apps/shark-shorts-studio.png
 EOF
@@ -113,6 +116,10 @@ cp -a "$BUNDLE/." "$APPDIR/"
 cat > "$APPDIR/AppRun" <<'EOF'
 #!/bin/sh
 HERE="$(cd "$(dirname "$0")" && pwd)"
+if [ "${1:-}" = "--cli" ]; then
+  shift
+  exec "$HERE/shark-shorts-studio-cli" "$@"
+fi
 exec "$HERE/shark_shorts_studio" "$@"
 EOF
 chmod +x "$APPDIR/AppRun"

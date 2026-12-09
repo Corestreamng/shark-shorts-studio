@@ -17,6 +17,8 @@ CI renders a real video on Linux, macOS and Windows on every push. It also build
 
 Download the installer from the [latest release](https://github.com/Corestreamng/shark-shorts-studio/releases/latest). It ships with the Flutter studio app **plus** the isolated Node.js, FFmpeg, and Python voice runtime — nothing needs to be installed separately, and voices/renderer download into your data folder on first use inside **Settings → Resources & models**:
 
+- **Desktop studio + mobile server:** opening the app starts the built-in engine automatically on port `8787` (with LAN access enabled; copy the phone URL & token from **Settings → Connection**).
+- **CLI included:** `shark-shorts-studio-cli` (Linux/Windows PATH, or inside `Shark Shorts Studio.app/Contents/MacOS/shark-shorts-studio-cli` on macOS, or `--cli` on the AppImage) shares the same workspace and bundled tools.
 - **Linux:** `.deb`, `.rpm`, `.AppImage`, or `.tar.gz`
 - **macOS:** `.dmg` (unsigned: right-click → **Open** on first launch)
 - **Windows:** `.msi` (unsigned: click **More info → Run anyway** on SmartScreen)

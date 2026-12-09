@@ -58,10 +58,16 @@ class LocalEngine {
   }
 
   static Future<int> _pickFreePort() async {
-    final s = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
-    final p = s.port;
-    await s.close();
-    return p;
+    try {
+      final s = await ServerSocket.bind(InternetAddress.anyIPv4, 8787);
+      await s.close();
+      return 8787;
+    } catch (_) {
+      final s = await ServerSocket.bind(InternetAddress.anyIPv4, 0);
+      final p = s.port;
+      await s.close();
+      return p;
+    }
   }
 
   Future<({String url, String token})?> start() async {
@@ -83,7 +89,7 @@ class LocalEngine {
     try {
       _proc = await Process.start(
         node,
-        ['src${sep}server.ts'],
+        ['src${sep}server.ts', '--lan'],
         workingDirectory: engineDir,
         environment: {
           'PORT': '$port',

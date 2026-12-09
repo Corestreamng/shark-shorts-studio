@@ -31,7 +31,7 @@ class AppState extends ChangeNotifier {
 
   Future<void> restore() async {
     final local = await _engine.start();
-    if (local != null && await connect(local.url, local.token, quiet: true, persist: false)) {
+    if (local != null && await connect(local.url, local.token, quiet: false, persist: false)) {
       notifyListeners();
       return;
     }

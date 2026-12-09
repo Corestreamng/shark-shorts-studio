@@ -117,14 +117,51 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 const SizedBox(height: 12),
                 Section(
                   title: 'Connection',
-                  help: s.api!.base,
-                  child: OutlinedButton.icon(onPressed: () async { await s.disconnect(); if (context.mounted) Navigator.of(context).popUntil((r) => r.isFirst); }, icon: const Icon(Icons.link_off), label: const Text('Disconnect')),
+                  help: s.hasLocalEngine ? 'Built-in studio engine (${s.api!.base})' : s.api!.base,
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    if (s.health?['lan'] is Map) ...[
+                      _lanInfo(t, s.health!['lan'] as Json, s.api!.token),
+                      const SizedBox(height: 12),
+                    ],
+                    OutlinedButton.icon(
+                      onPressed: () async {
+                        await s.disconnect();
+                        if (context.mounted) Navigator.of(context).popUntil((r) => r.isFirst);
+                      },
+                      icon: const Icon(Icons.link_off),
+                      label: Text(s.hasLocalEngine ? 'Switch to another server' : 'Disconnect'),
+                    ),
+                  ]),
                 ),
                 const SizedBox(height: 12),
                 const AboutCard(),
               ])),
             ]),
     );
+  }
+
+  Widget _lanInfo(ThemeData t, Json lan, String token) {
+    final urls = ((lan['urls'] as List?) ?? const []).cast<String>();
+    final hasWeb = lan['web'] == true;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text('Connect from your phone (same Wi-Fi):', style: t.textTheme.labelLarge),
+      const SizedBox(height: 6),
+      if (urls.isEmpty)
+        Text('No Wi-Fi/LAN address detected. Local address: http://127.0.0.1:${lan['port']}', style: t.textTheme.bodySmall)
+      else
+        for (final u in urls)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 4),
+            child: Row(children: [
+              Expanded(child: SelectableText(hasWeb ? '$u/?token=$token' : u, style: const TextStyle(fontFamily: 'monospace', fontSize: 12))),
+              IconButton(tooltip: 'Copy address', icon: const Icon(Icons.copy, size: 18), onPressed: () => copyText(context, u, 'Copied server address')),
+            ]),
+          ),
+      Row(children: [
+        Expanded(child: SelectableText('Token: $token', style: const TextStyle(fontFamily: 'monospace', fontSize: 12))),
+        IconButton(tooltip: 'Copy token', icon: const Icon(Icons.key, size: 18), onPressed: () => copyText(context, token, 'Copied token')),
+      ]),
+    ]);
   }
 
   Widget _health(ThemeData t) {

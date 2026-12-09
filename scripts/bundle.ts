@@ -4,7 +4,7 @@
  *
  *   node scripts/bundle.ts --out dist/linux-x64 [--target linux-x64] [--app-build ...] [--cache ...]
  */
-import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
+import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
@@ -151,6 +151,47 @@ async function main() {
   copyFileSync(join(ROOT, "config", "studio.json"), join(engineDir, "config", "studio.json"));
   if (!existsSync(join(ROOT, "node_modules", "hyperframes"))) throw new Error("node_modules/hyperframes missing; run npm ci first");
   cpSync(join(ROOT, "node_modules"), join(engineDir, "node_modules"), { recursive: true, dereference: true });
+  const webBuild = join(ROOT, "app", "build", "web");
+  if (existsSync(join(webBuild, "index.html"))) {
+    cpSync(webBuild, join(engineDir, "web"), { recursive: true });
+  }
+
+  // CLI wrapper sharing the exact same workspace and bundled runtime as the desktop GUI
+  if (win) {
+    writeFileSync(join(outDir, "shark-shorts-studio-cli.cmd"), [
+      "@echo off",
+      "setlocal",
+      "set \"HERE=%~dp0\"",
+      "if \"%SHARK_SHORTS_STUDIO_HOME%\"==\"\" set \"SHARK_SHORTS_STUDIO_HOME=%LOCALAPPDATA%\\shark-shorts-studio\\workspace\"",
+      "set \"SHARK_SHORTS_STUDIO_RUNTIME=%HERE%engine\\runtime\"",
+      "\"%HERE%engine\\runtime\\node\\node.exe\" \"%HERE%engine\\src\\cli.ts\" %*",
+      "",
+    ].join("\r\n"));
+  } else if (mac) {
+    const cliPath = join(outDir, "Shark Shorts Studio.app", "Contents", "MacOS", "shark-shorts-studio-cli");
+    writeFileSync(cliPath, [
+      "#!/bin/sh",
+      "HERE=\"$(cd \"$(dirname \"$0\")\" && pwd)\"",
+      "ENGINE=\"$(cd \"$HERE/../Resources/engine\" && pwd)\"",
+      "export SHARK_SHORTS_STUDIO_HOME=\"${SHARK_SHORTS_STUDIO_HOME:-$HOME/Library/Application Support/shark-shorts-studio/workspace}\"",
+      "export SHARK_SHORTS_STUDIO_RUNTIME=\"$ENGINE/runtime\"",
+      "exec \"$ENGINE/runtime/node/bin/node\" \"$ENGINE/src/cli.ts\" \"$@\"",
+      "",
+    ].join("\n"));
+    chmodSync(cliPath, 0o755);
+  } else {
+    const cliPath = join(outDir, "shark-shorts-studio-cli");
+    writeFileSync(cliPath, [
+      "#!/bin/sh",
+      "HERE=\"$(cd \"$(dirname \"$(readlink -f \"$0\")\")\" && pwd)\"",
+      "ENGINE=\"$HERE/engine\"",
+      "export SHARK_SHORTS_STUDIO_HOME=\"${SHARK_SHORTS_STUDIO_HOME:-${XDG_DATA_HOME:-$HOME/.local/share}/shark-shorts-studio/workspace}\"",
+      "export SHARK_SHORTS_STUDIO_RUNTIME=\"$ENGINE/runtime\"",
+      "exec \"$ENGINE/runtime/node/bin/node\" \"$ENGINE/src/cli.ts\" \"$@\"",
+      "",
+    ].join("\n"));
+    chmodSync(cliPath, 0o755);
+  }
 
   const rtDir = join(engineDir, "runtime");
   const tmpWork = join(tmpdir(), `sss-bundle-${Date.now()}`);

@@ -302,6 +302,7 @@ async function main() {
     case "eval": { await runEval({ format: typeof opts["--format"] === "string" ? (opts["--format"] as string) : undefined, limit: Number(opts["--limit"]) || undefined }); return; }
     case "list": {
       const base = join(WORK, "projects");
+      if (!existsSync(base)) return;
       for (const s of readdirSync(base).filter(n => existsSync(join(base, n, "brief.json")))) {
         const has = (f: string) => existsSync(join(base, s, f)) ? "✓" : "·";
         const rv = loadReview(openProject(s));

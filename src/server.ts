@@ -51,7 +51,7 @@ const TOKEN = (() => {
   writeFileSync(TOKEN_FILE, t, { mode: 0o600 });
   return t;
 })();
-const WEB = join(ROOT, "app", "build", "web");
+const WEB = existsSync(join(ROOT, "app", "build", "web")) ? join(ROOT, "app", "build", "web") : join(ROOT, "web");
 const SLUG = /^[a-z0-9][a-z0-9-]{0,80}$/, SCENE = /^[A-Za-z0-9_-]{1,32}$/;
 const KEYS = ["ANTHROPIC_API_KEY", "GEMINI_API_KEY", "OPENAI_API_KEY", "OPENAI_BASE_URL", "OPENAI_MODEL", "CLAUDE_CLI_MODEL", "SCRIPT_MODEL", "GEMINI_MODEL", "ELEVENLABS_API_KEY", "LLM_COMMAND"];
 const PLAIN_KEYS = new Set(["OPENAI_BASE_URL", "OPENAI_MODEL", "CLAUDE_CLI_MODEL", "SCRIPT_MODEL", "GEMINI_MODEL", "LLM_COMMAND"]);
@@ -214,7 +214,11 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL) {
   const slugOf = (s?: string) => { if (!s || !SLUG.test(s)) throw new HttpError(400, "Bad project id"); return s; };
   const need = (slug: string) => { if (!existsSync(join(WORK, "projects", slug, "brief.json"))) throw new HttpError(404, "No such project"); return slug; };
 
-  if (seg[0] === "health" && m === "GET") return send(res, 200, { ok: true, doctor: runDoctor(), job: jobView() });
+  if (seg[0] === "health" && m === "GET") {
+    const port = (server.address() as any)?.port ?? PORT;
+    const ips = LAN ? Object.values(networkInterfaces()).flat().filter(i => i && i.family === "IPv4" && !i.internal).map(i => i!.address) : [];
+    return send(res, 200, { ok: true, doctor: runDoctor(), job: jobView(), lan: LAN ? { port, urls: ips.map(ip => `http://${ip}:${port}`), web: existsSync(WEB) } : null });
+  }
   if (seg[0] === "catalog" && m === "GET") return send(res, 200, { formats: FORMAT_IDS.map(loadFormat), artStyles: listArtStyles(), dramaStyles: listDramaStyles() });
   if (seg[0] === "settings" && !seg[1]) {
     if (m === "PUT") { saveSettings(await readJsonBody(req)); }
@@ -283,6 +287,7 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL) {
   if (!seg[1]) {
     if (m === "GET") {
       const base = join(WORK, "projects");
+      if (!existsSync(base)) return send(res, 200, []);
       const list = readdirSync(base).filter(n => existsSync(join(base, n, "brief.json"))).map(projectSummary)
         .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
       return send(res, 200, list);

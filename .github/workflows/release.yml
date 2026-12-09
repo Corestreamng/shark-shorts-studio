@@ -85,6 +85,7 @@ jobs:
       - working-directory: app
         run: |
           flutter pub get
+          flutter build web --release --no-web-resources-cdn --build-name=${{ needs.check.outputs.version }}
           flutter build linux --release --build-name=${{ needs.check.outputs.version }} --build-number=${{ needs.check.outputs.build_number }}
       - run: |
           node scripts/bundle.ts --target linux-x64 --out dist-stage/linux-x64
@@ -107,6 +108,7 @@ jobs:
       - working-directory: app
         run: |
           flutter pub get
+          flutter build web --release --no-web-resources-cdn --build-name=${{ needs.check.outputs.version }}
           flutter build macos --release --build-name=${{ needs.check.outputs.version }} --build-number=${{ needs.check.outputs.build_number }}
       - run: |
           arch=$(node -p 'process.arch')
@@ -130,6 +132,8 @@ jobs:
       - working-directory: app
         run: |
           flutter pub get
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          flutter build web --release --no-web-resources-cdn --build-name=${{ needs.check.outputs.version }}
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           flutter build windows --release --build-name=${{ needs.check.outputs.version }} --build-number=${{ needs.check.outputs.build_number }}
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
