@@ -8,7 +8,8 @@
  */
 import { existsSync } from "node:fs";
 import { log, readJson, writeJson } from "../lib/util.ts";
-import { completeJson } from "../providers/llm.ts";
+import { fetchPageExcerpt, formatWebContext, searchWebSnippets } from "../lib/web_research.ts";
+import { completeJson, resolveChain } from "../providers/llm.ts";
 import { canCheckWeb, claimKey } from "./factcheck.ts";
 import type { Project } from "../project.ts";
 import type { Script } from "../types.ts";
@@ -82,16 +83,35 @@ export function parseCheck(raw: any, n: number) {
 export async function ensureLedger(pr: Project, s: Script, o: { recheck?: boolean } = {}): Promise<{ ledger: Ledger; checked: number; web: boolean }> {
   const ledger = loadLedger(pr);
   const setting = pr.config.providers.llm;
+  const chain = resolveChain(setting);
   const todo = sentencesOf(s).filter(x => o.recheck || !ledger[x.key]);
   if (!todo.length) return { ledger, checked: 0, web: true };
-  if (!canCheckWeb(setting)) return { ledger, checked: 0, web: false };
+  if (!chain.length || (chain.length === 1 && chain[0].id === "mock")) return { ledger, checked: 0, web: false };
   const brief = existsSync(pr.p("brief.json")) ? readJson<{ topic: string; notes?: string }>(pr.p("brief.json")) : { topic: "" };
   const context = `FORMAT: ${pr.format.label}\nTOPIC: ${brief.topic}${brief.notes ? `\nNOTES: ${brief.notes}` : ""}\nFULL SCRIPT (context only):\n${[s.hook, ...s.scenes.map(x => `[${x.id}] ${x.narration}`)].join("\n")}`;
   log.info(`fact-checking ${todo.length} new sentence(s) on the web…`);
   const now = new Date().toISOString();
+  let nativeWeb = canCheckWeb(setting);
   for (let k = 0; k < todo.length; k += 8) {
     const batch = todo.slice(k, k + 8);
-    const r = await completeJson(setting, { system: CHECK, user: `${context}\n\nSENTENCES:\n${batch.map((x, i) => `${i}. ${x.text}`).join("\n")}\n\nReturn ONLY the JSON.`, web: true }, raw => parseCheck(raw, batch.length));
+    let r: Awaited<ReturnType<typeof completeJson<ReturnType<typeof parseCheck>>>> | null = null;
+    if (nativeWeb) {
+      try {
+        r = await completeJson(setting, { system: CHECK, user: `${context}\n\nSENTENCES:\n${batch.map((x, i) => `${i}. ${x.text}`).join("\n")}\n\nReturn ONLY the JSON.`, web: true }, raw => parseCheck(raw, batch.length));
+      } catch (e: any) {
+        nativeWeb = false;
+        log.warn(`provider web search unavailable (${String(e?.message ?? e).replace(/\s+/g, " ").slice(0, 140)}); improvising with HTTP search…`);
+      }
+    }
+    if (!r) {
+      const snippets = await searchWebSnippets(brief.topic || batch[0].text, 6);
+      if (!snippets.length) return { ledger, checked: 0, web: false };
+      r = await completeJson(setting, {
+        system: CHECK,
+        user: `${context}\n\nWEB SOURCES RETRIEVED FOR YOU (use ONLY these URLs & excerpts for verification):\n${formatWebContext(snippets)}\n\nSENTENCES:\n${batch.map((x, i) => `${i}. ${x.text}`).join("\n")}\n\nReturn ONLY the JSON.`,
+        web: false,
+      }, raw => parseCheck(raw, batch.length));
+    }
     const got = new Map(r.value.map(v => [v.index, v]));
     const verified: { i: number; url: string }[] = [];
     batch.forEach((x, i) => {
@@ -102,10 +122,23 @@ export async function ensureLedger(pr: Project, s: Script, o: { recheck?: boolea
     });
     if (verified.length) {
       try {
-        const a = await completeJson(setting, { system: AUDIT, user: verified.map((v, n) => `${n}. SENTENCE: ${batch[v.i].text}\n   URL: ${v.url}`).join("\n") + "\n\nReturn ONLY the JSON.", web: true }, raw => {
-          if (!Array.isArray((raw as any)?.results)) throw new Error("Invalid audit JSON: missing results");
-          return (raw as any).results as { index: number; supports: boolean; quote?: string; note?: string }[];
-        });
+        let a: { value: { index: number; supports: boolean; quote?: string; note?: string }[] };
+        if (nativeWeb) {
+          a = await completeJson(setting, { system: AUDIT, user: verified.map((v, n) => `${n}. SENTENCE: ${batch[v.i].text}\n   URL: ${v.url}`).join("\n") + "\n\nReturn ONLY the JSON.", web: true }, raw => {
+            if (!Array.isArray((raw as any)?.results)) throw new Error("Invalid audit JSON: missing results");
+            return (raw as any).results as { index: number; supports: boolean; quote?: string; note?: string }[];
+          });
+        } else {
+          const excerpts = await Promise.all(verified.map(v => fetchPageExcerpt(v.url)));
+          a = await completeJson(setting, {
+            system: AUDIT,
+            user: verified.map((v, n) => `${n}. SENTENCE: ${batch[v.i].text}\n   URL: ${v.url}\n   PAGE EXCERPT: ${excerpts[n] ?? ledger[batch[v.i].key].quote}`).join("\n\n") + "\n\nReturn ONLY the JSON.",
+            web: false,
+          }, raw => {
+            if (!Array.isArray((raw as any)?.results)) throw new Error("Invalid audit JSON: missing results");
+            return (raw as any).results as { index: number; supports: boolean; quote?: string; note?: string }[];
+          });
+        }
         const ok = new Set(a.value.filter(x => x.supports === true && String(x.quote ?? "").length >= 12).map(x => Number(x.index)));
         verified.forEach((v, n) => {
           if (ok.has(n)) return;

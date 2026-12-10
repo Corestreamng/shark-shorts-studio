@@ -138,19 +138,34 @@ class AppState extends ChangeNotifier {
 
   void _startPolling() {
     _poll?.cancel();
+    var fails = 0;
     _poll = Timer.periodic(const Duration(milliseconds: 1200), (t) async {
       try {
         final j = await api!.job(slug!);
+        fails = 0;
         job = j;
+        notifyListeners();
         if (j == null || j['state'] != 'running') {
           t.cancel();
           mediaVersion++;
-          await reload();
-          await refreshProjects();
+          try { await reload(); } catch (_) {}
+          try { await refreshProjects(); } catch (_) {}
+          if (j != null && j['state'] == 'error' && job == null) {
+            job = j;
+            notifyListeners();
+          }
         }
-        notifyListeners();
       } catch (_) {
-        t.cancel();
+        fails++;
+        if (fails >= 8) {
+          t.cancel();
+          job = {
+            ...?job,
+            'state': 'error',
+            'error': 'Lost connection to studio server while polling job.',
+          };
+          notifyListeners();
+        }
       }
     });
   }

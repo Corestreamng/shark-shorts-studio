@@ -5,7 +5,8 @@
  */
 import { existsSync } from "node:fs";
 import { log, readJson, writeJson } from "../lib/util.ts";
-import { completeJson } from "../providers/llm.ts";
+import { fetchPageExcerpt, formatWebContext, searchWebSnippets } from "../lib/web_research.ts";
+import { completeJson, resolveChain } from "../providers/llm.ts";
 import { canCheckWeb, claimKey } from "./factcheck.ts";
 import { loadLedger, ledgerPath } from "./ledger.ts";
 import type { Project } from "../project.ts";
@@ -33,19 +34,54 @@ export function parseFacts(raw: any): { fact: string; url: string; quote: string
 /** Research facts about the topic (and optional focus statements), audit them, add them to the pack and the ledger. */
 export async function research(pr: Project, focus: string[] = [], n = 8): Promise<Evidence[]> {
   const setting = pr.config.providers.llm;
-  if (!canCheckWeb(setting)) return loadEvidence(pr);
+  const chain = resolveChain(setting);
+  if (!chain.length || (chain.length === 1 && chain[0].id === "mock")) return loadEvidence(pr);
   const brief = readJson<{ topic: string; notes?: string }>(pr.p("brief.json"));
   const have = loadEvidence(pr);
   log.info(`researching sources${focus.length ? ` for ${focus.length} statement(s)` : ""}…`);
   const user = `TOPIC: ${brief.topic}${brief.notes ? `\nNOTES: ${brief.notes}` : ""}\nFind up to ${n} facts.${focus.length ? `\nFocus on what is actually true about these statements (find the accurate version of each):\n${focus.map(f => `- ${f}`).join("\n")}` : ""}${have.length ? `\nAlready known (do not repeat):\n${have.map(e => `- ${e.fact}`).join("\n")}` : ""}\nReturn ONLY the JSON.`;
-  const r = await completeJson(setting, { system: RESEARCH, user, web: true }, parseFacts);
+
+  let r: Awaited<ReturnType<typeof completeJson<ReturnType<typeof parseFacts>>>> | null = null;
+  let usedHttpSearch = false;
+  if (canCheckWeb(setting)) {
+    try {
+      r = await completeJson(setting, { system: RESEARCH, user, web: true }, parseFacts);
+    } catch (e: any) {
+      log.warn(`provider web search unavailable (${String(e?.message ?? e).replace(/\s+/g, " ").slice(0, 140)}); improvising with HTTP search…`);
+    }
+  }
+  if (!r) {
+    const query = focus.length ? `${brief.topic} ${focus[0]}` : brief.topic;
+    const snippets = await searchWebSnippets(query, 6);
+    if (!snippets.length) throw new Error("Web search unavailable and HTTP search returned no sources.");
+    usedHttpSearch = true;
+    r = await completeJson(setting, {
+      system: RESEARCH,
+      user: `${user}\n\nWEB SOURCES RETRIEVED FOR YOU (cite ONLY URLs and exact sentences from these excerpts):\n${formatWebContext(snippets)}`,
+      web: false,
+    }, parseFacts);
+  }
+
   let facts = r.value.filter(f => !have.some(e => claimKey(e.fact) === claimKey(f.fact))).slice(0, n);
   if (facts.length) {
     try {
-      const a = await completeJson(setting, { system: AUDIT, user: facts.map((f, i) => `${i}. FACT: ${f.fact}\n   URL: ${f.url}`).join("\n") + "\n\nReturn ONLY the JSON.", web: true }, raw => {
-        if (!Array.isArray((raw as any)?.results)) throw new Error("Invalid audit JSON: missing results");
-        return (raw as any).results as { index: number; supports: boolean; quote?: string }[];
-      });
+      let a: { value: { index: number; supports: boolean; quote?: string }[] };
+      if (!usedHttpSearch && canCheckWeb(setting)) {
+        a = await completeJson(setting, { system: AUDIT, user: facts.map((f, i) => `${i}. FACT: ${f.fact}\n   URL: ${f.url}`).join("\n") + "\n\nReturn ONLY the JSON.", web: true }, raw => {
+          if (!Array.isArray((raw as any)?.results)) throw new Error("Invalid audit JSON: missing results");
+          return (raw as any).results as { index: number; supports: boolean; quote?: string }[];
+        });
+      } else {
+        const excerpts = await Promise.all(facts.map(f => fetchPageExcerpt(f.url)));
+        a = await completeJson(setting, {
+          system: AUDIT,
+          user: facts.map((f, i) => `${i}. FACT: ${f.fact}\n   URL: ${f.url}\n   PAGE EXCERPT: ${excerpts[i] ?? f.quote}`).join("\n\n") + "\n\nReturn ONLY the JSON.",
+          web: false,
+        }, raw => {
+          if (!Array.isArray((raw as any)?.results)) throw new Error("Invalid audit JSON: missing results");
+          return (raw as any).results as { index: number; supports: boolean; quote?: string }[];
+        });
+      }
       const ok = new Set(a.value.filter(x => x.supports === true && String(x.quote ?? "").length >= 12).map(x => Number(x.index)));
       const dropped = facts.length - ok.size;
       facts = facts.filter((_, i) => ok.has(i));

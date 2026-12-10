@@ -121,7 +121,7 @@ export async function judgeScript(pr: Project, script: Script, setting = judgeSe
         });
         checkedWith = "web";
       }
-    } catch (e: any) { log.warn(`web fact check unavailable (${String(e.message).split("\n")[0]}); facts were not checked`); }
+    } catch (e: any) { log.warn(`web fact check unavailable (${String(e.message).replace(/\s+/g, " ").slice(0, 200)}); facts were not checked`); }
   }
   return parseReview(raw, script, r.provider, briefText, checkedWith);
 }

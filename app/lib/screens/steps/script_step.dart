@@ -229,17 +229,39 @@ class _Write extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = Scope.of(context);
     final t = Theme.of(context);
-    final llm = (((s.health?['doctor'] as Json?)?['resolved'] as Json?)?['llm']) ?? 'none';
+    final resolved = (s.health?['doctor'] as Json?)?['resolved'] as Json?;
+    final llm = '${resolved?['llm'] ?? 'none'}';
+    final llmModel = '${resolved?['llmModel'] ?? ''}';
+    final job = s.job;
+    final jobLog = ((job?['log'] as List?) ?? []).cast<String>();
+    final jobErr = job?['state'] == 'error' ? '${job?['error'] ?? 'Script creation failed'}' : null;
+    final showLogs = s.busy || jobErr != null || (job?['stage'] == 'script' && jobLog.isNotEmpty);
+
     return Section(
       title: 'Topic',
       help: 'The writer follows the proven structure for this format: strong hook, one idea per scene, a loopable ending.',
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(topic, style: t.textTheme.titleMedium),
         const SizedBox(height: 14),
-        if (s.busy) ...[const Text('Writing…'), const SizedBox(height: 10), LogPanel(((s.job?['log'] as List?) ?? []).cast<String>())]
-        else FilledButton.icon(onPressed: () => runStage(context, 'script'), icon: const Icon(Icons.auto_awesome), label: const Text('Write my script')),
+        if (s.busy) ...[
+          const Text('Writing…'),
+          const SizedBox(height: 10),
+        ] else ...[
+          FilledButton.icon(
+            onPressed: () => runStage(context, 'script'),
+            icon: const Icon(Icons.auto_awesome),
+            label: Text(jobErr != null ? 'Try writing script again' : 'Write my script'),
+          ),
+          if (showLogs) const SizedBox(height: 12),
+        ],
+        if (showLogs) LogPanel(jobLog, error: jobErr, title: jobErr != null ? 'Script creation failed' : 'Script writer logs'),
         const SizedBox(height: 10),
-        Text(llm == 'none' ? 'No AI connected yet — open Settings to connect Claude Code, Gemini or an API key.' : 'Writer: $llm', style: t.textTheme.bodySmall?.copyWith(color: llm == 'none' ? Palette.bad : t.colorScheme.onSurfaceVariant)),
+        Text(
+          llm == 'none'
+              ? 'No AI connected yet — open Settings to connect Claude Code, Gemini or an API key.'
+              : (llmModel.isNotEmpty ? 'Writer: $llm · $llmModel' : 'Writer: $llm'),
+          style: t.textTheme.bodySmall?.copyWith(color: llm == 'none' ? Palette.bad : t.colorScheme.onSurfaceVariant),
+        ),
       ]),
     );
   }

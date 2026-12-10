@@ -188,41 +188,110 @@ class Constrained extends StatelessWidget {
 }
 
 class LogPanel extends StatelessWidget {
-  const LogPanel(this.lines, {super.key, this.height = 180});
+  const LogPanel(this.lines, {super.key, this.height = 180, this.title, this.error, this.onDismiss});
   final List<String> lines;
   final double height;
+  final String? title;
+  final String? error;
+  final VoidCallback? onDismiss;
 
   @override
   Widget build(BuildContext context) {
     final tk = AbyssalTokens.of(context);
     final cs = Theme.of(context).colorScheme;
     final shown = lines.where((l) => l.trim().isNotEmpty).toList();
+    final copyPayload = [if (error != null && error!.trim().isNotEmpty) 'ERROR: ${error!.trim()}', ...shown].join('\n');
+    final hasError = error != null && error!.trim().isNotEmpty;
+
     return Container(
-      height: height,
       width: double.infinity,
-      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: tk.isDark ? const Color(0xFF050C14) : tk.reef,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: tk.border),
+        border: Border.all(color: hasError ? Palette.bad.withValues(alpha: .65) : tk.border),
       ),
-      child: ListView.builder(
-        reverse: true,
-        itemCount: shown.length,
-        itemBuilder: (_, i) {
-          final l = shown[shown.length - 1 - i];
-          final bad = l.startsWith('!') || l.startsWith('✗');
-          final ok = l.startsWith('✓') || l.startsWith('▶');
-          return Text(
-            l,
-            style: TextStyle(
-              fontFamily: 'monospace',
-              fontSize: 12,
-              height: 1.45,
-              color: bad ? Palette.bad : (ok ? tk.seafoam : cs.onSurface),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: BoxDecoration(
+              color: hasError ? Palette.bad.withValues(alpha: .12) : tk.trench.withValues(alpha: .6),
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(11)),
+              border: Border(bottom: BorderSide(color: hasError ? Palette.bad.withValues(alpha: .35) : tk.border)),
             ),
-          );
-        },
+            child: Row(
+              children: [
+                Icon(hasError ? Icons.error_outline : Icons.terminal, size: 15, color: hasError ? Palette.bad : tk.seafoam),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    title ?? (hasError ? 'Job error & logs' : 'Logs'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: hasError ? Palette.bad : cs.onSurface),
+                  ),
+                ),
+                TextButton.icon(
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  onPressed: copyPayload.isEmpty ? null : () => copyText(context, copyPayload, hasError ? 'Copied error & logs' : 'Copied logs'),
+                  icon: const Icon(Icons.copy, size: 14),
+                  label: Text(hasError ? 'Copy error' : 'Copy', style: const TextStyle(fontSize: 12)),
+                ),
+                if (onDismiss != null) ...[
+                  const SizedBox(width: 4),
+                  IconButton(
+                    tooltip: 'Dismiss',
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints.tightFor(width: 26, height: 26),
+                    iconSize: 16,
+                    onPressed: onDismiss,
+                    icon: const Icon(Icons.close),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          if (hasError)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
+              child: SelectableText(
+                error!,
+                style: const TextStyle(fontFamily: 'monospace', fontSize: 12.5, fontWeight: FontWeight.w700, color: Palette.bad),
+              ),
+            ),
+          SizedBox(
+            height: height,
+            width: double.infinity,
+            child: SelectionArea(
+              child: ListView.builder(
+                padding: const EdgeInsets.all(12),
+                reverse: true,
+                itemCount: shown.length,
+                itemBuilder: (_, i) {
+                  final l = shown[shown.length - 1 - i];
+                  final bad = l.startsWith('!') || l.startsWith('✗');
+                  final ok = l.startsWith('✓') || l.startsWith('▶');
+                  return Text(
+                    l,
+                    style: TextStyle(
+                      fontFamily: 'monospace',
+                      fontSize: 12,
+                      height: 1.45,
+                      color: bad ? Palette.bad : (ok ? tk.seafoam : cs.onSurface),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

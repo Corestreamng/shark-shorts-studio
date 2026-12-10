@@ -201,7 +201,7 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
           : ListView(children: [
               Constrained(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  if (job != null && job['state'] == 'running') ...[
+                  if (job != null && (job['state'] == 'running' || job['state'] == 'error')) ...[
                     _JobBanner(job: job),
                     const SizedBox(height: 12),
                   ],
@@ -399,13 +399,16 @@ class _JobBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final lines = ((job['log'] as List?) ?? const []).cast<String>();
+    final err = job['state'] == 'error' ? '${job['error'] ?? 'Task failed'}' : null;
     return Section(
-      title: 'Working…',
-      trailing: const Pill('running', color: Colors.blue),
+      title: err != null ? 'Task failed' : 'Working…',
+      trailing: Pill(err != null ? 'error' : 'running', color: err != null ? Palette.bad : Colors.blue),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const LinearProgressIndicator(),
-        const SizedBox(height: 8),
-        if (lines.isNotEmpty) LogPanel(lines, height: 110),
+        if (err == null) ...[
+          const LinearProgressIndicator(),
+          const SizedBox(height: 8),
+        ],
+        LogPanel(lines, height: 130, error: err),
       ]),
     );
   }

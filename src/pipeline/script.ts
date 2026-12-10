@@ -24,13 +24,14 @@ export async function scriptStage(pr: Project, force = false) {
   // Informational formats research first: the writer may only state facts that were read and quoted from a source.
   let evidence = "";
   if (isFactual(pr) && setting !== "mock") {
-    try { evidence = evidenceBlock(await research(pr, [], 10)); } catch (e: any) { log.warn(`research failed (${String(e.message).split("\n")[0]}); writing without an evidence pack`); }
+    try { evidence = evidenceBlock(await research(pr, [], 10)); } catch (e: any) { log.warn(`research skipped (${String(e.message).replace(/\s+/g, " ").slice(0, 200)}); writing without an evidence pack`); }
   }
   const { value, provider, repaired } = await completeJson(setting, {
     system: systemPrompt(pr.format, pr),
-    user: `Topic: ${brief.topic}\nChannel niche: ${pr.config.channel.niche}\n${brief.notes ? `Notes: ${brief.notes}\n` : ""}${evidence ? `\n${evidence}\n\n` : ""}Return ONLY the JSON script.`,
+    user: `Format: ${pr.format.id} (${pr.format.label})\nTopic: ${brief.topic}\nChannel niche: ${pr.config.channel.niche}\n${brief.notes ? `Notes: ${brief.notes}\n` : ""}${evidence ? `\n${evidence}\n\n` : ""}Return ONLY the JSON script.`,
     mock: () => mockScript(brief.topic, pr.format),
   }, validateScript);
+  if (value.format !== pr.format.id) value.format = pr.format.id;
   commitScript(pr, value, existsSync(pr.p("script.json")) ? `regenerated with ${provider}` : `generated with ${provider}`);
   log.ok(`${value.scenes.length} scenes via ${provider}${repaired ? " (self-repaired)" : ""} · hook: "${value.hook}"`);
 }

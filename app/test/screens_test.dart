@@ -303,12 +303,57 @@ void main() {
       await pumpAt(t, size, () => SettingsScreen(initial: st, initialModels: models), seeded());
       await t.scrollUntilVisible(find.text('Script writer (AI)'), 300, scrollable: find.byType(Scrollable).first);
       expect(find.textContaining('Using: Gemini API'), findsOneWidget);
+      expect(find.text('Gemini API setup'), findsOneWidget);
+      expect(find.text('Get Gemini API key (aistudio.google.com)'), findsOneWidget);
       expect(find.text('gemini-2.5-flash'), findsWidgets);
       expect(find.text('Detected local AI sources'), findsOneWidget);
       expect(find.text('qwen2.5:14b'), findsOneWidget);
+
+      final claudeChip = find.textContaining('Claude Code').last;
+      await t.scrollUntilVisible(claudeChip, 250, scrollable: find.byType(Scrollable).first);
+      await t.ensureVisible(claudeChip);
+      await t.pumpAndSettle();
+      await t.tap(claudeChip);
+      await t.pump();
+      expect(find.text('Claude Code setup'), findsOneWidget);
+      expect(find.text('claude login'), findsOneWidget);
+      expect(find.text('Open Claude account (claude.ai)'), findsOneWidget);
       expect(t.takeException(), isNull);
     });
   }
+
+  testWidgets('failed script job keeps error logs visible and copyable', (t) async {
+    final s = seeded();
+    s.project = {...s.project!, 'hasScript': false, 'script': null, 'plan': {'nodes': [], 'stale': []}};
+    s.job = {
+      'id': 'job1',
+      'slug': s.slug,
+      'stage': 'script',
+      'state': 'error',
+      'error': 'Gemini API 429: You exceeded your current quota',
+      'log': ['▶ script', 'llm: gemini', '✗ Gemini API 429: You exceeded your current quota'],
+    };
+    await pumpAt(t, const Size(1280, 800), () => const ProjectScreen(), s);
+    expect(find.textContaining('Failed (script)'), findsOneWidget);
+    expect(find.textContaining('You exceeded your current quota'), findsWidgets);
+    expect(find.text('Copy error'), findsWidgets);
+    expect(find.text('Try writing script again'), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('running job with warning or error in logs shows Recovering instead of plain Working', (t) async {
+    final s = seeded();
+    s.job = {
+      'id': 'job2',
+      'slug': s.slug,
+      'stage': 'script',
+      'state': 'running',
+      'log': ['▶ script', '! provider web search unavailable (429); improvising with HTTP search…'],
+    };
+    await pumpAt(t, const Size(1280, 800), () => const ProjectScreen(), s);
+    expect(find.textContaining('Recovering ·'), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
 }
 
 Object? tester(WidgetTester t) => t.takeException();

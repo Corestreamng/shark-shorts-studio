@@ -59,7 +59,7 @@ export function parseClaudeCli(r: { status: number | null; stdout: string; stder
 
 /** A usage/billing quota: waiting minutes won't help, so it is never retried and stops the batch. */
 export class QuotaError extends Error { transient = false; quota = true; }
-export const isQuota = (s: string) => /hit your .{0,20}limit|usage limit|quota exceeded|insufficient_quota|credit balance/i.test(s);
+export const isQuota = (s: string) => /hit your .{0,20}limit|usage limit|quota exceeded|exceeded your current quota|RESOURCE_EXHAUSTED|insufficient_quota|credit balance/i.test(s);
 export const isTransient = (s: string) => !isQuota(s) && /\b(429|5\d\d|529)\b|rate.?limit|overloaded|timeout|timed out|ECONNRESET|ETIMEDOUT|EAI_AGAIN|socket hang up|network|temporarily|try again/i.test(s);
 const sleep = (ms: number) => new Promise(res => setTimeout(res, ms));
 /** Backoff for transient provider errors (ms). Override with LLM_RETRY_MS="1000,2000" (tests use "0"). */
@@ -73,6 +73,7 @@ registerProvider({
       method: "POST",
       headers: { "x-api-key": process.env.ANTHROPIC_API_KEY!, "anthropic-version": "2023-06-01", "content-type": "application/json" },
       body: JSON.stringify({ model: process.env.SCRIPT_MODEL ?? "claude-sonnet-5-5", max_tokens: web ? 8000 : 4000, system, messages: [{ role: "user", content }], ...(web ? { tools: [{ type: "web_search_20250305", name: "web_search", max_uses: 8 }] } : {}) }),
+      signal: AbortSignal.timeout(45_000),
     });
     if (!res.ok) throw new Error(`Anthropic API ${res.status}: ${(await res.text()).slice(0, 300)}`);
     const b = await res.json() as { content: { type: string; text?: string }[] };
@@ -84,15 +85,34 @@ registerProvider({
   id: "gemini", label: "Gemini API", web: true, available: () => !!(process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY),
   async complete({ system, user, web }) {
     const key = (process.env.GEMINI_API_KEY ?? process.env.GOOGLE_API_KEY)!;
-    const model = process.env.GEMINI_MODEL ?? "gemini-flash-latest";
-    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-      method: "POST", headers: { "x-goog-api-key": key, "content-type": "application/json" },
-      body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: [{ role: "user", parts: [{ text: user }] }], // Google Search grounding cannot be combined with forced JSON output, so JSON is requested in the prompt instead.
-      ...(web ? { tools: [{ google_search: {} }] } : { generationConfig: { responseMimeType: "application/json" } }) }),
-    });
-    if (!res.ok) throw new Error(`Gemini API ${res.status}: ${(await res.text()).slice(0, 300)}`);
-    const j = await res.json() as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
-    return j.candidates?.[0]?.content?.parts?.map(p => p.text ?? "").join("") ?? "";
+    const pinned = process.env.GEMINI_MODEL?.trim();
+    const candidates = pinned ? [pinned] : ["gemini-flash-latest", "gemini-flash-lite-latest", "gemini-3.5-flash-lite"];
+    let lastErr: Error | null = null;
+    for (let i = 0; i < candidates.length; i++) {
+      const model = candidates[i];
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+        method: "POST",
+        headers: { "x-goog-api-key": key, "content-type": "application/json" },
+        body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: [{ role: "user", parts: [{ text: user }] }], // Google Search grounding cannot be combined with forced JSON output, so JSON is requested in the prompt instead.
+        ...(web ? { tools: [{ google_search: {} }] } : { generationConfig: { responseMimeType: "application/json" } }) }),
+        signal: AbortSignal.timeout(45_000),
+      });
+      if (res.ok) {
+        const j = await res.json() as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
+        return j.candidates?.[0]?.content?.parts?.map(p => p.text ?? "").join("") ?? "";
+      }
+      const body = (await res.text()).slice(0, 400);
+      if (isQuota(body)) {
+        throw new QuotaError(web
+          ? "Gemini Search Grounding returned quota exceeded (free tier does not include google_search grounding)."
+          : `Gemini API ${res.status}: ${body}`);
+      }
+      lastErr = new Error(`Gemini API ${res.status} (${model}): ${body}`);
+      // On 503/529 high-demand spikes for an unpinned default model, try the next Gemini model before surfacing failure.
+      if ((res.status === 503 || res.status === 529) && i < candidates.length - 1) continue;
+      throw lastErr;
+    }
+    throw lastErr ?? new Error("Gemini API failed");
   },
 });
 
@@ -116,6 +136,7 @@ registerProvider({
       method: "POST",
       headers: { "content-type": "application/json", ...(process.env.OPENAI_API_KEY ? { authorization: `Bearer ${process.env.OPENAI_API_KEY}` } : {}) },
       body: JSON.stringify({ model: process.env.OPENAI_MODEL ?? "gpt-4o-mini", messages: [{ role: "system", content: system }, { role: "user", content: user }] }),
+      signal: AbortSignal.timeout(45_000),
     });
     if (!res.ok) throw new Error(`OpenAI-compatible ${res.status}: ${(await res.text()).slice(0, 300)}`);
     const j = await res.json() as { choices?: { message?: { content?: string } }[] };
@@ -341,7 +362,12 @@ export async function discoverProviderModels(setting: string, opts: { provider?:
       jobs.push((async () => {
         try {
           const j = await fetchJson("https://generativelanguage.googleapis.com/v1beta/models?pageSize=100", { headers: { "x-goog-api-key": key } });
-          const raw = ((j?.models as any[]) ?? []).filter(m => !Array.isArray(m.supportedGenerationMethods) || m.supportedGenerationMethods.includes("generateContent"));
+          const raw = ((j?.models as any[]) ?? []).filter(m => {
+            const id = String(m.name ?? "").replace(/^models\//, "");
+            const methodsOk = !Array.isArray(m.supportedGenerationMethods) || m.supportedGenerationMethods.includes("generateContent");
+            const textModel = !/-(tts|image)\b|nano-banana|lyria|robotics|computer-use|antigravity|deep-research|embedding|native-audio|transcribe|\blive\b|\bgenie\b/i.test(id);
+            return methodsOk && textModel;
+          });
           const mapped = raw.map(m => ({ id: String(m.name ?? "").replace(/^models\//, ""), label: typeof m.displayName === "string" ? m.displayName : undefined }));
           mapped.unshift({ id: "gemini-flash-latest", label: "Gemini Flash Latest (default)" }, { id: "gemini-pro-latest", label: "Gemini Pro Latest" });
           if (cur.model) mapped.unshift({ id: cur.model });

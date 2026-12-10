@@ -51,6 +51,7 @@ class ProjectScreen extends StatefulWidget {
 class _ProjectScreenState extends State<ProjectScreen> {
   StepId step = StepId.script;
   bool _picked = false;
+  String? _dismissedJobId;
 
   @override
   void dispose() {
@@ -74,10 +75,15 @@ class _ProjectScreenState extends State<ProjectScreen> {
       WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted && !_picked) setState(() { step = next; _picked = true; }); });
     }
 
+    final showJobBar = s.job != null && (s.busy || (s.job!['state'] == 'error' && s.job!['id'] != _dismissedJobId));
     final body = p == null
         ? const Center(child: CircularProgressIndicator())
         : Column(children: [
-            if (s.busy) _JobBar(job: s.job!),
+            if (showJobBar)
+              _JobBar(
+                job: s.job!,
+                onDismiss: s.busy ? null : () => setState(() => _dismissedJobId = '${s.job!['id'] ?? ''}'),
+              ),
             Expanded(child: IndexedStack(index: step.index, children: [
               ScriptStep(go: go),
               VoiceStep(go: go),
@@ -221,27 +227,93 @@ class _Sidebar extends StatelessWidget {
   }
 }
 
-class _JobBar extends StatelessWidget {
-  const _JobBar({required this.job});
+class _JobBar extends StatefulWidget {
+  const _JobBar({required this.job, this.onDismiss});
   final Json job;
+  final VoidCallback? onDismiss;
+
+  @override
+  State<_JobBar> createState() => _JobBarState();
+}
+
+class _JobBarState extends State<_JobBar> {
+  bool _expanded = false;
+  String? _lastJobId;
+
   @override
   Widget build(BuildContext context) {
     final tk = AbyssalTokens.of(context);
+    final job = widget.job;
+    final id = '${job['id'] ?? ''}';
+    final isError = job['state'] == 'error';
+    if (id != _lastJobId) {
+      _lastJobId = id;
+      _expanded = isError;
+    } else if (isError && !_expanded) {
+      _expanded = true;
+    }
+
     final log = ((job['log'] as List?) ?? []).cast<String>().where((l) => l.trim().isNotEmpty).toList();
-    final last = log.isEmpty ? 'Starting…' : log.last.replaceAll(RegExp(r'^[▶✓!\s]+'), '');
+    final err = '${job['error'] ?? ''}'.trim();
+    final hasLogIssue = log.any((l) => l.startsWith('✗') || l.startsWith('!') || RegExp(r'\b(error|failed|429|quota)\b', caseSensitive: false).hasMatch(l));
+    final last = log.isEmpty ? 'Starting…' : log.last.replaceAll(RegExp(r'^[▶✓!✗\s]+'), '');
+    final headline = isError
+        ? 'Failed (${job['stage'] ?? 'job'}) · ${err.isNotEmpty ? err : last}'
+        : (hasLogIssue ? 'Recovering · $last' : 'Working · $last');
+    final accent = isError ? Palette.bad : (hasLogIssue ? Palette.warn : tk.seafoam);
+
     return Container(
       decoration: BoxDecoration(
-        color: tk.teal.withValues(alpha: tk.isDark ? .35 : .14),
-        border: Border(bottom: BorderSide(color: tk.seafoam.withValues(alpha: .4))),
+        color: isError
+            ? Palette.bad.withValues(alpha: tk.isDark ? .18 : .10)
+            : (hasLogIssue ? Palette.warn.withValues(alpha: tk.isDark ? .16 : .10) : tk.teal.withValues(alpha: tk.isDark ? .35 : .14)),
+        border: Border(bottom: BorderSide(color: accent.withValues(alpha: .5))),
       ),
-      child: Column(children: [
-        const LinearProgressIndicator(minHeight: 3),
-        Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8), child: Row(children: [
-          Icon(Icons.autorenew, size: 16, color: tk.seafoam),
-          const SizedBox(width: 8),
-          Expanded(child: Text('Working · $last', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600))),
-        ])),
-      ]),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (!isError) LinearProgressIndicator(minHeight: 3, color: accent),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+            child: Row(
+              children: [
+                Icon(isError ? Icons.error_outline : (hasLogIssue ? Icons.warning_amber_rounded : Icons.autorenew), size: 16, color: accent),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: SelectableText(
+                    headline,
+                    maxLines: isError ? 2 : 1,
+                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: isError ? Palette.bad : (hasLogIssue ? Palette.warn : null)),
+                  ),
+                ),
+                TextButton.icon(
+                  style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+                  onPressed: () => setState(() => _expanded = !_expanded),
+                  icon: Icon(_expanded ? Icons.expand_less : Icons.terminal, size: 16),
+                  label: Text(_expanded ? 'Hide logs' : 'Logs'),
+                ),
+                if (widget.onDismiss != null)
+                  IconButton(
+                    tooltip: 'Dismiss',
+                    iconSize: 18,
+                    onPressed: widget.onDismiss,
+                    icon: const Icon(Icons.close),
+                  ),
+              ],
+            ),
+          ),
+          if (_expanded)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+              child: LogPanel(
+                log,
+                height: 150,
+                error: isError ? err : null,
+                onDismiss: widget.onDismiss,
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

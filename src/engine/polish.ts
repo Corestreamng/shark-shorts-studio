@@ -45,11 +45,17 @@ export async function polishStage(pr: Project, maxRounds = 4): Promise<PolishRes
   maxRounds = Math.max(1, Math.min(8, maxRounds));
   const original = readScript(pr)!;
   let champ = original;
-  let { ledger, web } = await ensureLedger(pr, champ);
+  let ledger: Ledger = {};
+  let web = false;
+  try {
+    ({ ledger, web } = await ensureLedger(pr, champ));
+  } catch (e: any) {
+    log.warn(`web fact check unavailable (${String(e?.message ?? e).replace(/\s+/g, " ").slice(0, 160)})`);
+  }
   const res: PolishResult = { rounds: [], outcome: "round-limit", start: { debt: factDebt(champ, ledger).total }, end: { debt: 0 } };
   if (!web && factDebt(champ, ledger).unchecked) {
     res.outcome = "unchecked";
-    log.warn("facts can't be checked on the web right now (needs Claude Code), so nothing was changed.");
+    log.warn("facts can't be checked on the web right now, so nothing was changed.");
     return finish(pr, res, champ, ledger);
   }
   let rejections = 0;
@@ -68,7 +74,12 @@ export async function polishStage(pr: Project, maxRounds = 4): Promise<PolishRes
     if (debt > 0 && !tried.has("ground-in-sources")) {
       tried.add("ground-in-sources");
       strategy = "ground-in-sources";
-      const ev = await research(pr, debtItems0.map(i => `${i.text} (${i.basis})`), 8);
+      let ev: Awaited<ReturnType<typeof research>> = [];
+      try {
+        ev = await research(pr, debtItems0.map(i => `${i.text} (${i.basis})`), 8);
+      } catch (e: any) {
+        log.warn(`research unavailable (${String(e?.message ?? e).replace(/\s+/g, " ").slice(0, 160)})`);
+      }
       const instruction = `Rewrite each sentence below in this script's own spoken voice (short, punchy, same rhythm as the lines around it) so it says ONLY what an evidence-pack item supports. Keep the point the sentence was making; drop the unsupported detail. Use a number only if the evidence states that exact number. If no evidence covers the point, replace the sentence with a plain instruction or a filmable beat that asserts nothing. Change nothing else.\n${debtItems0.map(i => `- [${i.scene}] "${i.text}"`).join("\n")}\n\n${evidenceBlock(ev)}`;
       const scenes = [...new Set(debtItems0.map(i => i.scene).filter(Boolean) as string[])];
       const p = guardInventedFigures(pr, champ, await reviseScript(pr, champ, { instruction, scenes, allowGlobal: debtItems0.some(i => i.field === "hook") }));

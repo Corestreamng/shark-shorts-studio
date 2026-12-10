@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { activeModelOf, discoverProviderModels, listProviders } from "../src/providers/llm.ts";
+import { activeModelOf, discoverProviderModels, isQuota, isTransient, listProviders } from "../src/providers/llm.ts";
 
 test("activeModelOf and listProviders expose active and overridden models", () => {
   const prev = process.env.GEMINI_MODEL;
@@ -77,5 +77,76 @@ test("discoverProviderModels fetches Gemini, Anthropic, OpenAI/Ollama, and local
       if (v === undefined) delete process.env[k];
       else process.env[k] = v;
     }
+  }
+});
+
+test("isQuota matches Gemini RESOURCE_EXHAUSTED quota messages and skips transient retry", () => {
+  const msg = 'Gemini API 429: {"error":{"code":429,"message":"You exceeded your current quota","status":"RESOURCE_EXHAUSTED"}}';
+  assert.equal(isQuota(msg), true);
+  assert.equal(isTransient(msg), false);
+});
+
+test("research improvises via HTTP web search when provider web search fails with 429 quota", async () => {
+  const { mkdtempSync, mkdirSync, rmSync, writeFileSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const { registerProvider } = await import("../src/providers/llm.ts");
+  const { research } = await import("../src/engine/evidence.ts");
+
+  const dir = mkdtempSync(join(tmpdir(), "sss-webfallback-"));
+  mkdirSync(join(dir, "config"), { recursive: true });
+  writeFileSync(join(dir, "brief.json"), JSON.stringify({ format: "explainer", topic: "Octopus hearts" }));
+  const realFetch = globalThis.fetch;
+
+  registerProvider({
+    id: "webfallbackfake",
+    label: "Web Fallback Fake",
+    web: true,
+    available: () => true,
+    async complete(req) {
+      if (req.web) throw new Error("quota exceeded on native search");
+      if (req.user.includes("PAGE EXCERPT")) {
+        return JSON.stringify({ results: [{ index: 0, supports: true, quote: "Octopuses have three hearts that pump blood." }] });
+      }
+      return JSON.stringify({
+        facts: [{
+          fact: "Octopuses have three hearts that pump blue blood.",
+          url: "https://en.wikipedia.org/wiki/Octopus",
+          quote: "Octopuses have three hearts that pump blood.",
+        }],
+      });
+    },
+  });
+
+  globalThis.fetch = (async (input: string | URL) => {
+    const u = String(input);
+    if (u.includes("en.wikipedia.org/w/api.php")) {
+      return new Response(JSON.stringify({ query: { search: [{ title: "Octopus", snippet: "Octopuses have three hearts" }] } }), { status: 200 });
+    }
+    if (u.includes("en.wikipedia.org/api/rest_v1/page/summary")) {
+      return new Response(JSON.stringify({
+        extract: "Octopuses have three hearts that pump blood.",
+        content_urls: { desktop: { page: "https://en.wikipedia.org/wiki/Octopus" } },
+      }), { status: 200 });
+    }
+    if (u.includes("en.wikipedia.org/wiki/Octopus")) {
+      return new Response("<html><body><p>Octopuses have three hearts that pump blood around their body.</p></body></html>", { status: 200 });
+    }
+    return new Response("", { status: 404 });
+  }) as typeof fetch;
+
+  try {
+    const pr = {
+      dir,
+      format: { id: "explainer", label: "Explainer", factual: true },
+      config: { providers: { llm: "webfallbackfake", tts: "silent", image: "placeholder" }, channel: { niche: "science" } },
+      p: (...parts: string[]) => join(dir, ...parts),
+    } as any;
+    const ev = await research(pr, [], 4);
+    assert.equal(ev.length, 1);
+    assert.equal(ev[0].url, "https://en.wikipedia.org/wiki/Octopus");
+  } finally {
+    globalThis.fetch = realFetch;
+    rmSync(dir, { recursive: true, force: true });
   }
 });

@@ -4,6 +4,7 @@ import '../main.dart';
 import '../theme.dart';
 import '../widgets/about_card.dart';
 import '../widgets/common.dart';
+import '../widgets/video_opener.dart';
 import '../widgets/voice_installer.dart';
 import 'pace_card.dart';
 import 'presenter_picker.dart';
@@ -37,19 +38,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
-  void _applyInitial(Json r) {
+  void _applyInitial(Json r, {bool keepChoices = false}) {
     final cfg = r['config'] as Json;
     final pv = cfg['providers'] as Json, ch = cfg['channel'] as Json, vo = cfg['voice'] as Json;
     final keys = r['keys'] as Json;
     st = r;
-    llm = '${pv['llm']}';
-    tts = '${pv['tts']}';
-    image = '${pv['image']}';
-    piperModel = '${vo['piperModel'] ?? ''}';
-    kokoroVoice = '${vo['kokoroVoice'] ?? 'af_heart'}';
-    name.text = '${ch['name']}';
-    handle.text = '${ch['handle']}';
-    niche.text = '${ch['niche']}';
+    if (!keepChoices) {
+      llm = '${pv['llm']}';
+      tts = '${pv['tts']}';
+      image = '${pv['image']}';
+      piperModel = '${vo['piperModel'] ?? ''}';
+      kokoroVoice = '${vo['kokoroVoice'] ?? 'af_heart'}';
+      name.text = '${ch['name']}';
+      handle.text = '${ch['handle']}';
+      niche.text = '${ch['niche']}';
+    }
     for (final n in ['OPENAI_BASE_URL', 'OPENAI_MODEL', 'CLAUDE_CLI_MODEL', 'SCRIPT_MODEL', 'GEMINI_MODEL', 'GEMINI_CLI_MODEL', 'LLM_COMMAND']) {
       k[n]!.text = '${keys[n] ?? ''}';
     }
@@ -79,17 +82,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
-  void _apply(Json r) {
+  void _apply(Json r, {bool keepChoices = false}) {
     setState(() {
-      _applyInitial(r);
+      _applyInitial(r, keepChoices: keepChoices);
     });
   }
 
-  Future<void> _save(Future<Json> Function(Api) f, String ok) async {
+  Future<void> _save(Future<Json> Function(Api) f, String ok, {bool keepChoices = false}) async {
     try {
       final state = Scope.read(context);
       final r = await f(state.api!);
-      _apply(r);
+      _apply(r, keepChoices: keepChoices);
       await state.refreshProjects();
       await _refreshModels();
       if (mounted) toast(context, ok);
@@ -98,7 +101,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
-  Future<void> _saveKeys(List<String> names) {
+  Future<void> _saveKeys(List<String> names, {bool keepChoices = true}) {
     final body = <String, String>{};
     for (final n in names) {
       final v = k[n]!.text.trim();
@@ -106,7 +109,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       if (isSecret && v.isEmpty) continue; // blank secret = leave as is
       body[n] = v;
     }
-    return _save((a) => a.saveKeys(body), 'Saved').whenComplete(() { for (final n in names) { if (n.endsWith('_KEY')) k[n]!.clear(); } });
+    return _save((a) => a.saveKeys(body), 'Saved', keepChoices: keepChoices).whenComplete(() { for (final n in names) { if (n.endsWith('_KEY')) k[n]!.clear(); } });
   }
 
   @override
@@ -242,6 +245,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
+  Future<void> _openLink(String url) async {
+    final opened = await openExternalUrl(url);
+    if (!opened && mounted) {
+      await copyText(context, url, 'Copied link: $url');
+    } else if (mounted) {
+      toast(context, 'Opened $url');
+    }
+  }
+
   Widget _writer(ThemeData t) {
     final tk = AbyssalTokens.of(context);
     final provs = (st!['llmProviders'] as List).cast<Json>();
@@ -267,7 +279,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
     return Section(
       title: 'Script writer (AI)',
-      help: 'Any of these works. “Automatic” tries them in order, Claude Code first, and falls back if one fails.',
+      help: 'Pick your AI provider below to connect its API key, CLI login, or local server and choose a model.',
       trailing: IconButton(
         tooltip: 'Refresh available & local models',
         onPressed: loadingModels ? null : () => _refreshModels(),
@@ -305,94 +317,55 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
         const SizedBox(height: 12),
         DropdownButtonFormField<String>(
+          key: ValueKey('use-llm-$llm'),
           initialValue: ['auto', ...provs.map((p) => '${p['id']}')].contains(llm) ? llm : 'auto',
           isExpanded: true,
           decoration: const InputDecoration(labelText: 'Use'),
           items: [
             const DropdownMenuItem(value: 'auto', child: Text('Automatic (Claude Code first)', overflow: TextOverflow.ellipsis)),
-            for (final p in provs) DropdownMenuItem(value: '${p['id']}', child: Text('${p['label']}${p['available'] == true ? '' : ' — not connected'}', overflow: TextOverflow.ellipsis)),
+            for (final p in provs) DropdownMenuItem(value: '${p['id']}', child: Text('${p['label']}${p['available'] == true ? '' : ' — needs setup'}', overflow: TextOverflow.ellipsis)),
           ],
           onChanged: (v) => setState(() => llm = v ?? 'auto'),
         ),
-        if (activeEnvKey.isNotEmpty && (effModels.isNotEmpty || effCurrent.isNotEmpty)) ...[
-          const SizedBox(height: 10),
-          _dynamicModelDropdown(
-            t: t,
-            label: 'Model for $activeProviderLabel',
-            envKey: activeEnvKey,
-            current: effCurrent,
-            models: effModels,
-          ),
-        ],
-        if ('${effCatalog?['error'] ?? ''}'.isNotEmpty) ...[
-          const SizedBox(height: 6),
-          Text('Could not fetch live models: ${effCatalog!['error']}', style: t.textTheme.bodySmall?.copyWith(color: Palette.warn)),
-        ],
         const SizedBox(height: 10),
         Wrap(spacing: 8, runSpacing: 6, children: [
           for (final p in provs)
-            Pill(
-              p['available'] == true && '${p['model'] ?? ''}'.isNotEmpty
-                  ? '${p['label']} · ${p['model']}'
-                  : '${p['label']}',
-              color: p['available'] == true ? Palette.ok : t.colorScheme.outline,
-              icon: p['available'] == true ? Icons.check : Icons.remove,
+            InkWell(
+              borderRadius: BorderRadius.circular(99),
+              onTap: () => setState(() => llm = '${p['id']}'),
+              child: Pill(
+                p['available'] == true && '${p['model'] ?? ''}'.isNotEmpty
+                    ? '${p['label']} · ${p['model']}'
+                    : '${p['label']}',
+                color: llm == p['id']
+                    ? tk.seafoam
+                    : (p['available'] == true ? Palette.ok : t.colorScheme.outline),
+                icon: p['available'] == true ? Icons.check : Icons.tune,
+              ),
             ),
         ]),
-        if (localSources.isNotEmpty) ...[
+        const SizedBox(height: 12),
+        _guidedProviderSetup(
+          t: t,
+          tk: tk,
+          targetId: effectiveId,
+          selInfo: effInfo,
+          keys: keys,
+          catProviders: catProviders,
+          effModels: effModels,
+          effCurrent: effCurrent,
+          activeEnvKey: activeEnvKey,
+          localSources: localSources,
+        ),
+        if (localSources.isNotEmpty && effectiveId != 'openai') ...[
           const SizedBox(height: 12),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: tk.reef.withValues(alpha: .6),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: tk.border),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Detected local AI sources', style: t.textTheme.labelLarge?.copyWith(color: tk.seafoam)),
-                const SizedBox(height: 6),
-                for (final src in localSources) ...[
-                  Text('${src['label']} · ${src['baseUrl']}', style: t.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w700)),
-                  const SizedBox(height: 4),
-                  Wrap(spacing: 6, runSpacing: 6, children: [
-                    for (final m in ((src['models'] as List?) ?? const []).cast<Json>())
-                      ActionChip(
-                        avatar: const Icon(Icons.memory, size: 15),
-                        label: Text('${m['id']}'),
-                        onPressed: () => _useLocalSource('${src['baseUrl']}', '${m['id']}'),
-                      ),
-                  ]),
-                  const SizedBox(height: 6),
-                ],
-              ],
-            ),
-          ),
+          _localSourcesPanel(t, tk, localSources),
         ],
-        const SizedBox(height: 10),
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          FilledButton.tonal(
-            onPressed: () async {
-              if (activeEnvKey.isNotEmpty) {
-                await _saveKeys([activeEnvKey]);
-              }
-              await _save((a) => a.saveSettings({'providers': {'llm': llm}}), 'Saved');
-            },
-            child: const Text('Save choice'),
-          ),
-          OutlinedButton.icon(
-            onPressed: loadingModels ? null : () => _refreshModels(),
-            icon: const Icon(Icons.radar, size: 18),
-            label: Text(loadingModels ? 'Scanning…' : 'Load / scan models'),
-          ),
-        ]),
         const SizedBox(height: 4),
         ExpansionTile(
           tilePadding: EdgeInsets.zero,
-          title: const Text('Connect another AI'),
-          subtitle: const Text('Claude Code needs no key — just be logged in on the computer.'),
+          title: const Text('All AI connections (advanced)'),
+          subtitle: const Text('Manage multiple fallback keys for Automatic mode.'),
           children: [
             _secret('Anthropic API key', 'ANTHROPIC_API_KEY', keys),
             _modelFieldWithCatalog(t, 'anthropic', 'SCRIPT_MODEL', 'Anthropic model (optional)', 'claude-sonnet-5-5', catProviders),
@@ -419,6 +392,247 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ],
         ),
       ]),
+    );
+  }
+
+  Widget _guidedProviderSetup({
+    required ThemeData t,
+    required AbyssalTokens tk,
+    required String targetId,
+    required Json? selInfo,
+    required Json keys,
+    required Json catProviders,
+    required List<Json> effModels,
+    required String effCurrent,
+    required String activeEnvKey,
+    required List<Json> localSources,
+  }) {
+    final available = selInfo?['available'] == true;
+    final label = '${selInfo?['label'] ?? (targetId == 'none' ? 'No AI connected' : targetId)}';
+    final cat = catProviders[targetId] as Json?;
+    final saveKeys = <String>[
+      if (targetId == 'gemini') ...['GEMINI_API_KEY', 'GEMINI_MODEL'],
+      if (targetId == 'anthropic') ...['ANTHROPIC_API_KEY', 'SCRIPT_MODEL'],
+      if (targetId == 'claude-cli') 'CLAUDE_CLI_MODEL',
+      if (targetId == 'gemini-cli') 'GEMINI_CLI_MODEL',
+      if (targetId == 'openai') ...['OPENAI_API_KEY', 'OPENAI_BASE_URL', 'OPENAI_MODEL'],
+      if (targetId == 'command') 'LLM_COMMAND',
+      if (llm == 'auto' && activeEnvKey.isNotEmpty) activeEnvKey,
+    ];
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: tk.reef.withValues(alpha: .55),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: available ? tk.seafoam.withValues(alpha: .4) : Palette.warn.withValues(alpha: .55)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  llm == 'auto' ? 'Automatic setup (${targetId == 'none' ? 'tap a provider pill above' : label})' : '$label setup',
+                  style: t.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
+                ),
+              ),
+              Pill(available ? 'Connected' : 'Needs setup', color: available ? Palette.ok : Palette.warn, icon: available ? Icons.check : Icons.key),
+            ],
+          ),
+          const SizedBox(height: 10),
+          if (targetId == 'gemini') ...[
+            _secret('Gemini API key', 'GEMINI_API_KEY', keys),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: () => _openLink('https://aistudio.google.com/apikey'),
+                  icon: const Icon(Icons.open_in_new, size: 16),
+                  label: const Text('Get Gemini API key (aistudio.google.com)'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+          ] else if (targetId == 'anthropic') ...[
+            _secret('Anthropic API key', 'ANTHROPIC_API_KEY', keys),
+            OutlinedButton.icon(
+              onPressed: () => _openLink('https://console.anthropic.com/settings/keys'),
+              icon: const Icon(Icons.open_in_new, size: 16),
+              label: const Text('Get Anthropic key (console.anthropic.com)'),
+            ),
+            const SizedBox(height: 10),
+          ] else if (targetId == 'claude-cli') ...[
+            _cliLoginCard(
+              t: t,
+              tk: tk,
+              available: available,
+              cliName: 'Claude Code CLI',
+              installCmd: 'npm install -g @anthropic-ai/claude-code',
+              loginCmd: 'claude login',
+              portalLabel: 'Open Claude account (claude.ai)',
+              portalUrl: 'https://claude.ai',
+            ),
+            const SizedBox(height: 10),
+          ] else if (targetId == 'gemini-cli') ...[
+            _cliLoginCard(
+              t: t,
+              tk: tk,
+              available: available,
+              cliName: 'Gemini CLI',
+              installCmd: 'npm install -g @google/gemini-cli',
+              loginCmd: 'gemini',
+              portalLabel: 'Gemini CLI & Google login info',
+              portalUrl: 'https://github.com/google-gemini/gemini-cli',
+            ),
+            const SizedBox(height: 10),
+          ] else if (targetId == 'openai') ...[
+            TextField(controller: k['OPENAI_BASE_URL'], decoration: const InputDecoration(labelText: 'Base URL', hintText: 'http://127.0.0.1:11434/v1')),
+            const SizedBox(height: 10),
+            _secret('API key (optional for local Ollama / LM Studio)', 'OPENAI_API_KEY', keys),
+            if (localSources.isNotEmpty) ...[
+              _localSourcesPanel(t, tk, localSources),
+              const SizedBox(height: 10),
+            ],
+          ] else if (targetId == 'command') ...[
+            TextField(controller: k['LLM_COMMAND'], decoration: const InputDecoration(labelText: 'Custom command', hintText: 'ollama run llama3', helperText: 'The prompt goes to stdin, the answer comes from stdout.')),
+            const SizedBox(height: 10),
+          ],
+          if (activeEnvKey.isNotEmpty) ...[
+            if (effModels.isNotEmpty || effCurrent.isNotEmpty)
+              _dynamicModelDropdown(
+                t: t,
+                label: 'Model for $label',
+                envKey: activeEnvKey,
+                current: effCurrent,
+                models: effModels,
+              )
+            else
+              TextField(controller: k[activeEnvKey], decoration: InputDecoration(labelText: 'Model for $label', hintText: 'Save key or load models above')),
+            if ('${cat?['error'] ?? ''}'.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Text('Could not fetch live models: ${cat!['error']}', style: t.textTheme.bodySmall?.copyWith(color: Palette.warn)),
+            ],
+            const SizedBox(height: 10),
+          ],
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              FilledButton.icon(
+                onPressed: () async {
+                  final chosenLlm = llm;
+                  if (saveKeys.isNotEmpty) {
+                    await _saveKeys(saveKeys, keepChoices: true);
+                  }
+                  await _save((a) => a.saveSettings({'providers': {'llm': chosenLlm}}), 'Saved AI settings & loaded models');
+                },
+                icon: const Icon(Icons.check, size: 18),
+                label: Text(llm == 'auto' ? 'Save choice' : 'Save & use $label'),
+              ),
+              OutlinedButton.icon(
+                onPressed: loadingModels ? null : () => _refreshModels(),
+                icon: const Icon(Icons.radar, size: 18),
+                label: Text(loadingModels ? 'Loading models…' : 'Load / scan models'),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _cliLoginCard({
+    required ThemeData t,
+    required AbyssalTokens tk,
+    required bool available,
+    required String cliName,
+    required String installCmd,
+    required String loginCmd,
+    required String portalLabel,
+    required String portalUrl,
+  }) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: tk.isDark ? const Color(0xFF050C14) : tk.trench,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: tk.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            available
+                ? '$cliName is installed on this computer. If script runs report not logged in, sign in with:'
+                : '$cliName is not detected in PATH yet. Install and sign in via terminal:',
+            style: t.textTheme.bodySmall,
+          ),
+          const SizedBox(height: 6),
+          if (!available)
+            Row(children: [
+              Expanded(child: SelectableText(installCmd, style: TextStyle(fontFamily: 'monospace', fontSize: 12, color: tk.seafoam))),
+              IconButton(tooltip: 'Copy install command', icon: const Icon(Icons.copy, size: 16), onPressed: () => copyText(context, installCmd, 'Copied install command')),
+            ]),
+          Row(children: [
+            Expanded(child: SelectableText(loginCmd, style: TextStyle(fontFamily: 'monospace', fontSize: 12, color: tk.seafoam))),
+            IconButton(tooltip: 'Copy login command', icon: const Icon(Icons.copy, size: 16), onPressed: () => copyText(context, loginCmd, 'Copied login command')),
+          ]),
+          const SizedBox(height: 4),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              OutlinedButton.icon(
+                onPressed: () => _openLink(portalUrl),
+                icon: const Icon(Icons.open_in_new, size: 16),
+                label: Text(portalLabel),
+              ),
+              TextButton.icon(
+                onPressed: _load,
+                icon: const Icon(Icons.refresh, size: 16),
+                label: const Text('Re-check CLI'),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _localSourcesPanel(ThemeData t, AbyssalTokens tk, List<Json> localSources) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: tk.isDark ? const Color(0xFF050C14) : tk.trench,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: tk.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Detected local AI sources', style: t.textTheme.labelLarge?.copyWith(color: tk.seafoam)),
+          const SizedBox(height: 6),
+          for (final src in localSources) ...[
+            Text('${src['label']} · ${src['baseUrl']}', style: t.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w700)),
+            const SizedBox(height: 4),
+            Wrap(spacing: 6, runSpacing: 6, children: [
+              for (final m in ((src['models'] as List?) ?? const []).cast<Json>())
+                ActionChip(
+                  avatar: const Icon(Icons.memory, size: 15),
+                  label: Text('${m['id']}'),
+                  onPressed: () => _useLocalSource('${src['baseUrl']}', '${m['id']}'),
+                ),
+            ]),
+            const SizedBox(height: 6),
+          ],
+        ],
+      ),
     );
   }
 
