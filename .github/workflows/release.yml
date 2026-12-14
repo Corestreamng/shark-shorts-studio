@@ -2,7 +2,8 @@
 #   shark-shorts-studio-web.tar.gz             prebuilt web app
 #   shark-shorts-studio.apk                    Android app
 #   shark-shorts-studio-linux-x64.{deb,rpm,AppImage,tar.gz}   complete Linux desktop app
-#   shark-shorts-studio-macos-arm64.dmg        complete macOS desktop app (unsigned)
+#   shark-shorts-studio-macos-{arm64,x64}.dmg                  Apple silicon and Intel Macs
+#   shark-shorts-studio-macos-{arm64,x64}.dmg  complete macOS desktop app, Apple silicon and Intel (unsigned)
 #   shark-shorts-studio-windows-x64.msi        complete Windows desktop app (unsigned)
 #   ghcr.io/<owner>/shark-shorts-studio:<version> and :latest   the server image (linux/amd64 + linux/arm64)
 # release-verify.yml then installs the published release from scratch on Linux, macOS and Windows.
@@ -95,7 +96,15 @@ jobs:
 
   desktop-macos:
     needs: check
-    runs-on: macos-latest
+    name: desktop-macos (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: macos-latest, arch: arm64, optional: false }
+          - { runner: macos-15-intel, arch: x64, optional: true }   # Intel Macs; optional so a retired runner type can't block a release
+    runs-on: ${{ matrix.runner }}
+    continue-on-error: ${{ matrix.optional }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -115,7 +124,7 @@ jobs:
           node scripts/bundle.ts --target "darwin-$arch" --out "dist-stage/darwin-$arch"
           bash scripts/package-macos.sh "dist-stage/darwin-$arch" dist-desktop "${{ needs.check.outputs.version }}" "$arch"
       - uses: actions/upload-artifact@v4
-        with: { name: dist-desktop-macos, path: dist-desktop }
+        with: { name: "dist-desktop-macos-${{ matrix.arch }}", path: dist-desktop }
 
   desktop-windows:
     needs: check
@@ -159,7 +168,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { name: dist-desktop-linux, path: dist }
       - uses: actions/download-artifact@v4
-        with: { name: dist-desktop-macos, path: dist }
+        with: { pattern: "dist-desktop-macos-*", path: dist, merge-multiple: true }
       - uses: actions/download-artifact@v4
         with: { name: dist-desktop-windows, path: dist }
       - name: Checksums and GitHub release

@@ -3,6 +3,7 @@ import '../api.dart';
 import '../main.dart';
 import '../theme.dart';
 import '../widgets/about_card.dart';
+import '../widgets/cli_path_card.dart';
 import '../widgets/common.dart';
 import '../widgets/video_opener.dart';
 import '../widgets/voice_installer.dart';
@@ -125,6 +126,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 _health(t),
                 const SizedBox(height: 12),
                 _resourcesCard(t),
+                const SizedBox(height: 12),
+                CliPathCard(load: s.api!.cliStatus, add: s.api!.cliInstall, remove: s.api!.cliRemove),
                 const SizedBox(height: 12),
                 _writer(t),
                 const SizedBox(height: 12),

@@ -100,6 +100,9 @@ class Api {
   Future<Json> direct(String slug, {String? mode}) async =>
       (await _send('POST', '/projects/$slug/direct', body: {'mode': ?mode})) as Json;
   /// Save [pace] as the default; null resets to the measured defaults.
+  Future<Json> cliStatus() async => (await _send('GET', '/cli')) as Json;
+  Future<Json> cliInstall() async => (await _send('POST', '/cli', body: {})) as Json;
+  Future<Json> cliRemove() async => (await _send('DELETE', '/cli')) as Json;
   Future<Json> installVoice({bool small = false}) async => (await _send('POST', '/settings/install-voice', body: {'small': small})) as Json;
   Future<Json> voiceInstallStatus() async => (await _send('GET', '/settings/install-voice')) as Json;
   Future<Json> resources() async => (await _send('GET', '/resources')) as Json;

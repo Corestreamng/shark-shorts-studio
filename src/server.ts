@@ -5,6 +5,7 @@
  * Every /api call needs the token printed at startup (Authorization: Bearer … or ?token=…).
  * If app/build/web exists it is served at "/", so the phone can simply open the printed URL.
  */
+import { CLI_NAME, cliInstall, cliRemove, cliStatus } from "./lib/cli-install.ts";
 import { toolEnv } from "./lib/runtime.ts";
 import { kokoroFiles } from "./lib/paths.ts";
 import { kokoroVoices } from "./providers/tts.ts";
@@ -225,6 +226,16 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL) {
     return send(res, 200, settingsView());
   }
   // Hear a pace before saving it: synthesise a sample sentence, return its measured rate and a URL to the audio.
+  if (seg[0] === "cli") {
+    // Changing a PATH is only for the person at this computer: never for a phone or a remote client of a shared server.
+    const local = ["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(req.socket.remoteAddress ?? "");
+    if (!local) return send(res, 200, { available: false, reason: "Open the app on the computer that runs the engine to add the command to its PATH.", command: CLI_NAME, installed: false, ready: false, bySystem: false, detail: "" });
+    try {
+      if (m === "POST") return send(res, 200, cliInstall());
+      if (m === "DELETE") return send(res, 200, cliRemove());
+      return send(res, 200, cliStatus());
+    } catch (e: any) { throw new HttpError(400, String(e.message ?? e)); }
+  }
   if (seg[0] === "settings" && seg[1] === "install-voice") {
     if (m === "POST") { const b = await readJsonBody(req); return send(res, 202, startJob("_setup", "setup-voice", { force: false, confirm: true, small: !!b?.small } as any)); }
     return send(res, 200, { job: jobView("_setup"), installed: !!kokoroFiles() });

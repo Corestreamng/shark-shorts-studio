@@ -188,8 +188,15 @@ jobs:
 
   dmg:
     needs: tag
-    name: .dmg · macOS (Apple silicon)
-    runs-on: macos-latest
+    name: .dmg · macOS (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: macos-latest, arch: arm64, optional: false }
+          - { runner: macos-15-intel, arch: x64, optional: true }
+    runs-on: ${{ matrix.runner }}
+    continue-on-error: ${{ matrix.optional }}
     timeout-minutes: 40
     env:
       GH_TOKEN: ${{ github.token }}
@@ -197,11 +204,11 @@ jobs:
       - uses: actions/checkout@v4
       - name: download and verify
         run: |
-          gh release download "${{ needs.tag.outputs.tag }}" -R "$GITHUB_REPOSITORY" -p 'shark-shorts-studio-macos-arm64.dmg' -p SHA256SUMS.txt
-          shasum -a 256 -c <(grep 'macos-arm64.dmg' SHA256SUMS.txt)
+          gh release download "${{ needs.tag.outputs.tag }}" -R "$GITHUB_REPOSITORY" -p 'shark-shorts-studio-macos-${{ matrix.arch }}.dmg' -p SHA256SUMS.txt
+          shasum -a 256 -c <(grep 'macos-${{ matrix.arch }}.dmg' SHA256SUMS.txt)
       - name: install like a user (drag to Applications)
         run: |
-          hdiutil attach -nobrowse -readonly -mountpoint /Volumes/sss shark-shorts-studio-macos-arm64.dmg
+          hdiutil attach -nobrowse -readonly -mountpoint /Volumes/sss shark-shorts-studio-macos-${{ matrix.arch }}.dmg
           cp -R "/Volumes/sss/Shark Shorts Studio.app" /Applications/
           hdiutil detach /Volumes/sss
           test -x "/Applications/Shark Shorts Studio.app/Contents/MacOS/shark-shorts-studio-cli"

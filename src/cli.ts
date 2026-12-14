@@ -1,4 +1,5 @@
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { CLI_NAME, cliInstall, cliRemove, cliStatus } from "./lib/cli-install.ts";
 import { dirname, extname, join } from "node:path";
 import { directStage } from "./pipeline/direction.ts";
 import { addPresenter, cleanPresenter, listPresenters, presenterFor, presenterPreviewSvg, removePresenter } from "./pipeline/presenters.ts";
@@ -63,6 +64,7 @@ STUDY & CHECK
   pace [--speed 1.45] [--pause 0.3] [--tail 0.35] [--wps 2.0] [--text "…"] [--save | --reset]
                                         hear the narration pace on a sample sentence; --save makes it the default
   doctor                                check tools and AI/voice connections
+  path [add|remove|status]              put the shark-shorts-studio-cli command on this computer's PATH (or take it off)
   resources                             list installed models, voices, browser, tools and data folder
   resources install|remove <id> [...]   manage kokoro-model, kokoro-voices, piper, piper-voices, browser
   resources piper [--lang xx] [--q txt] browse downloadable Piper voices
@@ -308,6 +310,14 @@ async function main() {
         const rv = loadReview(openProject(s));
         console.log(`${s.padEnd(48)} script${has("script.json")} review${rv ? (rv.fresh ? rv.total : `(${rv.total} old)`) : "·"} voice${has("timing.json")} video${has(`out/${s}.mp4`)} qa${has("qa.json")}`);
       }
+      return;
+    }
+    case "path": {   // add/remove the shark-shorts-studio-cli command on this computer's PATH
+      const sub = pos[0] ?? "status";
+      try {
+        const s = sub === "add" ? cliInstall() : sub === "remove" ? cliRemove() : cliStatus();
+        console.log(s.available ? `${CLI_NAME}: ${s.detail}` : `not available here: ${s.reason}`);
+      } catch (e: any) { console.error(`✗ ${e.message}`); process.exitCode = 1; }
       return;
     }
     case "doctor": {

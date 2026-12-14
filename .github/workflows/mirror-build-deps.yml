@@ -1,0 +1,45 @@
+# One-off / occasional: copy the exact ffmpeg archives the installers are built from into a permanent
+# "build-deps" release in this repository, so builds stay reproducible after the upstream rolling "latest" moves on.
+# Each archive is checked against the checksum list the upstream project publishes before it is stored, and the
+# resulting sha256 values are written to ffmpeg-checksums.txt (paste them into scripts/bundle.ts).
+# Run it again to move to a newer ffmpeg; old archives stay available under their dated names.
+name: Mirror build dependencies
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  ffmpeg:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: download, verify against upstream's checksums, and upload
+        run: |
+          set -euo pipefail
+          up=https://github.com/BtbN/FFmpeg-Builds/releases/download/latest
+          date=$(curl -fsSL https://api.github.com/repos/BtbN/FFmpeg-Builds/releases/tags/latest | python3 -c 'import json,sys; print(json.load(sys.stdin)["published_at"][:10])')
+          echo "upstream build date: $date"
+          mkdir deps && cd deps
+          curl -fsSL -o upstream.sha256 "$up/checksums.sha256"
+          : > ffmpeg-checksums.txt
+          for kind in linux64-gpl.tar.xz linuxarm64-gpl.tar.xz win64-gpl.zip; do
+            src="ffmpeg-master-latest-$kind"
+            curl -fsSL -o "$src" "$up/$src"
+            want=$(grep -F "  $src" upstream.sha256 | cut -d' ' -f1)
+            got=$(sha256sum "$src" | cut -d' ' -f1)
+            [ -n "$want" ] && [ "$want" = "$got" ] || { echo "::error::$src does not match upstream's published checksum"; exit 1; }
+            dest="ffmpeg-$date-$kind"
+            mv "$src" "$dest"
+            echo "$got  $dest" >> ffmpeg-checksums.txt
+          done
+          cat ffmpeg-checksums.txt
+          if ! gh release view build-deps -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create build-deps -R "$GITHUB_REPOSITORY" --prerelease --latest=false --title "Build dependencies (pinned mirrors)" \
+              --notes "Pinned copies of third-party programs bundled into the desktop installers, so builds are reproducible. Not an app release. FFmpeg is GPL-3.0 (builds by BtbN: https://github.com/BtbN/FFmpeg-Builds; FFmpeg source: https://ffmpeg.org/download.html and https://github.com/FFmpeg/FFmpeg). Each file is checksummed in ffmpeg-checksums.txt."
+          fi
+          gh release upload build-deps -R "$GITHUB_REPOSITORY" --clobber ffmpeg-*-gpl.* ffmpeg-checksums.txt
+          { echo '### ffmpeg mirrored'; echo; echo '```'; cat ffmpeg-checksums.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

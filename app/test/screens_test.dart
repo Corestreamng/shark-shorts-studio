@@ -13,6 +13,7 @@ import 'package:shark_shorts_studio/state.dart';
 import 'package:shark_shorts_studio/screens/style_picker.dart';
 import 'package:shark_shorts_studio/screens/pace_card.dart';
 import 'package:shark_shorts_studio/widgets/about_card.dart';
+import 'package:shark_shorts_studio/widgets/cli_path_card.dart';
 import 'package:shark_shorts_studio/screens/guide_screen.dart';
 import 'package:shark_shorts_studio/screens/presenter_picker.dart';
 import 'package:shark_shorts_studio/screens/resources_screen.dart';
@@ -354,6 +355,55 @@ void main() {
     expect(find.textContaining('Recovering ·'), findsOneWidget);
     expect(t.takeException(), isNull);
   });
+
+  for (final size in const [Size(390, 844), Size(1280, 800)]) {
+    Json cli({bool available = true, bool installed = false, bool ready = false, bool bySystem = false, String detail = 'Not on your PATH yet.', String reason = ''}) =>
+        {'available': available, 'installed': installed, 'ready': ready, 'bySystem': bySystem, 'detail': detail, 'reason': reason, 'command': 'shark-shorts-studio-cli'};
+
+    testWidgets('command line card: add then remove at $size', (t) async {
+      var state = cli();
+      await pumpAt(t, size, () => Scaffold(body: SingleChildScrollView(child: CliPathCard(
+        load: () async => state,
+        add: () async => state = cli(installed: true, ready: true, detail: 'On your PATH.'),
+        remove: () async => state = cli(),
+      ))), seeded());
+      await t.pumpAndSettle();
+      expect(find.text('Not on PATH'), findsOneWidget);
+      await t.tap(find.text('Add to PATH'));
+      await t.pumpAndSettle();
+      expect(find.text('On PATH'), findsOneWidget);
+      expect(find.text('Remove from PATH'), findsOneWidget);
+      await t.tap(find.text('Remove from PATH'));
+      await t.pumpAndSettle();
+      expect(find.text('Add to PATH'), findsOneWidget);
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('command line card: unavailable on a remote engine at $size', (t) async {
+      await pumpAt(t, size, () => Scaffold(body: CliPathCard(load: () async => cli(available: false, reason: 'Open the app on the computer that runs the engine.'), add: () async => cli(), remove: () async => cli())), seeded());
+      await t.pumpAndSettle();
+      expect(find.text('Not available here'), findsOneWidget);
+      expect(find.textContaining('runs the engine'), findsOneWidget);
+      expect(find.text('Add to PATH'), findsNothing);
+    });
+
+    testWidgets('command line card: no button when a package already added the command at $size', (t) async {
+      await pumpAt(t, size, () => Scaffold(body: CliPathCard(load: () async => cli(installed: true, ready: true, bySystem: true, detail: 'Already on PATH (added by the installer).'), add: () async => cli(), remove: () async => cli())), seeded());
+      await t.pumpAndSettle();
+      expect(find.text('Added by installer'), findsOneWidget);
+      expect(find.text('Add to PATH'), findsNothing);
+      expect(find.text('Remove from PATH'), findsNothing);
+    });
+
+    testWidgets('command line card shows an error instead of failing silently at $size', (t) async {
+      await pumpAt(t, size, () => Scaffold(body: CliPathCard(load: () async => cli(), add: () async => throw ApiException('a file we did not create is in the way', 400), remove: () async => cli())), seeded());
+      await t.pumpAndSettle();
+      await t.tap(find.text('Add to PATH'));
+      await t.pumpAndSettle();
+      expect(find.textContaining('did not create'), findsOneWidget);
+      expect(find.text('Add to PATH'), findsOneWidget);
+    });
+  }
 }
 
 Object? tester(WidgetTester t) => t.takeException();
