@@ -165,6 +165,7 @@ jobs:
       - name: Checksums and GitHub release
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
+          rm -f dist/*.wixpdb   # WiX build-debug file, not for users
           (cd dist && sha256sum * > SHA256SUMS.txt)
           tag=${{ needs.check.outputs.tag }}
           notes="Install: see README → Install. Server image: ghcr.io/${GITHUB_REPOSITORY,,}:${{ needs.check.outputs.version }}. Desktop installers are unsigned for now (macOS: right-click → Open; Windows: More info → Run anyway)."

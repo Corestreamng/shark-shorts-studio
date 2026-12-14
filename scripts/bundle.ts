@@ -36,7 +36,7 @@ const TARGETS: Record<string, TargetSpec> = {
   },
   "linux-arm64": {
     nodeFile: `node-v${NODE_VER}-linux-arm64.tar.xz`,
-    nodeSha: "",
+    nodeSha: "71e427e28b78846f201d4d5ecc30cb13d1508ca099ef3871889a1256c7d6f67e",
     pyFile: `cpython-${PY_VER}+${PY_TAG}-aarch64-unknown-linux-gnu-install_only_stripped.tar.gz`,
     pySha: "ea457787dd6b1e2eb9eb942b7a81a61a2e55c69b61cc0e7f66a36402235ba720",
     ffmpeg: [{ url: "https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-linuxarm64-gpl.tar.xz" }],
@@ -158,10 +158,12 @@ async function main() {
 
   // CLI wrapper sharing the exact same workspace and bundled runtime as the desktop GUI
   if (win) {
-    writeFileSync(join(outDir, "shark-shorts-studio-cli.cmd"), [
+    // Lives in its own bin\ folder: only that folder goes on the system PATH, so none of the app's DLLs are exposed to other programs.
+    mkdirSync(join(outDir, "bin"), { recursive: true });
+    writeFileSync(join(outDir, "bin", "shark-shorts-studio-cli.cmd"), [
       "@echo off",
       "setlocal",
-      "set \"HERE=%~dp0\"",
+      "set \"HERE=%~dp0..\\\"",
       "if \"%SHARK_SHORTS_STUDIO_HOME%\"==\"\" set \"SHARK_SHORTS_STUDIO_HOME=%LOCALAPPDATA%\\shark-shorts-studio\\workspace\"",
       "set \"SHARK_SHORTS_STUDIO_RUNTIME=%HERE%engine\\runtime\"",
       "\"%HERE%engine\\runtime\\node\\node.exe\" \"%HERE%engine\\src\\cli.ts\" %*",

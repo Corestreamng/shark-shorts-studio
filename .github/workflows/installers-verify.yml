@@ -1,0 +1,213 @@
+# After a release is published: install each desktop installer on its own OS, exactly as a user would,
+# and prove it works using only its own bundled Node, ffmpeg and renderer (the system PATH is stripped).
+# Also checks the packages don't drop node/ffmpeg/python (or anything else) into system locations,
+# and that uninstalling leaves nothing behind.
+name: Installer verify
+on:
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "release tag to verify (default: the release that just finished, else the latest)"
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  tag:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.t.outputs.tag }}
+    steps:
+      - id: t
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="${{ inputs.tag }}"
+          if [ -z "$tag" ]; then tag="${{ github.event.workflow_run.head_branch }}"; case "$tag" in v*) ;; *) tag="" ;; esac; fi
+          [ -n "$tag" ] || tag=$(gh release view -R "$GITHUB_REPOSITORY" --json tagName -q .tagName)
+          echo "verifying $tag"; echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+  deb:
+    needs: tag
+    name: .deb · Ubuntu
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: download and verify
+        run: |
+          gh release download "${{ needs.tag.outputs.tag }}" -R "$GITHUB_REPOSITORY" -p 'shark-shorts-studio-linux-x64.deb' -p SHA256SUMS.txt
+          sha256sum --ignore-missing -c SHA256SUMS.txt
+      - name: remove system ffmpeg so only the bundled one can be used
+        run: sudo apt-get remove -y ffmpeg || true; sudo rm -f /usr/bin/ffmpeg /usr/bin/ffprobe
+      - name: install
+        run: sudo apt-get install -y ./shark-shorts-studio-linux-x64.deb
+      - name: package touches only its own files in system folders
+        run: |
+          bad=$(dpkg -L shark-shorts-studio | grep -E '^/usr/(bin|lib|lib64|sbin|local)/' | grep -vE '^/usr/bin/shark-shorts-studio(-cli)?$' || true)
+          [ -z "$bad" ] || { echo "::error::unexpected files in system folders:"; echo "$bad"; exit 1; }
+          dpkg -L shark-shorts-studio | grep -E '/usr/bin/'
+      - name: works with only bundled tools (PATH stripped)
+        run: bash scripts/installer-smoke.sh /usr/bin/shark-shorts-studio-cli /opt/shark-shorts-studio/engine/runtime/bin/ffprobe
+      - name: GUI starts its own engine (informational)
+        continue-on-error: true
+        run: |
+          sudo apt-get install -y xvfb libgl1-mesa-dri >/dev/null
+          (xvfb-run -a /usr/bin/shark-shorts-studio >/tmp/gui.log 2>&1 &)
+          for i in $(seq 1 40); do pgrep -f "engine/src/server.ts" >/dev/null && break; sleep 1; done
+          pgrep -af "engine/src/server.ts" || { cat /tmp/gui.log; echo "::error::the app did not start its engine"; exit 1; }
+          pid=$(pgrep -f "engine/src/server.ts" | head -1)
+          port=$(sudo ss -ltnp | grep "pid=$pid," | grep -oE '127\.0\.0\.1:[0-9]+' | head -1 | cut -d: -f2)
+          echo "engine on port $port"
+          code=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port/api/settings")
+          [ "$code" = 401 ] || { echo "::error::engine answered $code without a token (want 401)"; exit 1; }
+          echo "engine is up and token-protected"
+      - name: uninstall leaves nothing behind
+        run: |
+          pkill -f shark_shorts_studio || true
+          sudo apt-get remove -y shark-shorts-studio
+          test ! -e /opt/shark-shorts-studio && test ! -e /usr/bin/shark-shorts-studio-cli
+
+  rpm:
+    needs: tag
+    name: .rpm · Fedora
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: download and verify
+        run: |
+          gh release download "${{ needs.tag.outputs.tag }}" -R "$GITHUB_REPOSITORY" -p 'shark-shorts-studio-linux-x64.rpm' -p SHA256SUMS.txt
+          sha256sum --ignore-missing -c SHA256SUMS.txt
+      - name: install, inspect, run, uninstall in a clean Fedora
+        run: |
+          docker run --rm -v "$PWD:/w" fedora:latest bash -euo pipefail -c '
+            dnf install -y /w/shark-shorts-studio-linux-x64.rpm >/dev/null
+            bad=$(rpm -ql shark-shorts-studio | grep -E "^/usr/(bin|lib|lib64|sbin|local)/" | grep -vE "^/usr/bin/shark-shorts-studio(-cli)?$" || true)
+            [ -z "$bad" ] || { echo "unexpected files in system folders:"; echo "$bad"; exit 1; }
+            command -v node ffmpeg python3 >/dev/null 2>&1 && echo "note: system tools exist in this image" || echo "no system node/ffmpeg/python3: bundled ones must do all the work"
+            out=$(env -i HOME=/root PATH=/usr/bin:/bin STUDIO_LLM=mock shark-shorts-studio-cli doctor 2>&1 || true); echo "$out"
+            echo "$out" | grep -q "✓ ffmpeg"
+            echo "$out" | grep -q "✓ HyperFrames renderer"
+            dnf remove -y shark-shorts-studio >/dev/null
+            test ! -e /opt/shark-shorts-studio && test ! -e /usr/bin/shark-shorts-studio-cli
+            echo "RPM OK"'
+
+  appimage:
+    needs: tag
+    name: AppImage · Ubuntu
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: download and verify
+        run: |
+          gh release download "${{ needs.tag.outputs.tag }}" -R "$GITHUB_REPOSITORY" -p 'shark-shorts-studio-linux-x64.AppImage' -p SHA256SUMS.txt
+          sha256sum --ignore-missing -c SHA256SUMS.txt
+          chmod +x shark-shorts-studio-linux-x64.AppImage
+      - name: remove system ffmpeg
+        run: sudo apt-get remove -y ffmpeg || true; sudo rm -f /usr/bin/ffmpeg /usr/bin/ffprobe
+      - name: unpack (no FUSE needed) and run its CLI with only bundled tools
+        run: |
+          ./shark-shorts-studio-linux-x64.AppImage --appimage-extract >/dev/null
+          cli=$(find squashfs-root -maxdepth 2 -name shark-shorts-studio-cli | head -1)
+          ffprobe=$(find squashfs-root -path '*runtime/bin/ffprobe' | head -1)
+          echo "cli=$cli ffprobe=$ffprobe"
+          test -n "$cli" && test -n "$ffprobe"
+          bash scripts/installer-smoke.sh "$PWD/$cli" "$PWD/$ffprobe"
+
+  msi:
+    needs: tag
+    name: .msi · Windows
+    runs-on: windows-latest
+    timeout-minutes: 40
+    env:
+      GH_TOKEN: ${{ github.token }}
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - name: download and verify
+        run: |
+          gh release download "${{ needs.tag.outputs.tag }}" -R "$env:GITHUB_REPOSITORY" -p 'shark-shorts-studio-windows-x64.msi' -p SHA256SUMS.txt
+          $want = (Select-String -Path SHA256SUMS.txt -Pattern 'windows-x64.msi').Line.Split(' ')[0]
+          $got = (Get-FileHash shark-shorts-studio-windows-x64.msi -Algorithm SHA256).Hash.ToLower()
+          if ($want -ne $got) { throw "checksum mismatch" }
+      - name: install silently
+        run: |
+          $p = Start-Process msiexec.exe -ArgumentList '/i', "$PWD\shark-shorts-studio-windows-x64.msi", '/qn', '/norestart', '/l*v', "$PWD\install.log" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { Get-Content install.log -Tail 40; throw "msiexec exit $($p.ExitCode)" }
+      - name: layout and PATH
+        run: |
+          $root = "$env:ProgramFiles\Shark Shorts Studio"
+          foreach ($f in 'shark_shorts_studio.exe', 'bin\shark-shorts-studio-cli.cmd', 'engine\runtime\node\node.exe', 'engine\runtime\bin\ffmpeg.exe') {
+            if (-not (Test-Path "$root\$f")) { throw "missing $f" }
+          }
+          $machine = [Environment]::GetEnvironmentVariable('Path', 'Machine') -split ';'
+          if ($machine -notcontains "$root\bin") { throw "the CLI folder is not on the system PATH" }
+          if ($machine -contains $root) { throw "the whole install folder is on PATH (exposes the app's DLLs to other programs)" }
+          Write-Host "layout ok; only $root\bin is on PATH"
+      - name: works with only bundled tools (PATH stripped)
+        run: |
+          $root = "$env:ProgramFiles\Shark Shorts Studio"
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot;$root\bin"
+          $env:STUDIO_LLM = 'mock'; $env:STUDIO_TTS = 'silent'; $env:STUDIO_IMAGE = 'placeholder'
+          foreach ($t in 'node', 'ffmpeg', 'ffprobe', 'python') { if (Get-Command $t -ErrorAction SilentlyContinue) { throw "$t is visible on the isolated PATH" } }
+          $doc = (& shark-shorts-studio-cli doctor 2>&1 | Out-String); Write-Host $doc
+          if ($doc -notmatch '✓ ffmpeg') { throw 'bundled ffmpeg not found' }
+          if ($doc -notmatch '✓ HyperFrames renderer') { throw 'bundled renderer not found' }
+          $new = (& shark-shorts-studio-cli new howto "installer smoke test" | Out-String)
+          $slug = ($new -split "`n" | Where-Object { $_ -match '^created' } | Select-Object -First 1) -replace '^created\s+', ''
+          $slug = $slug.Trim()
+          foreach ($s in 'script', 'voice', 'visuals', 'compose', 'render') { Write-Host "== $s"; & shark-shorts-studio-cli $s $slug; if ($LASTEXITCODE -ne 0) { throw "$s failed" } }
+          $mp4 = Get-ChildItem -Path $env:LOCALAPPDATA -Recurse -Filter "$slug.mp4" -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $mp4) { throw 'no video was rendered' }
+          $info = & "$root\engine\runtime\bin\ffprobe.exe" -v error -show_entries stream=codec_type,width,height -of csv=p=0 $mp4.FullName | Out-String
+          Write-Host $info
+          if ($info -notmatch '1080,1920') { throw 'wrong resolution' }
+          if ($info -notmatch 'audio') { throw 'no audio stream' }
+          Write-Host 'INSTALLER SMOKE OK (Windows)'
+      - name: uninstall leaves nothing behind
+        run: |
+          $p = Start-Process msiexec.exe -ArgumentList '/x', "$PWD\shark-shorts-studio-windows-x64.msi", '/qn', '/norestart' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "uninstall exit $($p.ExitCode)" }
+          if (Test-Path "$env:ProgramFiles\Shark Shorts Studio") { throw 'install folder still exists' }
+          $machine = [Environment]::GetEnvironmentVariable('Path', 'Machine') -split ';'
+          if ($machine -contains "$env:ProgramFiles\Shark Shorts Studio\bin") { throw 'PATH entry was not removed' }
+
+  dmg:
+    needs: tag
+    name: .dmg · macOS (Apple silicon)
+    runs-on: macos-latest
+    timeout-minutes: 40
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: download and verify
+        run: |
+          gh release download "${{ needs.tag.outputs.tag }}" -R "$GITHUB_REPOSITORY" -p 'shark-shorts-studio-macos-arm64.dmg' -p SHA256SUMS.txt
+          shasum -a 256 -c <(grep 'macos-arm64.dmg' SHA256SUMS.txt)
+      - name: install like a user (drag to Applications)
+        run: |
+          hdiutil attach -nobrowse -readonly -mountpoint /Volumes/sss shark-shorts-studio-macos-arm64.dmg
+          cp -R "/Volumes/sss/Shark Shorts Studio.app" /Applications/
+          hdiutil detach /Volumes/sss
+          test -x "/Applications/Shark Shorts Studio.app/Contents/MacOS/shark-shorts-studio-cli"
+      - name: works with only bundled tools (PATH stripped)
+        run: |
+          app="/Applications/Shark Shorts Studio.app/Contents"
+          bash scripts/installer-smoke.sh "$app/MacOS/shark-shorts-studio-cli" "$app/Resources/engine/runtime/bin/ffprobe"
+      - name: uninstall (delete the app)
+        run: rm -rf "/Applications/Shark Shorts Studio.app" && test ! -e "/Applications/Shark Shorts Studio.app"
