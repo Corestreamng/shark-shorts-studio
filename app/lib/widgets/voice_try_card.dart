@@ -1,0 +1,130 @@
+import 'package:flutter/material.dart';
+import '../api.dart';
+import '../screens/pace_card.dart' show kokoroLabel;
+import 'common.dart';
+
+/// The first couple of sentences of the script, which is what the person hears when they try a voice.
+String firstLines(String narration, {int maxChars = 220}) {
+  final t = narration.replaceAll(RegExp(r'\s+'), ' ').trim();
+  if (t.length <= maxChars) return t;
+  final cut = t.substring(0, maxChars);
+  final end = cut.lastIndexOf(RegExp(r'[.!?]'));
+  return end > 60 ? cut.substring(0, end + 1) : '${cut.trimRight()}…';
+}
+
+/// "Hear your own words": pick a narrator and a speed, listen to YOUR script, and only keep it if you like it.
+/// Trying never changes the project; nothing is saved until the person taps "Use this voice".
+class VoiceTryCard extends StatefulWidget {
+  const VoiceTryCard({super.key, required this.text, required this.settings, required this.hear, required this.save, this.onSaved});
+
+  /// What to say (first lines of the script).
+  final String text;
+
+  /// GET /settings: config, kokoro {installed, voices}, pace {current}.
+  final Json settings;
+
+  /// Make and play a sample: (voice, speed multiplier) → audio url (relative), or throws ApiException.
+  final Future<void> Function(String voice, double speed) hear;
+
+  /// Keep the choice: (voice, speed multiplier).
+  final Future<void> Function(String voice, double speed) save;
+  final VoidCallback? onSaved;
+
+  @override
+  State<VoiceTryCard> createState() => _VoiceTryCardState();
+}
+
+const _speeds = [('Slower', 1.15), ('Natural', 1.0), ('Faster', 0.88)];
+
+class _VoiceTryCardState extends State<VoiceTryCard> {
+  late String voice;
+  late final String saved;
+  double speed = 1.0;
+  bool busy = false, hasHeard = false;
+
+  List<String> get voices => (((widget.settings['kokoro'] as Json?)?['voices'] as List?) ?? const []).cast<String>();
+
+  @override
+  void initState() {
+    super.initState();
+    saved = '${((widget.settings['config'] as Json?)?['voice'] as Json?)?['kokoroVoice'] ?? 'af_heart'}';
+    voice = saved;
+  }
+
+  bool get changed => voice != saved || speed != 1.0;
+
+  Future<void> _hear() async {
+    setState(() => busy = true);
+    try {
+      await widget.hear(voice, speed);
+      if (mounted) setState(() => hasHeard = true);
+    } on ApiException catch (e) {
+      if (mounted) toast(context, e.message, error: true);
+    } catch (e) {
+      if (mounted) toast(context, 'Could not play that. $e', error: true);
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Future<void> _use() async {
+    setState(() => busy = true);
+    try {
+      await widget.save(voice, speed);
+      if (mounted) toast(context, 'Saved. Your narration will be recorded again with this voice.');
+      widget.onSaved?.call();
+    } on ApiException catch (e) {
+      if (mounted) toast(context, e.message, error: true);
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context);
+    final list = voices.contains(voice) ? voices : [voice, ...voices];
+    return Section(
+      title: 'Hear your own words',
+      help: 'Try voices and speeds on your script. Nothing changes until you tap "Use this voice".',
+      trailing: changed ? Pill('Trying: not saved yet', color: Palette.warn) : null,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(color: t.colorScheme.surfaceContainerHighest.withValues(alpha: .5), borderRadius: BorderRadius.circular(12)),
+          child: Text('“${widget.text}”', style: t.textTheme.bodyMedium?.copyWith(fontStyle: FontStyle.italic)),
+        ),
+        const SizedBox(height: 12),
+        DropdownButtonFormField<String>(
+          initialValue: voice,
+          isExpanded: true,
+          decoration: const InputDecoration(labelText: 'Narrator'),
+          items: [for (final v in list) DropdownMenuItem(value: v, child: Text(kokoroLabel(v), overflow: TextOverflow.ellipsis))],
+          onChanged: busy ? null : (v) { if (v != null) setState(() => voice = v); },
+        ),
+        const SizedBox(height: 12),
+        Text('Speed', style: t.textTheme.labelLarge),
+        const SizedBox(height: 6),
+        SegmentedButton<double>(
+          segments: [for (final s in _speeds) ButtonSegment(value: s.$2, label: Text(s.$1))],
+          selected: {speed},
+          onSelectionChanged: busy ? null : (v) => setState(() => speed = v.first),
+          showSelectedIcon: false,
+        ),
+        const SizedBox(height: 14),
+        Wrap(spacing: 10, runSpacing: 8, children: [
+          FilledButton.tonalIcon(
+            onPressed: busy ? null : _hear,
+            icon: busy ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.play_arrow),
+            label: Text(busy ? 'One moment…' : hasHeard ? 'Hear it again' : 'Hear it'),
+          ),
+          if (changed)
+            FilledButton(onPressed: busy ? null : _use, child: const Text('Use this voice')),
+          if (changed)
+            TextButton(onPressed: busy ? null : () => setState(() { voice = saved; speed = 1.0; }), child: const Text('Back to the current voice')),
+        ]),
+      ]),
+    );
+  }
+}

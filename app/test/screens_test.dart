@@ -15,6 +15,7 @@ import 'package:shark_shorts_studio/screens/pace_card.dart';
 import 'package:shark_shorts_studio/widgets/about_card.dart';
 import 'package:shark_shorts_studio/widgets/cli_path_card.dart';
 import 'package:shark_shorts_studio/screens/step_guide.dart';
+import 'package:shark_shorts_studio/widgets/voice_try_card.dart';
 import 'package:shark_shorts_studio/screens/guide_screen.dart';
 import 'package:shark_shorts_studio/screens/presenter_picker.dart';
 import 'package:shark_shorts_studio/screens/resources_screen.dart';
@@ -471,6 +472,52 @@ void main() {
       await t.tap(find.text('Fix the facts'));
       await t.pump();
       expect(find.textContaining('look wrong'), findsOneWidget);
+    });
+  }
+
+  test('firstLines keeps whole sentences and never cuts mid-word', () {
+    expect(firstLines('Short one. Another.'), 'Short one. Another.');
+    final long = 'Every GPS satellite carries an atomic clock. ${'And up there time runs faster, by a tiny amount every single day. ' * 6}';
+    final r = firstLines(long);
+    expect(r.length <= 221, isTrue);
+    expect(r.endsWith('.') || r.endsWith('…'), isTrue);
+  });
+
+  for (final size in const [Size(390, 844), Size(1280, 800)]) {
+    testWidgets('hear your own words: trying a voice changes nothing until you tap Use this voice at $size', (t) async {
+      final heard = <String>[];
+      var saved = '';
+      final settings = {'config': {'voice': {'kokoroVoice': 'af_heart'}}, 'kokoro': {'installed': true, 'voices': ['af_heart', 'am_michael', 'bf_emma']}, 'pace': {'current': {'lengthScale': 0.95}}};
+      await pumpAt(t, size, () => Scaffold(body: SingleChildScrollView(child: VoiceTryCard(
+        text: 'Every GPS satellite carries an atomic clock.', settings: settings,
+        hear: (v, sp) async => heard.add('$v@$sp'), save: (v, sp) async => saved = '$v@$sp'))), seeded());
+      expect(find.text('Hear your own words'), findsOneWidget);
+      expect(find.textContaining('atomic clock'), findsOneWidget, reason: 'it speaks YOUR words');
+      expect(find.text('Use this voice'), findsNothing, reason: 'nothing to keep until something is tried');
+      await t.tap(find.text('Faster'));
+      await t.pump();
+      expect(find.text('Trying: not saved yet'), findsOneWidget);
+      expect(find.text('Use this voice'), findsOneWidget);
+      await t.tap(find.text('Hear it'));
+      await t.pumpAndSettle();
+      expect(heard, ['af_heart@0.88']);
+      expect(saved, '', reason: 'hearing does not save');
+      await t.tap(find.text('Use this voice'));
+      await t.pumpAndSettle();
+      expect(saved, 'af_heart@0.88');
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('hear your own words: going back to the current voice clears the trial at $size', (t) async {
+      final settings = {'config': {'voice': {'kokoroVoice': 'af_heart'}}, 'kokoro': {'installed': true, 'voices': ['af_heart', 'am_michael']}, 'pace': {'current': {'lengthScale': 1.0}}};
+      await pumpAt(t, size, () => Scaffold(body: SingleChildScrollView(child: VoiceTryCard(text: 'Hello there.', settings: settings, hear: (v, sp) async {}, save: (v, sp) async {}))), seeded());
+      await t.tap(find.text('Slower'));
+      await t.pump();
+      expect(find.text('Back to the current voice'), findsOneWidget);
+      await t.tap(find.text('Back to the current voice'));
+      await t.pump();
+      expect(find.text('Trying: not saved yet'), findsNothing);
+      expect(find.text('Use this voice'), findsNothing);
     });
   }
 }
