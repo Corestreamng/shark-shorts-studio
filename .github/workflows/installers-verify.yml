@@ -54,6 +54,7 @@ jobs:
           bad=$(dpkg -L shark-shorts-studio | grep -E '^/usr/(bin|lib|lib64|sbin|local)/' | grep -vE '^/usr/bin/shark-shorts-studio(-cli)?$' || true)
           [ -z "$bad" ] || { echo "::error::unexpected files in system folders:"; echo "$bad"; exit 1; }
           dpkg -L shark-shorts-studio | grep -E '/usr/bin/'
+          test -f /opt/shark-shorts-studio/engine/THIRD_PARTY_NOTICES.md
       - name: works with only bundled tools (PATH stripped)
         run: bash scripts/installer-smoke.sh /usr/bin/shark-shorts-studio-cli /opt/shark-shorts-studio/engine/runtime/bin/ffprobe
       - name: GUI starts its own engine (informational)
@@ -151,7 +152,7 @@ jobs:
       - name: layout and PATH
         run: |
           $root = "$env:ProgramFiles\Shark Shorts Studio"
-          foreach ($f in 'shark_shorts_studio.exe', 'bin\shark-shorts-studio-cli.cmd', 'engine\runtime\node\node.exe', 'engine\runtime\bin\ffmpeg.exe') {
+          foreach ($f in 'shark_shorts_studio.exe', 'bin\shark-shorts-studio-cli.cmd', 'engine\runtime\node\node.exe', 'engine\runtime\bin\ffmpeg.exe', 'engine\THIRD_PARTY_NOTICES.md') {
             if (-not (Test-Path "$root\$f")) { throw "missing $f" }
           }
           $machine = [Environment]::GetEnvironmentVariable('Path', 'Machine') -split ';'
@@ -212,6 +213,7 @@ jobs:
           cp -R "/Volumes/sss/Shark Shorts Studio.app" /Applications/
           hdiutil detach /Volumes/sss
           test -x "/Applications/Shark Shorts Studio.app/Contents/MacOS/shark-shorts-studio-cli"
+          test -f "/Applications/Shark Shorts Studio.app/Contents/Resources/engine/THIRD_PARTY_NOTICES.md"
       - name: works with only bundled tools (PATH stripped)
         run: |
           app="/Applications/Shark Shorts Studio.app/Contents"

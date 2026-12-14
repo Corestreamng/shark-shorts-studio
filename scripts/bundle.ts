@@ -14,6 +14,7 @@ import { IS_WIN } from "../src/lib/paths.ts";
 
 const NODE_VER = "24.14.1";
 const PY_TAG = "20261208";
+// ffmpeg for Linux and Windows comes from this repo's pinned "build-deps" release (see .github/workflows/mirror-build-deps.yml).
 const PY_VER = "3.12.16";
 
 interface TargetSpec {
@@ -31,7 +32,7 @@ const TARGETS: Record<string, TargetSpec> = {
     nodeSha: "84d38715d449447117d05c3e71acd78daa49d5b1bfa8aacf610303920c3322be",
     pyFile: `cpython-${PY_VER}+${PY_TAG}-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz`,
     pySha: "540c6895268822c90e4e285ce22badfce6846c3b36cf8aef62be97cd081a6b0b",
-    ffmpeg: [{ url: "https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-linux64-gpl.tar.xz" }],
+    ffmpeg: [{ url: "https://github.com/Corestreamng/shark-shorts-studio/releases/download/build-deps/ffmpeg-2026-12-13-linux64-gpl.tar.xz", sha: "14aaf1af7309e7bd7bef6147c626941d981077507f9e3b2fc92a79ba83ffe8d2" }],
     defaultAppBuild: "app/build/linux/x64/release/bundle",
   },
   "linux-arm64": {
@@ -39,7 +40,7 @@ const TARGETS: Record<string, TargetSpec> = {
     nodeSha: "71e427e28b78846f201d4d5ecc30cb13d1508ca099ef3871889a1256c7d6f67e",
     pyFile: `cpython-${PY_VER}+${PY_TAG}-aarch64-unknown-linux-gnu-install_only_stripped.tar.gz`,
     pySha: "ea457787dd6b1e2eb9eb942b7a81a61a2e55c69b61cc0e7f66a36402235ba720",
-    ffmpeg: [{ url: "https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-linuxarm64-gpl.tar.xz" }],
+    ffmpeg: [{ url: "https://github.com/Corestreamng/shark-shorts-studio/releases/download/build-deps/ffmpeg-2026-12-13-linuxarm64-gpl.tar.xz", sha: "aee77d2ebb397f2f0d6ef482cb7c282170140c29e64f71467292c2ede326b1ae" }],
     defaultAppBuild: "app/build/linux/arm64/release/bundle",
   },
   "darwin-arm64": {
@@ -69,7 +70,7 @@ const TARGETS: Record<string, TargetSpec> = {
     nodeSha: "6e50ce5498c0cebc20fd39ab3ff5df836ed2f8a31aa093cecad8497cff126d70",
     pyFile: `cpython-${PY_VER}+${PY_TAG}-x86_64-pc-windows-msvc-install_only_stripped.tar.gz`,
     pySha: "82436afd216d3c0b6475bca0a89303805e1f06078403daee00704f702759c7d8",
-    ffmpeg: [{ url: "https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip" }],
+    ffmpeg: [{ url: "https://github.com/Corestreamng/shark-shorts-studio/releases/download/build-deps/ffmpeg-2026-12-13-win64-gpl.zip", sha: "d990a47dffc4e4ecbb091e5ab0f52e3e67c222b8132c34dccfc2467130714836" }],
     defaultAppBuild: "app/build/windows/x64/runner/Release",
   },
 };
@@ -149,6 +150,7 @@ async function main() {
   for (const f of ["package.json", "package-lock.json"]) copyFileSync(join(ROOT, f), join(engineDir, f));
   mkdirSync(join(engineDir, "config"), { recursive: true });
   copyFileSync(join(ROOT, "config", "studio.json"), join(engineDir, "config", "studio.json"));
+  copyFileSync(join(ROOT, "THIRD_PARTY_NOTICES.md"), join(engineDir, "THIRD_PARTY_NOTICES.md"));   // licences + GPL source offer (FFmpeg, espeak-ng)
   if (!existsSync(join(ROOT, "node_modules", "hyperframes"))) throw new Error("node_modules/hyperframes missing; run npm ci first");
   cpSync(join(ROOT, "node_modules"), join(engineDir, "node_modules"), { recursive: true, dereference: true });
   const webBuild = join(ROOT, "app", "build", "web");
