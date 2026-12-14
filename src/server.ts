@@ -360,6 +360,7 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL) {
         try {
           const hit = cachedPreview(slug, reqd);
           if (hit) return send(res, 200, { state: "done", cached: true, key: hit.key, type: hit.type, kind });
+          if (b.peek) return send(res, 200, { state: "none", kind });   // just checking: nothing is started
           if (b.style) loadArtStyle(String(b.style));
           return send(res, 202, startJob(slug, "preview", { force: false, confirm: true, preview: reqd }));
         } catch (e: any) { if (e instanceof HttpError) throw e; throw new HttpError(400, String(e.message ?? e)); }

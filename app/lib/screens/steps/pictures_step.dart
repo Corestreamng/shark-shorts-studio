@@ -7,6 +7,7 @@ import '../style_picker.dart';
 import '../presenter_picker.dart';
 import '../project_screen.dart';
 import '../step_guide.dart';
+import '../../widgets/look_try_card.dart';
 
 const _mime = {'png': 'image/png', 'jpg': 'image/jpeg', 'jpeg': 'image/jpeg', 'webp': 'image/webp', 'mp4': 'video/mp4', 'webm': 'video/webm', 'mov': 'video/quicktime'};
 
@@ -40,8 +41,9 @@ class PicturesStep extends StatelessWidget {
     final assets = (p['assets'] as Json?) ?? {};
     return ListView(padding: const EdgeInsets.only(bottom: 40), children: [
       Constrained(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        StepGuide(step: StepId.pictures, go: go),
+        StepGuide(step: StepId.pictures, go: go, checklist: false),
         const SizedBox(height: 10),
+        if (script != null) _LookTry(project: p),
         const Align(alignment: Alignment.centerLeft, child: Wrap(spacing: 8, runSpacing: 8, children: [StyleChip(), PresenterChip()])),
         const SizedBox(height: 14),
         const DirectionCard(),
@@ -73,6 +75,8 @@ class PicturesStep extends StatelessWidget {
           ),
         const SizedBox(height: 8),
         Text('Tip: 9:16 portrait images (1080×1920) look best.', style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant)),
+        const SizedBox(height: 8),
+        StepChecklist(step: StepId.pictures, go: go),
       ])),
     ]);
   }
@@ -132,5 +136,55 @@ class _Tile extends StatelessWidget {
         ),
       ]),
     ]);
+  }
+}
+
+/// Connects the "Try a look" card to the engine for this project.
+class _LookTry extends StatefulWidget {
+  const _LookTry({required this.project});
+  final Json project;
+  @override
+  State<_LookTry> createState() => _LookTryState();
+}
+
+class _LookTryState extends State<_LookTry> {
+  Json? catalog;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final c = await Scope.read(context).api!.catalog();
+      if (mounted) setState(() => catalog = c);
+    } on ApiException {
+      // the card simply stays hidden
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = Scope.of(context);
+    final fmt = '${(widget.project['format'] as Json?)?['id'] ?? ''}';
+    final styles = artStylesFor(catalog, fmt);
+    if (styles.isEmpty) return const SizedBox.shrink();
+    final slug = s.slug!;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: LookTryCard(
+        styles: styles,
+        currentId: '${(widget.project['artStyle'] as Json?)?['id'] ?? ''}',
+        request: (id, peek) => s.api!.previewRequest(slug, kind: 'look', style: id, peek: peek),
+        poll: () => s.api!.job(slug),
+        imageUrl: (key) => s.api!.previewUrl(slug, key, 'look'),
+        onUse: (id) async {
+          await s.api!.setStyles(slug, style: id);
+          await s.reload();
+        },
+      ),
+    );
   }
 }

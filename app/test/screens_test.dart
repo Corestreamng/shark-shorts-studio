@@ -17,6 +17,8 @@ import 'package:shark_shorts_studio/widgets/cli_path_card.dart';
 import 'package:shark_shorts_studio/screens/step_guide.dart';
 import 'package:shark_shorts_studio/widgets/voice_try_card.dart';
 import 'package:shark_shorts_studio/widgets/storyboard_card.dart';
+import 'package:shark_shorts_studio/widgets/try_preview.dart';
+import 'package:shark_shorts_studio/widgets/look_try_card.dart';
 import 'package:shark_shorts_studio/screens/guide_screen.dart';
 import 'package:shark_shorts_studio/screens/presenter_picker.dart';
 import 'package:shark_shorts_studio/screens/resources_screen.dart';
@@ -535,6 +537,51 @@ void main() {
       expect(t.takeException(), isNull);
       await pumpAt(t, size, () => Scaffold(body: SingleChildScrollView(child: StoryboardCard(key: UniqueKey(), scenes: scenes, estimate: est(8)))), seeded());
       expect(find.text('A little short'), findsOneWidget);
+    });
+  }
+
+  for (final size in const [Size(390, 844), Size(1280, 800)]) {
+    testWidgets('try a look: trying changes nothing until you tap Use this look; samples follow the look at $size', (t) async {
+      final asked = <String>[];
+      String? used;
+      final styles = [{'id': 'night-lab', 'label': 'Live diagrams', 'blurb': 'Live-drawn diagrams.'}, {'id': 'risograph', 'label': 'Risograph print', 'blurb': 'Two-colour print look.'}];
+      await pumpAt(t, size, () => Scaffold(body: SingleChildScrollView(child: LookTryCard(
+        styles: styles, currentId: 'night-lab',
+        request: (id, peek) async { asked.add('$id:${peek ? 'peek' : 'make'}'); return peek ? {'state': 'none'} : {'state': 'done', 'key': 'abc', 'type': 'image'}; },
+        poll: () async => null, imageUrl: (k) => 'http://127.0.0.1:1/$k.png', onUse: (id) async => used = id))), seeded());
+      await t.pumpAndSettle();
+      expect(find.text('Pick a look'), findsOneWidget);
+      expect(find.text('Live diagrams (current)'), findsOneWidget);
+      expect(find.text('Use this look'), findsNothing, reason: 'nothing to keep until another look is picked');
+      expect(find.text('No sample yet'), findsOneWidget);
+      await t.tap(find.text('Risograph print'));
+      await t.pumpAndSettle();
+      expect(find.text('Trying: not saved yet'), findsOneWidget);
+      expect(find.text('Use this look'), findsOneWidget);
+      expect(asked.last, 'risograph:peek', reason: 'choosing a look only checks for an existing sample, it never starts work');
+      await t.ensureVisible(find.text('Show my first scene'));
+      await t.tap(find.text('Show my first scene'));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 50));
+      expect(asked.last, 'risograph:make');
+      expect(used, isNull, reason: 'making a sample never switches the look');
+      await t.ensureVisible(find.text('Use this look'));
+      await t.tap(find.text('Use this look'));
+      await t.pumpAndSettle();
+      expect(used, 'risograph');
+    });
+
+    testWidgets('try it card: finds an existing sample instantly, shows a plain message while making one, and explains a busy engine at $size', (t) async {
+      await pumpAt(t, size, () => Scaffold(body: SingleChildScrollView(child: TryPreview(
+        title: 'Watch a short draft first', help: 'Quick and low quality.', buttonLabel: 'Make a draft', busyLabel: 'Making your draft…', optionKey: 'a',
+        request: (peek) async => peek ? {'state': 'done', 'key': 'k1', 'type': 'video'} : throw ApiException('busy', 409),
+        poll: () async => null, show: (k, ty) => Text('PLAYING $k $ty')))), seeded());
+      await t.pumpAndSettle();
+      expect(find.text('PLAYING k1 video'), findsOneWidget, reason: 'an existing sample appears without doing any work');
+      expect(find.text('Make a new sample'), findsOneWidget);
+      await t.tap(find.text('Make a new sample'));
+      await t.pumpAndSettle();
+      expect(find.textContaining('Something else is being made right now'), findsOneWidget);
     });
   }
 }

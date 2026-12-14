@@ -7,6 +7,7 @@ import '../../widgets/common.dart';
 import '../../widgets/video_opener.dart';
 import '../project_screen.dart';
 import '../step_guide.dart';
+import '../../widgets/try_preview.dart';
 import '../sheets.dart';
 
 class VideoStep extends StatelessWidget {
@@ -27,8 +28,21 @@ class VideoStep extends StatelessWidget {
 
     return ListView(padding: const EdgeInsets.only(bottom: 40), children: [
       Constrained(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        StepGuide(step: StepId.video, go: go),
-        const SizedBox(height: 14),
+        StepGuide(step: StepId.video, go: go, checklist: false),
+        const SizedBox(height: 10),
+        if (p['hasScript'] == true) ...[
+          TryPreview(
+            title: 'Watch a short draft first',
+            help: 'The first few seconds with your voice, made quickly at low quality. Good for checking the feel before the full video.',
+            buttonLabel: 'Make a draft',
+            busyLabel: 'Making your draft…',
+            optionKey: '${p['slug']}-draft',
+            request: (peek) => s.api!.previewRequest(s.slug!, kind: 'draft', scenes: 3, peek: peek),
+            poll: () => s.api!.job(s.slug!),
+            show: (key, type) => ClipPlayer(key: ValueKey(key), url: s.api!.previewUrl(s.slug!, key, 'draft')),
+          ),
+          const SizedBox(height: 4),
+        ],
         Section(
           title: 'Build',
           help: 'Builds only what changed: new voices, layout and captions, then the video, a quality check and the publish kit.',
@@ -81,7 +95,7 @@ class VideoStep extends StatelessWidget {
                           BoxShadow(color: const Color(0xFF0E5B66).withValues(alpha: .28), blurRadius: 24, offset: const Offset(0, 10)),
                         ],
                       ),
-                      child: _Player(key: ValueKey('${s.slug}-${s.mediaVersion}'), url: s.api!.videoUrl(s.slug!, s.mediaVersion)),
+                      child: ClipPlayer(key: ValueKey('${s.slug}-${s.mediaVersion}'), url: s.api!.videoUrl(s.slug!, s.mediaVersion)),
                     ),
                   ),
                 ),
@@ -105,6 +119,8 @@ class VideoStep extends StatelessWidget {
             ]),
           ),
         ],
+        const SizedBox(height: 8),
+        StepChecklist(step: StepId.video, go: go),
       ])),
     ]);
   }
@@ -124,14 +140,14 @@ class _NodeChip extends StatelessWidget {
   }
 }
 
-class _Player extends StatefulWidget {
-  const _Player({super.key, required this.url});
+class ClipPlayer extends StatefulWidget {
+  const ClipPlayer({super.key, required this.url});
   final String url;
   @override
-  State<_Player> createState() => _PlayerState();
+  State<ClipPlayer> createState() => _PlayerState();
 }
 
-class _PlayerState extends State<_Player> {
+class _PlayerState extends State<ClipPlayer> {
   VideoPlayerController? c;
   bool ready = false;
   bool failed = false;

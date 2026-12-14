@@ -120,6 +120,10 @@ class Api {
   Future<Json> savePace(Json? pace) async => (await _send('PUT', '/settings', body: {'voice': {'pace': pace}})) as Json;
 
   String mediaUrl(String path, [int bust = 0]) => '$base/api$path?token=${Uri.encodeComponent(token)}${bust > 0 ? '&v=$bust' : ''}';
+  /// Ask for a "try it" preview. peek:true only checks whether one already exists; nothing is started.
+  Future<Json> previewRequest(String slug, {required String kind, String? style, int? scenes, bool peek = false}) async =>
+      (await _send('POST', '/projects/$slug/preview', body: {'kind': kind, 'style': ?style, 'scenes': ?scenes, if (peek) 'peek': true})) as Json;
+  String previewUrl(String slug, String key, String kind) => mediaUrl('/projects/$slug/preview/$key', 0).replaceFirst('?', '?kind=$kind&');
   String videoUrl(String slug, int bust) => mediaUrl('/projects/$slug/video', bust);
   String frameUrl(String slug, String scene, int bust) => mediaUrl('/projects/$slug/frame/$scene', bust);
   String assetUrl(String slug, String scene, int bust) => mediaUrl('/projects/$slug/assets/$scene', bust);
