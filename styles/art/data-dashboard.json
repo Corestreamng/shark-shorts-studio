@@ -1,0 +1,68 @@
+{
+  "id": "data-dashboard",
+  "label": "Data dashboard",
+  "blurb": "A calm dark dashboard: one big number that counts up, bars that grow, a trend line that draws.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Drawn entirely in code: SVG shapes animated with GSAP, vertical 9:16",
+  "theme": {
+    "ground": "#0f1621",
+    "ink": "#e8eef7",
+    "accent": "#4cc9f0",
+    "accent2": "#f72585",
+    "font": "Inter",
+    "captionStyle": "bar-dark"
+  },
+  "texture": "none",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "line-blur",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#0f1621",
+    "#e8eef7",
+    "#4cc9f0",
+    "#f72585"
+  ],
+  "graphics": "code",
+  "direction": {
+    "mode": "dark",
+    "palette": {
+      "dim": "#8795a8",
+      "grid": "#243247"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "Inter",
+      "label": "JetBrains Mono"
+    },
+    "captionStyle": "sans-fill",
+    "motif": "dot-grid",
+    "lock": true,
+    "drawingNotes": "Draw like a product dashboard: one hero number that counts up in steps, bars that grow from a shared baseline with mono labels, a thin trend line that draws on, cyan for the main series and pink for the change."
+  },
+  "catalog": {
+    "category": "data-charts",
+    "tags": [
+      "data",
+      "charts",
+      "dashboard",
+      "numbers",
+      "business"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "HyperFrames data-chart and bar-chart-race blocks (idea only)",
+      "method": "clean-room",
+      "licence": "ideas only; nothing copied",
+      "attribution": ""
+    }
+  }
+}

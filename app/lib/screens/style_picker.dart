@@ -2,51 +2,196 @@ import 'package:flutter/material.dart';
 import '../api.dart';
 import '../main.dart';
 import '../widgets/common.dart';
+import 'steps/video_step.dart';
 
 List<Json> artStylesFor(Json? catalog, String format) =>
     ((catalog?['artStyles'] as List?) ?? []).cast<Json>().where((s) => ((s['formats'] as List?) ?? []).contains(format)).toList();
 
 Color _hex(String h) => Color(int.parse('ff${h.replaceAll('#', '')}', radix: 16));
 
-/// Grid of art styles as mini "frames" in the style's own colours and font, so the choice is visual.
-class ArtStylePicker extends StatelessWidget {
+bool _isCodeStyle(Json s) => (s['catalog'] as Json?)?['engine'] == 'code' || s['graphics'] == 'code';
+
+/// Organized catalog browser for art styles: categories, search, offline poster thumbnails, and one-at-a-time loop previews.
+class ArtStylePicker extends StatefulWidget {
   const ArtStylePicker({super.key, required this.catalog, required this.format, required this.selected, required this.onPick, this.recommended});
   final Json catalog;
   final String format;
   final String? selected, recommended;
   final ValueChanged<String> onPick;
+
+  @override
+  State<ArtStylePicker> createState() => _ArtStylePickerState();
+}
+
+class _ArtStylePickerState extends State<ArtStylePicker> {
+  String? categoryId;
+  bool codeOnly = false;
+  String? playingId;
+  final searchCtrl = TextEditingController();
+
+  @override
+  void dispose() {
+    searchCtrl.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
-    final styles = artStylesFor(catalog, format);
-    if (styles.isEmpty) return Text('This format uses its own look.', style: Theme.of(context).textTheme.bodySmall);
-    final sel = styles.where((s) => s['id'] == selected).firstOrNull;
+    final t = Theme.of(context);
+    final all = artStylesFor(widget.catalog, widget.format);
+    if (all.isEmpty) return Text('This format uses its own look.', style: t.textTheme.bodySmall);
+
+    final cats = ((widget.catalog['styleCategories'] as List?) ?? const []).cast<Json>();
+    final usedCatIds = {for (final s in all) ((s['catalog'] as Json?)?['category'] as String?)}.whereType<String>().toSet();
+    final visibleCats = [for (final c in cats) if (usedCatIds.contains(c['id'])) c];
+    final hasCode = all.any(_isCodeStyle), hasImg = all.any((s) => !_isCodeStyle(s));
+    final q = searchCtrl.text.trim().toLowerCase();
+
+    final styles = all.where((s) {
+      final cat = (s['catalog'] as Json?)?['category'];
+      if (categoryId != null && cat != categoryId) return false;
+      if (codeOnly && !_isCodeStyle(s)) return false;
+      if (q.isNotEmpty) {
+        final tags = (((s['catalog'] as Json?)?['tags'] as List?) ?? const []).join(' ');
+        final hay = '${s['label']} ${s['blurb']} ${s['id']} $tags'.toLowerCase();
+        if (!hay.contains(q)) return false;
+      }
+      return true;
+    }).toList();
+
+    final sel = all.where((s) => s['id'] == widget.selected).firstOrNull;
+    final playing = playingId == null ? null : all.where((s) => s['id'] == playingId).firstOrNull;
+    final api = Scope.maybeOf(context)?.api;
+    final previewsInstalled = (widget.catalog['previews'] as Json?)?['installed'] == true;
+    final showFilters = visibleCats.length > 1 || all.length > 5;
+
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      LayoutBuilder(builder: (c, box) {
-        final cols = box.maxWidth > 700 ? 4 : box.maxWidth > 420 ? 3 : 2;
-        final w = (box.maxWidth - (cols - 1) * 10) / cols;
-        return Wrap(spacing: 10, runSpacing: 10, children: [
-          for (final s in styles) SizedBox(width: w, child: _ArtTile(s: s, selected: s['id'] == selected, recommended: s['id'] == recommended, onTap: () => onPick(s['id'] as String))),
-        ]);
-      }),
+      if (showFilters) ...[
+        TextField(
+          controller: searchCtrl,
+          onChanged: (_) => setState(() {}),
+          decoration: InputDecoration(
+            hintText: 'Search looks or tags…',
+            prefixIcon: const Icon(Icons.search, size: 18),
+            isDense: true,
+            suffixIcon: q.isEmpty ? null : IconButton(tooltip: 'Clear', icon: const Icon(Icons.close, size: 18), onPressed: () => setState(() => searchCtrl.clear())),
+          ),
+        ),
+        if (visibleCats.length > 1 || (hasCode && hasImg)) ...[
+          const SizedBox(height: 8),
+          Wrap(spacing: 6, runSpacing: 6, children: [
+            if (visibleCats.length > 1) ...[
+              FilterChip(label: const Text('All'), selected: categoryId == null, onSelected: (_) => setState(() => categoryId = null)),
+              for (final c in visibleCats)
+                FilterChip(
+                  label: Text('${c['label']}'),
+                  selected: categoryId == c['id'],
+                  onSelected: (_) => setState(() => categoryId = categoryId == c['id'] ? null : c['id'] as String),
+                ),
+            ],
+            if (hasCode && hasImg)
+              FilterChip(
+                avatar: const Icon(Icons.auto_awesome, size: 16),
+                label: const Text('Drawn by code'),
+                selected: codeOnly,
+                onSelected: (v) => setState(() => codeOnly = v),
+              ),
+          ]),
+        ],
+        const SizedBox(height: 10),
+      ],
+      if (playing != null && api != null) ...[
+        Container(
+          margin: const EdgeInsets.only(bottom: 12),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: t.colorScheme.surfaceContainerHighest.withValues(alpha: .5),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: t.colorScheme.outlineVariant),
+          ),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Expanded(child: Text('${playing['label']} preview', style: const TextStyle(fontWeight: FontWeight.w700))),
+              FilledButton.tonal(
+                onPressed: () => widget.onPick(playing['id'] as String),
+                child: Text(widget.selected == playing['id'] ? 'Selected' : 'Use this look'),
+              ),
+              const SizedBox(width: 4),
+              IconButton(tooltip: 'Close preview', icon: const Icon(Icons.close), onPressed: () => setState(() => playingId = null)),
+            ]),
+            const SizedBox(height: 8),
+            Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 240),
+                child: ClipPlayer(key: ValueKey('style-prev-${playing['id']}'), url: api.stylePreviewUrl('${playing['id']}'), autoPlay: true),
+              ),
+            ),
+          ]),
+        ),
+      ],
+      if (styles.isEmpty)
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 14),
+          child: Text('No looks match that filter.', style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant)),
+        )
+      else
+        LayoutBuilder(builder: (c, box) {
+          final cols = box.maxWidth > 700 ? 4 : box.maxWidth > 420 ? 3 : 2;
+          final w = (box.maxWidth - (cols - 1) * 10) / cols;
+          return Wrap(spacing: 10, runSpacing: 10, children: [
+            for (final s in styles)
+              SizedBox(
+                width: w,
+                child: _ArtTile(
+                  s: s,
+                  selected: s['id'] == widget.selected,
+                  recommended: s['id'] == widget.recommended,
+                  canPlay: api != null && (s['hasPreview'] == true || previewsInstalled),
+                  playing: playingId == s['id'],
+                  onTap: () => widget.onPick(s['id'] as String),
+                  onPlay: () => setState(() => playingId = playingId == s['id'] ? null : s['id'] as String),
+                ),
+              ),
+          ]);
+        }),
       if (sel != null) Padding(
         padding: const EdgeInsets.only(top: 8),
-        child: Text('${sel['blurb']}', style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+        child: Text('${sel['blurb']}', style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant)),
+      ),
+      if (!previewsInstalled && all.length > 5) Padding(
+        padding: const EdgeInsets.only(top: 6),
+        child: Text('Tip: download moving previews in Settings → Resources & models.', style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant)),
       ),
     ]);
   }
 }
 
 class _ArtTile extends StatelessWidget {
-  const _ArtTile({required this.s, required this.selected, required this.recommended, required this.onTap});
+  const _ArtTile({required this.s, required this.selected, required this.recommended, required this.canPlay, required this.playing, required this.onTap, required this.onPlay});
   final Json s;
-  final bool selected, recommended;
-  final VoidCallback onTap;
+  final bool selected, recommended, canPlay, playing;
+  final VoidCallback onTap, onPlay;
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final id = '${s['id']}';
     final th = s['theme'] as Json;
     final sw = ((s['swatch'] as List?) ?? []).cast<String>();
     final ground = _hex('${th['ground']}'), ink = _hex('${th['ink']}'), accent = _hex('${th['accent']}');
+    final isCode = _isCodeStyle(s);
+
+    final fallback = Container(
+      color: ground,
+      padding: const EdgeInsets.all(10),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [for (final c in sw.take(4)) Container(width: 14, height: 14, margin: const EdgeInsets.only(right: 4), decoration: BoxDecoration(color: _hex(c), shape: BoxShape.circle, border: Border.all(color: ink.withValues(alpha: .3))))]),
+        const Spacer(),
+        Text('Aa', style: TextStyle(color: ink, fontSize: 26, fontWeight: FontWeight.w900, height: 1)),
+        const SizedBox(height: 4),
+        Container(height: 6, width: 54, decoration: BoxDecoration(color: accent, borderRadius: BorderRadius.circular(3))),
+      ]),
+    );
+
     return Semantics(
       button: true, selected: selected, label: '${s['label']} art style',
       child: InkWell(
@@ -58,18 +203,35 @@ class _ArtTile extends StatelessWidget {
           clipBehavior: Clip.antiAlias,
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             AspectRatio(
-              aspectRatio: 1.25,
-              child: Container(
-                color: ground,
-                padding: const EdgeInsets.all(10),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Row(children: [for (final c in sw.take(4)) Container(width: 14, height: 14, margin: const EdgeInsets.only(right: 4), decoration: BoxDecoration(color: _hex(c), shape: BoxShape.circle, border: Border.all(color: ink.withValues(alpha: .3))))]),
-                  const Spacer(),
-                  Text('Aa', style: TextStyle(color: ink, fontSize: 26, fontWeight: FontWeight.w900, height: 1)),
-                  const SizedBox(height: 4),
-                  Container(height: 6, width: 54, decoration: BoxDecoration(color: accent, borderRadius: BorderRadius.circular(3))),
-                ]),
-              ),
+              aspectRatio: 1.0,
+              child: Stack(fit: StackFit.expand, children: [
+                Image.asset('assets/styles/$id.webp', fit: BoxFit.cover, errorBuilder: (_, _, _) => fallback),
+                if (isCode)
+                  Positioned(
+                    left: 6, top: 6,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(color: Colors.black.withValues(alpha: .65), borderRadius: BorderRadius.circular(6)),
+                      child: const Text('Code', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700)),
+                    ),
+                  ),
+                if (canPlay)
+                  Positioned(
+                    right: 6, bottom: 6,
+                    child: Material(
+                      color: Colors.black.withValues(alpha: .7),
+                      shape: const CircleBorder(),
+                      child: InkWell(
+                        customBorder: const CircleBorder(),
+                        onTap: onPlay,
+                        child: Padding(
+                          padding: const EdgeInsets.all(6),
+                          child: Icon(playing ? Icons.stop : Icons.play_arrow, size: 18, color: Colors.white),
+                        ),
+                      ),
+                    ),
+                  ),
+              ]),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
@@ -161,7 +323,7 @@ class _StyleSheetState extends State<StyleSheet> {
       final r = await s.api!.setStyles(s.slug!, style: style ?? '', dramaStyle: dramaStyle ?? '');
       await s.reload();
       final n = ((r['plan'] as Json)['stale'] as List).length;
-      if (mounted) { Navigator.pop(context); toast(context, n == 0 ? 'Style saved' : 'Style saved · $n step${n == 1 ? '' : 's'} will rebuild'); }
+      if (mounted) { Navigator.pop(context); toast(context, n == 0 ? 'Style saved' : 'Style saved · $n step${n == 1 ? '' : 's'} will update'); }
     } on ApiException catch (e) {
       if (mounted) { setState(() => busy = false); toast(context, e.message, error: true); }
     }

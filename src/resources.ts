@@ -6,14 +6,14 @@
  * Rules: every download is verified (sha256 / md5 / exact size), nothing is fetched twice, nothing is
  * installed outside the data folder, and each item shows its licence and whether it is OK for monetized videos.
  */
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, statfsSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, statfsSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { download } from "./lib/download.ts";
 import { IS_MAC, IS_WIN, dataDir, hyperframesCmd, kokoroFiles, piperManagedBin, piperVoiceDirs, venvBin, venvDir, voicesDir, chromePath, setConfiguredDataDir } from "./lib/paths.ts";
 import { bundled, toolEnv } from "./lib/runtime.ts";
-import { hasBin } from "./lib/util.ts";
+import { ROOT, hasBin } from "./lib/util.ts";
 
 export type Log = (line: string) => void;
 const say: Log = s => console.log(s);
@@ -284,6 +284,122 @@ export function removeBrowser() {
   if (hf) spawnSync(hf[0], [...hf[1], "browser", "clear"], { encoding: "utf8", env: browserEnv(), timeout: 60000 });
 }
 
+// ───────────────────────── Style previews (.tar.xz from CI) ─────────────────────────
+
+/** Release repositories in priority order (env override, package.json repository, then listed mirrors). */
+export function releaseRepos(): string[] {
+  const pkg = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"));
+  const norm = (u: string) => String(u).replace(/^git\+/, "").replace(/\.git$/, "").replace(/\/$/, "");
+  return [...new Set([
+    process.env.SHARK_SHORTS_STUDIO_REPO ?? process.env.SHORTS_STUDIO_REPO,
+    pkg.repository?.url ?? pkg.repository,
+    ...(pkg.sharkShortsStudio?.releaseRepos ?? []),
+  ].filter(Boolean).map(r => norm(String(r)).replace(/^(?!https?:)/, "https://github.com/")))];
+}
+
+export const stylePreviewsDir = () => join(dataDir(), "style-previews");
+const SAFE_STYLE_ID = /^[a-z0-9-]+$/;
+
+export function stylePreviewVideoPath(id: string): string | null {
+  if (!SAFE_STYLE_ID.test(id)) return null;
+  const f = join(stylePreviewsDir(), `${id}.mp4`);
+  return existsSync(f) ? f : null;
+}
+
+export function stylePreviewPosterPath(id: string): string | null {
+  if (!SAFE_STYLE_ID.test(id)) return null;
+  const dl = join(stylePreviewsDir(), `${id}.webp`);
+  if (existsSync(dl)) return dl;
+  const bundledPoster = join(ROOT, "app", "assets", "styles", `${id}.webp`);
+  return existsSync(bundledPoster) ? bundledPoster : null;
+}
+
+export function installedStylePreviews(): { installed: boolean; count: number; sha256?: string; version?: number; bytes?: number } {
+  const dir = stylePreviewsDir();
+  if (!existsSync(dir)) return { installed: false, count: 0 };
+  const files = readdirSync(dir).filter(f => f.endsWith(".mp4"));
+  let idx: any = null;
+  try { idx = JSON.parse(readFileSync(join(dir, "style-previews.json"), "utf8")); } catch { /* partial */ }
+  return {
+    installed: files.length > 0,
+    count: files.length,
+    sha256: typeof idx?.sha256 === "string" ? idx.sha256 : undefined,
+    version: typeof idx?.version === "number" ? idx.version : undefined,
+    bytes: typeof idx?.bytes === "number" ? idx.bytes : undefined,
+  };
+}
+
+/** Extract a .tar.xz archive using bundled/system Python's tarfile (no system `xz` required), falling back to `tar`. */
+function extractTarXz(archive: string, destDir: string) {
+  mkdirSync(destDir, { recursive: true });
+  const py = bundled("python") ?? (hasBin("python3") ? "python3" : hasBin("python") ? "python" : null);
+  if (py) {
+    const r = spawnSync(py, ["-I", "-c", [
+      "import os, sys, tarfile",
+      "arc, dest = sys.argv[1], os.path.realpath(sys.argv[2])",
+      "with tarfile.open(arc, 'r:xz') as tf:",
+      "    for m in tf.getmembers():",
+      "        if not (m.isfile() or m.isdir()): continue",
+      "        out = os.path.realpath(os.path.join(dest, m.name))",
+      "        if out != dest and not out.startswith(dest + os.sep): raise ValueError('unsafe path: ' + m.name)",
+      "        tf.extract(m, dest)",
+    ].join("\n"), archive, destDir], { encoding: "utf8", env: toolEnv() });
+    if (r.status === 0) return;
+    // If Python lacked lzma support on an unusual system build, fall through to tar.
+  }
+  const tar = IS_WIN ? join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe") : "tar";
+  sh(tar, [IS_WIN ? "-xf" : "-xJf", archive, "-C", destDir]);
+}
+
+export async function installStylePreviews(log: Log = say) {
+  const override = process.env.SHARK_SHORTS_STUDIO_PREVIEWS_URL?.replace(/\/+$/, "");
+  const bases = override ? [override] : releaseRepos().map(r => `${r}/releases/download/style-previews`);
+  if (!bases.length) throw new Error("No release repository is configured.");
+
+  let idx: any = null, baseUsed = "";
+  const errors: string[] = [];
+  for (const base of bases) {
+    try {
+      const r = await fetch(`${base}/style-previews.json`, { redirect: "follow" });
+      if (!r.ok) { errors.push(`${base}: HTTP ${r.status}`); continue; }
+      const parsed = await r.json();
+      if (typeof parsed?.sha256 !== "string" || !/^[a-f0-9]{64}$/i.test(parsed.sha256) || typeof parsed?.file !== "string") {
+        errors.push(`${base}: invalid style-previews.json`); continue;
+      }
+      idx = parsed; baseUsed = base; break;
+    } catch (e: any) {
+      errors.push(`${base}: ${e.message}`);
+    }
+  }
+  if (!idx) throw new Error(`Could not fetch style previews index (${errors.slice(-2).join("; ")})`);
+
+  const cur = installedStylePreviews();
+  if (cur.installed && cur.sha256 === idx.sha256) {
+    log(`  ✓ style previews already up to date (${cur.count} clips)`);
+    return;
+  }
+
+  const archiveName = String(idx.file).replace(/[^a-zA-Z0-9._-]/g, "");
+  if (!archiveName) throw new Error("invalid archive filename in style-previews.json");
+  const archive = join(cacheDir(), archiveName);
+  log(`  style previews: ${idx.styles ?? "?"} clips (${typeof idx.bytes === "number" ? (idx.bytes / 1048576).toFixed(1) : "?"} MB)`);
+  await download(`${baseUsed}/${archiveName}`, archive, { sha256: idx.sha256, size: typeof idx.bytes === "number" ? idx.bytes : undefined }, archiveName, log);
+
+  const stage = join(dataDir(), "style-previews.tmp");
+  rmSync(stage, { recursive: true, force: true });
+  extractTarXz(archive, stage);
+  writeFileSync(join(stage, "style-previews.json"), JSON.stringify(idx, null, 2) + "\n");
+  rmSync(archive, { force: true });
+  rmSync(stylePreviewsDir(), { recursive: true, force: true });
+  renameSync(stage, stylePreviewsDir());
+  const final = installedStylePreviews();
+  log(`  ✓ ${final.count} style previews ready`);
+}
+
+export function removeStylePreviews() {
+  rmSync(stylePreviewsDir(), { recursive: true, force: true });
+}
+
 // ───────────────────────── Tools, data folder ─────────────────────────
 
 function version(cmd: string, args: string[]): string {
@@ -338,6 +454,7 @@ export function resourcesView() {
   const kokoroReady = !!kokoroFiles();
   const piperBin = piperManagedBin(), asset = piperAsset();
   const br = browserStatus();
+  const prev = installedStylePreviews();
   const dir = dataDir();
   let freeGB: number | null = null;
   try { const s = statfsSync(existsSync(dir) ? dir : dirname(dir)); freeGB = Math.round((s.bavail * s.bsize) / 1e8) / 10; } catch { /* unknown */ }
@@ -354,6 +471,8 @@ export function resourcesView() {
       status: installedPiperKeys().length ? "installed" : "missing", installed: installedPiperKeys(), needsEngine: !piperBin && !hasBin("piper") },
     { id: "browser", group: "Rendering", title: "Renderer browser", description: "Chrome draws every frame of the video. A system Chrome, Chromium or Edge is used when there is one; otherwise this downloads a private copy.", license: "Chrome for Testing (Google terms)", commercial: "yes",
       status: br.source === "missing" ? "missing" : "installed", detail: br.source === "system" ? `using system browser: ${br.path}` : br.source === "downloaded" ? "private copy downloaded" : undefined, sizeMB: 150, source: br.source },
+    { id: "style-previews", group: "Catalog", title: "Style previews", description: "Short 5-second video loops showing every art style in motion. Still poster frames are already built in.", license: "Built in CI from this repository's styles", commercial: "yes",
+      status: prev.installed ? "installed" : "missing", detail: prev.installed ? `${prev.count} video loops installed (${mb(dirSize(stylePreviewsDir()))} MB)` : "posters built in; download loops when you want moving previews", sizeMB: prev.installed ? mb(dirSize(stylePreviewsDir())) : 3, count: prev.count },
     { id: "tools", group: "Tools", title: "Built-in tools", description: "What the engine runs with. The installed app carries its own copies, isolated from anything else on this computer.", license: "Node MIT · Python PSF · FFmpeg GPL-3.0", commercial: "yes", status: "info", tools: toolsView() },
   ];
   return { dataDir: dir, dataSizeMB: mb(dirSize(dir)), freeGB, bundled: !!(bundled("ffmpeg") || bundled("python")), items };
@@ -368,12 +487,14 @@ export async function runResource(action: "install" | "remove", id: string, para
     case "install:piper": return installPiper(log);
     case "install:piper-voices": return installPiperVoice(String(params.key ?? ""), log);
     case "install:browser": return installBrowser(log);
+    case "install:style-previews": return installStylePreviews(log);
     case "remove:kokoro-model": return removeKokoroModel(params.variant ?? "full");
     case "remove:kokoro-voices": return removeKokoroPack(String(params.pack ?? ""));
     case "remove:piper": return removePiper();
     case "remove:piper-voices": return removePiperVoice(String(params.key ?? ""));
     case "remove:browser": return removeBrowser();
+    case "remove:style-previews": return removeStylePreviews();
     default: throw new Error(`can't ${action} "${id}"`);
   }
 }
-export const RESOURCE_IDS = ["kokoro", "kokoro-model", "kokoro-voices", "piper", "piper-voices", "browser"];
+export const RESOURCE_IDS = ["kokoro", "kokoro-model", "kokoro-voices", "piper", "piper-voices", "browser", "style-previews"];

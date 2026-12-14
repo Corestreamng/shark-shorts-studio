@@ -15,7 +15,7 @@ import { spawnSync } from "node:child_process";
 import { ROOT, hasBin } from "./lib/util.ts";
 import { IS_WIN, dataDir, kokoroFiles } from "./lib/paths.ts";
 import { download } from "./lib/download.ts";
-import { installKokoro } from "./resources.ts";
+import { installKokoro, releaseRepos } from "./resources.ts";
 
 const say = (s: string) => console.log(s);
 const ok = (s: string) => console.log(`  ✓ ${s}`);
@@ -48,9 +48,7 @@ async function setupApp(mode: string) {
   }
   // No Flutter here: fetch the prebuilt app from the GitHub release that matches this version.
   const pkg = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"));
-  // Release sources, in order: SHARK_SHORTS_STUDIO_REPO, the repository in package.json, then listed mirrors.
-  const norm = (u: string) => String(u).replace(/^git\+/, "").replace(/\.git$/, "").replace(/\/$/, "");
-  const repos = [...new Set([process.env.SHARK_SHORTS_STUDIO_REPO ?? process.env.SHORTS_STUDIO_REPO, pkg.repository?.url ?? pkg.repository, ...(pkg.sharkShortsStudio?.releaseRepos ?? [])].filter(Boolean).map(r => norm(String(r)).replace(/^(?!https?:)/, "https://github.com/")))];
+  const repos = releaseRepos();
   if (!repos.length) return warn("no release source in package.json; build the app with --app build");
   const tgz = join(dataDir(), `shark-shorts-studio-web-${pkg.version}.tar.gz`);
   const errors: string[] = [];

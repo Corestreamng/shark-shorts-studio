@@ -1,0 +1,68 @@
+{
+  "id": "terminal-crt",
+  "label": "Terminal",
+  "blurb": "A glowing green terminal: typed commands, scanlines and progress bars. For tech, code and how-things-run.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Drawn entirely in code: SVG shapes animated with GSAP, vertical 9:16",
+  "theme": {
+    "ground": "#050805",
+    "ink": "#7dff7d",
+    "accent": "#f5d742",
+    "accent2": "#3ddc97",
+    "font": "Inter",
+    "captionStyle": "bar-dark"
+  },
+  "texture": "none",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "line-blur",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#050805",
+    "#7dff7d",
+    "#f5d742",
+    "#3ddc97"
+  ],
+  "graphics": "code",
+  "direction": {
+    "mode": "dark",
+    "palette": {
+      "dim": "#3c8a3c",
+      "grid": "#123512"
+    },
+    "fonts": {
+      "caption": "JetBrains Mono",
+      "value": "Inter",
+      "label": "JetBrains Mono"
+    },
+    "captionStyle": "sans-fill",
+    "motif": "dot-grid",
+    "lock": true,
+    "drawingNotes": "Draw like a phosphor terminal: monospaced green text typed line by line, amber for the line that matters, progress bars and boxes drawn with thin lines, faint scanlines, no colour outside green and amber."
+  },
+  "catalog": {
+    "category": "retro-screens-tech",
+    "tags": [
+      "terminal",
+      "crt",
+      "retro",
+      "code",
+      "tech"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "lemo-opuscar style idea: ascii-crt (name only)",
+      "method": "clean-room",
+      "licence": "docs CC BY-NC 4.0, code MIT; idea only, nothing copied",
+      "attribution": ""
+    }
+  }
+}

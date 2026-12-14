@@ -16,7 +16,7 @@ import { readScript, voiceEngine } from "./graph.ts";
 import { voiceStage } from "../pipeline/voice.ts";
 import { visualsStage } from "../pipeline/visuals.ts";
 import { composeStage } from "../pipeline/compose.ts";
-import { renderStage } from "../pipeline/render.ts";
+import { ensureHyperframesEnv, renderStage } from "../pipeline/render.ts";
 import type { Timing } from "../types.ts";
 
 export type PreviewKind = "look" | "draft";
@@ -96,6 +96,7 @@ export async function makePreview(slug: string, req: PreviewRequest, log: (s: st
     const at = (first.start + first.duration * 0.85).toFixed(2);   // late in the scene, when most of it is on screen
     const hf = hyperframesCmd();
     if (!hf) throw new Error("The video maker isn't installed.");
+    ensureHyperframesEnv();
     const shots = join(scratch, "shots");
     run(hf[0], [...hf[1], "snapshot", ".", "--at", at, "--no-end", "-o", shots], { cwd: pr.p("video") });
     const png = readdirSync(shots).find(f => f.endsWith(".png")) ?? readdirSync(join(shots, "raw")).find(f => f.endsWith(".png"));

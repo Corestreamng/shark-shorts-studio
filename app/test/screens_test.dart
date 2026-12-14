@@ -238,6 +238,17 @@ void main() {
             ],
           },
           {
+            'id': 'style-previews',
+            'group': 'Catalog',
+            'title': 'Style previews',
+            'description': 'Short 5-second video loops.',
+            'license': 'Built in CI',
+            'commercial': 'yes',
+            'status': 'missing',
+            'sizeMB': 3,
+            'count': 0,
+          },
+          {
             'id': 'tools',
             'group': 'Tools',
             'title': 'Built-in tools',
@@ -256,6 +267,8 @@ void main() {
       expect(find.text('Data folder'), findsOneWidget);
       expect(find.text('/tmp/shark-data'), findsOneWidget);
       expect(find.text('Kokoro voice model'), findsOneWidget);
+      expect(find.text('Style previews'), findsOneWidget);
+      expect(find.text('Download preview loops (~3 MB)'), findsOneWidget);
       expect(find.text('Monetize OK'), findsWidgets);
       await t.scrollUntilVisible(find.text('Built-in tools'), 300, scrollable: find.byType(Scrollable).first);
       expect(find.text('Node.js'), findsOneWidget);
@@ -582,6 +595,57 @@ void main() {
       await t.tap(find.text('Make a new sample'));
       await t.pumpAndSettle();
       expect(find.textContaining('Something else is being made right now'), findsOneWidget);
+    });
+  }
+
+  for (final size in const [Size(390, 844), Size(1280, 800)]) {
+    testWidgets('style catalog filters by category, search, code-drawn and shows loop player at $size', (t) async {
+      final cat = {
+        'styleCategories': [
+          {'id': 'diagrams-process', 'label': 'Diagrams and process'},
+          {'id': 'print-illustration', 'label': 'Print and illustration'},
+        ],
+        'previews': {'installed': true, 'count': 2},
+        'artStyles': [
+          {
+            'id': 'blueprint', 'label': 'Blueprint', 'blurb': 'Engineering drawing.', 'formats': ['explainer'],
+            'theme': {'ground': '#0b2a4a', 'ink': '#dff3ff', 'accent': '#ffd166', 'accent2': '#5fd0ff'},
+            'swatch': ['#0b2a4a', '#dff3ff', '#ffd166'], 'graphics': 'code', 'hasPreview': true,
+            'catalog': {'category': 'diagrams-process', 'tags': ['engineering'], 'engine': 'code'},
+          },
+          {
+            'id': 'risograph', 'label': 'Risograph print', 'blurb': 'Two-colour print.', 'formats': ['explainer'],
+            'theme': {'ground': '#f3ecdc', 'ink': '#1f3a93', 'accent': '#ff5a36', 'accent2': '#1f3a93'},
+            'swatch': ['#f3ecdc', '#1f3a93', '#ff5a36'], 'hasPreview': true,
+            'catalog': {'category': 'print-illustration', 'tags': ['print'], 'engine': 'images'},
+          },
+        ],
+      };
+      String? picked = 'blueprint';
+      await pumpAt(t, size, () => Scaffold(body: SingleChildScrollView(child: StatefulBuilder(builder: (c, set) =>
+          ArtStylePicker(catalog: cat, format: 'explainer', selected: picked, onPick: (id) => set(() => picked = id))))), seeded());
+      expect(find.text('Blueprint'), findsOneWidget);
+      expect(find.text('Risograph print'), findsOneWidget);
+      await t.tap(find.text('Diagrams and process'));
+      await t.pump();
+      expect(find.text('Blueprint'), findsOneWidget);
+      expect(find.text('Risograph print'), findsNothing);
+      await t.tap(find.text('All'));
+      await t.pump();
+      expect(find.text('Risograph print'), findsOneWidget);
+      await t.tap(find.text('Drawn by code'));
+      await t.pump();
+      expect(find.text('Risograph print'), findsNothing);
+      await t.tap(find.text('Drawn by code'));
+      await t.pump();
+      await t.enterText(find.byType(TextField), 'two-colour');
+      await t.pump();
+      expect(find.text('Blueprint'), findsNothing);
+      expect(find.text('Risograph print'), findsOneWidget);
+      await t.tap(find.byIcon(Icons.play_arrow).first);
+      await t.pump();
+      expect(find.text('Risograph print preview'), findsOneWidget);
+      expect(t.takeException(), isNull);
     });
   }
 }

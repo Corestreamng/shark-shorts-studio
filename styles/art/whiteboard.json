@@ -1,0 +1,67 @@
+{
+  "id": "whiteboard",
+  "label": "Whiteboard",
+  "blurb": "Marker on a white board: black, red and blue pen, boxes and arrows drawn as you watch. Friendly and clear.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Drawn entirely in code: SVG shapes animated with GSAP, vertical 9:16",
+  "theme": {
+    "ground": "#fafaf7",
+    "ink": "#1a1a1a",
+    "accent": "#e03a3a",
+    "accent2": "#2b6cb0",
+    "font": "Nunito",
+    "captionStyle": "bar-light"
+  },
+  "texture": "none",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "line-blur",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#fafaf7",
+    "#1a1a1a",
+    "#e03a3a",
+    "#2b6cb0"
+  ],
+  "graphics": "code",
+  "direction": {
+    "mode": "light",
+    "palette": {
+      "dim": "#8a8a85",
+      "grid": "#e6e6df"
+    },
+    "fonts": {
+      "caption": "Nunito",
+      "value": "Nunito",
+      "label": "Space Mono"
+    },
+    "captionStyle": "sans-fill",
+    "motif": "plain",
+    "lock": true,
+    "drawingNotes": "Draw like marker on a whiteboard: slightly rounded, uneven strokes in black with red for the key point and blue for the secondary, boxes with arrows that draw on one after another, no shading."
+  },
+  "catalog": {
+    "category": "diagrams-process",
+    "tags": [
+      "whiteboard",
+      "marker",
+      "friendly",
+      "explainer"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "lemo-opuscar style idea: whiteboard (name only)",
+      "method": "clean-room",
+      "licence": "docs CC BY-NC 4.0, code MIT; idea only, nothing copied",
+      "attribution": ""
+    }
+  }
+}

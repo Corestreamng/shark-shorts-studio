@@ -6,6 +6,14 @@ import { browserStatus } from "../resources.ts";
 import { isFresh, nodeInputs, record } from "../engine/graph.ts";
 import type { Project } from "../project.ts";
 
+/** HyperFrames refuses a group-writable ~/.cache, so point it at a private dir and the detected Chrome. */
+export function ensureHyperframesEnv() {
+  process.env.HYPERFRAMES_CACHE_DIR ??= join(dataDir(), "hyperframes");
+  ensureDir(process.env.HYPERFRAMES_CACHE_DIR);
+  const chrome = chromePath() ?? browserStatus().path ?? null;
+  if (chrome && !process.env.HYPERFRAMES_BROWSER_PATH && existsSync(chrome)) process.env.HYPERFRAMES_BROWSER_PATH = chrome;
+}
+
 export function renderStage(pr: Project, force = false, opts: { quality?: "draft" | "looks" | "delivery"; fps?: number } = {}) {
   if (!force && isFresh(pr, "render")) return log.ok("video up to date");
   log.step("render");
@@ -13,12 +21,7 @@ export function renderStage(pr: Project, force = false, opts: { quality?: "draft
   const hf = hyperframesCmd();
   if (!hf) throw new Error("hyperframes not installed: run `npm install` in shark-shorts-studio.");
   const [bin, pre] = hf;
-  // HyperFrames refuses a group-writable ~/.cache, so use a private cache and the system Chrome.
-  process.env.HYPERFRAMES_CACHE_DIR ??= join(dataDir(), "hyperframes");
-  ensureDir(process.env.HYPERFRAMES_CACHE_DIR);
-  // A system Chrome if there is one, else the downloaded copy in Resources, else HyperFrames fetches on first render.
-  const chrome = chromePath() ?? browserStatus().path ?? null;
-  if (chrome && !process.env.HYPERFRAMES_BROWSER_PATH && existsSync(chrome)) process.env.HYPERFRAMES_BROWSER_PATH = chrome;
+  ensureHyperframesEnv();
   const vdir = pr.p("video");
   ensureDir(pr.p("out"));
   const out = pr.p("out", `${pr.slug}.mp4`);

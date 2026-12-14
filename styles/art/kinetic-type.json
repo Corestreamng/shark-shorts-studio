@@ -1,0 +1,68 @@
+{
+  "id": "kinetic-type",
+  "label": "Kinetic type",
+  "blurb": "Big bold words that slam in on the beat: black ground, white type, one hot colour. Fast and punchy.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Drawn entirely in code: SVG shapes animated with GSAP, vertical 9:16",
+  "theme": {
+    "ground": "#111111",
+    "ink": "#ffffff",
+    "accent": "#ff3b30",
+    "accent2": "#ffd60a",
+    "font": "Archivo Black",
+    "captionStyle": "bar-dark"
+  },
+  "texture": "none",
+  "motion": {
+    "camera": "power3.out",
+    "arrive": "back.out(1.7)",
+    "title": "pop",
+    "transition": "cut",
+    "pace": "brisk"
+  },
+  "swatch": [
+    "#111111",
+    "#ffffff",
+    "#ff3b30",
+    "#ffd60a"
+  ],
+  "graphics": "code",
+  "direction": {
+    "mode": "dark",
+    "palette": {
+      "dim": "#8a8a8a",
+      "grid": "#222222"
+    },
+    "fonts": {
+      "caption": "Montserrat",
+      "value": "Archivo Black",
+      "label": "Montserrat"
+    },
+    "captionStyle": "sans-fill",
+    "motif": "plain",
+    "lock": true,
+    "drawingNotes": "Typography is the picture: huge condensed words that slam in with a short overshoot, one word per beat, a hot-red highlight bar behind the key word, almost no other shapes."
+  },
+  "catalog": {
+    "category": "kinetic-type-motion",
+    "tags": [
+      "typography",
+      "kinetic",
+      "bold",
+      "fast",
+      "social"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "HyperFrames typography blocks and lemo-opuscar text-flash-cuts (idea only)",
+      "method": "clean-room",
+      "licence": "ideas only; nothing copied",
+      "attribution": ""
+    }
+  }
+}

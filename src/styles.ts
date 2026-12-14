@@ -22,6 +22,20 @@ export interface ArtStyle {
   delivery?: { lengthScale?: number; sentencePause?: number; sceneTail?: number; wordsPerSecond?: number };
   /** Where it sits in the catalog, and where it came from (every style must say). */
   catalog?: CatalogMeta;
+  /**
+   * The look this style draws in. With lock:true every video in this style uses exactly this look (consistent, and no AI call
+   * is spent choosing one); without it the look is the starting point and the AI art director may adapt it to the script.
+   */
+  direction?: {
+    mode?: "dark" | "light";
+    palette?: { dim?: string; grid?: string };
+    fonts?: { caption: string; value: string; label: string };
+    captionStyle?: "serif-fill" | "sans-fill";
+    motif?: string;
+    /** One or two sentences telling the diagram artist how this look is drawn. */
+    drawingNotes?: string;
+    lock?: boolean;
+  };
 }
 
 /**

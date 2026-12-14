@@ -26,6 +26,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/brand/
+    - assets/styles/
   fonts:
     - family: Roboto
       fonts:

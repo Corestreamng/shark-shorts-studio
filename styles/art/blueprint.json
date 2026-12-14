@@ -1,0 +1,67 @@
+{
+  "id": "blueprint",
+  "label": "Blueprint",
+  "blurb": "Engineering-drawing look: pale linework on a blue grid, dimension lines and mono labels, one amber highlight.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Drawn entirely in code: SVG shapes animated with GSAP, vertical 9:16",
+  "theme": {
+    "ground": "#0b2a4a",
+    "ink": "#dff3ff",
+    "accent": "#ffd166",
+    "accent2": "#5fd0ff",
+    "font": "Oswald",
+    "captionStyle": "bar-dark"
+  },
+  "texture": "none",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "line-blur",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#0b2a4a",
+    "#dff3ff",
+    "#ffd166",
+    "#5fd0ff"
+  ],
+  "graphics": "code",
+  "direction": {
+    "mode": "dark",
+    "palette": {
+      "dim": "#7fa6c8",
+      "grid": "#17406b"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "Oswald",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "sans-fill",
+    "motif": "blueprint",
+    "lock": true,
+    "drawingNotes": "Draw like an engineering blueprint: thin pale-cyan linework on the blue grid, hatch fills instead of solid colour, dimension lines with arrowheads and mono labels, one amber highlight for the key part."
+  },
+  "catalog": {
+    "category": "diagrams-process",
+    "tags": [
+      "blueprint",
+      "engineering",
+      "technical",
+      "diagrams"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "lemo-opuscar style idea: blueprint (name only)",
+      "method": "clean-room",
+      "licence": "docs CC BY-NC 4.0, code MIT; idea only, nothing copied",
+      "attribution": ""
+    }
+  }
+}

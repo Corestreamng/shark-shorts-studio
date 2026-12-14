@@ -46,3 +46,17 @@ test("the generated licence ledger in docs is up to date", () => {
   const onDisk = readFileSync(join(ROOT, "docs", "styles", "PROVENANCE.md"), "utf8");
   assert.equal(onDisk, provenanceMarkdown(), "run: npm run styles:provenance");
 });
+
+test("every code-drawn style has a valid, lint-safe sample scene for previews", async () => {
+  const { hasSample, samplePath, styleContentHash } = await import("../src/engine/stylepreview.ts");
+  const { lintGraphic } = await import("../src/pipeline/graphics.ts");
+  const codeStyles = listArtStyles().filter(s => s.graphics === "code");
+  assert.ok(codeStyles.length >= 6);
+  for (const s of codeStyles) {
+    assert.equal(hasSample(s.id), true, `${s.id} is missing styles/samples/${s.id}/graphic.{html,js}`);
+    const html = readFileSync(samplePath(s.id, "graphic.html"), "utf8");
+    const js = readFileSync(samplePath(s.id, "graphic.js"), "utf8");
+    assert.deepEqual(lintGraphic({ html, js }, 15), [], `${s.id} sample failed lintGraphic`);
+    assert.equal(styleContentHash(s).length, 16);
+  }
+});

@@ -11,6 +11,7 @@ void main() => runApp(const StudioApp());
 class Scope extends InheritedNotifier<AppState> {
   const Scope({super.key, required AppState state, required super.child}) : super(notifier: state);
   static AppState of(BuildContext c) => c.dependOnInheritedWidgetOfExactType<Scope>()!.notifier!;
+  static AppState? maybeOf(BuildContext c) => c.dependOnInheritedWidgetOfExactType<Scope>()?.notifier;
   static AppState read(BuildContext c) => (c.getInheritedWidgetOfExactType<Scope>()!).notifier!;
 }
 

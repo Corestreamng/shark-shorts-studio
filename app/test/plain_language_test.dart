@@ -16,6 +16,7 @@ const plainFiles = [
   'lib/screens/steps/publish_step.dart',
   'lib/screens/steps/review_card.dart',
   'lib/screens/project_screen.dart',
+  'lib/screens/style_picker.dart',
   'lib/screens/sheets.dart',
 ];
 

@@ -141,8 +141,9 @@ class _NodeChip extends StatelessWidget {
 }
 
 class ClipPlayer extends StatefulWidget {
-  const ClipPlayer({super.key, required this.url});
+  const ClipPlayer({super.key, required this.url, this.autoPlay = false});
   final String url;
+  final bool autoPlay;
   @override
   State<ClipPlayer> createState() => _PlayerState();
 }
@@ -159,7 +160,11 @@ class _PlayerState extends State<ClipPlayer> {
     if (!desktopVideoUnsupported) {
       c = VideoPlayerController.networkUrl(Uri.parse(widget.url))
         ..setLooping(true)
-        ..initialize().then((_) { if (mounted) setState(() => ready = true); }).catchError((_) { if (mounted) setState(() => failed = true); });
+        ..initialize().then((_) {
+          if (!mounted) return;
+          if (widget.autoPlay) c!.play();
+          setState(() => ready = true);
+        }).catchError((_) { if (mounted) setState(() => failed = true); });
       c!.addListener(() { if (mounted) setState(() {}); });
     }
   }

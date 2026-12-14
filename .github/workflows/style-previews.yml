@@ -1,0 +1,62 @@
+# Builds the catalog's 5-second, 24 fps, 480p previews on GitHub (not on anyone's laptop), checks every one
+# (size, fps, length, motion, no stutter), packs them into one highly compressed .tar.xz, and publishes it to a
+# permanent "style-previews" release. The app downloads that archive once (Settings -> Resources -> Style previews).
+name: Style previews
+on:
+  push:
+    branches: [main]
+    paths:
+      - "styles/**"
+      - "src/pipeline/**"
+      - "src/engine/stylepreview.ts"
+      - "scripts/render-style-previews.ts"
+      - ".github/workflows/style-previews.yml"
+  pull_request:
+    paths:
+      - "styles/**"
+      - "src/pipeline/**"
+      - "src/engine/stylepreview.ts"
+      - "scripts/render-style-previews.ts"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SHARK_SHORTS_STUDIO_DATA: ${{ github.workspace }}/.studio-data
+      HYPERFRAMES_NO_TELEMETRY: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: ffmpeg
+        run: sudo apt-get update -q && sudo apt-get install -yq ffmpeg && ffmpeg -hide_banner -encoders 2>/dev/null | grep -E "libx264|libwebp"
+      - run: npm ci
+      - run: node src/cli.ts styles check
+      - name: render and check every preview
+        run: node scripts/render-style-previews.ts --out dist-previews
+      - name: summary
+        if: always()
+        run: |
+          [ -f dist-previews/style-previews.json ] && { echo '### Style previews'; echo; echo '```'; cat dist-previews/style-previews.json; echo '```'; } >> "$GITHUB_STEP_SUMMARY" || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: style-previews
+          path: dist-previews
+          retention-days: 14
+      - name: publish to the style-previews release
+        if: github.event_name != 'pull_request'
+        run: |
+          if ! gh release view style-previews >/dev/null 2>&1; then
+            gh release create style-previews --prerelease --latest=false --title "Style previews" \
+              --notes "Catalog previews (5 s, 24 fps, 480p) built by CI from the styles in this repository. Not an app release. The app downloads style-previews.tar.xz and verifies it against style-previews.json."
+          fi
+          gh release upload style-previews dist-previews/style-previews.tar.xz dist-previews/style-previews.json --clobber

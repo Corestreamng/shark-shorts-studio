@@ -12,7 +12,8 @@ process.env.SHARK_SHORTS_STUDIO_HOME = home;
 process.env.SHARK_SHORTS_STUDIO_DATA = data;
 
 const { verified, download } = await import("../src/lib/download.ts");
-const { kokoroLangOf, resourcesView, moveDataDir, KOKORO_PACKS } = await import("../src/resources.ts");
+const { kokoroLangOf, resourcesView, moveDataDir, installStylePreviews, removeStylePreviews, installedStylePreviews, stylePreviewVideoPath, KOKORO_PACKS } = await import("../src/resources.ts");
+import { spawnSync } from "node:child_process";
 
 test("kokoroLangOf maps voice prefixes and blended specs to Kokoro languages", () => {
   assert.equal(kokoroLangOf("af_heart"), "en-us");
@@ -54,8 +55,47 @@ test("resourcesView reports expected groups and licenses", () => {
   const v = resourcesView();
   assert.equal(v.dataDir, data);
   const ids = v.items.map(i => i.id);
-  assert.deepEqual(ids, ["kokoro-model", "kokoro-voices", "piper", "piper-voices", "browser", "tools"]);
+  assert.deepEqual(ids, ["kokoro-model", "kokoro-voices", "piper", "piper-voices", "browser", "style-previews", "tools"]);
   assert.ok(KOKORO_PACKS.some(p => p.id === "es" && !p.base));
+});
+
+test("style previews download, verify sha256, extract .tar.xz and remove cleanly", async () => {
+  const srcDir = mkdtempSync(join(tmpdir(), "sss-sp-src-"));
+  writeFileSync(join(srcDir, "blueprint.mp4"), "fake-mp4-bytes");
+  writeFileSync(join(srcDir, "blueprint.webp"), "fake-webp-bytes");
+  writeFileSync(join(srcDir, "manifest.json"), JSON.stringify({ version: 2, styles: { blueprint: { mp4: "blueprint.mp4", poster: "blueprint.webp" } } }));
+  const arc = join(srcDir, "style-previews.tar.xz");
+  const tar = spawnSync("tar", ["-C", srcDir, "-cJf", arc, "blueprint.mp4", "blueprint.webp", "manifest.json"], { encoding: "utf8" });
+  assert.equal(tar.status, 0, tar.stderr);
+  const arcBytes = readFileSync(arc);
+  const sha = createHash("sha256").update(arcBytes).digest("hex");
+  const idx = JSON.stringify({ version: 2, file: "style-previews.tar.xz", sha256: sha, bytes: arcBytes.length, styles: 1 });
+
+  let archiveHits = 0;
+  const srv = createServer((req, res) => {
+    if (req.url === "/style-previews.json") { res.writeHead(200, { "content-type": "application/json" }); res.end(idx); return; }
+    if (req.url === "/style-previews.tar.xz") { archiveHits++; res.writeHead(200, { "content-length": String(arcBytes.length) }); res.end(arcBytes); return; }
+    res.writeHead(404); res.end();
+  });
+  await new Promise<void>(r => srv.listen(0, "127.0.0.1", r));
+  const port = (srv.address() as any).port;
+  process.env.SHARK_SHORTS_STUDIO_PREVIEWS_URL = `http://127.0.0.1:${port}`;
+  try {
+    await installStylePreviews(() => {});
+    assert.equal(archiveHits, 1);
+    assert.equal(installedStylePreviews().installed, true);
+    assert.equal(installedStylePreviews().count, 1);
+    assert.ok(stylePreviewVideoPath("blueprint"));
+    // Second install skips re-downloading when sha256 matches.
+    await installStylePreviews(() => {});
+    assert.equal(archiveHits, 1);
+    removeStylePreviews();
+    assert.equal(installedStylePreviews().installed, false);
+    assert.equal(stylePreviewVideoPath("blueprint"), null);
+  } finally {
+    delete process.env.SHARK_SHORTS_STUDIO_PREVIEWS_URL;
+    srv.close();
+  }
 });
 
 test("moveDataDir refuses nesting inside current data folder and moves files cleanly", async () => {

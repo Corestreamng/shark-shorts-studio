@@ -91,13 +91,15 @@ export function cleanDirection(raw: any, fallback: Direction): Direction {
 /** The style's own look, as a direction (used when the AI is unavailable, and as the repair fallback). */
 export function styleDirection(pr: Project): Direction {
   const th = pr.format.theme;
-  const dark = HEX.test(th.ground) ? lum(th.ground) < 0.2 : true;
-  return {
+  const preset = pr.style?.direction;
+  const dark = preset?.mode ? preset.mode === "dark" : HEX.test(th.ground) ? lum(th.ground) < 0.2 : true;
+  const base: Direction = {
     concept: `${pr.style?.label ?? pr.format.label} house look`, mode: dark ? "dark" : "light",
-    palette: { ground: HEX.test(th.ground) ? th.ground : "#07080b", ink: HEX.test(th.ink) ? th.ink : "#ecebe6", accent: HEX.test(th.accent) ? th.accent : "#e3a857", accent2: HEX.test(th.accent2) ? th.accent2 : "#7fd0e0", dim: dark ? "#8a8f99" : "#6b6f78", grid: dark ? "#2e323a" : "#d4d0c6" },
-    fonts: { caption: "EB Garamond", value: "EB Garamond", label: "IBM Plex Mono" },
-    captionStyle: th.captionStyle === "serif-fill" ? "serif-fill" : "sans-fill", motif: "plain", drawingNotes: "", at: new Date().toISOString(), provider: "style",
+    palette: { ground: HEX.test(th.ground) ? th.ground : "#07080b", ink: HEX.test(th.ink) ? th.ink : "#ecebe6", accent: HEX.test(th.accent) ? th.accent : "#e3a857", accent2: HEX.test(th.accent2) ? th.accent2 : "#4fc3d9", dim: preset?.palette?.dim ?? (dark ? "#9aa3b2" : "#6b6f78"), grid: preset?.palette?.grid ?? (dark ? "#1b2230" : "#d9d5c8") },
+    fonts: preset?.fonts ?? { caption: "EB Garamond", value: "EB Garamond", label: "IBM Plex Mono" },
+    captionStyle: preset?.captionStyle ?? (th.captionStyle === "serif-fill" ? "serif-fill" : "sans-fill"), motif: preset?.motif ?? "plain", drawingNotes: preset?.drawingNotes ?? "", at: new Date().toISOString(), provider: "style",
   };
+  return base;
 }
 
 const SYSTEM = `You are the art director of a top narrated explainer channel. For ONE video, you choose the visual system every scene will be drawn in, so the look serves THIS script's subject and mood. The craft bar is fixed (thin precise linework, live-drawn diagrams, generous negative space, read-along captions at the top, legible on a phone); the look is not.
@@ -117,6 +119,8 @@ export async function directStage(pr: Project, o: { force?: boolean; mode?: "dar
   if (cur && !o.force && !o.mode) return cur;
   const script = readJson<Script>(pr.p("script.json"));
   const fb = styleDirection(pr);
+  // A locked look is the style itself: same on every video, and no AI call is spent choosing it.
+  if (pr.style?.direction?.lock) { const d = cleanDirection(fb, fb); writeJson(directionPath(pr), d); return d; }
   const user = `VIDEO: ${script.title}\nHOOK: ${script.hook}\nSCRIPT:\n${script.scenes.map(s => `[${s.id}] ${s.narration}`).join("\n")}\n${o.mode ? `\nThe creator asked for a ${o.mode.toUpperCase()} ground.` : ""}\nReturn ONLY the JSON.`;
   const r = await completeJson(pr.config.providers.llm, { system: SYSTEM, user, mock: () => ({ ...fb, concept: "mock direction" }) }, raw => raw);
   const d = cleanDirection({ ...(r.value as object), provider: r.provider, ...(o.mode ? { mode: o.mode } : {}) }, fb);

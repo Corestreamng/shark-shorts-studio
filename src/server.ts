@@ -35,7 +35,7 @@ import { estimate } from "./engine/estimate.ts";
 import { referencePath } from "./engine/benchmark.ts";
 import { factDebt, loadLedger } from "./engine/ledger.ts";
 import { createProject, setStyles } from "./engine/brief.ts";
-import { listPiperVoices, resourcesView, runResource } from "./resources.ts";
+import { installedStylePreviews, listPiperVoices, resourcesView, runResource, stylePreviewPosterPath, stylePreviewVideoPath } from "./resources.ts";
 import { listArtStyles, listCategories, listDramaStyles, loadArtStyle } from "./styles.ts";
 import { FORMAT_IDS } from "./types.ts";
 import type { FormatId } from "./types.ts";
@@ -223,7 +223,21 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL) {
     const ips = LAN ? Object.values(networkInterfaces()).flat().filter(i => i && i.family === "IPv4" && !i.internal).map(i => i!.address) : [];
     return send(res, 200, { ok: true, doctor: runDoctor(), job: jobView(), workspace: WORK, lan: LAN ? { port, urls: ips.map(ip => `http://${ip}:${port}`), web: existsSync(WEB) } : null });
   }
-  if (seg[0] === "catalog" && m === "GET") return send(res, 200, { formats: FORMAT_IDS.map(loadFormat), artStyles: listArtStyles(), styleCategories: listCategories(), dramaStyles: listDramaStyles() });
+  if (seg[0] === "catalog" && m === "GET") {
+    const prev = installedStylePreviews();
+    return send(res, 200, {
+      formats: FORMAT_IDS.map(loadFormat),
+      artStyles: listArtStyles().map(s => ({ ...s, hasPoster: !!stylePreviewPosterPath(s.id), hasPreview: !!stylePreviewVideoPath(s.id) })),
+      styleCategories: listCategories(),
+      dramaStyles: listDramaStyles(),
+      previews: { installed: prev.installed, count: prev.count },
+    });
+  }
+  if (seg[0] === "styles" && seg[1] && m === "GET") {
+    if (seg[2] === "poster") { const f = stylePreviewPosterPath(seg[1]); if (!f) throw new HttpError(404, "No poster"); return sendFile(req, res, f); }
+    if (seg[2] === "preview") { const f = stylePreviewVideoPath(seg[1]); if (!f) throw new HttpError(404, "No preview downloaded"); return sendFile(req, res, f); }
+    throw new HttpError(404, "Unknown route");
+  }
   if (seg[0] === "settings" && !seg[1]) {
     if (m === "PUT") { saveSettings(await readJsonBody(req)); }
     return send(res, 200, settingsView());

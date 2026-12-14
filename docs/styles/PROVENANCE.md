@@ -8,12 +8,18 @@ Every style records where it came from and how it was built. This file is genera
 
 | id | name | category | pictures | origin | method | licence of the source | attribution |
 |---|---|---|---|---|---|---|---|
+| blueprint | Blueprint | Diagrams and process | code-drawn | inspired-by (lemo-opuscar style idea: blueprint (name only)) | clean-room | docs CC BY-NC 4.0, code MIT; idea only, nothing copied |  |
 | bold-poster | Bold poster | Print and illustration | pictures | ours | original | original |  |
+| chalkboard | Chalkboard | Diagrams and process | code-drawn | inspired-by (lemo-opuscar style idea: chalkboard (name only)) | clean-room | docs CC BY-NC 4.0, code MIT; idea only, nothing copied |  |
 | cinematic-drama | Cinematic drama | Cinematic and documentary | pictures | ours | original | original |  |
 | clean-tech | Clean tech explainer | Tech and retro screens | pictures | ours | original | original |  |
+| data-dashboard | Data dashboard | Data and charts | code-drawn | inspired-by (HyperFrames data-chart and bar-chart-race blocks (idea only)) | clean-room | ideas only; nothing copied |  |
+| kinetic-type | Kinetic type | Type and motion graphics | code-drawn | inspired-by (HyperFrames typography blocks and lemo-opuscar text-flash-cuts (idea only)) | clean-room | ideas only; nothing copied |  |
 | night-lab | Live diagrams | Diagrams and process | code-drawn | ours | original | original |  |
 | painterly | Painterly | Print and illustration | pictures | ours | original | original |  |
 | paper-stickman | Stickman on paper | Characters and stories | pictures | ours | original | original |  |
 | photo-real | Photo-real | Cinematic and documentary | pictures | ours | original | original |  |
 | picture-book | Picture book | Print and illustration | pictures | ours | original | original |  |
 | risograph | Risograph print | Print and illustration | pictures | ours | original | original |  |
+| terminal-crt | Terminal | Tech and retro screens | code-drawn | inspired-by (lemo-opuscar style idea: ascii-crt (name only)) | clean-room | docs CC BY-NC 4.0, code MIT; idea only, nothing copied |  |
+| whiteboard | Whiteboard | Diagrams and process | code-drawn | inspired-by (lemo-opuscar style idea: whiteboard (name only)) | clean-room | docs CC BY-NC 4.0, code MIT; idea only, nothing copied |  |

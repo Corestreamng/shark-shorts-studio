@@ -124,6 +124,8 @@ class Api {
   Future<Json> previewRequest(String slug, {required String kind, String? style, int? scenes, bool peek = false}) async =>
       (await _send('POST', '/projects/$slug/preview', body: {'kind': kind, 'style': ?style, 'scenes': ?scenes, if (peek) 'peek': true})) as Json;
   String previewUrl(String slug, String key, String kind) => mediaUrl('/projects/$slug/preview/$key', 0).replaceFirst('?', '?kind=$kind&');
+  String stylePosterUrl(String id) => mediaUrl('/styles/$id/poster');
+  String stylePreviewUrl(String id) => mediaUrl('/styles/$id/preview');
   String videoUrl(String slug, int bust) => mediaUrl('/projects/$slug/video', bust);
   String frameUrl(String slug, String scene, int bust) => mediaUrl('/projects/$slug/frame/$scene', bust);
   String assetUrl(String slug, String scene, int bust) => mediaUrl('/projects/$slug/assets/$scene', bust);

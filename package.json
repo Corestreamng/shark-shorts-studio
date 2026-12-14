@@ -16,7 +16,8 @@
     "run": "node src/cli.ts run",
     "serve": "node src/server.ts",
     "test": "node --test tests/*.test.ts",
-    "styles:provenance": "node scripts/styles-provenance.ts"
+    "styles:provenance": "node scripts/styles-provenance.ts",
+    "styles:previews": "node scripts/render-style-previews.ts"
   },
   "dependencies": {
     "gsap": "3.13.0"

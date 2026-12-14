@@ -64,14 +64,14 @@ STUDY & CHECK
   eval [--format howto] [--limit 3]     score a fixed set of topics to catch prompt regressions
   pace [--speed 1.45] [--pause 0.3] [--tail 0.35] [--wps 2.0] [--text "…"] [--save | --reset]
                                         hear the narration pace on a sample sentence; --save makes it the default
-  styles [list|show <id>|check|provenance] [--category c] [--tag t]   the style catalog
+  styles [list|show <id>|preview <id>|fetch-previews|check|provenance] [--category c] [--tag t]   the style catalog
   try look|draft <slug> [--style <id>]  a quick sample that changes nothing: a picture of scene 1, or a short draft
   status <slug>                         step-by-step checklist: what's ready and what's next
   next <slug>                           do the next thing the checklist asks for
   doctor                                check tools and AI/voice connections
   path [add|remove|status]              put the shark-shorts-studio-cli command on this computer's PATH (or take it off)
   resources                             list installed models, voices, browser, tools and data folder
-  resources install|remove <id> [...]   manage kokoro-model, kokoro-voices, piper, piper-voices, browser
+  resources install|remove <id> [...]   manage kokoro-model, kokoro-voices, piper, piper-voices, browser, style-previews
   resources piper [--lang xx] [--q txt] browse downloadable Piper voices
   resources data-dir <path> [--move]    point to (or move) the data folder
   serve [--lan]                         start the app server
@@ -116,12 +116,25 @@ async function paidRun(slug: string, stage: string, o: { n?: number } = {}) {
   return runStage(pr, stage, { force, n: o.n });
 }
 
-/** The style catalog commands: styles list [--category c] [--tag t] | show <id> | check | provenance. */
+/** The style catalog commands: styles list [--category c] [--tag t] | show <id> | preview <id> | fetch-previews | check | provenance. */
 async function styleCatalog(pos: string[], opts: Record<string, string | boolean>) {
   const sub = pos[0] ?? "list";
   const { listArtStyles, listCategories, validateCatalog, provenanceMarkdown } = await import("./styles.ts");
   if (sub === "check") { const p = validateCatalog(); console.log(p.length ? p.map(x => `✗ ${x}`).join("\n") : `✓ ${listArtStyles().length} styles: every one has a category and a licence record`); if (p.length) process.exitCode = 1; return; }
   if (sub === "provenance") { console.log(provenanceMarkdown()); return; }
+  if (sub === "fetch-previews") { await runResource("install", "style-previews"); return; }
+  if (sub === "preview") {
+    const id = pos[1];
+    const s = id ? listArtStyles().find(x => x.id === id) : undefined;
+    if (!s) { console.error(`No style "${id ?? ""}". Try: styles list`); process.exitCode = 1; return; }
+    const { stylePreviewVideoPath, stylePreviewPosterPath } = await import("./resources.ts");
+    const vid = stylePreviewVideoPath(s.id), poster = stylePreviewPosterPath(s.id);
+    if (vid) { console.log(vid); return; }
+    if (poster) console.log(`poster: ${poster}`);
+    console.log("No video loop downloaded yet. Run: styles fetch-previews");
+    process.exitCode = 1;
+    return;
+  }
   if (sub === "show") {
     const s = listArtStyles().find(x => x.id === pos[1]);
     if (!s) { console.error(`No style "${pos[1]}". Try: styles list`); process.exitCode = 1; return; }
@@ -171,7 +184,7 @@ async function main() {
       return;
     }
     case "styles": {
-      if (["list", "show", "check", "provenance"].includes(pos[0] ?? "") || opts["--category"] || opts["--tag"]) return styleCatalog(pos, opts);
+      if (["list", "show", "preview", "fetch-previews", "check", "provenance"].includes(pos[0] ?? "") || opts["--category"] || opts["--tag"]) return styleCatalog(pos, opts);
       const f = pos[0];
       console.log(`ART STYLES${f ? ` for ${f}` : ""}`);
       for (const s of listArtStyles(f)) console.log(`  ${s.id.padEnd(17)} ${s.label.padEnd(22)} ${s.blurb}\n  ${"".padEnd(17)} works with: ${s.formats.join(", ")}`);

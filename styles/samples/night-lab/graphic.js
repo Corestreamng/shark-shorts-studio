@@ -1,0 +1,11 @@
+const T0 = at(0);
+tl.fromTo("#g-lbl", { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.4 }, T0);
+tl.fromTo("#g-orb1", { strokeDashoffset: 1 }, { strokeDashoffset: 0, duration: 0.8, ease: "power2.out" }, T0 + 0.1);
+tl.fromTo("#g-orb2", { strokeDashoffset: 1 }, { strokeDashoffset: 0, duration: 0.8, ease: "power2.out" }, T0 + 0.25);
+tl.fromTo("#g-core", { opacity: 0, scale: 0.35 }, { opacity: 1, scale: 1, duration: 0.5, ease: "power3.out" }, T0 + 0.3);
+tl.fromTo("#g-halo", { opacity: 0.85, scale: 0.75 }, { opacity: 0.15, scale: 1.55, duration: 1.2, ease: "sine.inOut", repeat: 3, yoyo: true }, T0 + 0.4);
+tl.to("#g-sys", { rotation: 28, duration: Math.max(1.5, D - 0.3), ease: "none" }, T0 + 0.2);
+tl.to("#g-sat1", { rotation: 420, duration: Math.max(1.5, D - 0.2), ease: "none" }, T0 + 0.1);
+tl.to("#g-sat2", { rotation: -300, duration: Math.max(1.5, D - 0.2), ease: "none" }, T0 + 0.1);
+tl.fromTo("#g-wave", { strokeDashoffset: 1 }, { strokeDashoffset: 0, duration: 2.2, ease: "power1.inOut" }, T0 + 0.9);
+tl.fromTo("#g-cap", { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.5 }, T0 + 2.2);
