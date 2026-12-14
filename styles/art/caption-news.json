@@ -1,0 +1,71 @@
+{
+  "id": "caption-news",
+  "label": "Caption news",
+  "blurb": "Social broadcast card with pulsing LIVE badge, animated quote plate and equalizer bars.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Drawn entirely in code: SVG and GSAP animated vector graphics, vertical 9:16",
+  "graphics": "code",
+  "theme": {
+    "ground": "#0f172a",
+    "ink": "#ffffff",
+    "accent": "#dc2626",
+    "accent2": "#fbbf24",
+    "font": "Inter",
+    "captionStyle": "bar"
+  },
+  "texture": "none",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "blur-words",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#0f172a",
+    "#ffffff",
+    "#dc2626",
+    "#fbbf24"
+  ],
+  "defaults": {
+    "kokoroVoice": "am_adam",
+    "sfxProfile": "broadcast"
+  },
+  "direction": {
+    "mode": "dark",
+    "palette": {
+      "dim": "#94a3b8",
+      "grid": "#1e293b"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "Inter",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "sans-fill",
+    "motif": "dot-grid",
+    "lock": true,
+    "drawingNotes": "Navy broadcast quote frame, pulsing crimson LIVE badge, moving ticker and dancing audio equalizer."
+  },
+  "catalog": {
+    "category": "news-social",
+    "tags": [
+      "news",
+      "social",
+      "broadcast",
+      "waveform"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "clean-room breaking-news social video card",
+      "method": "clean-room",
+      "licence": "Clean-room specification written from broadcast social news cards",
+      "attribution": ""
+    }
+  }
+}

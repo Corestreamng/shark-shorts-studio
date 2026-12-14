@@ -1,0 +1,71 @@
+{
+  "id": "archive-lighttable",
+  "label": "Archive light-table",
+  "blurb": "Backlit museum light-table with sliding 35mm contact film strip and hovering optical loupe.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Drawn entirely in code: SVG and GSAP animated vector graphics, vertical 9:16",
+  "graphics": "code",
+  "theme": {
+    "ground": "#f4f6f8",
+    "ink": "#1e293b",
+    "accent": "#d97706",
+    "accent2": "#2563eb",
+    "font": "Inter",
+    "captionStyle": "light-pill"
+  },
+  "texture": "none",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "blur-words",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#f4f6f8",
+    "#1e293b",
+    "#d97706",
+    "#2563eb"
+  ],
+  "defaults": {
+    "kokoroVoice": "af_heart",
+    "sfxProfile": "soft"
+  },
+  "direction": {
+    "mode": "light",
+    "palette": {
+      "dim": "#64748b",
+      "grid": "#e2e8f0"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "Inter",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "ink-box",
+    "motif": "dot-grid",
+    "lock": true,
+    "drawingNotes": "Bright frosted white light-table supporting dark 35mm film strips sliding under a blue glass loupe."
+  },
+  "catalog": {
+    "category": "cinematic-documentary",
+    "tags": [
+      "archive",
+      "filmstrip",
+      "museum",
+      "lighttable"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "clean-room conservation archive frosted slide light-table",
+      "method": "clean-room",
+      "licence": "Clean-room specification written from museum and film preservation tables",
+      "attribution": ""
+    }
+  }
+}

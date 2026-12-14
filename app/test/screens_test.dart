@@ -676,6 +676,29 @@ void main() {
       expect(find.text('Save look choices'), findsOneWidget);
       expect(t.takeException(), isNull);
     });
+
+    testWidgets('style catalog virtualizes 100 styles at $size', (t) async {
+      final many = List.generate(100, (i) => {
+        'id': 'style-$i', 'label': 'Style $i', 'blurb': 'Look $i', 'formats': ['explainer'],
+        'theme': {'ground': '#111827', 'ink': '#f8fafc', 'accent': '#38bdf8', 'accent2': '#fbbf24'},
+        'swatch': ['#111827', '#f8fafc', '#38bdf8'], 'graphics': 'code',
+        'catalog': {'category': 'diagrams-process', 'tags': ['tag-$i'], 'engine': 'code'},
+      });
+      final cat = {
+        'styleCategories': [{'id': 'diagrams-process', 'label': 'Diagrams and process'}],
+        'artStyles': many,
+      };
+      String? picked = 'style-0';
+      await pumpAt(t, size, () => Scaffold(body: SingleChildScrollView(child: StatefulBuilder(builder: (c, set) =>
+          ArtStylePicker(catalog: cat, format: 'explainer', selected: picked, onPick: (id) => set(() => picked = id))))), seeded());
+      expect(find.byType(GridView), findsOneWidget);
+      expect(find.text('Style 0'), findsOneWidget);
+      expect(find.text('Style 99'), findsNothing);
+      await t.enterText(find.byType(TextField), 'tag-99');
+      await t.pump();
+      expect(find.text('Style 99'), findsOneWidget);
+      expect(t.takeException(), isNull);
+    });
   }
 }
 

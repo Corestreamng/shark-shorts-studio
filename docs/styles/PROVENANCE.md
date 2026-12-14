@@ -8,53 +8,103 @@ Every style records where it came from and how it was built. This file is genera
 
 | id | name | category | pictures | origin | method | licence of the source | attribution |
 |---|---|---|---|---|---|---|---|
+| anatomical-plate | Anatomical plate | Science and biology | code-drawn | inspired-by (clean-room classic medical atlas cutaway plate) | clean-room | Clean-room specification written from anatomical illustration layout |  |
+| annotated-scene | Annotated scene | Diagrams and process | code-drawn | inspired-by (tinycharts visual callout annotation concept (personal use only)) | clean-room | tinycharts personal-use source; clean-room reimplementation |  |
+| archive-lighttable | Archive light-table | Cinematic and documentary | code-drawn | inspired-by (clean-room conservation archive frosted slide light-table) | clean-room | Clean-room specification written from museum and film preservation tables |  |
 | assembly-line | Assembly line | Machines and simulation | code-drawn | inspired-by (AirsupHQ/factory-skill) | adopted-MIT | MIT | AirsupHQ/factory-skill (MIT) |
+| astro-orbit | Astro orbit | Science and biology | code-drawn | inspired-by (clean-room orbital mechanics diagram) | clean-room | Clean-room specification written from astrodynamics visualization |  |
 | aurora-ambient | Aurora ambient | Type and motion graphics | code-drawn | hyperframes (HyperFrames (aurora)) | adopted-MIT | MIT | HyperFrames registry (MIT) |
 | avatar-explainer | Avatar explainer | Characters and stories | code-drawn | inspired-by (doorlessai/stickman-video-director (B5 Avatar Explainer)) | adopted-MIT | MIT | doorlessai/stickman-video-director (MIT) |
 | bar-race | Bar chart race | Data and charts | code-drawn | hyperframes (HyperFrames (bar-chart-race)) | adopted-MIT | MIT | HyperFrames registry (MIT) |
+| bauhaus-shapes | Bauhaus shapes | Print and illustration | code-drawn | inspired-by (clean-room 1920s Weimar constructivist geometric modernism) | clean-room | Clean-room specification written from historical Bauhaus design principles |  |
 | bio-schematic | Biology schematic | Science and biology | code-drawn | inspired-by (Garinmckayl/anima) | adopted-MIT | MIT | Garinmckayl/anima (MIT) |
 | blueprint | Blueprint | Diagrams and process | code-drawn | inspired-by (lemo-opuscar style idea: blueprint (name only)) | clean-room | docs CC BY-NC 4.0, code MIT; idea only, nothing copied |  |
 | bold-poster | Bold poster | Print and illustration | code-drawn | ours | original | original |  |
+| briefing-board | Briefing board | News and social | code-drawn | inspired-by (clean-room editorial evidence board and clue cards) | clean-room | Clean-room specification written from investigative board diagrams |  |
+| caption-news | Caption news | News and social | code-drawn | inspired-by (clean-room breaking-news social video card) | clean-room | Clean-room specification written from broadcast social news cards |  |
 | carousel-cards | Carousel cards | Type and motion graphics | code-drawn | hyperframes (HyperFrames (carousel)) | adopted-MIT | MIT | HyperFrames registry (MIT) |
 | cell-cross-section | Cell cross-section | Science and biology | code-drawn | inspired-by (Garinmckayl/anima) | adopted-MIT | MIT | Garinmckayl/anima (MIT) |
 | chalkboard | Chalkboard | Diagrams and process | code-drawn | inspired-by (lemo-opuscar style idea: chalkboard (name only)) | clean-room | docs CC BY-NC 4.0, code MIT; idea only, nothing copied |  |
 | cinematic-drama | Cinematic drama | Cinematic and documentary | pictures | ours | original | original |  |
+| circuit-board | Circuit board | Machines and simulation | code-drawn | inspired-by (clean-room PCB copper trace and chip simulation) | clean-room | Clean-room specification written from electronics visualization patterns |  |
 | clean-tech | Clean tech explainer | Tech and retro screens | code-drawn | ours | original | original |  |
+| comic-strip | Comic strip | Characters and stories | code-drawn | inspired-by (clean-room graphic novel panel gutter style) | clean-room | Clean-room specification written from comic-book layout grammar |  |
 | countdown-timer | Countdown ring | Type and motion graphics | code-drawn | hyperframes (HyperFrames (countdown)) | adopted-MIT | MIT | HyperFrames registry (MIT) |
+| daily-clock | Daily clock | Diagrams and process | code-drawn | inspired-by (tinycharts circular 24-hour schedule concept (personal use only)) | clean-room | tinycharts personal-use source; clean-room reimplementation |  |
+| dark-documentary | Dark documentary | Cinematic and documentary | code-drawn | inspired-by (clean-room investigative widescreen documentary framing) | clean-room | Clean-room specification written from cinema documentary title systems |  |
+| dark-keynote | Dark keynote | Type and motion graphics | code-drawn | inspired-by (clean-room ultra-minimal product keynote presentation stage) | clean-room | Clean-room specification written from executive keynote visual systems |  |
 | data-dashboard | Data dashboard | Data and charts | code-drawn | inspired-by (HyperFrames data-chart and bar-chart-race blocks (idea only)) | clean-room | ideas only; nothing copied |  |
+| dataviz-editorial | DataViz editorial | Data and charts | code-drawn | inspired-by (clean-room broadsheet publication journalism chart style) | clean-room | Clean-room specification written from editorial charting conventions |  |
+| eco-foodweb | Eco foodweb | Science and biology | code-drawn | inspired-by (clean-room trophic pyramid and ecosystem energy flow) | clean-room | Clean-room specification written from ecological system diagrams |  |
+| engraving-plate | Engraving plate | Print and illustration | code-drawn | inspired-by (clean-room intaglio currency engraving plate) | clean-room | Clean-room specification written from fine-line intaglio etching |  |
 | exploded-view | Exploded view | Machines and simulation | code-drawn | inspired-by (elvarofficial/teardown) | adopted-MIT | MIT | elvarofficial/teardown (MIT) |
 | factory-sim | Factory simulation | Machines and simulation | code-drawn | inspired-by (AirsupHQ/factory-skill) | adopted-MIT | MIT | AirsupHQ/factory-skill (MIT) |
+| flow-machine | Flow machine | Diagrams and process | code-drawn | inspired-by (tinycharts branching flowchart concept (personal use only)) | clean-room | tinycharts personal-use source; clean-room reimplementation |  |
 | funnel-pyramid | Funnel & pyramid | Data and charts | code-drawn | inspired-by (Aryanutkarsh/SeeCode (Pyramid / funnel)) | adopted-MIT | MIT | Aryanutkarsh/SeeCode (MIT) |
+| game-board | Game board | Diagrams and process | code-drawn | inspired-by (tinycharts tabletop path diagram concept (personal use only)) | clean-room | tinycharts personal-use source; clean-room reimplementation |  |
+| gantt-schedule | Gantt schedule | Data and charts | code-drawn | inspired-by (clean-room project timeline Gantt chart pattern) | clean-room | Clean-room specification written from functional charting requirements |  |
 | glass-showcase | Glass showcase | Type and motion graphics | code-drawn | hyperframes (HyperFrames (glass-showcase)) | adopted-MIT | MIT | HyperFrames registry (MIT) |
 | greek-myth | Greek myth stickman | Characters and stories | code-drawn | inspired-by (doorlessai/stickman-video-director (B8 Greek Mythology)) | adopted-MIT | MIT | doorlessai/stickman-video-director (MIT) |
+| halftone-dossier | Halftone dossier | Print and illustration | code-drawn | inspired-by (clean-room investigative press and Ben-Day print file) | clean-room | Clean-room specification written from print reproduction aesthetics |  |
 | heatmap-grid | Heatmap grid | Data and charts | code-drawn | inspired-by (Aryanutkarsh/SeeCode (Heatmap)) | adopted-MIT | MIT | Aryanutkarsh/SeeCode (MIT) |
+| hologram-hud | Hologram HUD | Tech and retro screens | code-drawn | inspired-by (clean-room sci-fi holographic projection interface) | clean-room | Clean-room specification written from volumetric HUD design |  |
+| ink-wash | Ink wash | Print and illustration | code-drawn | inspired-by (clean-room sumi-e wet ink diffusion and calligraphy) | clean-room | Clean-room specification written from East Asian brush-wash techniques |  |
+| instruction-manual | Instruction manual | Diagrams and process | code-drawn | inspired-by (lemo-opuscar flat-pack instruction manual idea (concept only)) | clean-room | docs CC BY-NC 4.0, code MIT; idea only, nothing copied |  |
+| iso-infographic | Iso infographic | Machines and simulation | code-drawn | inspired-by (clean-room layered isometric platform infographic) | clean-room | Clean-room specification written from 3D extruded chart geometry |  |
 | isometric-teardown | Isometric teardown | Machines and simulation | code-drawn | inspired-by (wheresryan22/anatomy & elvarofficial/teardown) | adopted-MIT | MIT | wheresryan22/anatomy & elvarofficial/teardown (MIT) |
 | kinetic-type | Kinetic type | Type and motion graphics | code-drawn | inspired-by (HyperFrames typography blocks and lemo-opuscar text-flash-cuts (idea only)) | clean-room | ideas only; nothing copied |  |
 | layer-stack | Layer stack | Diagrams and process | code-drawn | inspired-by (Aryanutkarsh/SeeCode (Layer stack)) | adopted-MIT | MIT | Aryanutkarsh/SeeCode (MIT) |
+| lidar-survey | LiDAR survey | Tech and retro screens | code-drawn | inspired-by (clean-room airborne spatial point-cloud elevation scan) | clean-room | Clean-room specification written from geospatial LiDAR rendering |  |
+| living-screencast | Living screencast | Tech and retro screens | code-drawn | inspired-by (clean-room OS desktop window and simulated UI capture) | clean-room | Clean-room specification written from clean UI product demo grammar |  |
+| lowpoly-diorama | Low-poly diorama | Machines and simulation | code-drawn | inspired-by (clean-room faceted geometric diorama landscape) | clean-room | Clean-room specification written from faceted vector geometry |  |
 | mechanism-cutaway | Mechanism cutaway | Machines and simulation | code-drawn | inspired-by (wheresryan22/anatomy) | adopted-MIT | MIT | wheresryan22/anatomy (MIT) |
 | meme-story | Meme story | Characters and stories | code-drawn | inspired-by (doorlessai/stickman-video-director (B6 Meme Story Animation)) | adopted-MIT | MIT | doorlessai/stickman-video-director (MIT) |
+| microscope-slide | Microscope slide | Science and biology | code-drawn | inspired-by (clean-room optical microscope circular reticle viewport) | clean-room | Clean-room specification written from optical microscopy instrumentation |  |
+| molecular-bond | Molecular bond | Science and biology | code-drawn | inspired-by (clean-room molecular chemistry orbital diagram) | clean-room | Clean-room specification written from chemistry visualization standards |  |
+| neon-tubes | Neon tubes | Type and motion graphics | code-drawn | inspired-by (clean-room bent-glass neon signage optics) | clean-room | Clean-room specification written from physical neon signage optics |  |
 | night-lab | Live diagrams | Diagrams and process | code-drawn | ours | original | original |  |
+| oscilloscope-math | Oscilloscope math | Tech and retro screens | code-drawn | inspired-by (clean-room vector CRT XY Lissajous waveform analyzer) | clean-room | Clean-room specification written from analog test instrumentation |  |
 | painterly | Painterly | Print and illustration | pictures | ours | original | original |  |
 | paper-stickman | Stickman on paper | Characters and stories | code-drawn | ours | original | original |  |
+| papercut-layers | Papercut layers | Print and illustration | code-drawn | inspired-by (clean-room multi-plane cut cardstock light-box craft) | clean-room | Clean-room specification written from physical diorama layering |  |
 | photo-real | Photo-real | Cinematic and documentary | pictures | ours | original | original |  |
 | picture-book | Picture book | Print and illustration | pictures | ours | original | original |  |
+| pipe-network | Pipe network | Machines and simulation | code-drawn | inspired-by (clean-room industrial fluid conduit schematic) | clean-room | Clean-room specification written from industrial SCADA graphics |  |
+| pixel-rpg | Pixel RPG | Tech and retro screens | code-drawn | inspired-by (clean-room 16-bit console RPG dialogue HUD) | clean-room | Clean-room specification written from classic console interface structure |  |
 | pixel-theater | Pixel theater | Characters and stories | code-drawn | inspired-by (doorlessai/stickman-video-director (B7 Pixel Theater)) | adopted-MIT | MIT | doorlessai/stickman-video-director (MIT) |
 | quadrant-matrix | Quadrant matrix | Data and charts | code-drawn | inspired-by (Aryanutkarsh/SeeCode (Quadrant)) | adopted-MIT | MIT | Aryanutkarsh/SeeCode (MIT) |
 | radar-profile | Radar profile | Data and charts | code-drawn | inspired-by (Aryanutkarsh/SeeCode (Radar)) | adopted-MIT | MIT | Aryanutkarsh/SeeCode (MIT) |
+| radar-sweep | Radar sweep | Tech and retro screens | code-drawn | inspired-by (clean-room aviation and naval PPI radar display) | clean-room | Clean-room specification written from radar scope instrumentation |  |
 | retro-tv | Retro TV stickman | Characters and stories | code-drawn | inspired-by (doorlessai/stickman-video-director (B3 Retro TV)) | adopted-MIT | MIT | doorlessai/stickman-video-director (MIT) |
 | risograph | Risograph print | Print and illustration | code-drawn | ours | original | original |  |
+| rubber-hose | Rubber hose | Print and illustration | code-drawn | inspired-by (clean-room vintage 1930s monochrome pie-cut cartoon aesthetic) | clean-room | Clean-room specification written from early animation visual conventions |  |
 | sankey-flow | Sankey flow | Data and charts | code-drawn | inspired-by (Aryanutkarsh/SeeCode (Sankey)) | adopted-MIT | MIT | Aryanutkarsh/SeeCode (MIT) |
 | sequence-diagram | Sequence diagram | Diagrams and process | code-drawn | inspired-by (Aryanutkarsh/SeeCode (Sequence)) | adopted-MIT | MIT | Aryanutkarsh/SeeCode (MIT) |
+| silhouette-rhythm | Silhouette rhythm | Characters and stories | code-drawn | inspired-by (clean-room theatrical shadow puppet cyclorama stage) | clean-room | Clean-room specification written from shadow-theater staging |  |
+| silkscreen-poster | Silkscreen poster | Print and illustration | code-drawn | inspired-by (clean-room multi-pass gig screenprint with spot-color offset) | clean-room | Clean-room specification written from flat-ink screenprinting craft |  |
+| sketchnote | Sketchnote | Diagrams and process | code-drawn | inspired-by (lemo-opuscar sketchnote journal concept (concept only)) | clean-room | docs CC BY-NC 4.0, code MIT; idea only, nothing copied |  |
 | slice-of-life | Slice of life | Characters and stories | code-drawn | inspired-by (doorlessai/stickman-video-director (B10 Slice of Life)) | adopted-MIT | MIT | doorlessai/stickman-video-director (MIT) |
 | split-compare | Split compare | Type and motion graphics | code-drawn | hyperframes (HyperFrames (split-compare)) | adopted-MIT | MIT | HyperFrames registry (MIT) |
+| spreadsheet-live | Spreadsheet live | Tech and retro screens | code-drawn | inspired-by (clean-room animated data spreadsheet model) | clean-room | Clean-room specification written from spreadsheet UI mechanics |  |
+| stained-glass | Stained glass | Print and illustration | code-drawn | inspired-by (clean-room cathedral rose-window and leaded jewel glass) | clean-room | Clean-room specification written from leaded glasswork geometry |  |
+| statechart-flow | Statechart flow | Diagrams and process | code-drawn | inspired-by (tinycharts state-machine diagram concept (personal use only)) | clean-room | tinycharts personal-use source; clean-room reimplementation |  |
 | stickman-colorful | Colorful hand-drawn | Characters and stories | code-drawn | inspired-by (doorlessai/stickman-video-director (B2 Colorful Hand-Drawn)) | adopted-MIT | MIT | doorlessai/stickman-video-director (MIT) |
 | stickman-minimal | Minimal line stickman | Characters and stories | code-drawn | inspired-by (doorlessai/stickman-video-director (B1 Minimal Line Art)) | adopted-MIT | MIT | doorlessai/stickman-video-director (MIT) |
 | survival-thriller | Survival thriller | Characters and stories | code-drawn | inspired-by (doorlessai/stickman-video-director (B4 Survival Thriller)) | adopted-MIT | MIT | doorlessai/stickman-video-director (MIT) |
 | swimlane-process | Swimlane process | Diagrams and process | code-drawn | inspired-by (Aryanutkarsh/SeeCode (Swimlane)) | adopted-MIT | MIT | Aryanutkarsh/SeeCode (MIT) |
+| swiss-motion | Swiss motion | Type and motion graphics | code-drawn | inspired-by (clean-room International Typographic Style asymmetric grid) | clean-room | Clean-room specification written from mid-century Swiss grid modernism |  |
 | synapse-pathway | Synapse pathway | Science and biology | code-drawn | inspired-by (Garinmckayl/anima) | adopted-MIT | MIT | Garinmckayl/anima (MIT) |
 | system-architecture | System architecture | Diagrams and process | code-drawn | inspired-by (Aryanutkarsh/SeeCode (Architecture)) | adopted-MIT | MIT | Aryanutkarsh/SeeCode (MIT) |
+| telestrator | Telestrator | News and social | code-drawn | inspired-by (clean-room broadcast sports freeze-frame telestrator) | clean-room | Clean-room specification written from broadcast analysis overlays |  |
 | terminal-crt | Terminal | Tech and retro screens | code-drawn | inspired-by (lemo-opuscar style idea: ascii-crt (name only)) | clean-room | docs CC BY-NC 4.0, code MIT; idea only, nothing copied |  |
+| text-flash-cuts | Text flash cuts | Type and motion graphics | code-drawn | inspired-by (clean-room high-tempo RSVP flash cut typography) | clean-room | Clean-room specification written from kinetic reading and motion design |  |
+| thermal-camera | Thermal camera | Tech and retro screens | code-drawn | inspired-by (clean-room FLIR false-color infrared thermography) | clean-room | Clean-room specification written from infrared imaging palettes |  |
+| timeline-scale | Timeline scale | Diagrams and process | code-drawn | inspired-by (tinycharts chronological scale concept (personal use only)) | clean-room | tinycharts personal-use source; clean-room reimplementation |  |
+| transit-map | Transit map | Machines and simulation | code-drawn | inspired-by (clean-room octilinear metro schematic) | clean-room | Clean-room specification written from classic metro map geometry |  |
 | treemap-blocks | Treemap blocks | Data and charts | code-drawn | inspired-by (Aryanutkarsh/SeeCode (Treemap)) | adopted-MIT | MIT | Aryanutkarsh/SeeCode (MIT) |
+| ukiyoe-scroll | Ukiyo-e scroll | Print and illustration | code-drawn | inspired-by (clean-room woodblock pigment and wave composition) | clean-room | Clean-room specification written from historical woodblock print conventions |  |
 | venn-overlap | Venn overlap | Data and charts | code-drawn | inspired-by (Aryanutkarsh/SeeCode (Venn)) | adopted-MIT | MIT | Aryanutkarsh/SeeCode (MIT) |
+| visual-investigation | Visual investigation | News and social | code-drawn | inspired-by (clean-room OSINT forensic coordinate grid and document callout) | clean-room | Clean-room specification written from visual journalism forensics |  |
 | waterfall-delta | Waterfall chart | Data and charts | code-drawn | inspired-by (Aryanutkarsh/SeeCode (Waterfall)) | adopted-MIT | MIT | Aryanutkarsh/SeeCode (MIT) |
 | whiteboard | Whiteboard | Diagrams and process | code-drawn | inspired-by (lemo-opuscar style idea: whiteboard (name only)) | clean-room | docs CC BY-NC 4.0, code MIT; idea only, nothing copied |  |
+| woodcut-print | Woodcut print | Print and illustration | code-drawn | inspired-by (clean-room carved linocut engraving) | clean-room | Clean-room specification written from relief printmaking craft |  |

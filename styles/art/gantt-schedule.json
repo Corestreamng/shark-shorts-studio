@@ -1,0 +1,71 @@
+{
+  "id": "gantt-schedule",
+  "label": "Gantt schedule",
+  "blurb": "Weekly swimlane schedule bars, sliding completion fills and moving today cursor.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Drawn entirely in code: SVG and GSAP animated vector graphics, vertical 9:16",
+  "graphics": "code",
+  "theme": {
+    "ground": "#f8fafc",
+    "ink": "#0f172a",
+    "accent": "#4f46e5",
+    "accent2": "#10b981",
+    "font": "Inter",
+    "captionStyle": "light-pill"
+  },
+  "texture": "none",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "blur-words",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#f8fafc",
+    "#0f172a",
+    "#4f46e5",
+    "#10b981"
+  ],
+  "defaults": {
+    "kokoroVoice": "am_adam",
+    "sfxProfile": "crisp-ui"
+  },
+  "direction": {
+    "mode": "light",
+    "palette": {
+      "dim": "#64748b",
+      "grid": "#e2e8f0"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "Inter",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "ink-box",
+    "motif": "dot-grid",
+    "lock": true,
+    "drawingNotes": "Clean horizontal Gantt bars with inner fill animation and vertical TODAY cursor sliding right."
+  },
+  "catalog": {
+    "category": "data-charts",
+    "tags": [
+      "gantt",
+      "roadmap",
+      "project",
+      "schedule"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "clean-room project timeline Gantt chart pattern",
+      "method": "clean-room",
+      "licence": "Clean-room specification written from functional charting requirements",
+      "attribution": ""
+    }
+  }
+}

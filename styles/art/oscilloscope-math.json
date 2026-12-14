@@ -1,0 +1,71 @@
+{
+  "id": "oscilloscope-math",
+  "label": "Oscilloscope math",
+  "blurb": "Vector CRT phosphor graticule with glowing sweeping harmonic & Lissajous curves.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Drawn entirely in code: SVG and GSAP animated vector graphics, vertical 9:16",
+  "graphics": "code",
+  "theme": {
+    "ground": "#05140b",
+    "ink": "#a7f3d0",
+    "accent": "#34d399",
+    "accent2": "#14532d",
+    "font": "IBM Plex Mono",
+    "captionStyle": "bar"
+  },
+  "texture": "none",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "blur-words",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#05140b",
+    "#a7f3d0",
+    "#34d399",
+    "#14532d"
+  ],
+  "defaults": {
+    "kokoroVoice": "bm_george",
+    "sfxProfile": "synth"
+  },
+  "direction": {
+    "mode": "dark",
+    "palette": {
+      "dim": "#94a3b8",
+      "grid": "#1e293b"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "IBM Plex Mono",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "sans-fill",
+    "motif": "dot-grid",
+    "lock": true,
+    "drawingNotes": "Dark green phosphor bezel, 10x10 calibration grid and high-contrast oscillating glowing waveform."
+  },
+  "catalog": {
+    "category": "retro-screens-tech",
+    "tags": [
+      "oscilloscope",
+      "waveform",
+      "crt",
+      "math"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "clean-room vector CRT XY Lissajous waveform analyzer",
+      "method": "clean-room",
+      "licence": "Clean-room specification written from analog test instrumentation",
+      "attribution": ""
+    }
+  }
+}

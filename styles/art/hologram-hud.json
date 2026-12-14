@@ -1,0 +1,71 @@
+{
+  "id": "hologram-hud",
+  "label": "Hologram HUD",
+  "blurb": "Translucent sci-fi telemetry projection rings, counter-rotating reticles and scanline sweep.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Drawn entirely in code: SVG and GSAP animated vector graphics, vertical 9:16",
+  "graphics": "code",
+  "theme": {
+    "ground": "#020814",
+    "ink": "#ecfeff",
+    "accent": "#22d3ee",
+    "accent2": "#f59e0b",
+    "font": "Oswald",
+    "captionStyle": "bar"
+  },
+  "texture": "none",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "blur-words",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#020814",
+    "#ecfeff",
+    "#22d3ee",
+    "#f59e0b"
+  ],
+  "defaults": {
+    "kokoroVoice": "am_adam",
+    "sfxProfile": "sci-fi"
+  },
+  "direction": {
+    "mode": "dark",
+    "palette": {
+      "dim": "#94a3b8",
+      "grid": "#1e293b"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "Oswald",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "sans-fill",
+    "motif": "dot-grid",
+    "lock": true,
+    "drawingNotes": "Translucent cyan radial reticles counter-rotating behind a crisp horizontal scan beam."
+  },
+  "catalog": {
+    "category": "retro-screens-tech",
+    "tags": [
+      "hud",
+      "hologram",
+      "scifi",
+      "telemetry"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "clean-room sci-fi holographic projection interface",
+      "method": "clean-room",
+      "licence": "Clean-room specification written from volumetric HUD design",
+      "attribution": ""
+    }
+  }
+}

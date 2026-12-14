@@ -1,0 +1,71 @@
+{
+  "id": "dataviz-editorial",
+  "label": "DataViz editorial",
+  "blurb": "Newsprint broadsheet publication chart with smooth area reveal and callout outlier ping.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Drawn entirely in code: SVG and GSAP animated vector graphics, vertical 9:16",
+  "graphics": "code",
+  "theme": {
+    "ground": "#f6f3ec",
+    "ink": "#18181b",
+    "accent": "#b91c1c",
+    "accent2": "#334155",
+    "font": "Oswald",
+    "captionStyle": "light-pill"
+  },
+  "texture": "none",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "blur-words",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#f6f3ec",
+    "#18181b",
+    "#b91c1c",
+    "#334155"
+  ],
+  "defaults": {
+    "kokoroVoice": "bm_george",
+    "sfxProfile": "soft"
+  },
+  "direction": {
+    "mode": "light",
+    "palette": {
+      "dim": "#64748b",
+      "grid": "#e2e8f0"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "Oswald",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "ink-box",
+    "motif": "dot-grid",
+    "lock": true,
+    "drawingNotes": "Warm broadsheet newsprint with thin horizontal rules, clipped ascending area band and bold crimson outlier ping."
+  },
+  "catalog": {
+    "category": "data-charts",
+    "tags": [
+      "journalism",
+      "editorial",
+      "area-chart",
+      "publication"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "clean-room broadsheet publication journalism chart style",
+      "method": "clean-room",
+      "licence": "Clean-room specification written from editorial charting conventions",
+      "attribution": ""
+    }
+  }
+}

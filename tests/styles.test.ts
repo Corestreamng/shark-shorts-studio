@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ROOT } from "../src/lib/util.ts";
 import { listArtStyles, listCategories, loadArtStyle, provenanceMarkdown, validateCatalog, type ArtStyle } from "../src/styles.ts";
@@ -105,4 +105,16 @@ test("styleOptions parse, validate, apply contrast repair and 16:9 dimensions", 
   setStyles(slug, { styleOptions: null });
   pr = openProject(slug);
   assert.equal(pr.config.video.width, 1080);
+});
+
+test("the curated catalog has 100 unique styles and every clean-room style has a spec", () => {
+  const styles = listArtStyles();
+  assert.equal(styles.length, 100, `expected 100 curated styles, got ${styles.length}`);
+  assert.equal(new Set(styles.map(s => s.id)).size, 100);
+  for (const s of styles) {
+    if (s.catalog?.source?.method === "clean-room") {
+      const spec = join(ROOT, "docs", "styles", "specs", `${s.id}.md`);
+      assert.equal(existsSync(spec), true, `missing clean-room spec docs/styles/specs/${s.id}.md`);
+    }
+  }
 });

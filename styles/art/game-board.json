@@ -1,0 +1,71 @@
+{
+  "id": "game-board",
+  "label": "Game board",
+  "blurb": "Tabletop tile track with hopping pawns, rolling dice indicator and active square flares.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Drawn entirely in code: SVG and GSAP animated vector graphics, vertical 9:16",
+  "graphics": "code",
+  "theme": {
+    "ground": "#f5efe6",
+    "ink": "#292524",
+    "accent": "#dc2626",
+    "accent2": "#16a34a",
+    "font": "Oswald",
+    "captionStyle": "light-pill"
+  },
+  "texture": "none",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "blur-words",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#f5efe6",
+    "#292524",
+    "#dc2626",
+    "#16a34a"
+  ],
+  "defaults": {
+    "kokoroVoice": "af_bella",
+    "sfxProfile": "pop"
+  },
+  "direction": {
+    "mode": "light",
+    "palette": {
+      "dim": "#64748b",
+      "grid": "#e2e8f0"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "Oswald",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "ink-box",
+    "motif": "dot-grid",
+    "lock": true,
+    "drawingNotes": "Warm tabletop S-track tiles, chunky dice card and bright pawn discs hopping square to square."
+  },
+  "catalog": {
+    "category": "diagrams-process",
+    "tags": [
+      "boardgame",
+      "tokens",
+      "steps",
+      "rules"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "tinycharts tabletop path diagram concept (personal use only)",
+      "method": "clean-room",
+      "licence": "tinycharts personal-use source; clean-room reimplementation",
+      "attribution": ""
+    }
+  }
+}

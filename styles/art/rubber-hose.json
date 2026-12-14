@@ -1,0 +1,71 @@
+{
+  "id": "rubber-hose",
+  "label": "Rubber hose",
+  "blurb": "1930s monochrome pie-cut cartoon energy with bouncy squash-and-stretch iris vignette.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Drawn entirely in code: SVG and GSAP animated vector graphics, vertical 9:16",
+  "graphics": "code",
+  "theme": {
+    "ground": "#22201d",
+    "ink": "#f5eedc",
+    "accent": "#f59e0b",
+    "accent2": "#d6d3d1",
+    "font": "Oswald",
+    "captionStyle": "bar"
+  },
+  "texture": "none",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "blur-words",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#22201d",
+    "#f5eedc",
+    "#f59e0b",
+    "#d6d3d1"
+  ],
+  "defaults": {
+    "kokoroVoice": "af_bella",
+    "sfxProfile": "comic"
+  },
+  "direction": {
+    "mode": "dark",
+    "palette": {
+      "dim": "#94a3b8",
+      "grid": "#1e293b"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "Oswald",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "sans-fill",
+    "motif": "dot-grid",
+    "lock": true,
+    "drawingNotes": "Warm film-stock grey, iris spotlight backdrop and bouncy pie-eyed character nodding joyfully."
+  },
+  "catalog": {
+    "category": "print-illustration",
+    "tags": [
+      "1930s",
+      "rubber-hose",
+      "cartoon",
+      "vintage"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "clean-room vintage 1930s monochrome pie-cut cartoon aesthetic",
+      "method": "clean-room",
+      "licence": "Clean-room specification written from early animation visual conventions",
+      "attribution": ""
+    }
+  }
+}

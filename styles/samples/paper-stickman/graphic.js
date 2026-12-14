@@ -5,5 +5,6 @@ K.label({id:'g-cap',kind:'mono',x:540,y:1390,text:'CURIOSITY FIRST',size:34,colo
 K.show(tl,'#g-s1',T0,{dur:.5});
 K.show(tl,'#g-card',T0+.6,{dur:.5});
 K.show(tl,'#g-cap',T0+1.1,{dur:.4});
-tl.fromTo('#g-s1-armR',{rotation:0,svgOrigin:'360 950'},{rotation:-24,svgOrigin:'360 950',duration:.9,repeat:3,yoyo:true,ease:'sine.inOut'},T0+.7);
-tl.fromTo('#g-card',{y:0,rotation:-2,svgOrigin:'740 840'},{y:-22,rotation:2,svgOrigin:'740 840',duration:1.4,repeat:2,yoyo:true,ease:'sine.inOut'},T0+.8);
+tl.fromTo('#g-s1',{x:-45},{x:45,duration:1.4,repeat:2,yoyo:true,ease:'sine.inOut'},T0);
+tl.fromTo('#g-s1-armR',{rotation:0,svgOrigin:'360 950'},{rotation:-65,svgOrigin:'360 950',duration:.75,repeat:4,yoyo:true,ease:'sine.inOut'},T0+.2);
+tl.fromTo('#g-card',{y:45,rotation:-5,scale:0.9,svgOrigin:'740 840'},{y:-65,rotation:5,scale:1.12,svgOrigin:'740 840',duration:1.2,repeat:2,yoyo:true,ease:'sine.inOut'},T0+.2);

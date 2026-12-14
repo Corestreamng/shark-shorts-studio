@@ -1,0 +1,71 @@
+{
+  "id": "iso-infographic",
+  "label": "Iso infographic",
+  "blurb": "Layered isometric platform base with rising extruded columns and bobbing data flags.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Drawn entirely in code: SVG and GSAP animated vector graphics, vertical 9:16",
+  "graphics": "code",
+  "theme": {
+    "ground": "#eef2ff",
+    "ink": "#1e1b4b",
+    "accent": "#f43f5e",
+    "accent2": "#10b981",
+    "font": "Inter",
+    "captionStyle": "light-pill"
+  },
+  "texture": "none",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "blur-words",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#eef2ff",
+    "#1e1b4b",
+    "#f43f5e",
+    "#10b981"
+  ],
+  "defaults": {
+    "kokoroVoice": "am_adam",
+    "sfxProfile": "pop"
+  },
+  "direction": {
+    "mode": "light",
+    "palette": {
+      "dim": "#64748b",
+      "grid": "#e2e8f0"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "Inter",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "ink-box",
+    "motif": "dot-grid",
+    "lock": true,
+    "drawingNotes": "Angled diamond baseplane supporting staggered rising isometric bar towers and crisp indicator pins."
+  },
+  "catalog": {
+    "category": "isometric-simulation",
+    "tags": [
+      "isometric",
+      "3d",
+      "pillars",
+      "infographic"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "clean-room layered isometric platform infographic",
+      "method": "clean-room",
+      "licence": "Clean-room specification written from 3D extruded chart geometry",
+      "attribution": ""
+    }
+  }
+}

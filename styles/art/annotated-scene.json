@@ -1,0 +1,71 @@
+{
+  "id": "annotated-scene",
+  "label": "Annotated scene",
+  "blurb": "Hero object framed by elbow callouts, scanning zoom loupe rings and numbered badges.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Drawn entirely in code: SVG and GSAP animated vector graphics, vertical 9:16",
+  "graphics": "code",
+  "theme": {
+    "ground": "#141619",
+    "ink": "#f9fafb",
+    "accent": "#a3e635",
+    "accent2": "#38bdf8",
+    "font": "Inter",
+    "captionStyle": "bar"
+  },
+  "texture": "none",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "blur-words",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#141619",
+    "#f9fafb",
+    "#a3e635",
+    "#38bdf8"
+  ],
+  "defaults": {
+    "kokoroVoice": "am_michael",
+    "sfxProfile": "tech"
+  },
+  "direction": {
+    "mode": "dark",
+    "palette": {
+      "dim": "#94a3b8",
+      "grid": "#1e293b"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "Inter",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "sans-fill",
+    "motif": "dot-grid",
+    "lock": true,
+    "drawingNotes": "Dark studio subject card with elbow pointer lines, zooming circular reticle and numbered tags."
+  },
+  "catalog": {
+    "category": "diagrams-process",
+    "tags": [
+      "annotation",
+      "callout",
+      "loupe",
+      "explainer"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "tinycharts visual callout annotation concept (personal use only)",
+      "method": "clean-room",
+      "licence": "tinycharts personal-use source; clean-room reimplementation",
+      "attribution": ""
+    }
+  }
+}

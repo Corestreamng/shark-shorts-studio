@@ -1,0 +1,71 @@
+{
+  "id": "silhouette-rhythm",
+  "label": "Silhouette rhythm",
+  "blurb": "Dramatic shadow-puppet stage lit by sweeping spotlight cones over stark black silhouettes.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Drawn entirely in code: SVG and GSAP animated vector graphics, vertical 9:16",
+  "graphics": "code",
+  "theme": {
+    "ground": "#dc2626",
+    "ink": "#09090b",
+    "accent": "#fbbf24",
+    "accent2": "#09090b",
+    "font": "Oswald",
+    "captionStyle": "bar"
+  },
+  "texture": "none",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "blur-words",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#dc2626",
+    "#09090b",
+    "#fbbf24",
+    "#09090b"
+  ],
+  "defaults": {
+    "kokoroVoice": "af_bella",
+    "sfxProfile": "dramatic"
+  },
+  "direction": {
+    "mode": "dark",
+    "palette": {
+      "dim": "#94a3b8",
+      "grid": "#1e293b"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "Oswald",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "sans-fill",
+    "motif": "dot-grid",
+    "lock": true,
+    "drawingNotes": "Saturated crimson cyclorama backdrop crossed by panning amber stage spotlight beam and black silhouette."
+  },
+  "catalog": {
+    "category": "stickman-character",
+    "tags": [
+      "silhouette",
+      "theater",
+      "spotlight",
+      "shadow"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "clean-room theatrical shadow puppet cyclorama stage",
+      "method": "clean-room",
+      "licence": "Clean-room specification written from shadow-theater staging",
+      "attribution": ""
+    }
+  }
+}

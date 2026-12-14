@@ -1,0 +1,71 @@
+{
+  "id": "pixel-rpg",
+  "label": "Pixel RPG",
+  "blurb": "16-bit beveled RPG dialogue box, segmented health bars, bouncing gem sprite and coin spin.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Drawn entirely in code: SVG and GSAP animated vector graphics, vertical 9:16",
+  "graphics": "code",
+  "theme": {
+    "ground": "#1e1b4b",
+    "ink": "#f8fafc",
+    "accent": "#22c55e",
+    "accent2": "#facc15",
+    "font": "IBM Plex Mono",
+    "captionStyle": "bar"
+  },
+  "texture": "none",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "blur-words",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#1e1b4b",
+    "#f8fafc",
+    "#22c55e",
+    "#facc15"
+  ],
+  "defaults": {
+    "kokoroVoice": "af_bella",
+    "sfxProfile": "8bit"
+  },
+  "direction": {
+    "mode": "dark",
+    "palette": {
+      "dim": "#94a3b8",
+      "grid": "#1e293b"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "IBM Plex Mono",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "sans-fill",
+    "motif": "dot-grid",
+    "lock": true,
+    "drawingNotes": "Classic white double-framed navy quest boxes with lively green HP fill bar and bobbing gem."
+  },
+  "catalog": {
+    "category": "retro-screens-tech",
+    "tags": [
+      "rpg",
+      "pixel",
+      "16bit",
+      "gaming"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "clean-room 16-bit console RPG dialogue HUD",
+      "method": "clean-room",
+      "licence": "Clean-room specification written from classic console interface structure",
+      "attribution": ""
+    }
+  }
+}

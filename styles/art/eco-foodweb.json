@@ -1,0 +1,71 @@
+{
+  "id": "eco-foodweb",
+  "label": "Eco foodweb",
+  "blurb": "Circular trophic ecosystem ring with energy packets flowing clockwise from solar producer to apex.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Drawn entirely in code: SVG and GSAP animated vector graphics, vertical 9:16",
+  "graphics": "code",
+  "theme": {
+    "ground": "#f0f7f4",
+    "ink": "#143326",
+    "accent": "#eab308",
+    "accent2": "#16a34a",
+    "font": "Inter",
+    "captionStyle": "light-pill"
+  },
+  "texture": "none",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "blur-words",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#f0f7f4",
+    "#143326",
+    "#eab308",
+    "#16a34a"
+  ],
+  "defaults": {
+    "kokoroVoice": "af_heart",
+    "sfxProfile": "organic"
+  },
+  "direction": {
+    "mode": "light",
+    "palette": {
+      "dim": "#64748b",
+      "grid": "#e2e8f0"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "Inter",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "ink-box",
+    "motif": "dot-grid",
+    "lock": true,
+    "drawingNotes": "Fresh sage canvas with circular organism nodes connected by thick clockwise energy transfer arcs."
+  },
+  "catalog": {
+    "category": "science-biology",
+    "tags": [
+      "ecology",
+      "foodweb",
+      "energy",
+      "nature"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "clean-room trophic pyramid and ecosystem energy flow",
+      "method": "clean-room",
+      "licence": "Clean-room specification written from ecological system diagrams",
+      "attribution": ""
+    }
+  }
+}

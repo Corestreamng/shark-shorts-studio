@@ -1,0 +1,71 @@
+{
+  "id": "spreadsheet-live",
+  "label": "Spreadsheet live",
+  "blurb": "Tabular grid ledger with hopping selection cursor and expanding inline formula bars.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Drawn entirely in code: SVG and GSAP animated vector graphics, vertical 9:16",
+  "graphics": "code",
+  "theme": {
+    "ground": "#ffffff",
+    "ink": "#0f172a",
+    "accent": "#10b981",
+    "accent2": "#3b82f6",
+    "font": "IBM Plex Mono",
+    "captionStyle": "light-pill"
+  },
+  "texture": "none",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "blur-words",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#ffffff",
+    "#0f172a",
+    "#10b981",
+    "#3b82f6"
+  ],
+  "defaults": {
+    "kokoroVoice": "af_heart",
+    "sfxProfile": "crisp-ui"
+  },
+  "direction": {
+    "mode": "light",
+    "palette": {
+      "dim": "#64748b",
+      "grid": "#e2e8f0"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "IBM Plex Mono",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "ink-box",
+    "motif": "dot-grid",
+    "lock": true,
+    "drawingNotes": "Crisp white grid table with chrome headers, green active cell box jumping rows and growing inline bars."
+  },
+  "catalog": {
+    "category": "retro-screens-tech",
+    "tags": [
+      "spreadsheet",
+      "cells",
+      "tables",
+      "finance"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "clean-room animated data spreadsheet model",
+      "method": "clean-room",
+      "licence": "Clean-room specification written from spreadsheet UI mechanics",
+      "attribution": ""
+    }
+  }
+}

@@ -1,0 +1,71 @@
+{
+  "id": "telestrator",
+  "label": "Telestrator",
+  "blurb": "Tactical broadcast freeze-frame with chalk run-route paths, spotlight ring and moving markers.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Drawn entirely in code: SVG and GSAP animated vector graphics, vertical 9:16",
+  "graphics": "code",
+  "theme": {
+    "ground": "#0b2419",
+    "ink": "#f8fafc",
+    "accent": "#facc15",
+    "accent2": "#38bdf8",
+    "font": "Oswald",
+    "captionStyle": "bar"
+  },
+  "texture": "none",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "blur-words",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#0b2419",
+    "#f8fafc",
+    "#facc15",
+    "#38bdf8"
+  ],
+  "defaults": {
+    "kokoroVoice": "am_michael",
+    "sfxProfile": "whistle"
+  },
+  "direction": {
+    "mode": "dark",
+    "palette": {
+      "dim": "#94a3b8",
+      "grid": "#1e293b"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "Oswald",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "sans-fill",
+    "motif": "dot-grid",
+    "lock": true,
+    "drawingNotes": "Deep turf green pitch grid, bright yellow telestrator spotlight and sweeping dashed player tracks."
+  },
+  "catalog": {
+    "category": "news-social",
+    "tags": [
+      "sports",
+      "telestrator",
+      "tactics",
+      "playbook"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "clean-room broadcast sports freeze-frame telestrator",
+      "method": "clean-room",
+      "licence": "Clean-room specification written from broadcast analysis overlays",
+      "attribution": ""
+    }
+  }
+}

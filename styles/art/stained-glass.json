@@ -1,0 +1,71 @@
+{
+  "id": "stained-glass",
+  "label": "Stained glass",
+  "blurb": "Leaded cathedral rose-window facets glowing under a sweeping volumetric caustic beam.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Drawn entirely in code: SVG and GSAP animated vector graphics, vertical 9:16",
+  "graphics": "code",
+  "theme": {
+    "ground": "#0b0b0e",
+    "ink": "#f8fafc",
+    "accent": "#e11d48",
+    "accent2": "#2563eb",
+    "font": "Oswald",
+    "captionStyle": "bar"
+  },
+  "texture": "none",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "blur-words",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#0b0b0e",
+    "#f8fafc",
+    "#e11d48",
+    "#2563eb"
+  ],
+  "defaults": {
+    "kokoroVoice": "bm_george",
+    "sfxProfile": "chime"
+  },
+  "direction": {
+    "mode": "dark",
+    "palette": {
+      "dim": "#94a3b8",
+      "grid": "#1e293b"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "Oswald",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "sans-fill",
+    "motif": "dot-grid",
+    "lock": true,
+    "drawingNotes": "Thick black lead came grid dividing radiant ruby, sapphire, emerald and amber facets."
+  },
+  "catalog": {
+    "category": "print-illustration",
+    "tags": [
+      "stained-glass",
+      "mosaic",
+      "jewel",
+      "cathedral"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "clean-room cathedral rose-window and leaded jewel glass",
+      "method": "clean-room",
+      "licence": "Clean-room specification written from leaded glasswork geometry",
+      "attribution": ""
+    }
+  }
+}

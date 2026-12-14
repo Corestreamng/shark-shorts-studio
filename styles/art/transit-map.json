@@ -1,0 +1,71 @@
+{
+  "id": "transit-map",
+  "label": "Transit map",
+  "blurb": "Octilinear metro schematic with bold primary rail corridors and gliding express trains.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Drawn entirely in code: SVG and GSAP animated vector graphics, vertical 9:16",
+  "graphics": "code",
+  "theme": {
+    "ground": "#f9f8f4",
+    "ink": "#111827",
+    "accent": "#ef4444",
+    "accent2": "#2563eb",
+    "font": "Inter",
+    "captionStyle": "light-pill"
+  },
+  "texture": "none",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "blur-words",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#f9f8f4",
+    "#111827",
+    "#ef4444",
+    "#2563eb"
+  ],
+  "defaults": {
+    "kokoroVoice": "af_bella",
+    "sfxProfile": "chime"
+  },
+  "direction": {
+    "mode": "light",
+    "palette": {
+      "dim": "#64748b",
+      "grid": "#e2e8f0"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "Inter",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "ink-box",
+    "motif": "dot-grid",
+    "lock": true,
+    "drawingNotes": "Crisp metro schematic on off-white map stock with interchange rings and smooth gliding train pills."
+  },
+  "catalog": {
+    "category": "isometric-simulation",
+    "tags": [
+      "transit",
+      "metro",
+      "map",
+      "routing"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "clean-room octilinear metro schematic",
+      "method": "clean-room",
+      "licence": "Clean-room specification written from classic metro map geometry",
+      "attribution": ""
+    }
+  }
+}

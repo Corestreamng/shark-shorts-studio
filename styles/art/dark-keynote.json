@@ -1,0 +1,71 @@
+{
+  "id": "dark-keynote",
+  "label": "Dark keynote",
+  "blurb": "Obsidian presentation stage with overhead radial spotlight and monumental stat reveal.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Drawn entirely in code: SVG and GSAP animated vector graphics, vertical 9:16",
+  "graphics": "code",
+  "theme": {
+    "ground": "#050507",
+    "ink": "#f8fafc",
+    "accent": "#38bdf8",
+    "accent2": "#94a3b8",
+    "font": "Inter",
+    "captionStyle": "bar"
+  },
+  "texture": "none",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "blur-words",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#050507",
+    "#f8fafc",
+    "#38bdf8",
+    "#94a3b8"
+  ],
+  "defaults": {
+    "kokoroVoice": "bm_george",
+    "sfxProfile": "soft"
+  },
+  "direction": {
+    "mode": "dark",
+    "palette": {
+      "dim": "#94a3b8",
+      "grid": "#1e293b"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "Inter",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "sans-fill",
+    "motif": "dot-grid",
+    "lock": true,
+    "drawingNotes": "Dark obsidian slate lit by breathing overhead spotlight ellipse framing giant clean stat badge."
+  },
+  "catalog": {
+    "category": "kinetic-type-motion",
+    "tags": [
+      "keynote",
+      "minimal",
+      "obsidian",
+      "product"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "clean-room ultra-minimal product keynote presentation stage",
+      "method": "clean-room",
+      "licence": "Clean-room specification written from executive keynote visual systems",
+      "attribution": ""
+    }
+  }
+}

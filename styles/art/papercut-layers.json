@@ -1,0 +1,71 @@
+{
+  "id": "papercut-layers",
+  "label": "Papercut layers",
+  "blurb": "Stacked cut-cardstock diorama planes moving at crisp parallax depths.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Drawn entirely in code: SVG and GSAP animated vector graphics, vertical 9:16",
+  "graphics": "code",
+  "theme": {
+    "ground": "#fef3c7",
+    "ink": "#1e293b",
+    "accent": "#0d9488",
+    "accent2": "#fb7185",
+    "font": "Inter",
+    "captionStyle": "light-pill"
+  },
+  "texture": "none",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "blur-words",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#fef3c7",
+    "#1e293b",
+    "#0d9488",
+    "#fb7185"
+  ],
+  "defaults": {
+    "kokoroVoice": "af_bella",
+    "sfxProfile": "paper"
+  },
+  "direction": {
+    "mode": "light",
+    "palette": {
+      "dim": "#64748b",
+      "grid": "#e2e8f0"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "Inter",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "ink-box",
+    "motif": "dot-grid",
+    "lock": true,
+    "drawingNotes": "Arched cardstock frames receding into warm cream depths with smooth foreground/midground parallax."
+  },
+  "catalog": {
+    "category": "print-illustration",
+    "tags": [
+      "papercut",
+      "layers",
+      "parallax",
+      "craft"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "clean-room multi-plane cut cardstock light-box craft",
+      "method": "clean-room",
+      "licence": "Clean-room specification written from physical diorama layering",
+      "attribution": ""
+    }
+  }
+}

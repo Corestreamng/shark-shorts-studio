@@ -1,0 +1,71 @@
+{
+  "id": "molecular-bond",
+  "label": "Molecular bond",
+  "blurb": "Covalent atom lattice, oscillating double bonds and bright orbital electrons.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Drawn entirely in code: SVG and GSAP animated vector graphics, vertical 9:16",
+  "graphics": "code",
+  "theme": {
+    "ground": "#090d1f",
+    "ink": "#e2e8f0",
+    "accent": "#f43f5e",
+    "accent2": "#38bdf8",
+    "font": "Inter",
+    "captionStyle": "bar"
+  },
+  "texture": "none",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "blur-words",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#090d1f",
+    "#e2e8f0",
+    "#f43f5e",
+    "#38bdf8"
+  ],
+  "defaults": {
+    "kokoroVoice": "bm_george",
+    "sfxProfile": "tech"
+  },
+  "direction": {
+    "mode": "dark",
+    "palette": {
+      "dim": "#94a3b8",
+      "grid": "#1e293b"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "Inter",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "sans-fill",
+    "motif": "dot-grid",
+    "lock": true,
+    "drawingNotes": "Deep indigo lab slate with shaded atom spheres, tilted elliptical orbital tracks and orbiting electrons."
+  },
+  "catalog": {
+    "category": "science-biology",
+    "tags": [
+      "chemistry",
+      "molecules",
+      "atoms",
+      "orbitals"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "clean-room molecular chemistry orbital diagram",
+      "method": "clean-room",
+      "licence": "Clean-room specification written from chemistry visualization standards",
+      "attribution": ""
+    }
+  }
+}

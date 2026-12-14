@@ -1,0 +1,71 @@
+{
+  "id": "neon-tubes",
+  "label": "Neon tubes",
+  "blurb": "Night wall with bent-glass magenta and cyan neon frames glowing with hot inner filaments.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Drawn entirely in code: SVG and GSAP animated vector graphics, vertical 9:16",
+  "graphics": "code",
+  "theme": {
+    "ground": "#0a0612",
+    "ink": "#ffffff",
+    "accent": "#f43f5e",
+    "accent2": "#22d3ee",
+    "font": "Oswald",
+    "captionStyle": "bar"
+  },
+  "texture": "none",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "blur-words",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#0a0612",
+    "#ffffff",
+    "#f43f5e",
+    "#22d3ee"
+  ],
+  "defaults": {
+    "kokoroVoice": "am_michael",
+    "sfxProfile": "synth"
+  },
+  "direction": {
+    "mode": "dark",
+    "palette": {
+      "dim": "#94a3b8",
+      "grid": "#1e293b"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "Oswald",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "sans-fill",
+    "motif": "dot-grid",
+    "lock": true,
+    "drawingNotes": "Deep night wall backing vibrant double-stroke neon outer halos + bright white filament tubes."
+  },
+  "catalog": {
+    "category": "kinetic-type-motion",
+    "tags": [
+      "neon",
+      "glow",
+      "night",
+      "signage"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "clean-room bent-glass neon signage optics",
+      "method": "clean-room",
+      "licence": "Clean-room specification written from physical neon signage optics",
+      "attribution": ""
+    }
+  }
+}

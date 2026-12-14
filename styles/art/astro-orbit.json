@@ -1,0 +1,71 @@
+{
+  "id": "astro-orbit",
+  "label": "Astro orbit",
+  "blurb": "Elliptical Kepler planetary tracks around focal star with velocity vectors and planet sweeps.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Drawn entirely in code: SVG and GSAP animated vector graphics, vertical 9:16",
+  "graphics": "code",
+  "theme": {
+    "ground": "#030712",
+    "ink": "#f8fafc",
+    "accent": "#fbbf24",
+    "accent2": "#60a5fa",
+    "font": "Oswald",
+    "captionStyle": "bar"
+  },
+  "texture": "none",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "blur-words",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#030712",
+    "#f8fafc",
+    "#fbbf24",
+    "#60a5fa"
+  ],
+  "defaults": {
+    "kokoroVoice": "am_michael",
+    "sfxProfile": "space"
+  },
+  "direction": {
+    "mode": "dark",
+    "palette": {
+      "dim": "#94a3b8",
+      "grid": "#1e293b"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "Oswald",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "sans-fill",
+    "motif": "dot-grid",
+    "lock": true,
+    "drawingNotes": "Deep cosmos background, golden sun focal star and crisp elliptical planet orbits sweeping smoothly."
+  },
+  "catalog": {
+    "category": "science-biology",
+    "tags": [
+      "space",
+      "orbit",
+      "astronomy",
+      "physics"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "clean-room orbital mechanics diagram",
+      "method": "clean-room",
+      "licence": "Clean-room specification written from astrodynamics visualization",
+      "attribution": ""
+    }
+  }
+}

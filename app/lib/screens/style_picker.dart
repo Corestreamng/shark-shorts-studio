@@ -28,11 +28,17 @@ class _ArtStylePickerState extends State<ArtStylePicker> {
   bool codeOnly = false;
   String? playingId;
   final searchCtrl = TextEditingController();
+  final gridCtrl = ScrollController();
 
   @override
   void dispose() {
     searchCtrl.dispose();
+    gridCtrl.dispose();
     super.dispose();
+  }
+
+  void _resetGridScroll() {
+    if (gridCtrl.hasClients) gridCtrl.jumpTo(0);
   }
 
   @override
@@ -69,24 +75,24 @@ class _ArtStylePickerState extends State<ArtStylePicker> {
       if (showFilters) ...[
         TextField(
           controller: searchCtrl,
-          onChanged: (_) => setState(() {}),
+          onChanged: (_) => setState(_resetGridScroll),
           decoration: InputDecoration(
             hintText: 'Search looks or tags…',
             prefixIcon: const Icon(Icons.search, size: 18),
             isDense: true,
-            suffixIcon: q.isEmpty ? null : IconButton(tooltip: 'Clear', icon: const Icon(Icons.close, size: 18), onPressed: () => setState(() => searchCtrl.clear())),
+            suffixIcon: q.isEmpty ? null : IconButton(tooltip: 'Clear', icon: const Icon(Icons.close, size: 18), onPressed: () => setState(() { searchCtrl.clear(); _resetGridScroll(); })),
           ),
         ),
         if (visibleCats.length > 1 || (hasCode && hasImg)) ...[
           const SizedBox(height: 8),
           Wrap(spacing: 6, runSpacing: 6, children: [
             if (visibleCats.length > 1) ...[
-              FilterChip(label: const Text('All'), selected: categoryId == null, onSelected: (_) => setState(() => categoryId = null)),
+              FilterChip(label: const Text('All'), selected: categoryId == null, onSelected: (_) => setState(() { categoryId = null; _resetGridScroll(); })),
               for (final c in visibleCats)
                 FilterChip(
                   label: Text('${c['label']}'),
                   selected: categoryId == c['id'],
-                  onSelected: (_) => setState(() => categoryId = categoryId == c['id'] ? null : c['id'] as String),
+                  onSelected: (_) => setState(() { categoryId = categoryId == c['id'] ? null : c['id'] as String; _resetGridScroll(); }),
                 ),
             ],
             if (hasCode && hasImg)
@@ -94,7 +100,7 @@ class _ArtStylePickerState extends State<ArtStylePicker> {
                 avatar: const Icon(Icons.auto_awesome, size: 16),
                 label: const Text('Drawn by code'),
                 selected: codeOnly,
-                onSelected: (v) => setState(() => codeOnly = v),
+                onSelected: (v) => setState(() { codeOnly = v; _resetGridScroll(); }),
               ),
           ]),
         ],
@@ -137,12 +143,27 @@ class _ArtStylePickerState extends State<ArtStylePicker> {
       else
         LayoutBuilder(builder: (c, box) {
           final cols = box.maxWidth > 700 ? 4 : box.maxWidth > 420 ? 3 : 2;
-          final w = (box.maxWidth - (cols - 1) * 10) / cols;
-          return Wrap(spacing: 10, runSpacing: 10, children: [
-            for (final s in styles)
-              SizedBox(
-                width: w,
-                child: _ArtTile(
+          const spacing = 10.0;
+          final w = (box.maxWidth - (cols - 1) * spacing) / cols;
+          final tileH = w + 42.0;
+          final rows = (styles.length / cols).ceil();
+          final fullH = rows * tileH + (rows - 1) * spacing;
+          final viewH = fullH > 460.0 ? 460.0 : fullH;
+          return SizedBox(
+            height: viewH,
+            child: GridView.builder(
+              controller: gridCtrl,
+              primary: false,
+              itemCount: styles.length,
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: cols,
+                crossAxisSpacing: spacing,
+                mainAxisSpacing: spacing,
+                mainAxisExtent: tileH,
+              ),
+              itemBuilder: (_, i) {
+                final s = styles[i];
+                return _ArtTile(
                   s: s,
                   selected: s['id'] == widget.selected,
                   recommended: s['id'] == widget.recommended,
@@ -150,9 +171,10 @@ class _ArtStylePickerState extends State<ArtStylePicker> {
                   playing: playingId == s['id'],
                   onTap: () => widget.onPick(s['id'] as String),
                   onPlay: () => setState(() => playingId = playingId == s['id'] ? null : s['id'] as String),
-                ),
-              ),
-          ]);
+                );
+              },
+            ),
+          );
         }),
       if (sel != null) Padding(
         padding: const EdgeInsets.only(top: 8),

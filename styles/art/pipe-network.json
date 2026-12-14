@@ -1,0 +1,71 @@
+{
+  "id": "pipe-network",
+  "label": "Pipe network",
+  "blurb": "Industrial fluid manifold with surging pressure slugs, spinning valves and gauge needles.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Drawn entirely in code: SVG and GSAP animated vector graphics, vertical 9:16",
+  "graphics": "code",
+  "theme": {
+    "ground": "#111827",
+    "ink": "#f8fafc",
+    "accent": "#06b6d4",
+    "accent2": "#f97316",
+    "font": "Oswald",
+    "captionStyle": "bar"
+  },
+  "texture": "none",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "blur-words",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#111827",
+    "#f8fafc",
+    "#06b6d4",
+    "#f97316"
+  ],
+  "defaults": {
+    "kokoroVoice": "am_michael",
+    "sfxProfile": "industrial"
+  },
+  "direction": {
+    "mode": "dark",
+    "palette": {
+      "dim": "#94a3b8",
+      "grid": "#1e293b"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "Oswald",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "sans-fill",
+    "motif": "dot-grid",
+    "lock": true,
+    "drawingNotes": "Steel pipes routing liquid slugs between reservoir tanks with rotating rotary valve wheels."
+  },
+  "catalog": {
+    "category": "isometric-simulation",
+    "tags": [
+      "pipes",
+      "hydraulics",
+      "industrial",
+      "scada"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "clean-room industrial fluid conduit schematic",
+      "method": "clean-room",
+      "licence": "Clean-room specification written from industrial SCADA graphics",
+      "attribution": ""
+    }
+  }
+}
