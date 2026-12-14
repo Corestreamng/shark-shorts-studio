@@ -31,5 +31,20 @@
     "#c9b79c",
     "#ffcc00",
     "#ffffff"
-  ]
+  ],
+  "catalog": {
+    "category": "cinematic-documentary",
+    "tags": [
+      "photo",
+      "documentary",
+      "mythic"
+    ],
+    "engine": "images",
+    "source": {
+      "origin": "ours",
+      "method": "original",
+      "licence": "original",
+      "attribution": ""
+    }
+  }
 }

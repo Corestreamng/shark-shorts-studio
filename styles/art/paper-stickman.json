@@ -29,5 +29,21 @@
     "#151515",
     "#e4572e",
     "#2e86ab"
-  ]
+  ],
+  "catalog": {
+    "category": "stickman-character",
+    "tags": [
+      "stickman",
+      "paper",
+      "hand-drawn",
+      "doc"
+    ],
+    "engine": "images",
+    "source": {
+      "origin": "ours",
+      "method": "original",
+      "licence": "original",
+      "attribution": ""
+    }
+  }
 }

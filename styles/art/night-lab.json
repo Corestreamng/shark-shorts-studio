@@ -35,5 +35,22 @@
   "targetSeconds": [
     130,
     170
-  ]
+  ],
+  "catalog": {
+    "category": "diagrams-process",
+    "tags": [
+      "diagrams",
+      "explainer",
+      "science",
+      "live-drawn",
+      "long-form"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "ours",
+      "method": "original",
+      "licence": "original",
+      "attribution": ""
+    }
+  }
 }

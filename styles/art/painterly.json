@@ -28,5 +28,20 @@
     "#ffb347",
     "#7aa2ff",
     "#fff6e5"
-  ]
+  ],
+  "catalog": {
+    "category": "print-illustration",
+    "tags": [
+      "paint",
+      "story",
+      "legend"
+    ],
+    "engine": "images",
+    "source": {
+      "origin": "ours",
+      "method": "original",
+      "licence": "original",
+      "attribution": ""
+    }
+  }
 }

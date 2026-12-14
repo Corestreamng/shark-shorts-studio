@@ -1,0 +1,12 @@
+[
+  { "id": "diagrams-process", "label": "Diagrams and process", "blurb": "Live-drawn diagrams, flows, timelines and exploded views that move to your words." },
+  { "id": "data-charts", "label": "Data and charts", "blurb": "Numbers that animate: bars, lines, counters and dashboards." },
+  { "id": "isometric-simulation", "label": "Machines and simulation", "blurb": "Isometric machines you can see inside, and processes that run." },
+  { "id": "science-biology", "label": "Science and biology", "blurb": "Sourced schematics of cells, organs and mechanisms." },
+  { "id": "stickman-character", "label": "Characters and stories", "blurb": "Simple characters acting out an idea or a story." },
+  { "id": "print-illustration", "label": "Print and illustration", "blurb": "Poster, print, paint and storybook looks." },
+  { "id": "retro-screens-tech", "label": "Tech and retro screens", "blurb": "Terminals, CRTs, HUDs and product-style screens." },
+  { "id": "kinetic-type-motion", "label": "Type and motion graphics", "blurb": "Typography-led, fast, clean motion design." },
+  { "id": "news-social", "label": "News and social", "blurb": "Headline, telestrator and fast-cut formats." },
+  { "id": "cinematic-documentary", "label": "Cinematic and documentary", "blurb": "Film-like and photographic looks." }
+]

@@ -28,5 +28,21 @@
     "#4cc9ff",
     "#ffd166",
     "#ffffff"
-  ]
+  ],
+  "catalog": {
+    "category": "retro-screens-tech",
+    "tags": [
+      "tech",
+      "screens",
+      "product",
+      "dark"
+    ],
+    "engine": "images",
+    "source": {
+      "origin": "ours",
+      "method": "original",
+      "licence": "original",
+      "attribution": ""
+    }
+  }
 }

@@ -29,5 +29,21 @@
     "#ff4b2b",
     "#ffd23f",
     "#fff3e6"
-  ]
+  ],
+  "catalog": {
+    "category": "print-illustration",
+    "tags": [
+      "poster",
+      "type",
+      "editorial",
+      "loud"
+    ],
+    "engine": "images",
+    "source": {
+      "origin": "ours",
+      "method": "original",
+      "licence": "original",
+      "attribution": ""
+    }
+  }
 }

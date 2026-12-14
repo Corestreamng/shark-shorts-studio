@@ -36,7 +36,7 @@ import { referencePath } from "./engine/benchmark.ts";
 import { factDebt, loadLedger } from "./engine/ledger.ts";
 import { createProject, setStyles } from "./engine/brief.ts";
 import { listPiperVoices, resourcesView, runResource } from "./resources.ts";
-import { listArtStyles, listDramaStyles, loadArtStyle } from "./styles.ts";
+import { listArtStyles, listCategories, listDramaStyles, loadArtStyle } from "./styles.ts";
 import { FORMAT_IDS } from "./types.ts";
 import type { FormatId } from "./types.ts";
 
@@ -179,7 +179,7 @@ function settingsView() {
     config: cfg, keys: Object.fromEntries(KEYS.map(k => [k, PLAIN_KEYS.has(k) ? (process.env[k] ?? "") : !!process.env[k]])),
     llmProviders: listProviders(cfg.providers.llm), piperVoices: voices, kokoro: { installed: !!kokoroFiles(), voices: kokoroVoices() }, doctor: runDoctor(),
     formats: FORMAT_IDS.map(loadFormat),
-    artStyles: listArtStyles(), dramaStyles: listDramaStyles(),
+    artStyles: listArtStyles(), styleCategories: listCategories(), dramaStyles: listDramaStyles(),
     presenters: presentersView(cfg),
     pace: { current: paceOf(cfg), defaults: enginePace(cfg.providers.tts), engine: cfg.providers.tts, limits: PACE_LIMITS, sample: SAMPLE_TEXT },
   };
@@ -223,7 +223,7 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL) {
     const ips = LAN ? Object.values(networkInterfaces()).flat().filter(i => i && i.family === "IPv4" && !i.internal).map(i => i!.address) : [];
     return send(res, 200, { ok: true, doctor: runDoctor(), job: jobView(), workspace: WORK, lan: LAN ? { port, urls: ips.map(ip => `http://${ip}:${port}`), web: existsSync(WEB) } : null });
   }
-  if (seg[0] === "catalog" && m === "GET") return send(res, 200, { formats: FORMAT_IDS.map(loadFormat), artStyles: listArtStyles(), dramaStyles: listDramaStyles() });
+  if (seg[0] === "catalog" && m === "GET") return send(res, 200, { formats: FORMAT_IDS.map(loadFormat), artStyles: listArtStyles(), styleCategories: listCategories(), dramaStyles: listDramaStyles() });
   if (seg[0] === "settings" && !seg[1]) {
     if (m === "PUT") { saveSettings(await readJsonBody(req)); }
     return send(res, 200, settingsView());

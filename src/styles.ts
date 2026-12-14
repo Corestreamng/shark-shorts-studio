@@ -20,7 +20,31 @@ export interface ArtStyle {
   targetSeconds?: [number, number];
   /** Optional pace override for this style (fields it sets win over Settings; see src/pipeline/pace.ts). */
   delivery?: { lengthScale?: number; sentencePause?: number; sceneTail?: number; wordsPerSecond?: number };
+  /** Where it sits in the catalog, and where it came from (every style must say). */
+  catalog?: CatalogMeta;
 }
+
+/**
+ * Catalog metadata. `engine` says how its pictures are made: "code" = drawn by code (the goal for every style);
+ * "images" = uses pictures you add or generate (placeholder art until then).
+ * `source` is the licence record: who made the idea, under what terms, and how we built it.
+ */
+export interface CatalogMeta {
+  category: string;
+  tags: string[];
+  engine: "code" | "images";
+  source: {
+    origin: "ours" | "hyperframes" | "inspired-by";
+    /** For "inspired-by": the project the idea came from (a name or URL), studied for behaviour. */
+    inspiredBy?: string;
+    /** "original" = we designed it; "adopted-MIT" = code taken under MIT (kept in THIRD_PARTY_NOTICES); "clean-room" = rebuilt from a behaviour description only. */
+    method: "original" | "adopted-MIT" | "clean-room";
+    /** The licence of what it came from: "original", "MIT", "Apache-2.0", or what the clean-room source's licence is. */
+    licence: string;
+    attribution?: string;
+  };
+}
+export interface StyleCategory { id: string; label: string; blurb: string }
 export interface DramaStyle { id: string; label: string; blurb: string; promise: string; beats: string[]; cliffhanger: string; avoid: string[] }
 
 const dirOf = (k: "art" | "drama") => join(ROOT, "styles", k);
@@ -48,3 +72,56 @@ export function dramaBrief(d: DramaStyle): string {
 
 /** Whether a drama style applies: dialogue dramas and narrated legends. */
 export const usesDramaStyle = (formatId: string) => formatId === "drama" || formatId === "mythic" || formatId === "animated-story";
+
+export const listCategories = (): StyleCategory[] => readJson<StyleCategory[]>(join(ROOT, "styles", "categories.json"));
+
+/** Catalog problems, in plain sentences. Empty = every style has a place and a licence record. */
+export function validateCatalog(styles: ArtStyle[] = listArtStyles(), cats: StyleCategory[] = listCategories()): string[] {
+  const problems: string[] = [];
+  const catIds = new Set(cats.map(c => c.id));
+  const ids = new Set<string>();
+  for (const s of styles) {
+    const where = `style "${s.id}"`;
+    if (ids.has(s.id)) problems.push(`${where}: duplicate id`);
+    ids.add(s.id);
+    const c = s.catalog;
+    if (!c) { problems.push(`${where}: no catalog block (category, tags, engine, source)`); continue; }
+    if (!catIds.has(c.category)) problems.push(`${where}: unknown category "${c.category}"`);
+    if (!Array.isArray(c.tags) || !c.tags.length) problems.push(`${where}: needs at least one tag`);
+    if (!["code", "images"].includes(c.engine)) problems.push(`${where}: engine must be "code" or "images"`);
+    const src = c.source;
+    if (!src) { problems.push(`${where}: no source record`); continue; }
+    if (!["ours", "hyperframes", "inspired-by"].includes(src.origin)) problems.push(`${where}: source.origin must be ours, hyperframes or inspired-by`);
+    if (!["original", "adopted-MIT", "clean-room"].includes(src.method)) problems.push(`${where}: source.method must be original, adopted-MIT or clean-room`);
+    if (!src.licence?.trim()) problems.push(`${where}: source.licence is empty`);
+    if (src.origin === "inspired-by" && !src.inspiredBy?.trim()) problems.push(`${where}: inspired-by needs the project it came from`);
+    if (src.origin === "ours" && src.method !== "original") problems.push(`${where}: our own styles are method "original"`);
+    if (src.method === "adopted-MIT" && !/^MIT\b/.test(src.licence)) problems.push(`${where}: only MIT-licensed material may be adopted (licence is "${src.licence}")`);
+    if (src.method === "adopted-MIT" && !src.attribution?.trim()) problems.push(`${where}: adopted material needs an attribution line`);
+    // Material under non-commercial or personal-use terms can only ever be studied, never copied.
+    if (src.method !== "clean-room" && /\b(NC|non-?commercial|personal)\b/i.test(src.licence)) problems.push(`${where}: a non-commercial or personal-use source can only be used clean-room`);
+  }
+  return problems;
+}
+
+/** The licence ledger as a document: generated from the style files, so it can't drift from them (a test checks). */
+export function provenanceMarkdown(styles: ArtStyle[] = listArtStyles(), cats: StyleCategory[] = listCategories()): string {
+  const label = new Map(cats.map(c => [c.id, c.label]));
+  const rows = styles.map(s => {
+    const c = s.catalog!;
+    const o = c.source;
+    return `| ${s.id} | ${s.label} | ${label.get(c.category) ?? c.category} | ${c.engine === "code" ? "code-drawn" : "pictures"} | ${o.origin}${o.inspiredBy ? ` (${o.inspiredBy})` : ""} | ${o.method} | ${o.licence} | ${o.attribution ?? ""} |`;
+  });
+  return `# Style provenance
+
+Every style records where it came from and how it was built. This file is generated by \`npm run styles:provenance\` from \`styles/art/*.json\`; a test fails if it is out of date.
+
+- **original**: designed here.
+- **adopted-MIT**: code taken from an MIT-licensed project, with its notice kept in [THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md).
+- **clean-room**: rebuilt from a written description of the behaviour only. Nothing is copied from sources under non-commercial, personal-use or unclear terms (their code, prompts, text, assets and films are never imported).
+
+| id | name | category | pictures | origin | method | licence of the source | attribution |
+|---|---|---|---|---|---|---|---|
+${rows.join("\n")}
+`;
+}

@@ -28,5 +28,20 @@
     "#2a9d8f",
     "#e9c46a",
     "#ef476f"
-  ]
+  ],
+  "catalog": {
+    "category": "cinematic-documentary",
+    "tags": [
+      "film",
+      "drama",
+      "moody"
+    ],
+    "engine": "images",
+    "source": {
+      "origin": "ours",
+      "method": "original",
+      "licence": "original",
+      "attribution": ""
+    }
+  }
 }

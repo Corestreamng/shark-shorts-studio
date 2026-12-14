@@ -27,5 +27,21 @@
     "#2b2b2b",
     "#ff8fab",
     "#80c7a7"
-  ]
+  ],
+  "catalog": {
+    "category": "print-illustration",
+    "tags": [
+      "storybook",
+      "pastel",
+      "kids",
+      "warm"
+    ],
+    "engine": "images",
+    "source": {
+      "origin": "ours",
+      "method": "original",
+      "licence": "original",
+      "attribution": ""
+    }
+  }
 }

@@ -29,5 +29,21 @@
     "#1f3a93",
     "#ff5a36",
     "#ffffff"
-  ]
+  ],
+  "catalog": {
+    "category": "print-illustration",
+    "tags": [
+      "print",
+      "two-colour",
+      "science",
+      "history"
+    ],
+    "engine": "images",
+    "source": {
+      "origin": "ours",
+      "method": "original",
+      "licence": "original",
+      "attribution": ""
+    }
+  }
 }
