@@ -45,7 +45,7 @@ class VideoStep extends StatelessWidget {
         ],
         Section(
           title: 'Build',
-          help: 'Builds only what changed: new voices, layout and captions, then the video, a quality check and the publish kit.',
+          help: 'Only what you changed is made again: new voices, layout and captions, then the video and the final check.',
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             if (p['hasScript'] != true) const Text('Write the script first.') else ...[
               Wrap(spacing: 8, runSpacing: 8, children: [
@@ -57,15 +57,15 @@ class VideoStep extends StatelessWidget {
                 Expanded(child: FilledButton.icon(
                   onPressed: s.busy ? null : () => runStage(context, 'build'),
                   icon: const Icon(Icons.movie_creation_outlined),
-                  label: Text(s.busy ? 'Building…' : todo.isEmpty ? (hasVideo ? 'Everything is up to date' : 'Build video') : 'Build (${todo.length} step${todo.length == 1 ? '' : 's'})'),
+                  label: Text(s.busy ? 'Making your video…' : todo.isEmpty ? (hasVideo ? 'Everything is up to date' : 'Make my video') : 'Make the video (${todo.length} part${todo.length == 1 ? '' : 's'} to update)'),
                 )),
                 if (todo.isNotEmpty && hasVideo) ...[const SizedBox(width: 8), OutlinedButton(onPressed: () => showSheet(context, (_) => const WhySheet()), child: const Text('Why?'))],
               ]),
-              if (hasVideo && todo.isEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: TextButton(onPressed: s.busy ? null : () => runStage(context, 'build', force: true), child: const Text('Rebuild everything from scratch'))),
+              if (hasVideo && todo.isEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: TextButton(onPressed: s.busy ? null : () => runStage(context, 'build', force: true), child: const Text('Start over and make everything again'))),
             ],
             if (log.isNotEmpty) ...[
               const SizedBox(height: 14),
-              if (failed) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text('The build stopped: ${s.job?['error']}', style: const TextStyle(color: Palette.bad, fontWeight: FontWeight.w600))),
+              if (failed) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text('Making the video stopped: ${s.job?['error']}', style: const TextStyle(color: Palette.bad, fontWeight: FontWeight.w600))),
               LogPanel(log, height: 160),
             ],
           ]),
@@ -193,7 +193,7 @@ class _PlayerState extends State<ClipPlayer> {
             children: [
               const Icon(Icons.play_circle_outline, size: 52, color: Palette.seafoam),
               const SizedBox(height: 12),
-              Text('Rendered video ready', textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleSmall?.copyWith(color: Colors.white, fontWeight: FontWeight.w800)),
+              Text('Your video is ready', textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleSmall?.copyWith(color: Colors.white, fontWeight: FontWeight.w800)),
               const SizedBox(height: 6),
               Text(
                 'Inline video preview uses your system player on desktop.',

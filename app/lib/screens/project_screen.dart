@@ -4,7 +4,6 @@ import '../api.dart';
 import '../main.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
-import 'sheets.dart';
 import 'step_guide.dart';
 import 'steps/script_step.dart';
 import 'steps/voice_step.dart';
@@ -315,79 +314,6 @@ class _JobBarState extends State<_JobBar> {
               ),
             ),
         ],
-      ),
-    );
-  }
-}
-
-/// The guide: one sentence on what to do next and one button to do it.
-class NextUp extends StatelessWidget {
-  const NextUp({super.key, required this.go});
-  final void Function(StepId) go;
-  @override
-  Widget build(BuildContext context) {
-    final s = Scope.of(context);
-    final p = s.project!;
-    final t = Theme.of(context);
-    final qa = p['qa'] as Json?;
-    final fails = qa == null ? 0 : (qa['checks'] as List).cast<Json>().where((c) => c['level'] == 'fail').length;
-    final stale = ((s.plan['stale'] as List?) ?? []).length;
-    final hasScript = p['hasScript'] == true;
-
-    String title, body, cta;
-    VoidCallback? act;
-    IconData icon = Icons.flag_outlined;
-    Color color = t.colorScheme.primary;
-    if (s.busy) {
-      title = 'Working…'; body = 'You can keep reading — the studio will update when it finishes.'; cta = ''; act = null; icon = Icons.autorenew;
-    } else if (!hasScript) {
-      title = 'Next: write the script'; body = 'The AI writes a hook, scenes and narration for your topic. You can edit every word afterwards.'; cta = 'Write my script';
-      act = () => runStage(context, 'script'); icon = Icons.auto_awesome;
-    } else if (stale > 0 && p['hasVideo'] != true) {
-      title = 'Next: build your video'; body = 'Voices, layout and the video render in one go. About a minute.'; cta = 'Build video'; act = () => runStage(context, 'build'); icon = Icons.movie_creation_outlined;
-    } else if (stale > 0) {
-      title = 'You made changes — $stale step${stale == 1 ? '' : 's'} to rebuild'; body = 'Only what your edit touched will run again. The rest is reused.'; cta = 'Rebuild now'; act = () => runStage(context, 'build'); icon = Icons.sync; color = Palette.warn;
-    } else if (fails > 0) {
-      title = '$fails thing${fails == 1 ? '' : 's'} to fix before posting'; body = 'Each issue links to the exact line to change.'; cta = 'Review issues'; act = () => go(StepId.publish); icon = Icons.flag; color = Palette.bad;
-    } else {
-      title = 'Ready to post'; body = 'Watch it once, then copy the title, description and pinned comment.'; cta = 'Open publish kit'; act = () => go(StepId.publish); icon = Icons.check_circle; color = Palette.ok;
-    }
-    final text = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(title, style: t.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
-      const SizedBox(height: 2),
-      Text(body, style: t.textTheme.bodySmall),
-      if (stale > 0 && hasScript && !s.busy)
-        TextButton.icon(
-          style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(0, 32), alignment: Alignment.centerLeft),
-          onPressed: () => showSheet(context, (_) => const WhySheet()),
-          icon: const Icon(Icons.account_tree_outlined, size: 16),
-          label: const Text('Why?'),
-        ),
-    ]);
-    return Card(
-      color: color.withValues(alpha: .10),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: color.withValues(alpha: .42)),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: LayoutBuilder(builder: (context, box) {
-          final narrow = box.maxWidth < 520;
-          final button = act == null ? null : FilledButton(onPressed: act, child: Text(cta));
-          if (narrow) {
-            return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Icon(icon, color: color), const SizedBox(width: 12), Expanded(child: text)]),
-              if (button != null) ...[const SizedBox(height: 12), button],
-            ]);
-          }
-          return Row(children: [
-            Icon(icon, color: color),
-            const SizedBox(width: 14),
-            Expanded(child: text),
-            if (button != null) ...[const SizedBox(width: 12), button],
-          ]);
-        }),
       ),
     );
   }

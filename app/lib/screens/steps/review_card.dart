@@ -195,7 +195,7 @@ class _VersionsCardState extends State<VersionsCard> {
     try {
       await s.api!.applyVariant(s.slug!, id);
       await s.reload();
-      if (mounted) toast(context, 'Now using $id. Changed steps are marked for rebuild.');
+      if (mounted) toast(context, 'Now using $id. The parts that changed will be made again.');
     } on ApiException catch (e) {
       if (mounted) toast(context, e.message, error: true);
     } finally {

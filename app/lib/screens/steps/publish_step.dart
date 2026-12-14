@@ -29,11 +29,11 @@ class PublishStep extends StatelessWidget {
         StepGuide(step: StepId.publish, go: go),
         const SizedBox(height: 14),
         if (qa == null)
-          const Section(title: 'Quality check', help: 'Build the video first. The studio then checks the hook, pacing, loudness and the actual rendered frames.', child: SizedBox.shrink())
+          const Section(title: 'Quality check', help: 'Make the video first. Then the studio checks the opening line, pacing, loudness and every scene.', child: SizedBox.shrink())
         else
           Section(
             title: 'Quality check',
-            help: !upToDate ? 'This result is for the previous build — rebuild to refresh it.' : 'Each issue points at the exact line to change. “Fix with AI” proposes an edit you review first.',
+            help: !upToDate ? 'This check is for an older version of the video. Make the video again to refresh it.' : 'Each issue points at the exact line to change. “Fix with AI” proposes an edit you review first.',
             trailing: issues.isEmpty ? const Pill('all clear', color: Palette.ok, icon: Icons.check) : Pill('${issues.length} to look at', color: issues.any((c) => c['level'] == 'fail') ? Palette.bad : Palette.warn),
             child: Column(children: [
               for (final c in issues) _Issue(c: c, go: go),
@@ -139,14 +139,14 @@ class _Issue extends StatelessWidget {
         'visual-change-rate' => 'A picture stays up too long',
         'audio-matches-script' => 'Voice is out of sync with the script',
         'video-up-to-date' => 'Video is out of date',
-        'file-exists' => 'No rendered video',
+        'file-exists' => 'No video yet',
         'resolution' => 'Wrong video size',
         'duration-matches' => 'Video length mismatch',
         'under-60s' => 'Over 60 seconds',
         'has-audio' => 'No audio',
         'loudness' => 'Loudness is off',
         'file-size' => 'Large file',
-        'scene-frames' => 'A scene rendered black',
+        'scene-frames' => 'A scene came out black',
         'first-frame' => 'First frame is black',
         _ => n,
       };

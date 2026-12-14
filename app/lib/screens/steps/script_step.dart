@@ -98,7 +98,7 @@ class _ScriptStepState extends State<ScriptStep> {
       final r = await s.api!.saveScript(s.slug!, _draft(), reason);
       await s.reload();
       final n = (((r['plan'] as Json)['stale']) as List).length;
-      if (mounted) toast(context, n == 0 ? 'Saved' : 'Saved · $n step${n == 1 ? '' : 's'} will rebuild');
+      if (mounted) toast(context, n == 0 ? 'Saved' : 'Saved. $n part${n == 1 ? '' : 's'} of your video will be made again.');
       return true;
     } on ApiException catch (e) {
       if (mounted) toast(context, e.message, error: true);
@@ -239,7 +239,6 @@ class _Write extends StatelessWidget {
     final t = Theme.of(context);
     final resolved = (s.health?['doctor'] as Json?)?['resolved'] as Json?;
     final llm = '${resolved?['llm'] ?? 'none'}';
-    final llmModel = '${resolved?['llmModel'] ?? ''}';
     final job = s.job;
     final jobLog = ((job?['log'] as List?) ?? []).cast<String>();
     final jobErr = job?['state'] == 'error' ? '${job?['error'] ?? 'Script creation failed'}' : null;
@@ -266,8 +265,8 @@ class _Write extends StatelessWidget {
         const SizedBox(height: 10),
         Text(
           llm == 'none'
-              ? 'No AI connected yet — open Settings to connect Claude Code, Gemini or an API key.'
-              : (llmModel.isNotEmpty ? 'Writer: $llm · $llmModel' : 'Writer: $llm'),
+              ? 'No AI writer is connected yet. Open Settings to connect one.'
+              : 'Written with $llm',
           style: t.textTheme.bodySmall?.copyWith(color: llm == 'none' ? Palette.bad : t.colorScheme.onSurfaceVariant),
         ),
       ]),
@@ -389,7 +388,7 @@ class _LocksSection extends StatelessWidget {
           const SizedBox(height: 10),
         ],
         OutlinedButton.icon(onPressed: onAdd, icon: const Icon(Icons.add), label: const Text('Add character / place')),
-        if (ids.isEmpty && needed) Padding(padding: const EdgeInsets.only(top: 8), child: Text('Tip: ask “Edit with AI” to “add continuity locks for every recurring character”.', style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant))),
+        if (ids.isEmpty && needed) Padding(padding: const EdgeInsets.only(top: 8), child: Text('Tip: ask “Edit with AI” to “keep every recurring character looking the same”.', style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant))),
       ]),
     );
   }

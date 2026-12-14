@@ -9,7 +9,7 @@ String fieldLabel(Json c) {
   final name = switch (f) {
     'narration' => 'Narration',
     'onScreen' => 'On-screen text',
-    'visual.prompt' => 'Picture prompt',
+    'visual.prompt' => 'Picture idea',
     'visual.motion' => 'Camera motion',
     'hook' => 'Hook',
     'cta' => 'Call to action',
@@ -57,7 +57,7 @@ class _ReviseSheetState extends State<ReviseSheet> {
     try {
       await s.api!.saveScript(s.slug!, (result!['proposal'] as Json), 'AI edit: ${ctl.text.trim()}');
       await s.reload();
-      if (mounted) { Navigator.pop(context, true); toast(context, 'Applied. Changed steps are marked for rebuild.'); }
+      if (mounted) { Navigator.pop(context, true); toast(context, 'Applied. The parts that changed will be made again.'); }
     } on ApiException catch (e) {
       if (mounted) { setState(() => busy = false); toast(context, e.message, error: true); }
     }
@@ -154,7 +154,7 @@ class _WhySheetState extends State<WhySheet> {
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('Why does this need rebuilding?', style: t.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+        Text('Why does this need to be made again?', style: t.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
         const SizedBox(height: 4),
         Text('Each step remembers exactly what it was built from. Only steps downstream of your edit run again.', style: t.textTheme.bodyMedium?.copyWith(color: t.colorScheme.onSurfaceVariant)),
         const SizedBox(height: 16),
@@ -206,7 +206,7 @@ class _HistorySheetState extends State<HistorySheet> {
       context: context,
       builder: (c) => AlertDialog(
         title: Text('Go back to version $rev?'),
-        content: const Text('Your current script stays in history, so you can undo this too. Steps affected by the difference will be marked for rebuild.'),
+        content: const Text('Your current script stays in history, so you can undo this too. The parts that changed will be made again.'),
         actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Restore'))],
       ),
     );

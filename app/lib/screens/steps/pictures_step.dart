@@ -128,9 +128,9 @@ class _Tile extends StatelessWidget {
         Expanded(child: OutlinedButton(onPressed: onUpload, child: Text(asset == null ? 'Upload' : 'Replace'))),
         PopupMenuButton<String>(
           tooltip: 'More',
-          onSelected: (v) { if (v == 'copy') { copyText(context, prompt, 'Prompt copied'); } else { onRemove(); } },
+          onSelected: (v) { if (v == 'copy') { copyText(context, prompt, 'Picture idea copied'); } else { onRemove(); } },
           itemBuilder: (_) => [
-            const PopupMenuItem(value: 'copy', child: Text('Copy picture prompt')),
+            const PopupMenuItem(value: 'copy', child: Text('Copy the picture idea')),
             if (asset != null) const PopupMenuItem(value: 'remove', child: Text('Remove my file')),
           ],
         ),
