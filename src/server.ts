@@ -5,6 +5,7 @@
  * Every /api call needs the token printed at startup (Authorization: Bearer … or ?token=…).
  * If app/build/web exists it is served at "/", so the phone can simply open the printed URL.
  */
+import { cachedPreview, previewFile } from "./engine/preview.ts";
 import { checklistFor } from "./engine/checklist.ts";
 import { CLI_NAME, cliInstall, cliRemove, cliStatus } from "./lib/cli-install.ts";
 import { toolEnv } from "./lib/runtime.ts";
@@ -35,7 +36,7 @@ import { referencePath } from "./engine/benchmark.ts";
 import { factDebt, loadLedger } from "./engine/ledger.ts";
 import { createProject, setStyles } from "./engine/brief.ts";
 import { listPiperVoices, resourcesView, runResource } from "./resources.ts";
-import { listArtStyles, listDramaStyles } from "./styles.ts";
+import { listArtStyles, listDramaStyles, loadArtStyle } from "./styles.ts";
 import { FORMAT_IDS } from "./types.ts";
 import type { FormatId } from "./types.ts";
 
@@ -76,7 +77,7 @@ function startJob(slug: string, stage: string, o: { force: boolean; confirm: boo
   const j: Job = { id: randomBytes(4).toString("hex"), slug, stage, state: "running", log: [], startedAt: new Date().toISOString() };
   job = j;
   // The job runs in its own process: render/voice/ffmpeg steps are synchronous and would freeze this API (and the phone app) for minutes.
-  const payload = { slug, stage, force: o.force, n: o.n, a: o.a, b: o.b, small: !!o.small, action: o.action, id: o.id, params: o.params, to: o.to, move: !!o.move };
+  const payload = { slug, stage, force: o.force, n: o.n, a: o.a, b: o.b, small: !!o.small, action: o.action, id: o.id, params: o.params, to: o.to, move: !!o.move, preview: o.preview };
   const child = spawn(process.execPath, [join(ROOT, "src", "job.ts"), JSON.stringify(payload)], { cwd: ROOT, env: toolEnv(), stdio: ["ignore", "pipe", "pipe"] });
   jobChild = child;
   const feed = (buf: Buffer) => { for (const l of String(buf).split(/\r?\n/)) { const t = l.trim(); if (t) { j.log.push(t); if (j.log.length > 400) j.log.shift(); } } };
@@ -347,6 +348,26 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL) {
       if (!String(b.instruction ?? "").trim()) throw new HttpError(400, "Say what to change.");
       try { return send(res, 200, await reviseScript(pr, cur, { instruction: String(b.instruction).slice(0, 1000), scenes: Array.isArray(b.scenes) ? b.scenes.filter((x: unknown) => typeof x === "string" && SCENE.test(x)) : [], allowGlobal: !!b.allowGlobal })); }
       catch (e: any) { throw new HttpError(502, e.message); }
+    }
+    case "preview": {
+      // POST: start (or return the cached) preview. GET /preview/<key>?kind=look|draft: the picture or clip itself.
+      if (m === "POST") {
+        const b = await readJsonBody(req);
+        const kind = b?.kind === "draft" ? "draft" : b?.kind === "look" ? "look" : null;
+        if (!kind) throw new HttpError(400, "Say what to preview: look or draft.");
+        if (b.style !== undefined && !/^[a-z0-9-]{1,60}$/.test(String(b.style))) throw new HttpError(400, "Unknown look.");
+        const reqd = { kind, ...(b.style ? { style: String(b.style) } : {}), ...(b.scenes ? { scenes: Math.max(1, Math.min(6, Number(b.scenes) || 1)) } : {}) } as const;
+        try {
+          const hit = cachedPreview(slug, reqd);
+          if (hit) return send(res, 200, { state: "done", cached: true, key: hit.key, type: hit.type, kind });
+          if (b.style) loadArtStyle(String(b.style));
+          return send(res, 202, startJob(slug, "preview", { force: false, confirm: true, preview: reqd }));
+        } catch (e: any) { if (e instanceof HttpError) throw e; throw new HttpError(400, String(e.message ?? e)); }
+      }
+      const key = seg[3] ?? "";
+      const kind = url.searchParams.get("kind") === "draft" ? "draft" : "look";
+      if (!/^[a-f0-9]{16}$/.test(key)) throw new HttpError(404, "Not found");
+      return sendFile(req, res, previewFile(slug, key, kind));
     }
     case "checklist": return send(res, 200, checklistFor(pr, job?.state === "running" && job.slug === slug));
     case "plan": return send(res, 200, { plan: plan(pr), trace: seg[3] ? backtrace(plan(pr), decodeURIComponent(seg[3])) : null });

@@ -24,6 +24,12 @@ try {
     await moveDataDir(String(a.to ?? ""), !!a.move);
     process.exit(0);
   }
+  if (a.stage === "preview") {
+    const { makePreview } = await import("./engine/preview.ts");
+    const r = await makePreview(String(a.slug), a.preview);
+    console.log(`PREVIEW ${r.key} ${r.type}`);   // the server and app read this line
+    process.exit(0);
+  }
   const r = await runStage(openProject(String(a.slug)), String(a.stage ?? "build"), { force: !!a.force, n: a.n, a: a.a, b: a.b });
   process.exit(r.ok === false ? 2 : 0);
 } catch (e: any) {

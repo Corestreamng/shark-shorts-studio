@@ -6,7 +6,7 @@ import { browserStatus } from "../resources.ts";
 import { isFresh, nodeInputs, record } from "../engine/graph.ts";
 import type { Project } from "../project.ts";
 
-export function renderStage(pr: Project, force = false) {
+export function renderStage(pr: Project, force = false, opts: { quality?: "draft" | "looks" | "delivery"; fps?: number } = {}) {
   if (!force && isFresh(pr, "render")) return log.ok("video up to date");
   log.step("render");
   const inputsAtStart = nodeInputs(pr, "render");
@@ -25,7 +25,7 @@ export function renderStage(pr: Project, force = false) {
   const lint = run(bin, [...pre, "lint"], { cwd: vdir, allowFail: true });
   const lintOut = (lint.stdout + lint.stderr).trim();
   if (lint.status !== 0) log.warn(`hyperframes lint reported issues:\n${lintOut.split("\n").map(l => "      " + l).join("\n")}`);
-  run(bin, [...pre, "render", "--output", out], { cwd: vdir });
+  run(bin, [...pre, "render", "--output", out, ...(opts.quality ? ["--quality", opts.quality] : []), ...(opts.fps ? ["--fps", String(opts.fps)] : [])], { cwd: vdir });
   record(pr, "render", inputsAtStart);
   log.ok(out);
 }

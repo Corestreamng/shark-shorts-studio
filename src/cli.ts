@@ -64,6 +64,7 @@ STUDY & CHECK
   eval [--format howto] [--limit 3]     score a fixed set of topics to catch prompt regressions
   pace [--speed 1.45] [--pause 0.3] [--tail 0.35] [--wps 2.0] [--text "…"] [--save | --reset]
                                         hear the narration pace on a sample sentence; --save makes it the default
+  try look|draft <slug> [--style <id>]  a quick sample that changes nothing: a picture of scene 1, or a short draft
   status <slug>                         step-by-step checklist: what's ready and what's next
   next <slug>                           do the next thing the checklist asks for
   doctor                                check tools and AI/voice connections
@@ -223,6 +224,14 @@ async function main() {
       for (const w of p.warnings) console.log(`  ! ${w}`);
       if (opts["--apply"] && p.changes.length) { const r = applyProposal(pr, p, "AI fixes from review"); console.log(`applied → revision ${r.rev}. run \`review\` again to re-score.`); }
       else console.log("\nnot saved. add --apply to keep it.");
+      return;
+    }
+    case "try": {   // a quick preview that changes nothing in the project: try look <slug> [--style id], try draft <slug>
+      const [what, slug] = pos;
+      if (!["look", "draft"].includes(what) || !slug) return console.log("Usage: try look|draft <slug> [--style <look>] [--scenes <n>]");
+      const { makePreview } = await import("./engine/preview.ts");
+      const r = await makePreview(slug, { kind: what as "look" | "draft", style: opts["--style"] as string | undefined, scenes: opts["--scenes"] ? Number(opts["--scenes"]) : undefined });
+      console.log(`${r.cached ? "(already made) " : ""}${r.file}`);
       return;
     }
     case "status": {   // the same step-by-step checklist the app shows

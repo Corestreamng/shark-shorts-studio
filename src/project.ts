@@ -47,14 +47,19 @@ export function loadFormat(id: FormatId): FormatConfig {
 
 export function openProject(slug: string): Project {
   const dir = join(WORK, "projects", slug);
+  if (!existsSync(join(dir, "brief.json"))) throw new Error(`No project "${slug}". Create it with: npm run new -- <format> "<topic>"`);
+  return projectFrom(dir, slug);
+}
+
+/** A project in any folder (previews build in a scratch copy), optionally with its settings changed for that copy only. */
+export function projectFrom(dir: string, slug: string, over: { config?: Partial<StudioConfig>; style?: string } = {}): Project {
   const brief = join(dir, "brief.json");
-  if (!existsSync(brief)) throw new Error(`No project "${slug}". Create it with: npm run new -- <format> "<topic>"`);
   const b = readJson<Brief>(brief);
   const format = loadFormat(b.format);
-  const styleId = b.style ?? format.defaultStyle;
+  const styleId = over.style ?? b.style ?? format.defaultStyle;
   const style = styleId ? loadArtStyle(styleId) : null;
   // The art style's palette and font replace the format theme, so one switch restyles the whole video.
   const fmt = style ? { ...format, theme: { ...format.theme, ...style.theme }, ...(style.targetSeconds ? { targetSeconds: style.targetSeconds } : {}) } : format;
   const dramaStyle = b.dramaStyle && usesDramaStyle(b.format) ? loadDramaStyle(b.dramaStyle) : null;
-  return { slug, dir, p: (...parts) => join(dir, ...parts), config: loadConfig(), format: fmt, style, dramaStyle };
+  return { slug, dir, p: (...parts) => join(dir, ...parts), config: { ...loadConfig(), ...over.config } as StudioConfig, format: fmt, style, dramaStyle };
 }
