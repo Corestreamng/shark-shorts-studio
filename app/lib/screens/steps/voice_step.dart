@@ -60,8 +60,8 @@ class _VoiceStepState extends State<VoiceStep> {
 
     return ListView(padding: const EdgeInsets.only(bottom: 40), children: [
       Constrained(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        StepGuide(step: StepId.voice, go: go),
-        const SizedBox(height: 14),
+        StepGuide(step: StepId.voice, go: go, checklist: false),
+        const SizedBox(height: 10),
         if (script != null && settings != null && ((settings!['kokoro'] as Json?)?['installed'] == true) && tts == 'kokoro') ...[
           VoiceTryCard(
             key: ValueKey('try-${settings!['config']?['voice']?['kokoroVoice']}'),
@@ -110,6 +110,8 @@ class _VoiceStepState extends State<VoiceStep> {
             ]),
           ),
         ],
+        const SizedBox(height: 8),
+        StepChecklist(step: StepId.voice, go: go),
       ])),
     ]);
   }

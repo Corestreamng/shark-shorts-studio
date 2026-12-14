@@ -37,7 +37,9 @@ export interface StepView {
   /** What the Next button does, in plain words. */
   next: { label: string; kind: "go" | "run" | "install-voice" | "none"; target?: StepId; stage?: string; because?: string };
 }
-export interface Checklist { steps: StepView[]; current: StepId; allDone: boolean }
+/** Roughly how long each part will take to say, for the storyboard's length bar. */
+export interface Estimate { perScene: { id: string; seconds: number }[]; total: number; target: [number, number] }
+export interface Checklist { steps: StepView[]; current: StepId; allDone: boolean; estimate: Estimate | null }
 
 /** Everything the checklist needs, as plain data, so it can be tested without a project on disk. */
 export interface ChecklistInput {
@@ -187,7 +189,11 @@ export function buildChecklist(i: ChecklistInput): Checklist {
     else if (unmet?.fix?.action === "install-voice") s.next = { label: unmet.fix.label, kind: "install-voice", because: unmet.detail };
     else s.next = { label: unmet ? `Next: ${unmet.label.toLowerCase()}` : s.next.label, kind: unmet?.fix?.action === "go" ? "go" : "none", target: unmet?.fix?.action === "go" ? unmet.fix.step : undefined, because: unmet?.detail };
   }
-  return { steps, current, allDone: steps.every(s => s.ready) };
+  const est: Estimate | null = hasScript ? (() => {
+    const per = i.script!.scenes.map(sc => ({ id: sc.id, seconds: Math.round((words(sc.narration) / Math.max(1, i.wordsPerSecond)) * 10) / 10 }));
+    return { perScene: per, total: Math.round(per.reduce((s, x) => s + x.seconds, 0) * 10) / 10, target: i.targetSeconds };
+  })() : null;
+  return { steps, current, allDone: steps.every(s => s.ready), estimate: est };
 }
 
 function mk(id: StepId, number: number, title: string, goal: string, yourTurn: StepView["yourTurn"], items: CheckItem[], next: StepView["next"]): StepView {

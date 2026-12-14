@@ -131,3 +131,11 @@ test("an out-of-date video is not called 'not made yet', and its old quality res
   assert.equal(step(c, "publish").items.find(i => i.id === "checked")!.status, "todo");
   assert.equal(step(c, "publish").items.find(i => i.id === "kit")!.status, "todo");
 });
+
+test("the storyboard gets a per-part length estimate and the target range", () => {
+  const c = buildChecklist(withScript());
+  assert.equal(c.estimate!.perScene.length, 4);
+  assert.equal(c.estimate!.perScene[0].seconds, 16.7);   // 50 words at 3 words per second
+  assert.deepEqual(c.estimate!.target, [60, 90]);
+  assert.equal(buildChecklist(base()).estimate, null);
+});

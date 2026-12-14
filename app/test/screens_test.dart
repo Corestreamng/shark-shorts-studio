@@ -16,6 +16,7 @@ import 'package:shark_shorts_studio/widgets/about_card.dart';
 import 'package:shark_shorts_studio/widgets/cli_path_card.dart';
 import 'package:shark_shorts_studio/screens/step_guide.dart';
 import 'package:shark_shorts_studio/widgets/voice_try_card.dart';
+import 'package:shark_shorts_studio/widgets/storyboard_card.dart';
 import 'package:shark_shorts_studio/screens/guide_screen.dart';
 import 'package:shark_shorts_studio/screens/presenter_picker.dart';
 import 'package:shark_shorts_studio/screens/resources_screen.dart';
@@ -518,6 +519,22 @@ void main() {
       await t.pump();
       expect(find.text('Trying: not saved yet'), findsNothing);
       expect(find.text('Use this voice'), findsNothing);
+    });
+  }
+
+  for (final size in const [Size(390, 844), Size(1280, 800)]) {
+    testWidgets('storyboard: shows every part, the total, and whether the length is right at $size', (t) async {
+      final scenes = [for (var i = 1; i <= 4; i++) {'id': 's$i', 'narration': 'Part $i says something worth hearing about the topic.', 'visual': {'prompt': 'a picture for part $i'}}];
+      Json est(double each) => {'perScene': [for (var i = 1; i <= 4; i++) {'id': 's$i', 'seconds': each}], 'total': each * 4, 'target': [60, 90]};
+      await pumpAt(t, size, () => Scaffold(body: SingleChildScrollView(child: StoryboardCard(scenes: scenes, estimate: est(18)))), seeded());
+      expect(find.text('Your video at a glance'), findsOneWidget);
+      expect(find.text('Length is right'), findsOneWidget);
+      expect(find.textContaining('About 1 min 12 s'), findsOneWidget);
+      expect(find.textContaining('1 · Opening'), findsOneWidget);
+      expect(find.textContaining('Part 1 says'), findsOneWidget);
+      expect(t.takeException(), isNull);
+      await pumpAt(t, size, () => Scaffold(body: SingleChildScrollView(child: StoryboardCard(key: UniqueKey(), scenes: scenes, estimate: est(8)))), seeded());
+      expect(find.text('A little short'), findsOneWidget);
     });
   }
 }

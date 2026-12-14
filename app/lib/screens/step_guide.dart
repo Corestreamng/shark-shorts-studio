@@ -32,9 +32,12 @@ Future<void> doFix(BuildContext context, Json fix, void Function(StepId) go) asy
 
 /// Top of every step: where you are, what happens here, what is yours to decide, and what's ready to move on.
 class StepGuide extends StatelessWidget {
-  const StepGuide({super.key, required this.step, required this.go});
+  const StepGuide({super.key, required this.step, required this.go, this.checklist = true});
   final StepId step;
   final void Function(StepId) go;
+
+  /// Show "Ready to move on?" right here. Steps with a preview turn this off and place [StepChecklist] after the preview.
+  final bool checklist;
 
   @override
   Widget build(BuildContext context) {
@@ -42,9 +45,7 @@ class StepGuide extends StatelessWidget {
     if (s == null) return const SizedBox.shrink();
     final t = Theme.of(context);
     final steps = ((Scope.of(context).project?['checklist']?['steps'] as List?) ?? const []).cast<Json>();
-    final items = ((s['items'] as List?) ?? const []).cast<Json>();
     final turn = ((s['yourTurn'] as List?) ?? const []).cast<Json>();
-    final ready = s['ready'] == true;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Semantics(
         label: 'Step ${s['number']} of 5, ${s['title']}',
@@ -79,7 +80,25 @@ class StepGuide extends StatelessWidget {
             ])),
         ]),
       )),
-      Card(child: Theme(
+      if (checklist) ...[const SizedBox(height: 8), StepChecklist(step: step, go: go)],
+    ]);
+  }
+}
+
+/// "Ready to move on?": what is done and what is left on this step, with a button to fix each open item.
+class StepChecklist extends StatelessWidget {
+  const StepChecklist({super.key, required this.step, required this.go});
+  final StepId step;
+  final void Function(StepId) go;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = checklistStep(context, step);
+    if (s == null) return const SizedBox.shrink();
+    final t = Theme.of(context);
+    final items = ((s['items'] as List?) ?? const []).cast<Json>();
+    final ready = s['ready'] == true;
+    return Card(child: Theme(
         data: t.copyWith(dividerColor: Colors.transparent),
         child: ExpansionTile(
           key: ValueKey('${step.name}-$ready'),
@@ -90,8 +109,7 @@ class StepGuide extends StatelessWidget {
           childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
           children: [for (final i in items) _ItemRow(item: i, go: go)],
         ),
-      )),
-    ]);
+      ));
   }
 }
 

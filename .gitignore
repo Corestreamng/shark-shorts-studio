@@ -16,3 +16,4 @@ presenters/
 /dist/
 /dist-stage/
 /dist-desktop/
+app/test/goldens/

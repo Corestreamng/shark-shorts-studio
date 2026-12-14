@@ -6,6 +6,7 @@ import '../../state.dart';
 import '../../widgets/common.dart';
 import '../project_screen.dart';
 import '../step_guide.dart';
+import '../../widgets/storyboard_card.dart';
 import '../sheets.dart';
 import 'review_card.dart';
 import '../style_picker.dart';
@@ -146,8 +147,14 @@ class _ScriptStepState extends State<ScriptStep> {
     return Stack(children: [
       ListView(padding: const EdgeInsets.only(bottom: 120), children: [
         Constrained(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          StepGuide(step: StepId.script, go: widget.go),
-          const SizedBox(height: 14),
+          StepGuide(step: StepId.script, go: widget.go, checklist: script == null),
+          const SizedBox(height: 10),
+          if (script != null && p['checklist']?['estimate'] is Map) ...[
+            StoryboardCard(scenes: (script['scenes'] as List).cast<Json>(), estimate: p['checklist']['estimate'] as Json),
+            const SizedBox(height: 4),
+            StepChecklist(step: StepId.script, go: widget.go),
+            const SizedBox(height: 10),
+          ],
           if (script == null) _Write(topic: '${(p['brief'] as Json)['topic']}') else ..._editor(context, script, s),
         ])),
       ]),
