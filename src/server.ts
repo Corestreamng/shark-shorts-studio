@@ -5,6 +5,7 @@
  * Every /api call needs the token printed at startup (Authorization: Bearer … or ?token=…).
  * If app/build/web exists it is served at "/", so the phone can simply open the printed URL.
  */
+import { checklistFor } from "./engine/checklist.ts";
 import { CLI_NAME, cliInstall, cliRemove, cliStatus } from "./lib/cli-install.ts";
 import { toolEnv } from "./lib/runtime.ts";
 import { kokoroFiles } from "./lib/paths.ts";
@@ -346,6 +347,7 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL) {
       try { return send(res, 200, await reviseScript(pr, cur, { instruction: String(b.instruction).slice(0, 1000), scenes: Array.isArray(b.scenes) ? b.scenes.filter((x: unknown) => typeof x === "string" && SCENE.test(x)) : [], allowGlobal: !!b.allowGlobal })); }
       catch (e: any) { throw new HttpError(502, e.message); }
     }
+    case "checklist": return send(res, 200, checklistFor(pr, job?.state === "running" && job.slug === slug));
     case "plan": return send(res, 200, { plan: plan(pr), trace: seg[3] ? backtrace(plan(pr), decodeURIComponent(seg[3])) : null });
     case "history": {
       if (m === "GET" && !seg[3]) return send(res, 200, listHistory(pr));

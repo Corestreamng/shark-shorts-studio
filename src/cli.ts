@@ -1,4 +1,5 @@
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { checklistFor } from "./engine/checklist.ts";
 import { CLI_NAME, cliInstall, cliRemove, cliStatus } from "./lib/cli-install.ts";
 import { dirname, extname, join } from "node:path";
 import { directStage } from "./pipeline/direction.ts";
@@ -63,6 +64,8 @@ STUDY & CHECK
   eval [--format howto] [--limit 3]     score a fixed set of topics to catch prompt regressions
   pace [--speed 1.45] [--pause 0.3] [--tail 0.35] [--wps 2.0] [--text "…"] [--save | --reset]
                                         hear the narration pace on a sample sentence; --save makes it the default
+  status <slug>                         step-by-step checklist: what's ready and what's next
+  next <slug>                           do the next thing the checklist asks for
   doctor                                check tools and AI/voice connections
   path [add|remove|status]              put the shark-shorts-studio-cli command on this computer's PATH (or take it off)
   resources                             list installed models, voices, browser, tools and data folder
@@ -220,6 +223,28 @@ async function main() {
       for (const w of p.warnings) console.log(`  ! ${w}`);
       if (opts["--apply"] && p.changes.length) { const r = applyProposal(pr, p, "AI fixes from review"); console.log(`applied → revision ${r.rev}. run \`review\` again to re-score.`); }
       else console.log("\nnot saved. add --apply to keep it.");
+      return;
+    }
+    case "status": {   // the same step-by-step checklist the app shows
+      const c = checklistFor(openProject(pos[0]));
+      const mark = (s: string) => s === "ready" ? "✓" : s === "blocked" ? "✗" : s === "attention" ? "!" : "○";
+      for (const s of c.steps) {
+        console.log(`\nStep ${s.number} of 5 · ${s.title}  ${s.ready ? "✓ ready" : s.id === c.current ? "← you are here" : ""}`);
+        if (s.id === c.current || s.ready) console.log(`  ${s.goal}`);
+        for (const i of s.items) console.log(`  ${mark(i.status)} ${i.label}${i.detail ? ` — ${i.detail}` : ""}${i.status !== "ready" && i.fix ? `   → ${i.fix.label}` : ""}`);
+      }
+      const cur = c.steps.find(s => s.id === c.current)!;
+      console.log(c.allDone ? "\nAll steps are ready. Your video is ready to post." : `\nNext: ${cur.next.label}${cur.next.because ? ` (${cur.next.because})` : ""}\n  run: shark-shorts-studio-cli next ${pos[0]}`);
+      return;
+    }
+    case "next": {   // do the next thing the checklist asks for, or say what is in the way
+      const slug = pos[0];
+      const c = checklistFor(openProject(slug));
+      const cur = c.steps.find(s => s.id === c.current)!;
+      if (c.allDone) return console.log("Everything is ready. Nothing left to do.");
+      if (cur.next.kind === "run") { console.log(`${cur.next.label}…`); const r = await paidRun(slug, cur.next.stage!); if (r && r.ok === false) process.exitCode = 2; return; }
+      if (cur.next.kind === "install-voice") return console.log(`${cur.next.because ?? "The voice isn't installed."}\n  run: shark-shorts-studio-cli resources install kokoro`);
+      console.log(`${cur.next.label}${cur.next.because ? `\n  ${cur.next.because}` : ""}\n  See the full list: shark-shorts-studio-cli status ${slug}`);
       return;
     }
     case "plan": {
