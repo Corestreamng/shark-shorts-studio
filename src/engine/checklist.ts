@@ -199,6 +199,15 @@ function mk(id: StepId, number: number, title: string, goal: string, yourTurn: S
   return { id, number, title, goal, yourTurn, items, ready, readyCount, total: items.length, status, next };
 }
 
+// The voice check shells out to find tools; the app polls while a build runs, so remember the answer briefly.
+let ttsMemo: { at: number; v: { ok: boolean } } | null = null;
+function ttsCheck(): { ok: boolean } {
+  if (ttsMemo && Date.now() - ttsMemo.at < 15_000) return ttsMemo.v;
+  const c = runDoctor().checks.find(x => x.id === "tts");
+  ttsMemo = { at: Date.now(), v: { ok: !!c?.ok } };
+  return ttsMemo.v;
+}
+
 /** Gather the facts from a project on disk and build its checklist. */
 export function checklistFor(pr: Project, busy = false): Checklist {
   const script = readScript(pr);
@@ -210,7 +219,7 @@ export function checklistFor(pr: Project, busy = false): Checklist {
   const lk = pr.p("look.json");
   const look = existsSync(lk) ? readJson<{ average: number; passed: boolean }>(lk) : null;
   const brief = readJson<any>(pr.p("brief.json"));
-  const tts = runDoctor().checks.find(c => c.id === "tts");
+  const tts = ttsCheck();
   const engine = pr.config.providers.tts;
   const debt = script ? factDebt(script, loadLedger(pr)) : null;
   const target = (pr.format as any).targetSeconds as [number, number] | undefined;

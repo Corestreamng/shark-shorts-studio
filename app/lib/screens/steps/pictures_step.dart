@@ -6,6 +6,7 @@ import '../../widgets/common.dart';
 import '../style_picker.dart';
 import '../presenter_picker.dart';
 import '../project_screen.dart';
+import '../step_guide.dart';
 
 const _mime = {'png': 'image/png', 'jpg': 'image/jpeg', 'jpeg': 'image/jpeg', 'webp': 'image/webp', 'mp4': 'video/mp4', 'webm': 'video/webm', 'mov': 'video/quicktime'};
 
@@ -39,7 +40,7 @@ class PicturesStep extends StatelessWidget {
     final assets = (p['assets'] as Json?) ?? {};
     return ListView(padding: const EdgeInsets.only(bottom: 40), children: [
       Constrained(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        NextUp(go: go),
+        StepGuide(step: StepId.pictures, go: go),
         const SizedBox(height: 10),
         const Align(alignment: Alignment.centerLeft, child: Wrap(spacing: 8, runSpacing: 8, children: [StyleChip(), PresenterChip()])),
         const SizedBox(height: 14),

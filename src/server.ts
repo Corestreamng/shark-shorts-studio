@@ -154,6 +154,7 @@ function projectDetail(slug: string) {
   return {
     ...projectSummary(slug), brief: readJson(pr.p("brief.json")), script, timing: existsSync(tj) ? readJson(tj) : null,
     qa, publish: pub, assets, plan: pl, history: listHistory(pr), job: jobView(slug),
+    checklist: checklistFor(pr, jobView(slug)?.state === "running"),
     review: (() => { const r = loadReview(pr); return r ? { ...r, fix: fixPlan(r) } : null; })(),
     variants: listVariants(pr),
     benchmark: existsSync(pr.p("benchmark.json")) ? readJson(pr.p("benchmark.json")) : null,

@@ -14,6 +14,7 @@ import 'package:shark_shorts_studio/screens/style_picker.dart';
 import 'package:shark_shorts_studio/screens/pace_card.dart';
 import 'package:shark_shorts_studio/widgets/about_card.dart';
 import 'package:shark_shorts_studio/widgets/cli_path_card.dart';
+import 'package:shark_shorts_studio/screens/step_guide.dart';
 import 'package:shark_shorts_studio/screens/guide_screen.dart';
 import 'package:shark_shorts_studio/screens/presenter_picker.dart';
 import 'package:shark_shorts_studio/screens/resources_screen.dart';
@@ -402,6 +403,74 @@ void main() {
       await t.pumpAndSettle();
       expect(find.textContaining('did not create'), findsOneWidget);
       expect(find.text('Add to PATH'), findsOneWidget);
+    });
+  }
+
+  Json stepJson(String id, int n, String title, {bool ready = false, List<Json>? items, Json? next, int readyCount = 0}) => {
+    'id': id, 'number': n, 'title': title, 'goal': 'What happens on the $title step, in plain words.',
+    'yourTurn': [{'text': 'Make the main choice', 'required': true}, {'text': 'Fine-tune it', 'required': false}],
+    'items': items ?? [{'id': 'a', 'label': 'First thing', 'status': 'ready', 'required': true}, {'id': 'b', 'label': 'Second thing', 'status': 'todo', 'required': true, 'detail': 'Not done yet.', 'fix': {'label': 'Do the second thing', 'action': 'run', 'stage': 'voice'}}],
+    'ready': ready, 'readyCount': readyCount, 'total': items?.length ?? 2, 'status': ready ? 'done' : 'partial',
+    'next': next ?? {'label': 'Do the second thing', 'kind': 'run', 'stage': 'voice', 'because': 'Not done yet.'},
+  };
+  AppState withChecklist(List<Json> steps) {
+    final s = seeded();
+    s.project = {...s.project!, 'checklist': {'steps': steps, 'current': steps.first['id'], 'allDone': false}};
+    return s;
+  }
+  List<Json> allSteps({bool firstReady = false}) => [
+    stepJson('script', 1, 'Script', ready: firstReady, readyCount: firstReady ? 2 : 1, next: firstReady ? {'label': 'Next: choose the voice', 'kind': 'go', 'target': 'voice'} : null,
+        items: firstReady ? [{'id': 'a', 'label': 'Topic is set', 'status': 'ready', 'required': true}, {'id': 'b', 'label': 'Script is written', 'status': 'ready', 'required': true}] : null),
+    stepJson('voice', 2, 'Voice'), stepJson('pictures', 3, 'Pictures'), stepJson('video', 4, 'Video'), stepJson('publish', 5, 'Publish'),
+  ];
+
+  for (final size in const [Size(390, 844), Size(1280, 800)]) {
+    testWidgets('step guide says where you are, what to do and what is ready at $size', (t) async {
+      await pumpAt(t, size, () => Scaffold(body: SingleChildScrollView(child: StepGuide(step: StepId.script, go: (_) {}))), withChecklist(allSteps()));
+      expect(find.text('Step 1 of 5 · Script'), findsOneWidget);
+      expect(find.text('Your turn'), findsOneWidget);
+      expect(find.text('Required'), findsOneWidget);
+      expect(find.text('Optional'), findsOneWidget);
+      expect(find.text('Ready to move on?'), findsOneWidget);
+      expect(find.text('1 of 2 ready'), findsOneWidget);
+      expect(find.text('Do the second thing'), findsOneWidget, reason: 'an unfinished item offers its fix');
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('a finished step collapses its list to All set at $size', (t) async {
+      await pumpAt(t, size, () => Scaffold(body: SingleChildScrollView(child: StepGuide(step: StepId.script, go: (_) {}))), withChecklist(allSteps(firstReady: true)));
+      expect(find.text('All set'), findsOneWidget);
+      expect(find.text('Ready to move on?'), findsNothing);
+      expect(find.text('Topic is set'), findsNothing, reason: 'collapsed until tapped');
+      await t.tap(find.text('All set'));
+      await t.pumpAndSettle();
+      expect(find.text('Topic is set'), findsOneWidget);
+    });
+
+    testWidgets('footer: a ready step offers a plain Next that moves forward; no Back on the first step at $size', (t) async {
+      StepId? went;
+      await pumpAt(t, size, () => Scaffold(body: Column(children: [const Spacer(), StepFooter(step: StepId.script, go: (x) => went = x)])), withChecklist(allSteps(firstReady: true)));
+      expect(find.text('Back'), findsNothing);
+      expect(find.text('2 of 2 ready'), findsOneWidget);
+      await t.tap(find.text('Next: choose the voice'));
+      expect(went, StepId.voice);
+    });
+
+    testWidgets('footer: later steps have Back, and Next says what it will do when the step is not ready at $size', (t) async {
+      StepId? went;
+      await pumpAt(t, size, () => Scaffold(body: Column(children: [const Spacer(), StepFooter(step: StepId.voice, go: (x) => went = x)])), withChecklist(allSteps()));
+      expect(find.text('Do the second thing'), findsOneWidget, reason: 'Next names the thing that is missing, not a vague Continue');
+      await t.tap(find.text('Back'));
+      expect(went, StepId.script);
+    });
+
+    testWidgets('footer: a blocked step explains itself instead of doing nothing at $size', (t) async {
+      final steps = allSteps();
+      steps[0] = stepJson('script', 1, 'Script', next: {'label': 'Fix the facts', 'kind': 'none', 'because': 'Two lines look wrong and should be fixed.'});
+      await pumpAt(t, size, () => Scaffold(body: Column(children: [const Spacer(), StepFooter(step: StepId.script, go: (_) {})])), withChecklist(steps));
+      await t.tap(find.text('Fix the facts'));
+      await t.pump();
+      expect(find.textContaining('look wrong'), findsOneWidget);
     });
   }
 }

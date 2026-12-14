@@ -4,6 +4,7 @@ import '../../main.dart';
 import '../../widgets/common.dart';
 import '../../api.dart';
 import '../project_screen.dart';
+import '../step_guide.dart';
 import '../sheets.dart';
 
 class PublishStep extends StatelessWidget {
@@ -25,7 +26,7 @@ class PublishStep extends StatelessWidget {
 
     return ListView(padding: const EdgeInsets.only(bottom: 40), children: [
       Constrained(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        NextUp(go: go),
+        StepGuide(step: StepId.publish, go: go),
         const SizedBox(height: 14),
         if (qa == null)
           const Section(title: 'Quality check', help: 'Build the video first. The studio then checks the hook, pacing, loudness and the actual rendered frames.', child: SizedBox.shrink())

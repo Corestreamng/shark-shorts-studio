@@ -4,6 +4,7 @@ import '../../main.dart';
 import '../../widgets/common.dart';
 import '../sheets.dart';
 import '../project_screen.dart';
+import '../step_guide.dart';
 import '../settings_screen.dart';
 
 class VoiceStep extends StatelessWidget {
@@ -25,7 +26,7 @@ class VoiceStep extends StatelessWidget {
 
     return ListView(padding: const EdgeInsets.only(bottom: 40), children: [
       Constrained(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        NextUp(go: go),
+        StepGuide(step: StepId.voice, go: go),
         const SizedBox(height: 14),
         if (script == null)
           const Section(title: 'Voice', help: 'Write the script first, then the narration is spoken scene by scene.', child: SizedBox.shrink())

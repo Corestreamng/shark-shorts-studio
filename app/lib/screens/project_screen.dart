@@ -5,6 +5,7 @@ import '../main.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'sheets.dart';
+import 'step_guide.dart';
 import 'steps/script_step.dart';
 import 'steps/voice_step.dart';
 import 'steps/pictures_step.dart';
@@ -91,6 +92,7 @@ class _ProjectScreenState extends State<ProjectScreen> {
               VideoStep(go: go),
               PublishStep(go: go),
             ])),
+            StepFooter(step: step, go: go),
           ]);
 
     final title = '${p?['title'] ?? p?['brief']?['topic'] ?? 'Loading…'}';

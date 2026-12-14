@@ -5,6 +5,7 @@ import '../../main.dart';
 import '../../state.dart';
 import '../../widgets/common.dart';
 import '../project_screen.dart';
+import '../step_guide.dart';
 import '../sheets.dart';
 import 'review_card.dart';
 import '../style_picker.dart';
@@ -145,7 +146,7 @@ class _ScriptStepState extends State<ScriptStep> {
     return Stack(children: [
       ListView(padding: const EdgeInsets.only(bottom: 120), children: [
         Constrained(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          NextUp(go: widget.go),
+          StepGuide(step: StepId.script, go: widget.go),
           const SizedBox(height: 14),
           if (script == null) _Write(topic: '${(p['brief'] as Json)['topic']}') else ..._editor(context, script, s),
         ])),
