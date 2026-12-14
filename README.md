@@ -18,10 +18,12 @@ CI renders a real video on Linux, macOS and Windows on every push. It also build
 Download the installer from the [latest release](https://github.com/Corestreamng/shark-shorts-studio/releases/latest). It ships with the Flutter studio app **plus** the isolated Node.js, FFmpeg, and Python voice runtime — nothing needs to be installed separately, and voices/renderer download into your data folder on first use inside **Settings → Resources & models**:
 
 - **Desktop studio + mobile server:** opening the app starts the built-in engine automatically on port `8787` (with LAN access enabled; copy the phone URL & token from **Settings → Connection**).
-- **CLI included:** `shark-shorts-studio-cli` (Linux/Windows PATH, or inside `Shark Shorts Studio.app/Contents/MacOS/shark-shorts-studio-cli` on macOS, or `--cli` on the AppImage) shares the same workspace and bundled tools.
+- **CLI included:** `shark-shorts-studio-cli`. The `.deb`, `.rpm` and `.msi` put it on your PATH for you. On macOS, AppImage or the `.tar.gz`, open the app → **Settings → Command line → Add to PATH** (or run `shark-shorts-studio-cli path add`); it adds that one command and nothing else, and **Remove from PATH** undoes it. Open a new terminal afterwards.
 - **Linux:** `.deb`, `.rpm`, `.AppImage`, or `.tar.gz`
-- **macOS:** `.dmg` (unsigned: right-click → **Open** on first launch)
+- **macOS:** `.dmg` for Apple silicon (`macos-arm64`) and Intel (`macos-x64`) (unsigned: right-click → **Open** on first launch)
 - **Windows:** `.msi` (unsigned: click **More info → Run anyway** on SmartScreen)
+
+The installers carry their own Node, Python, ffmpeg and renderer, kept separate from anything already on your computer: nothing is added to your PATH except the one CLI command, and your own `node`, `ffmpeg` and `python` are never used or replaced. Every installer is installed and run on a clean machine in CI (with the system PATH stripped) after each release. Licences and the GPL source offer for the bundled ffmpeg and espeak-ng are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ### From source / CLI / server
 
