@@ -1,0 +1,71 @@
+{
+  "id": "stickman-colorful",
+  "label": "Colorful hand-drawn",
+  "blurb": "Warm cream canvas with lively colourful stick characters, accent badges and friendly story beats.",
+  "formats": [
+    "stickman-doc",
+    "animated-story",
+    "explainer",
+    "howto"
+  ],
+  "imagePrompt": "Drawn entirely in code: SVG stickman figures and animated props with GSAP, vertical 9:16",
+  "graphics": "code",
+  "theme": {
+    "ground": "#fdf8ee",
+    "ink": "#1d1d1f",
+    "accent": "#ef4444",
+    "accent2": "#10b981",
+    "font": "Nunito",
+    "captionStyle": "bar-light"
+  },
+  "texture": "none",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "back.out(1.6)",
+    "title": "pop",
+    "transition": "fade",
+    "pace": "brisk"
+  },
+  "swatch": [
+    "#fdf8ee",
+    "#1d1d1f",
+    "#ef4444",
+    "#10b981"
+  ],
+  "defaults": {
+    "kokoroVoice": "af_bella",
+    "sfxProfile": "story"
+  },
+  "direction": {
+    "mode": "light",
+    "palette": {
+      "dim": "#64748b",
+      "grid": "#dedad0"
+    },
+    "fonts": {
+      "caption": "Nunito",
+      "value": "Nunito",
+      "label": "Space Mono"
+    },
+    "captionStyle": "sans-fill",
+    "motif": "plain",
+    "lock": true,
+    "drawingNotes": "B2 Colorful Hand-Drawn look: expressive SVG stick figures paired with bold geometric props, clean negative space and continuous reaction motion."
+  },
+  "catalog": {
+    "category": "stickman-character",
+    "tags": [
+      "stickman",
+      "story",
+      "colorful"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "doorlessai/stickman-video-director (B2 Colorful Hand-Drawn)",
+      "method": "adopted-MIT",
+      "licence": "MIT",
+      "attribution": "doorlessai/stickman-video-director (MIT)"
+    }
+  }
+}

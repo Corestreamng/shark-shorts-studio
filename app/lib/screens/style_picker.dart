@@ -206,15 +206,14 @@ class _ArtTile extends StatelessWidget {
               aspectRatio: 1.0,
               child: Stack(fit: StackFit.expand, children: [
                 Image.asset('assets/styles/$id.webp', fit: BoxFit.cover, errorBuilder: (_, _, _) => fallback),
-                if (isCode)
-                  Positioned(
-                    left: 6, top: 6,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                      decoration: BoxDecoration(color: Colors.black.withValues(alpha: .65), borderRadius: BorderRadius.circular(6)),
-                      child: const Text('Code', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700)),
-                    ),
+                Positioned(
+                  left: 6, top: 6,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    decoration: BoxDecoration(color: Colors.black.withValues(alpha: .68), borderRadius: BorderRadius.circular(6)),
+                    child: Text(isCode ? 'Code' : 'Needs pictures', style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700)),
                   ),
+                ),
                 if (canPlay)
                   Positioned(
                     right: 6, bottom: 6,

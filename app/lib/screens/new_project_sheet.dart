@@ -1,3 +1,5 @@
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../api.dart';
 import '../main.dart';
@@ -20,6 +22,7 @@ class _NewProjectSheetState extends State<NewProjectSheet> {
   String? dramaStyle;
   final topic = TextEditingController();
   final notes = TextEditingController();
+  final assetsDir = TextEditingController();
   bool busy = false;
 
   static const ideas = {
@@ -65,7 +68,12 @@ class _NewProjectSheetState extends State<NewProjectSheet> {
     if (topic.text.trim().isEmpty) return toast(context, 'Give your video a topic first.', error: true);
     setState(() => busy = true);
     try {
-      final p = await s.api!.createProject(format, topic.text.trim(), notes.text.trim().isEmpty ? null : notes.text.trim(), style: style, dramaStyle: dramaStyle);
+      final p = await s.api!.createProject(
+        format, topic.text.trim(),
+        notes.text.trim().isEmpty ? null : notes.text.trim(),
+        style: style, dramaStyle: dramaStyle,
+        assetsDir: assetsDir.text.trim().isEmpty ? null : assetsDir.text.trim(),
+      );
       await s.refreshProjects();
       if (!mounted) return;
       Navigator.pop(context);
@@ -121,6 +129,23 @@ class _NewProjectSheetState extends State<NewProjectSheet> {
           ]),
           const SizedBox(height: 12),
           TextField(controller: notes, maxLines: 2, decoration: InputDecoration(labelText: 'Notes for the writer (optional)', hintText: fmt?['factual'] == true ? 'audience, device/platform, sources to use, things to avoid' : 'tone, characters, things to avoid')),
+          const SizedBox(height: 12),
+          Row(children: [
+            Expanded(child: TextField(controller: assetsDir, decoration: const InputDecoration(labelText: 'Pictures & clips folder (optional)', hintText: 'Folder of screenshots, GIFs, video clips or .md guides'))),
+            if (!kIsWeb) ...[
+              const SizedBox(width: 8),
+              IconButton(
+                tooltip: 'Browse folder…',
+                icon: const Icon(Icons.folder_open),
+                onPressed: () async {
+                  final picked = await FilePicker.pickDirectory();
+                  if (picked != null && picked.scheme != 'content') {
+                    setState(() => assetsDir.text = picked.scheme == 'file' ? picked.toFilePath() : picked.toString());
+                  }
+                },
+              ),
+            ],
+          ]),
           if (fmt?['factual'] == true) Padding(
             padding: const EdgeInsets.only(top: 8),
             child: Row(children: [const Icon(Icons.verified_outlined, size: 16, color: Palette.ok), const SizedBox(width: 6), Expanded(child: Text('Facts are researched and checked against sources before anything is written.', style: t.textTheme.bodySmall))]),

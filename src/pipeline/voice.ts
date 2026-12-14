@@ -20,7 +20,10 @@ export async function voiceStage(pr: Project, force = false) {
     const id = `voice:${sc.id}`;
     if (!force && isFresh(pr, id)) { reused++; continue; }
     const inputs = nodeInputs(pr, id);
-    const v = sc.lines?.length ? await voiceLines(pr, script, sc.lines, `${dir}/${sc.id}`) : await synthesize(pr.config.providers.tts, sc.narration, `${dir}/${sc.id}`, { ...pr.config.voice, ...delivery(pr) });
+    const defaultKokoro = pr.config.voice.kokoroVoice ?? pr.style?.defaults?.kokoroVoice;
+    const v = sc.lines?.length
+      ? await voiceLines(pr, script, sc.lines, `${dir}/${sc.id}`)
+      : await synthesize(pr.config.providers.tts, sc.narration, `${dir}/${sc.id}`, { ...pr.config.voice, ...(defaultKokoro ? { kokoroVoice: defaultKokoro } : {}), ...delivery(pr) });
     writeJson(pr.p("audio", `${sc.id}.json`), { file: v.file, duration: v.duration, words: v.words } satisfies SceneAudio);
     record(pr, id, inputs);
     made++; log.info(`${sc.id}: voiced (${v.duration.toFixed(1)}s)`);
@@ -36,7 +39,8 @@ const LINE_GAP = 0.22; // a breath between speakers
 export function voiceFor(pr: Project, script: Script, speaker: string) {
   const role = speaker === "narrator" ? "narrator" : (script.cast?.find(c => c.id === speaker)?.voice ?? "narrator");
   const r = pr.config.voice.roles?.[role] ?? {};
-  return { ...pr.config.voice, ...delivery(pr), piperModel: r.piperModel ?? pr.config.voice.piperModel, kokoroVoice: r.kokoroVoice ?? pr.config.voice.kokoroVoice, voiceId: r.elevenlabsVoiceId ?? pr.config.voice.elevenlabsVoiceId };
+  const defaultKokoro = pr.config.voice.kokoroVoice ?? pr.style?.defaults?.kokoroVoice;
+  return { ...pr.config.voice, ...delivery(pr), piperModel: r.piperModel ?? pr.config.voice.piperModel, kokoroVoice: r.kokoroVoice ?? defaultKokoro, voiceId: r.elevenlabsVoiceId ?? pr.config.voice.elevenlabsVoiceId };
 }
 
 /** The art style's delivery (pace) for the TTS engine. */

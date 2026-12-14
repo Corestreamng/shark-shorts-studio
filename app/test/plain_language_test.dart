@@ -9,6 +9,7 @@ const plainFiles = [
   'lib/widgets/storyboard_card.dart',
   'lib/widgets/try_preview.dart',
   'lib/widgets/look_try_card.dart',
+  'lib/widgets/style_customize_card.dart',
   'lib/screens/steps/script_step.dart',
   'lib/screens/steps/voice_step.dart',
   'lib/screens/steps/pictures_step.dart',

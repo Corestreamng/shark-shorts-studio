@@ -1,0 +1,71 @@
+{
+  "id": "avatar-explainer",
+  "label": "Avatar explainer",
+  "blurb": "Warm studio paper, bold black-and-red editorial cards and an expressive stick host beside them.",
+  "formats": [
+    "stickman-doc",
+    "animated-story",
+    "explainer",
+    "howto"
+  ],
+  "imagePrompt": "Drawn entirely in code: SVG stickman figures and animated props with GSAP, vertical 9:16",
+  "graphics": "code",
+  "theme": {
+    "ground": "#f6f0e4",
+    "ink": "#141414",
+    "accent": "#dc2626",
+    "accent2": "#2563eb",
+    "font": "Poppins",
+    "captionStyle": "bar-light"
+  },
+  "texture": "none",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "back.out(1.6)",
+    "title": "pop",
+    "transition": "fade",
+    "pace": "brisk"
+  },
+  "swatch": [
+    "#f6f0e4",
+    "#141414",
+    "#dc2626",
+    "#2563eb"
+  ],
+  "defaults": {
+    "kokoroVoice": "af_nova",
+    "sfxProfile": "story"
+  },
+  "direction": {
+    "mode": "light",
+    "palette": {
+      "dim": "#64748b",
+      "grid": "#dedad0"
+    },
+    "fonts": {
+      "caption": "Poppins",
+      "value": "Poppins",
+      "label": "Space Mono"
+    },
+    "captionStyle": "sans-fill",
+    "motif": "plain",
+    "lock": true,
+    "drawingNotes": "B5 Avatar Explainer look: expressive SVG stick figures paired with bold geometric props, clean negative space and continuous reaction motion."
+  },
+  "catalog": {
+    "category": "stickman-character",
+    "tags": [
+      "stickman",
+      "story",
+      "avatar-explainer"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "doorlessai/stickman-video-director (B5 Avatar Explainer)",
+      "method": "adopted-MIT",
+      "licence": "MIT",
+      "attribution": "doorlessai/stickman-video-director (MIT)"
+    }
+  }
+}

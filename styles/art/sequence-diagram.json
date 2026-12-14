@@ -1,0 +1,71 @@
+{
+  "id": "sequence-diagram",
+  "label": "Sequence diagram",
+  "blurb": "Vertical actor lifelines with timed message arrows stepping from request to reply.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Drawn entirely in code: SVG and GSAP animated vector graphics, vertical 9:16",
+  "graphics": "code",
+  "theme": {
+    "ground": "#0f172a",
+    "ink": "#f8fafc",
+    "accent": "#34d399",
+    "accent2": "#f472b6",
+    "font": "Inter",
+    "captionStyle": "bar"
+  },
+  "texture": "none",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "blur-words",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#0f172a",
+    "#f8fafc",
+    "#34d399",
+    "#f472b6"
+  ],
+  "defaults": {
+    "kokoroVoice": "bm_george",
+    "sfxProfile": "tech"
+  },
+  "direction": {
+    "mode": "dark",
+    "palette": {
+      "dim": "#94a3b8",
+      "grid": "#1e293b"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "Inter",
+      "label": "JetBrains Mono"
+    },
+    "captionStyle": "sans-fill",
+    "motif": "plain",
+    "lock": true,
+    "drawingNotes": "Vertical actor lifelines with timed message arrows stepping from request to reply."
+  },
+  "catalog": {
+    "category": "diagrams-process",
+    "tags": [
+      "sequence",
+      "messages",
+      "protocol",
+      "timeline"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "Aryanutkarsh/SeeCode (Sequence)",
+      "method": "adopted-MIT",
+      "licence": "MIT",
+      "attribution": "Aryanutkarsh/SeeCode (MIT)"
+    }
+  }
+}

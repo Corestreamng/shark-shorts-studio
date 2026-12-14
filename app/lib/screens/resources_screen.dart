@@ -288,7 +288,8 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
         if (id == 'piper') _piperEngine(it),
         if (id == 'piper-voices') _piperVoices(it),
         if (id == 'browser') _browser(it),
-        if (id == 'style-previews') _stylePreviews(it),
+        if (id == 'style-previews') _packButtons(it, id, 'Download preview loops', 'Remove the downloaded style preview loops? Still posters stay built in.'),
+        if (id == 'audio-pack') _packButtons(it, id, 'Download sound pack', 'Remove the downloaded sound effects pack?'),
         if (id == 'tools') _tools(t, it),
       ]),
     );
@@ -379,24 +380,24 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
     );
   }
 
-  Widget _stylePreviews(Json it) {
+  Widget _packButtons(Json it, String id, String dlLabel, String confirm) {
     final installed = it['status'] == 'installed';
     return Wrap(spacing: 8, runSpacing: 8, children: [
       if (installed) ...[
         FilledButton.tonalIcon(
-          onPressed: _busy ? null : () => _install('style-previews'),
+          onPressed: _busy ? null : () => _install(id),
           icon: const Icon(Icons.refresh),
-          label: const Text('Update loops'),
+          label: const Text('Update'),
         ),
         OutlinedButton(
-          onPressed: _busy ? null : () => _remove('style-previews', confirmText: 'Remove the downloaded style preview loops? Still posters stay built in.'),
+          onPressed: _busy ? null : () => _remove(id, confirmText: confirm),
           child: const Text('Remove'),
         ),
       ] else
         FilledButton.tonalIcon(
-          onPressed: _busy ? null : () => _install('style-previews'),
+          onPressed: _busy ? null : () => _install(id),
           icon: const Icon(Icons.download),
-          label: Text('Download preview loops (~${it['sizeMB'] ?? 3} MB)'),
+          label: Text('$dlLabel (~${it['sizeMB'] ?? 3} MB)'),
         ),
     ]);
   }

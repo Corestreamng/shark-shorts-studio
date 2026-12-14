@@ -1,0 +1,71 @@
+{
+  "id": "retro-tv",
+  "label": "Retro TV stickman",
+  "blurb": "Luminous phosphor stickman inside a classic rounded CRT frame with subtle scanlines and white captions.",
+  "formats": [
+    "stickman-doc",
+    "animated-story",
+    "explainer",
+    "howto"
+  ],
+  "imagePrompt": "Drawn entirely in code: SVG stickman figures and animated props with GSAP, vertical 9:16",
+  "graphics": "code",
+  "theme": {
+    "ground": "#0b0e14",
+    "ink": "#f8fafc",
+    "accent": "#38bdf8",
+    "accent2": "#f472b6",
+    "font": "Inter",
+    "captionStyle": "bar"
+  },
+  "texture": "none",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "back.out(1.6)",
+    "title": "pop",
+    "transition": "fade",
+    "pace": "brisk"
+  },
+  "swatch": [
+    "#0b0e14",
+    "#f8fafc",
+    "#38bdf8",
+    "#f472b6"
+  ],
+  "defaults": {
+    "kokoroVoice": "bm_george",
+    "sfxProfile": "story"
+  },
+  "direction": {
+    "mode": "dark",
+    "palette": {
+      "dim": "#94a3b8",
+      "grid": "#242c3d"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "Inter",
+      "label": "JetBrains Mono"
+    },
+    "captionStyle": "sans-fill",
+    "motif": "plain",
+    "lock": true,
+    "drawingNotes": "B3 Retro TV look: expressive SVG stick figures paired with bold geometric props, clean negative space and continuous reaction motion."
+  },
+  "catalog": {
+    "category": "stickman-character",
+    "tags": [
+      "stickman",
+      "story",
+      "retro-tv"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "doorlessai/stickman-video-director (B3 Retro TV)",
+      "method": "adopted-MIT",
+      "licence": "MIT",
+      "attribution": "doorlessai/stickman-video-director (MIT)"
+    }
+  }
+}

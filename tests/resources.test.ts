@@ -12,7 +12,7 @@ process.env.SHARK_SHORTS_STUDIO_HOME = home;
 process.env.SHARK_SHORTS_STUDIO_DATA = data;
 
 const { verified, download } = await import("../src/lib/download.ts");
-const { kokoroLangOf, resourcesView, moveDataDir, installStylePreviews, removeStylePreviews, installedStylePreviews, stylePreviewVideoPath, KOKORO_PACKS } = await import("../src/resources.ts");
+const { kokoroLangOf, resourcesView, moveDataDir, installStylePreviews, removeStylePreviews, installedStylePreviews, stylePreviewVideoPath, installAudioPack, removeAudioPack, installedAudioPack, KOKORO_PACKS } = await import("../src/resources.ts");
 import { spawnSync } from "node:child_process";
 
 test("kokoroLangOf maps voice prefixes and blended specs to Kokoro languages", () => {
@@ -55,7 +55,7 @@ test("resourcesView reports expected groups and licenses", () => {
   const v = resourcesView();
   assert.equal(v.dataDir, data);
   const ids = v.items.map(i => i.id);
-  assert.deepEqual(ids, ["kokoro-model", "kokoro-voices", "piper", "piper-voices", "browser", "style-previews", "tools"]);
+  assert.deepEqual(ids, ["kokoro-model", "kokoro-voices", "piper", "piper-voices", "browser", "style-previews", "audio-pack", "tools"]);
   assert.ok(KOKORO_PACKS.some(p => p.id === "es" && !p.base));
 });
 
@@ -94,6 +94,35 @@ test("style previews download, verify sha256, extract .tar.xz and remove cleanly
     assert.equal(stylePreviewVideoPath("blueprint"), null);
   } finally {
     delete process.env.SHARK_SHORTS_STUDIO_PREVIEWS_URL;
+    srv.close();
+  }
+});
+
+test("audio pack download, verify sha256, extract .tar.xz and remove cleanly", async () => {
+  const srcDir = mkdtempSync(join(tmpdir(), "sss-aud-src-"));
+  writeFileSync(join(srcDir, "swish.ogg"), "fake-ogg-bytes");
+  const arc = join(srcDir, "audio-pack.tar.xz");
+  const tar = spawnSync("tar", ["-C", srcDir, "-cJf", arc, "swish.ogg"], { encoding: "utf8" });
+  assert.equal(tar.status, 0, tar.stderr);
+  const arcBytes = readFileSync(arc);
+  const sha = createHash("sha256").update(arcBytes).digest("hex");
+  const idx = JSON.stringify({ version: 1, file: "audio-pack.tar.xz", sha256: sha, bytes: arcBytes.length, count: 1 });
+  const srv = createServer((req, res) => {
+    if (req.url === "/audio-pack.json") { res.writeHead(200, { "content-type": "application/json" }); res.end(idx); return; }
+    if (req.url === "/audio-pack.tar.xz") { res.writeHead(200, { "content-length": String(arcBytes.length) }); res.end(arcBytes); return; }
+    res.writeHead(404); res.end();
+  });
+  await new Promise<void>(r => srv.listen(0, "127.0.0.1", r));
+  const port = (srv.address() as any).port;
+  process.env.SHARK_SHORTS_STUDIO_AUDIO_URL = `http://127.0.0.1:${port}`;
+  try {
+    await installAudioPack(() => {});
+    assert.equal(installedAudioPack().installed, true);
+    assert.equal(installedAudioPack().count, 1);
+    removeAudioPack();
+    assert.equal(installedAudioPack().installed, false);
+  } finally {
+    delete process.env.SHARK_SHORTS_STUDIO_AUDIO_URL;
     srv.close();
   }
 });

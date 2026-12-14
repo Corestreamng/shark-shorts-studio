@@ -115,7 +115,11 @@ export function composeStage(pr: Project, force = false) {
       "rise": ["{scale:1.12,x:0,y:40}", "{scale:1.12,x:0,y:-40}"],
       "static": ["{scale:1,x:0,y:0}", "{scale:1,x:0,y:0}"],
     };
-    const [a, b] = gfx ? ["{scale:1,x:0,y:0}", "{scale:1.035,x:0,y:-10}"] : mv[m] ?? mv["push-in"];
+    const [a, b] = gfx
+      ? (pr.styleOptions.motionIntensity === "calm" ? ["{scale:1,x:0,y:0}", "{scale:1.015,x:0,y:-4}"]
+        : pr.styleOptions.motionIntensity === "energetic" ? ["{scale:1,x:0,y:0}", "{scale:1.06,x:0,y:-16}"]
+        : ["{scale:1,x:0,y:0}", "{scale:1.035,x:0,y:-10}"])
+      : mv[m] ?? mv["push-in"];
     motionTween.push(`tl.fromTo("#m-${sc.id}", ${a}, Object.assign(${b}, {duration:${d}, ease:"${st.camera}"}), ${s});`);
     // Scene 1 must be fully visible on frame 0 (platforms use it as the thumbnail); later scenes cross-fade in.
     if (i > 0 && st.transition === "fade") motionTween.push(`tl.fromTo("#sc-${sc.id}", {opacity:0}, {opacity:1, duration:0.18, ease:"power1.out"}, ${s});`);
@@ -214,6 +218,11 @@ html,body{width:${W}px;height:${H}px;overflow:hidden;background:var(--ground)}
 .gfx{inset:0;width:100%;height:100%;background:var(--ground)}
 .gfx-in{position:absolute;inset:0}
 .gfx-in svg{overflow:visible}
+${W > H ? `.gfx-in{display:flex;align-items:center;justify-content:center}
+.gfx-in svg{width:100%;height:100%;max-width:100%;max-height:100%}
+.cap{bottom:90px;left:160px;right:160px;font-size:64px}
+.cap.serif-fill{top:64px;bottom:auto;left:160px;right:160px;font-size:48px}
+.label{top:96px;left:120px;right:120px;font-size:68px}` : ""}
 .gfx-in,.gfx-in .serif,.gfx-in [font-family*="Garamond"]{font-family:'EB Garamond',Georgia,serif}
 .gfx-in .mono,.gfx-in [font-family*="Mono"],.gfx-in [font-family*="mono"]{font-family:'IBM Plex Mono',monospace}
 .cap.serif-fill{top:300px;bottom:auto;left:130px;right:170px;font-family:'EB Garamond',Georgia,serif;font-size:60px;font-weight:500;line-height:1.2;letter-spacing:0;text-transform:none;text-shadow:0 2px 18px rgba(0,0,0,.9)}

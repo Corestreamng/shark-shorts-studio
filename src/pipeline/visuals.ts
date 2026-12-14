@@ -1,34 +1,56 @@
 import { existsSync, rmSync, writeFileSync } from "node:fs";
 import { ensureDir, log, readJson } from "../lib/util.ts";
 import { generateImage } from "../providers/image.ts";
-import { assetFile, assetMetaPath, assetSource, isFresh, nodeInputs, record } from "../engine/graph.ts";
+import { assetFile, assetMetaPath, assetSource, isFresh, isPinnedAsset, nodeInputs, record } from "../engine/graph.ts";
+import { buildVideoGuide, importProjectAssets, saveVideoGuide, scanAssetsFolder } from "../engine/assets.ts";
 import { buildImagePrompt } from "./prompts.ts";
 import { generateGraphic, usesCodeGraphics } from "./graphics.ts";
 import { directStage, loadDirection } from "./direction.ts";
 import { directPresenter, presenterFor } from "./presenters.ts";
-import type { Project } from "../project.ts";
+import type { Brief, Project } from "../project.ts";
 import type { Script } from "../types.ts";
 
 /**
- * Per-scene pictures. Uploaded files are PINNED: never overwritten or regenerated.
+ * Per-scene pictures. Uploaded or folder-assigned files are PINNED: never overwritten or regenerated.
  * Generated files are rebuilt only when that scene's prompt, the style guide or the image provider changed.
+ * Scenes marked `mediaKind: "video"` emit a guided video prompt (never calling a video-gen model).
  */
 export async function visualsStage(pr: Project, force = false) {
   log.step("visuals");
   const script = readJson<Script>(pr.p("script.json"));
+  const brief = existsSync(pr.p("brief.json")) ? readJson<Brief>(pr.p("brief.json")) : null;
   const assets = ensureDir(pr.p("assets"));
+  // If a project media folder is linked and scenes aren't pinned yet, auto-import matching assets first.
+  if (brief?.assetsDir && existsSync(brief.assetsDir)) {
+    const unpinned = script.scenes.filter(sc => !isPinnedAsset(assetSource(pr, sc.id)));
+    if (unpinned.length) {
+      const scan = scanAssetsFolder(brief.assetsDir, brief.docsDir, { ...script, scenes: unpinned });
+      if (scan.matches.length) {
+        const n = importProjectAssets(pr, scan.matches.map(m => ({ sceneId: m.sceneId, file: m.file })));
+        if (n) log.info(`imported ${n} matching file(s) from ${brief.assetsDir}`);
+      }
+    }
+  }
   const provider = pr.config.providers.image;
-  let made = 0, kept = 0, pinned = 0, art = 0;
+  let made = 0, kept = 0, pinned = 0, art = 0, guides = 0;
   const failed: string[] = [];
   let quota = "";
   const diagrams: (() => Promise<void>)[] = [];
   for (const sc of script.scenes) {
     const id = `visual:${sc.id}`;
-    if (assetSource(pr, sc.id) === "upload") { pinned++; continue; }
+    if (isPinnedAsset(assetSource(pr, sc.id))) { pinned++; continue; }
     if (!force && isFresh(pr, id)) { kept++; continue; }
     const inputs = nodeInputs(pr, id);
     const old = assetFile(pr, sc.id);               // a previously *generated* file that is now outdated
     if (old) { rmSync(old); rmSync(assetMetaPath(pr, sc.id), { force: true }); }
+    if (sc.visual.mediaKind === "video") {
+      const guide = buildVideoGuide(sc, pr.style, pr.format);
+      saveVideoGuide(pr, guide);
+      guides++;
+      log.info(`${sc.id}: needs a video clip — guided prompt saved`);
+      record(pr, id, inputs);
+      continue;
+    }
     if (usesCodeGraphics(pr)) {
       diagrams.push(async () => {
         if (quota) { art++; failed.push(sc.id); return; }   // no point starting more once the quota is hit
@@ -54,7 +76,7 @@ export async function visualsStage(pr: Project, force = false) {
   if (diagrams.length && !loadDirection(pr)) { const d = await directStage(pr); log.info(`art direction: ${d.concept} (${d.mode}, ${d.fonts.value} / ${d.fonts.label}, motif ${d.motif})${d.repairs ? ` — contrast repairs: ${d.repairs.join("; ")}` : ""}`); }
   if (diagrams.length && presenterFor(pr)) { const b = await directPresenter(pr, script); log.info(`presenter: ${presenterFor(pr)!.def.label} on ${b.filter(x => x.pose !== "off").length}/${b.length} scenes (${b.map((x, i) => x.pose === "off" ? "" : `${script.scenes[i].id} ${x.pose}/${x.mood ?? "neutral"}`).filter(Boolean).join(", ")})`); }
   await pool(diagrams, Number(process.env.GRAPHICS_CONCURRENCY ?? 4));
-  log.ok(`${made} generated, ${kept} unchanged, ${pinned} uploaded (pinned), ${art} placeholder art`);
+  log.ok(`${made} generated, ${kept} unchanged, ${pinned} pinned (upload/folder), ${art} placeholder art${guides ? `, ${guides} video prompt(s)` : ""}`);
   if (quota) throw new Error(`${quota} ${failed.length} diagram(s) still to draw: ${failed.join(", ")}.`);
   if (failed.length) throw new Error(`${failed.length} diagram(s) could not be drawn (${failed.join(", ")}); run again to retry just those.`);
 }

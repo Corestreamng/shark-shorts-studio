@@ -1,0 +1,71 @@
+{
+  "id": "layer-stack",
+  "label": "Layer stack",
+  "blurb": "Isometric stacked architecture slabs separating storage, logic and interface.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Drawn entirely in code: SVG and GSAP animated vector graphics, vertical 9:16",
+  "graphics": "code",
+  "theme": {
+    "ground": "#111827",
+    "ink": "#f9fafb",
+    "accent": "#a78bfa",
+    "accent2": "#34d399",
+    "font": "Poppins",
+    "captionStyle": "bar"
+  },
+  "texture": "none",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "blur-words",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#111827",
+    "#f9fafb",
+    "#a78bfa",
+    "#34d399"
+  ],
+  "defaults": {
+    "kokoroVoice": "am_michael",
+    "sfxProfile": "tech"
+  },
+  "direction": {
+    "mode": "dark",
+    "palette": {
+      "dim": "#94a3b8",
+      "grid": "#1e293b"
+    },
+    "fonts": {
+      "caption": "Poppins",
+      "value": "Poppins",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "sans-fill",
+    "motif": "plain",
+    "lock": true,
+    "drawingNotes": "Isometric stacked architecture slabs separating storage, logic and interface."
+  },
+  "catalog": {
+    "category": "diagrams-process",
+    "tags": [
+      "layers",
+      "stack",
+      "architecture",
+      "isometric"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "Aryanutkarsh/SeeCode (Layer stack)",
+      "method": "adopted-MIT",
+      "licence": "MIT",
+      "attribution": "Aryanutkarsh/SeeCode (MIT)"
+    }
+  }
+}

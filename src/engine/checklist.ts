@@ -8,7 +8,7 @@
  */
 import { existsSync } from "node:fs";
 import { loadLedger, factDebt } from "./ledger.ts";
-import { plan, readScript } from "./graph.ts";
+import { assetFile, plan, readScript } from "./graph.ts";
 import { runDoctor } from "../lib/doctor.ts";
 import { paceOf } from "../pipeline/pace.ts";
 import { readJson } from "../lib/util.ts";
@@ -57,6 +57,7 @@ export interface ChecklistInput {
   lookScore: { average: number; passed: boolean } | null;
   hasDirection: boolean;
   usesCodeDrawing: boolean;
+  missingVideoClips?: number;
   hasPublishKit: boolean;
   busy?: boolean;
 }
@@ -136,6 +137,10 @@ export function buildChecklist(i: ChecklistInput): Checklist {
     items.push({ id: "pictures", label: "Every part has a picture", status: !hasScript ? "todo" : p.total && p.done === p.total ? "ready" : p.done ? "attention" : "todo", required: true,
       detail: !hasScript ? "Write the script first." : p.total && p.done === p.total ? `All ${plural(p.total, "picture")} are ready` : p.done ? `${p.done} of ${p.total} pictures are ready` : "No pictures yet",
       fix: hasScript && p.done < p.total ? { label: i.usesCodeDrawing ? "Draw the pictures" : "Make the pictures", action: "run", stage: "visuals" } : undefined });
+    if ((i.missingVideoClips ?? 0) > 0) {
+      items.push({ id: "videoClips", label: "Video clips added", status: "attention", required: false,
+        detail: `${plural(i.missingVideoClips!, "part")} ask for a video clip — follow the guided prompt below and upload one.` });
+    }
     if (i.usesCodeDrawing) items.push({ id: "colours", label: "Colours and fonts suit your topic", status: i.hasDirection ? "ready" : "todo", required: false, detail: i.hasDirection ? "Chosen for this video" : "Chosen automatically when the pictures are drawn" });
     if (i.lookScore) items.push({ id: "clear", label: "Drawings are easy to read", status: i.lookScore.passed ? "ready" : "attention", required: false,
       detail: i.lookScore.passed ? undefined : `Quality check scored ${i.lookScore.average}/10. You can still continue.` });
@@ -243,6 +248,7 @@ export function checklistFor(pr: Project, busy = false): Checklist {
     lookScore: look,
     hasDirection: existsSync(pr.p("direction.json")),
     usesCodeDrawing: pr.style?.graphics === "code",
+    missingVideoClips: script?.scenes.filter(sc => sc.visual.mediaKind === "video" && !assetFile(pr, sc.id)).length ?? 0,
     hasPublishKit: existsSync(pr.p("out", "publish.json")),
     busy,
   });

@@ -1,0 +1,71 @@
+{
+  "id": "survival-thriller",
+  "label": "Survival thriller",
+  "blurb": "High-tension dark charcoal stage, stark red danger cues and dramatic spotlight sweeps.",
+  "formats": [
+    "stickman-doc",
+    "animated-story",
+    "explainer",
+    "howto"
+  ],
+  "imagePrompt": "Drawn entirely in code: SVG stickman figures and animated props with GSAP, vertical 9:16",
+  "graphics": "code",
+  "theme": {
+    "ground": "#09090b",
+    "ink": "#e4e4e7",
+    "accent": "#ef4444",
+    "accent2": "#f59e0b",
+    "font": "Oswald",
+    "captionStyle": "bar"
+  },
+  "texture": "none",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "back.out(1.6)",
+    "title": "pop",
+    "transition": "fade",
+    "pace": "brisk"
+  },
+  "swatch": [
+    "#09090b",
+    "#e4e4e7",
+    "#ef4444",
+    "#f59e0b"
+  ],
+  "defaults": {
+    "kokoroVoice": "am_onyx",
+    "sfxProfile": "story"
+  },
+  "direction": {
+    "mode": "dark",
+    "palette": {
+      "dim": "#94a3b8",
+      "grid": "#242c3d"
+    },
+    "fonts": {
+      "caption": "Oswald",
+      "value": "Oswald",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "sans-fill",
+    "motif": "plain",
+    "lock": true,
+    "drawingNotes": "B4 Survival Thriller look: expressive SVG stick figures paired with bold geometric props, clean negative space and continuous reaction motion."
+  },
+  "catalog": {
+    "category": "stickman-character",
+    "tags": [
+      "stickman",
+      "story",
+      "survival-thriller"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "doorlessai/stickman-video-director (B4 Survival Thriller)",
+      "method": "adopted-MIT",
+      "licence": "MIT",
+      "attribution": "doorlessai/stickman-video-director (MIT)"
+    }
+  }
+}

@@ -17,10 +17,11 @@ import { voiceStage } from "../pipeline/voice.ts";
 import { visualsStage } from "../pipeline/visuals.ts";
 import { composeStage } from "../pipeline/compose.ts";
 import { ensureHyperframesEnv, renderStage } from "../pipeline/render.ts";
+import type { StyleOptions } from "../styles.ts";
 import type { Timing } from "../types.ts";
 
 export type PreviewKind = "look" | "draft";
-export interface PreviewRequest { kind: PreviewKind; style?: string; scenes?: number }
+export interface PreviewRequest { kind: PreviewKind; style?: string; styleOptions?: StyleOptions; scenes?: number }
 export interface PreviewResult { key: string; kind: PreviewKind; type: "image" | "video"; file: string; cached: boolean }
 
 // Layouts use pixel sizes designed for the full 1080x1920 canvas, so previews are built at that size and then shrunk.
@@ -37,6 +38,7 @@ export function previewKey(slug: string, req: PreviewRequest): string {
   const dirFile = pr.p("direction.json");
   return hashOf({
     v: 1, kind: req.kind, n, style: req.style ?? pr.style?.id ?? null,
+    styleOptions: req.styleOptions ?? pr.styleOptions ?? null,
     scenes: script.scenes.slice(0, n).map(s => [s.narration, s.onScreen, s.visual]),
     voice: req.kind === "draft" ? voiceEngine(pr) : null,
     direction: !req.style || req.style === pr.style?.id ? (existsSync(dirFile) ? readJson(dirFile) : null) : null,
@@ -80,6 +82,7 @@ export async function makePreview(slug: string, req: PreviewRequest, log: (s: st
   const cfg = real.config;
   const pr = projectFrom(scratch, slug, {
     style: styleId,
+    ...(req.styleOptions ? { styleOptions: req.styleOptions } : {}),
     config: { providers: { ...cfg.providers, ...(req.kind === "look" ? { tts: "silent" } : {}) } },
   });
   log("  drawing the pictures…");

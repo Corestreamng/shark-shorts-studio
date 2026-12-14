@@ -34,9 +34,10 @@ import { applyVariant, listVariants } from "./engine/variants.ts";
 import { estimate } from "./engine/estimate.ts";
 import { referencePath } from "./engine/benchmark.ts";
 import { factDebt, loadLedger } from "./engine/ledger.ts";
-import { createProject, setStyles } from "./engine/brief.ts";
+import { createProject, setMediaFolders, setStyles } from "./engine/brief.ts";
+import { importProjectAssets, loadVideoGuides, scanAssetsFolder } from "./engine/assets.ts";
 import { installedStylePreviews, listPiperVoices, resourcesView, runResource, stylePreviewPosterPath, stylePreviewVideoPath } from "./resources.ts";
-import { listArtStyles, listCategories, listDramaStyles, loadArtStyle } from "./styles.ts";
+import { STYLE_OPTIONS_META, cleanStyleOptions, listArtStyles, listCategories, listDramaStyles, loadArtStyle } from "./styles.ts";
 import { FORMAT_IDS } from "./types.ts";
 import type { FormatId } from "./types.ts";
 
@@ -60,7 +61,7 @@ const KEYS = ["ANTHROPIC_API_KEY", "GEMINI_API_KEY", "OPENAI_API_KEY", "OPENAI_B
 const PLAIN_KEYS = new Set(["OPENAI_BASE_URL", "OPENAI_MODEL", "CLAUDE_CLI_MODEL", "SCRIPT_MODEL", "GEMINI_MODEL", "GEMINI_CLI_MODEL", "LLM_COMMAND"]);
 
 class HttpError extends Error { status: number; data?: unknown; constructor(status: number, msg: string, data?: unknown) { super(msg); this.status = status; this.data = data; } }
-const MIME: Record<string, string> = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".json": "application/json", ".css": "text/css", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".mp4": "video/mp4", ".wav": "audio/wav", ".m4a": "audio/mp4", ".mp3": "audio/mpeg", ".mov": "video/quicktime", ".webm": "video/webm", ".svg": "image/svg+xml", ".wasm": "application/wasm", ".ico": "image/x-icon", ".otf": "font/otf", ".ttf": "font/ttf" };
+const MIME: Record<string, string> = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".json": "application/json", ".css": "text/css", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".gif": "image/gif", ".mp4": "video/mp4", ".wav": "audio/wav", ".m4a": "audio/mp4", ".mp3": "audio/mpeg", ".mov": "video/quicktime", ".webm": "video/webm", ".svg": "image/svg+xml", ".wasm": "application/wasm", ".ico": "image/x-icon", ".otf": "font/otf", ".ttf": "font/ttf" };
 
 // ---------- jobs (one at a time: renders are heavy and stages share process state)
 interface Job { id: string; slug: string; stage: string; state: "running" | "done" | "error"; log: string[]; error?: string; ok?: boolean; startedAt: string; endedAt?: string }
@@ -154,7 +155,7 @@ function projectDetail(slug: string) {
   const pl = script ? plan(pr) : null;
   return {
     ...projectSummary(slug), brief: readJson(pr.p("brief.json")), script, timing: existsSync(tj) ? readJson(tj) : null,
-    qa, publish: pub, assets, plan: pl, history: listHistory(pr), job: jobView(slug),
+    qa, publish: pub, assets, videoGuides: loadVideoGuides(pr, script), plan: pl, history: listHistory(pr), job: jobView(slug),
     checklist: checklistFor(pr, jobView(slug)?.state === "running"),
     review: (() => { const r = loadReview(pr); return r ? { ...r, fix: fixPlan(r) } : null; })(),
     variants: listVariants(pr),
@@ -165,7 +166,7 @@ function projectDetail(slug: string) {
     facts: (() => { const s = readScript(pr); if (!s) return null; const d = factDebt(s, loadLedger(pr)); return { debt: d.total, false: d.false, unverified: d.unverified, unchecked: d.unchecked, items: d.items.map(i => ({ scene: i.scene, text: i.text, status: i.status, basis: i.basis, sources: loadLedger(pr)[i.key]?.sources ?? [] })) }; })(),
     frames: qa ? (qa.frames as { scene: string }[]).filter(f => existsSync(pr.p("out", "frames", `${f.scene}.jpg`))).map(f => f.scene) : [],
     format: loadFormat(pr.format.id),
-    artStyle: pr.style, dramaStyleInfo: pr.dramaStyle,
+    artStyle: pr.style, styleOptions: pr.styleOptions, dramaStyleInfo: pr.dramaStyle,
     direction: loadDirection(pr),
     presenter: (() => { const p = presenterFor(pr); const s = readScript(pr); if (!p) return null; const b = s ? beatsFor(pr, s) : []; return { id: p.def.id, label: p.def.label, kind: p.def.kind, side: p.look.side, prop: p.look.prop, frequency: p.frequency, fromProject: (readJson<any>(pr.p("brief.json")).presenter ?? null) !== null, scenes: b.map((x, i) => ({ id: s!.scenes[i].id, ...x })).filter(x => x.pose !== "off") }; })(),
     presenterOff: readJson<any>(pr.p("brief.json")).presenter === "none",
@@ -229,6 +230,7 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL) {
       formats: FORMAT_IDS.map(loadFormat),
       artStyles: listArtStyles().map(s => ({ ...s, hasPoster: !!stylePreviewPosterPath(s.id), hasPreview: !!stylePreviewVideoPath(s.id) })),
       styleCategories: listCategories(),
+      styleOptionsMeta: STYLE_OPTIONS_META,
       dramaStyles: listDramaStyles(),
       previews: { installed: prev.installed, count: prev.count },
     });
@@ -334,7 +336,7 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL) {
     if (m === "POST") {
       const b = await readJsonBody(req);
       let final: string;
-      try { final = createProject({ format: b.format, topic: b.topic, notes: b.notes, style: b.style, dramaStyle: b.dramaStyle }); }
+      try { final = createProject({ format: b.format, topic: b.topic, notes: b.notes, style: b.style, styleOptions: b.styleOptions, dramaStyle: b.dramaStyle, assetsDir: b.assetsDir, docsDir: b.docsDir }); }
       catch (e: any) { throw new HttpError(400, e.message); }
       return send(res, 201, projectSummary(final));
     }
@@ -370,7 +372,12 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL) {
         const kind = b?.kind === "draft" ? "draft" : b?.kind === "look" ? "look" : null;
         if (!kind) throw new HttpError(400, "Say what to preview: look or draft.");
         if (b.style !== undefined && !/^[a-z0-9-]{1,60}$/.test(String(b.style))) throw new HttpError(400, "Unknown look.");
-        const reqd = { kind, ...(b.style ? { style: String(b.style) } : {}), ...(b.scenes ? { scenes: Math.max(1, Math.min(6, Number(b.scenes) || 1)) } : {}) } as const;
+        const reqd = {
+          kind,
+          ...(b.style ? { style: String(b.style) } : {}),
+          ...(b.styleOptions && typeof b.styleOptions === "object" ? { styleOptions: cleanStyleOptions(b.styleOptions) } : {}),
+          ...(b.scenes ? { scenes: Math.max(1, Math.min(6, Number(b.scenes) || 1)) } : {}),
+        } as const;
         try {
           const hit = cachedPreview(slug, reqd);
           if (hit) return send(res, 200, { state: "done", cached: true, key: hit.key, type: hit.type, kind });
@@ -401,8 +408,28 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL) {
     case "brief": {
       if (m !== "PUT") break;
       const b = await readJsonBody(req);
-      try { setStyles(slug, { style: b.style, dramaStyle: b.dramaStyle }); } catch (e: any) { throw new HttpError(400, e.message); }
+      try {
+        if (b.style !== undefined || b.dramaStyle !== undefined || "styleOptions" in b) {
+          setStyles(slug, { style: b.style, dramaStyle: b.dramaStyle, styleOptions: b.styleOptions });
+        }
+        if ("assetsDir" in b || "docsDir" in b) setMediaFolders(slug, { assetsDir: b.assetsDir, docsDir: b.docsDir });
+      } catch (e: any) { throw new HttpError(400, e.message); }
       return send(res, 200, { brief: readJson(join(WORK, "projects", slug, "brief.json")), plan: plan(openProject(slug)) });
+    }
+    case "assets-folder": {
+      const brief = readJson<any>(pr.p("brief.json"));
+      if (m === "PUT") {
+        const b = await readJsonBody(req);
+        try { setMediaFolders(slug, { assetsDir: b.assetsDir, docsDir: b.docsDir }); } catch (e: any) { throw new HttpError(400, e.message); }
+      }
+      const cur = readJson<any>(pr.p("brief.json"));
+      const dir = url.searchParams.get("dir") ?? cur.assetsDir;
+      const docs = url.searchParams.get("docsDir") ?? cur.docsDir;
+      if (!dir) return send(res, 200, { assetsDir: null, docsDir: cur.docsDir ?? null, files: [], guides: [], matches: [] });
+      try {
+        const scan = scanAssetsFolder(dir, docs ?? undefined, readScript(pr));
+        return send(res, 200, { assetsDir: dir, docsDir: cur.docsDir ?? null, ...scan });
+      } catch (e: any) { throw new HttpError(400, e.message); }
     }
     case "presenter": {
       // body: {presenter: "none" | "default" | {id, side?, frequency?, prop?}}
@@ -451,13 +478,27 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL) {
     }
     case "assets": {
       const sid = seg[3];
+      if (sid === "import" && m === "POST") {
+        const b = await readJsonBody(req);
+        const cur = readJson<any>(pr.p("brief.json"));
+        const dir = typeof b.assetsDir === "string" ? b.assetsDir : cur.assetsDir;
+        const docs = typeof b.docsDir === "string" ? b.docsDir : cur.docsDir;
+        try {
+          if (typeof b.assetsDir === "string" || typeof b.docsDir === "string") setMediaFolders(slug, { assetsDir: b.assetsDir, docsDir: b.docsDir });
+          const assigns = Array.isArray(b.assignments)
+            ? b.assignments
+            : dir ? scanAssetsFolder(dir, docs ?? undefined, readScript(pr)).matches.map(x => ({ sceneId: x.sceneId, file: x.file })) : [];
+          const imported = importProjectAssets(pr, assigns);
+          return send(res, 200, { imported, project: projectDetail(slug) });
+        } catch (e: any) { throw new HttpError(400, e.message); }
+      }
       if (!sid || !SCENE.test(sid) || !readScript(pr)?.scenes.some(s => s.id === sid)) throw new HttpError(404, "No such scene");
       if (m === "GET") { const f = assetFile(pr, sid); if (!f) throw new HttpError(404, "No asset"); return sendFile(req, res, f); }
       if (m === "DELETE") { const f = assetFile(pr, sid); if (f) rmSync(f); rmSync(assetMetaPath(pr, sid), { force: true }); return send(res, 200, { plan: plan(pr) }); }
       if (m === "PUT") {
         const type = String(req.headers["content-type"] ?? "").split(";")[0];
-        const ext = ({ "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "video/mp4": "mp4", "video/webm": "webm", "video/quicktime": "mov" } as Record<string, string>)[type];
-        if (!ext) throw new HttpError(415, "Use PNG, JPG, WebP, MP4, WebM or MOV.");
+        const ext = ({ "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "image/gif": "gif", "video/mp4": "mp4", "video/webm": "webm", "video/quicktime": "mov" } as Record<string, string>)[type];
+        if (!ext) throw new HttpError(415, "Use PNG, JPG, WebP, GIF, MP4, WebM or MOV.");
         const body = await readBody(req, 300 << 20);
         const old = assetFile(pr, sid); if (old) rmSync(old);
         mkdirSync(pr.p("assets"), { recursive: true });

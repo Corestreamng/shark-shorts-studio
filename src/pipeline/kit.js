@@ -144,6 +144,107 @@
       hide: function (tl, what, at, o) { o = o || {}; tl.to(sel(what), { opacity: 0, duration: o.dur || 0.3, ease: "power2.in" }, at); },
       /** Briefly emphasise (amber pulse). */
       pulse: function (tl, what, at) { tl.fromTo(sel(what), { scale: 1, transformOrigin: "50% 50%" }, { scale: 1.12, duration: 0.25, yoyo: true, repeat: 1, ease: "sine.inOut" }, at); },
+      /** Rounded UI card / box with optional header label. */
+      panel: function (o) {
+        var g = group(o), x = o.x || 160, y = o.y || 700, w = o.w || 760, h = o.h || 420, rx = o.rx === undefined ? 24 : o.rx;
+        el("rect", { id: sid_((o.id || "g-panel") + "-bg"), x: x, y: y, width: w, height: h, rx: rx, fill: o.fill || C.faint, stroke: o.stroke || C.grid, "stroke-width": o.sw || 3 }, g);
+        if (o.label) K.label({ in: "#" + (o.id || "g-panel"), x: x + 36, y: y + 48, text: o.label, anchor: "start", size: 28, color: o.labelColor || C.dim });
+        if (o.title) K.label({ in: "#" + (o.id || "g-panel"), kind: "serif", x: x + 36, y: y + 106, text: o.title, anchor: "start", size: 46, weight: 700, color: o.titleColor || C.ink });
+        return g;
+      },
+      /** Pill badge with centered uppercase label. */
+      badge: function (o) {
+        var g = group(o), x = o.x || 540, y = o.y || 620, w = o.w || 260, h = o.h || 54;
+        el("rect", { x: x - w / 2, y: y - h / 2, width: w, height: h, rx: h / 2, fill: o.bg || C.accent, opacity: o.opacity === undefined ? 0.2 : o.opacity }, g);
+        K.label({ in: "#" + (o.id || "g-badge"), x: x, y: y + 10, text: o.text || "", size: o.size || 28, color: o.color || C.accent });
+        return g;
+      },
+      /** Articulated SVG stick figure for code-drawn story & explainer scenes. Parts: -head, -torso, -armL, -armR, -legL, -legR. */
+      stickman: function (o) {
+        var g = group(o), id = o.id || "g-stick", cx = o.x || 540, cy = o.y || 1050, s = o.scale || 1;
+        var col = o.color || C.ink, acc = o.accent || C.accent, sw = (o.sw || 11) * s, fill = o.fillHead || "none";
+        var inner = el("g", { transform: "translate(" + cx + " " + cy + ") scale(" + s + ")" }, g);
+        el("circle", { id: sid_(id + "-head"), cx: 0, cy: -135, r: 44, fill: fill, stroke: col, "stroke-width": sw / s }, inner);
+        if (o.mood === "happy" || o.mood === "grin") {
+          el("path", { d: "M-16 -125 Q0 -110 16 -125", fill: "none", stroke: acc, "stroke-width": 5, "stroke-linecap": "round" }, inner);
+        } else if (o.mood === "shock" || o.mood === "alert") {
+          el("circle", { cx: 0, cy: -120, r: 9, fill: acc }, inner);
+        }
+        el("circle", { cx: -14, cy: -144, r: 4.5, fill: col }, inner);
+        el("circle", { cx: 14, cy: -144, r: 4.5, fill: col }, inner);
+        el("line", { id: sid_(id + "-torso"), x1: 0, y1: -90, x2: 0, y2: 35, stroke: col, "stroke-width": sw / s, "stroke-linecap": "round" }, inner);
+        var armR = o.pose === "point" ? "M0 -65 L95 -105" : o.pose === "wave" ? "M0 -65 L75 -135" : "M0 -65 L68 5";
+        el("path", { id: sid_(id + "-armL"), d: "M0 -65 L-68 10", fill: "none", stroke: col, "stroke-width": sw / s, "stroke-linecap": "round" }, inner);
+        el("path", { id: sid_(id + "-armR"), d: armR, fill: "none", stroke: acc, "stroke-width": sw / s, "stroke-linecap": "round" }, inner);
+        el("path", { id: sid_(id + "-legL"), d: "M0 35 L-52 150", fill: "none", stroke: col, "stroke-width": sw / s, "stroke-linecap": "round" }, inner);
+        el("path", { id: sid_(id + "-legR"), d: "M0 35 L52 150", fill: "none", stroke: col, "stroke-width": sw / s, "stroke-linecap": "round" }, inner);
+        return g;
+      },
+      /** Isometric 3D box centred horizontally at (x, y) with width w, depth d, height h. */
+      isoBox: function (o) {
+        var g = group(o), x = o.x || 540, y = o.y || 900, w = o.w || 180, d = o.d || 120, h = o.h || 90;
+        var dx = w * 0.5, dy = d * 0.28, st = o.stroke || C.ink, sw = o.sw || 3;
+        var top = "M" + x + " " + (y - dy * 2) + " L" + (x + dx) + " " + (y - dy) + " L" + x + " " + y + " L" + (x - dx) + " " + (y - dy) + " Z";
+        var left = "M" + (x - dx) + " " + (y - dy) + " L" + x + " " + y + " L" + x + " " + (y + h) + " L" + (x - dx) + " " + (y - dy + h) + " Z";
+        var right = "M" + x + " " + y + " L" + (x + dx) + " " + (y - dy) + " L" + (x + dx) + " " + (y - dy + h) + " L" + x + " " + (y + h) + " Z";
+        el("path", { d: top, fill: o.top || C.accent, opacity: o.topOpacity === undefined ? 0.28 : o.topOpacity, stroke: st, "stroke-width": sw, "stroke-linejoin": "round" }, g);
+        el("path", { d: left, fill: o.left || C.faint, stroke: st, "stroke-width": sw, "stroke-linejoin": "round" }, g);
+        el("path", { d: right, fill: o.right || C.grid, stroke: st, "stroke-width": sw, "stroke-linejoin": "round" }, g);
+        return g;
+      },
+      /** Dial gauge with #<id>-needle rotatable around (cx, cy). */
+      gauge: function (o) {
+        var g = group(o), id = o.id || "g-gauge", cx = o.cx || 540, cy = o.cy || 900, r = o.r || 110;
+        el("circle", { cx: cx, cy: cy, r: r, fill: o.bg || C.faint, stroke: o.rim || C.dim, "stroke-width": 5 }, g);
+        el("path", { d: "M" + f2(cx - r * 0.72) + " " + f2(cy + r * 0.42) + " A" + f2(r * 0.82) + " " + f2(r * 0.82) + " 0 1 1 " + f2(cx + r * 0.72) + " " + f2(cy + r * 0.42), fill: "none", stroke: o.color || C.accent2, "stroke-width": 10, "stroke-linecap": "round" }, g);
+        el("line", { id: sid_(id + "-needle"), x1: cx, y1: cy, x2: cx, y2: cy - r * 0.68, stroke: o.needle || C.accent, "stroke-width": 7, "stroke-linecap": "round", "data-cx": cx, "data-cy": cy }, g);
+        el("circle", { cx: cx, cy: cy, r: 12, fill: C.ink }, g);
+        if (o.label) K.label({ in: "#" + id, x: cx, y: cy + r * 0.62, text: o.label, size: 28, color: C.dim });
+        return g;
+      },
+      /** Multi-axis radar/spider chart; polygon id is #<id>-poly. */
+      radar: function (o) {
+        var g = group(o), id = o.id || "g-radar", cx = o.cx || 540, cy = o.cy || 920, r = o.r || 260;
+        var axes = o.axes || ["SPEED", "COST", "SCALE", "TRUST", "CRAFT"], vals = o.values || [0.85, 0.7, 0.9, 0.8, 0.95], n = axes.length;
+        for (var ring = 1; ring <= 3; ring++) {
+          var rr = r * ring / 3, pts = [];
+          for (var i = 0; i < n; i++) { var a = -Math.PI / 2 + i * 2 * Math.PI / n; pts.push(f2(cx + rr * Math.cos(a)) + " " + f2(cy + rr * Math.sin(a))); }
+          el("polygon", { points: pts.join(","), fill: "none", stroke: C.grid, "stroke-width": 2 }, g);
+        }
+        var dpts = [];
+        for (var i = 0; i < n; i++) {
+          var a = -Math.PI / 2 + i * 2 * Math.PI / n, vx = cx + r * vals[i] * Math.cos(a), vy = cy + r * vals[i] * Math.sin(a);
+          el("line", { x1: cx, y1: cy, x2: f2(cx + r * Math.cos(a)), y2: f2(cy + r * Math.sin(a)), stroke: C.grid, "stroke-width": 2 }, g);
+          dpts.push(f2(vx) + " " + f2(vy));
+          K.label({ in: "#" + id, x: cx + (r + 48) * Math.cos(a), y: cy + (r + 48) * Math.sin(a) + 8, text: axes[i], size: 28, color: C.dim });
+        }
+        el("polygon", { id: sid_(id + "-poly"), points: dpts.join(","), fill: o.color || C.accent, "fill-opacity": 0.25, stroke: o.color || C.accent, "stroke-width": 6, "stroke-linejoin": "round", style: "transform-box:fill-box;transform-origin:50% 50%" }, g);
+        return g;
+      },
+      /** Horizontal bar chart; bars share class .<id>-bar. */
+      bars: function (o) {
+        var g = group(o), id = o.id || "g-bars", x = o.x || 160, y = o.y || 700, w = o.w || 760, items = o.items || [];
+        var maxV = Math.max.apply(null, items.map(function (it) { return it.value || 1; }).concat([1])), rowH = o.rowH || 110;
+        items.forEach(function (it, idx) {
+          var ry = y + idx * rowH, bw = Math.max(40, (it.value / maxV) * w);
+          K.label({ in: "#" + id, x: x, y: ry + 26, text: it.label, anchor: "start", size: 28, color: C.dim });
+          el("rect", { x: x, y: ry + 40, width: w, height: 42, rx: 8, fill: C.grid, opacity: 0.45 }, g);
+          el("rect", { class: sid_(id + "-bar"), x: x, y: ry + 40, width: bw, height: 42, rx: 8, fill: it.color || (idx === 0 ? C.accent : C.accent2), style: "transform-box:fill-box;transform-origin:0 50%" }, g);
+        });
+        return g;
+      },
+      /** Bilayer biological membrane strip at (x, y) with width w. */
+      membrane: function (o) {
+        var g = group(o), x = o.x || 150, y = o.y || 920, w = o.w || 780, n = o.count || 16, step = w / n;
+        for (var i = 0; i < n; i++) {
+          var cx = x + step * (i + 0.5);
+          el("line", { x1: cx - 4, y1: y - 42, x2: cx - 4, y2: y + 42, stroke: C.dim, "stroke-width": 3, opacity: 0.65 }, g);
+          el("line", { x1: cx + 4, y1: y - 42, x2: cx + 4, y2: y + 42, stroke: C.dim, "stroke-width": 3, opacity: 0.65 }, g);
+          el("circle", { cx: cx, cy: y - 52, r: 14, fill: o.color || C.accent2 }, g);
+          el("circle", { cx: cx, cy: y + 52, r: 14, fill: o.color || C.accent2 }, g);
+        }
+        return g;
+      },
     };
     return K;
   };

@@ -16,8 +16,9 @@ import { applyVariant, listVariants } from "./engine/variants.ts";
 import { loadReview } from "./engine/review.ts";
 import { referencePath } from "./engine/benchmark.ts";
 import { runEval } from "./eval.ts";
-import { createProject, setStyles } from "./engine/brief.ts";
-import { listArtStyles, listDramaStyles, usesDramaStyle } from "./styles.ts";
+import { createProject, setMediaFolders, setStyles } from "./engine/brief.ts";
+import { importProjectAssets, scanAssetsFolder } from "./engine/assets.ts";
+import { listArtStyles, listDramaStyles, parseStyleSetFlags, usesDramaStyle } from "./styles.ts";
 import { listPiperVoices, moveDataDir, resourcesView, runResource, RESOURCE_IDS } from "./resources.ts";
 import type { FormatId } from "./types.ts";
 
@@ -27,10 +28,11 @@ const HELP = `shark-shorts-studio — idea → script → review → voice → p
 Everything here is also in the app (npm run serve). Same engine, same results.
 
 MAKE
-  new <format> "<topic>" [--style <art>] [--drama-style <kind>] [--notes "…"]
+  new <format> "<topic>" [--style <art>] [--drama-style <kind>] [--set key=value ...] [--notes "…"] [--assets <dir>] [--docs <dir>]
         formats: explainer · howto · stickman-doc · animated-story · mythic · drama
   styles [format]                       art styles (and drama styles) you can pick
-  style <slug> <art-style> [--drama-style <kind>]   change the look; only pictures/layout rebuild
+  style <slug> <art-style> [--drama-style <kind>] [--set key=value ...] [--reset]   change look/options; only pictures/layout rebuild
+  assets <slug> scan|import [<dir>] [--docs <dir>]  attach a media folder (images/GIFs/clips + .md guides) and match scenes
   run <slug> [--force] [--no-render] [--yes]                 do everything that is out of date
   list                                                       your shorts and their progress
 
@@ -81,11 +83,13 @@ Paid steps (ElevenLabs, OpenAI images) ask for --yes the first time they would r
 
 const argv = process.argv.slice(2);
 const cmd = argv[0];
-const VALUE_FLAGS = new Set(["--category", "--tag", "--notes", "--scene", "--n", "--rounds", "--format", "--limit", "--style", "--drama-style", "--speed", "--pause", "--tail", "--wps", "--text", "--side", "--frequency", "--prop", "--variant", "--pack", "--key", "--lang", "--q"]);
+const VALUE_FLAGS = new Set(["--category", "--tag", "--notes", "--assets", "--docs", "--scene", "--n", "--rounds", "--format", "--limit", "--style", "--drama-style", "--set", "--speed", "--pause", "--tail", "--wps", "--text", "--side", "--frequency", "--prop", "--variant", "--pack", "--key", "--lang", "--q"]);
 const opts: Record<string, string | true> = {};
+const setFlags: string[] = [];
 const pos: string[] = [];
 for (let i = 1; i < argv.length; i++) {
   const a = argv[i];
+  if (a === "--set") { setFlags.push(argv[++i] ?? ""); continue; }
   if (a.startsWith("--")) { if (VALUE_FLAGS.has(a)) opts[a] = argv[++i] ?? ""; else opts[a] = true; } else pos.push(a);
 }
 const force = !!opts["--force"], yes = !!opts["--yes"];
@@ -147,7 +151,7 @@ async function styleCatalog(pos: string[], opts: Record<string, string | boolean
     const list = listArtStyles().filter(s => s.catalog?.category === cat.id && (!want || want === cat.id) && (!tag || s.catalog?.tags.includes(tag)));
     if (!list.length) continue;
     console.log(`\n${cat.label}`);
-    for (const s of list) console.log(`  ${s.id.padEnd(18)} ${s.label}${s.catalog?.engine === "code" ? "  [drawn by code]" : ""}`);
+    for (const s of list) console.log(`  ${s.id.padEnd(18)} ${s.label}  [${s.catalog?.engine === "code" ? "drawn by code" : "needs pictures"}]`);
   }
   return;
 }
@@ -158,9 +162,38 @@ async function main() {
       const [format, ...topicParts] = pos;
       const topic = topicParts.join(" ").trim();
       if (!format || !topic) return console.log(HELP);
-      const slug = createProject({ format: format as FormatId, topic, notes: opts["--notes"] as string | undefined, style: opts["--style"] as string | undefined, dramaStyle: opts["--drama-style"] as string | undefined });
+      const styleOptions = setFlags.length ? parseStyleSetFlags(setFlags) : undefined;
+      const slug = createProject({
+        format: format as FormatId, topic,
+        notes: opts["--notes"] as string | undefined,
+        style: opts["--style"] as string | undefined,
+        styleOptions,
+        dramaStyle: opts["--drama-style"] as string | undefined,
+        assetsDir: opts["--assets"] as string | undefined,
+        docsDir: opts["--docs"] as string | undefined,
+      });
       const pr = openProject(slug);
       console.log(`created ${slug}\n  format: ${pr.format.label}\n  art style: ${pr.style?.label ?? "format default"}${pr.dramaStyle ? `\n  drama style: ${pr.dramaStyle.label}` : ""}\nnext: npm run run -- ${slug}`);
+      return;
+    }
+    case "assets": {
+      const [slug, sub = "scan", dirArg] = pos;
+      if (!slug) return console.log("usage: assets <slug> scan|import [<dir>] [--docs <dir>]");
+      const pr = openProject(slug);
+      const brief = readJson<any>(pr.p("brief.json"));
+      const dir = dirArg ?? brief.assetsDir;
+      const docs = (opts["--docs"] as string | undefined) ?? brief.docsDir;
+      if (!dir) return console.log("No media folder set. Pass <dir>: assets <slug> scan <dir>");
+      if (sub === "import") {
+        setMediaFolders(slug, { assetsDir: dir, ...(docs ? { docsDir: docs } : {}) });
+        const scan = scanAssetsFolder(dir, docs, readScript(pr));
+        const n = importProjectAssets(pr, scan.matches.map(m => ({ sceneId: m.sceneId, file: m.file })));
+        console.log(`✓ imported ${n} matching file(s) from ${dir} (${scan.files.length} files, ${scan.guides.length} guide(s))`);
+        return;
+      }
+      const scan = scanAssetsFolder(dir, docs, readScript(pr));
+      console.log(`${scan.files.length} media file(s), ${scan.guides.length} markdown guide(s) in ${dir}`);
+      for (const m of scan.matches) console.log(`  ${m.sceneId} ← ${m.name} (${m.kind}; ${m.reason})`);
       return;
     }
     case "pace": {
@@ -195,8 +228,9 @@ async function main() {
       return;
     }
     case "style": {
-      if (!pos[0] || (!pos[1] && !opts["--drama-style"])) return console.log("usage: style <slug> <art-style> [--drama-style <kind>]");
-      setStyles(pos[0], { style: pos[1], dramaStyle: opts["--drama-style"] as string | undefined });
+      if (!pos[0] || (!pos[1] && !opts["--drama-style"] && !setFlags.length && !opts["--reset"])) return console.log("usage: style <slug> [<art-style>] [--drama-style <kind>] [--set key=value ...] [--reset]");
+      const styleOptions = opts["--reset"] ? null : setFlags.length ? parseStyleSetFlags(setFlags) : undefined;
+      setStyles(pos[0], { style: pos[1] && pos[1] !== "-" ? pos[1] : undefined, dramaStyle: opts["--drama-style"] as string | undefined, styleOptions });
       const pr = openProject(pos[0]);
       const p = plan(pr);
       console.log(`art style: ${pr.style?.label ?? "format default"}${pr.dramaStyle ? ` · drama style: ${pr.dramaStyle.label}` : ""}`);

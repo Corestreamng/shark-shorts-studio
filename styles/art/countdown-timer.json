@@ -1,0 +1,71 @@
+{
+  "id": "countdown-timer",
+  "label": "Countdown ring",
+  "blurb": "High-impact numeric countdown paired with a sweeping circular progress arc.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Drawn entirely in code: SVG and GSAP animated vector graphics, vertical 9:16",
+  "graphics": "code",
+  "theme": {
+    "ground": "#05070c",
+    "ink": "#ffffff",
+    "accent": "#facc15",
+    "accent2": "#22d3ee",
+    "font": "Oswald",
+    "captionStyle": "bar"
+  },
+  "texture": "none",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "blur-words",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#05070c",
+    "#ffffff",
+    "#facc15",
+    "#22d3ee"
+  ],
+  "defaults": {
+    "kokoroVoice": "am_fenrir",
+    "sfxProfile": "tech"
+  },
+  "direction": {
+    "mode": "dark",
+    "palette": {
+      "dim": "#94a3b8",
+      "grid": "#1e293b"
+    },
+    "fonts": {
+      "caption": "Oswald",
+      "value": "Oswald",
+      "label": "JetBrains Mono"
+    },
+    "captionStyle": "sans-fill",
+    "motif": "plain",
+    "lock": true,
+    "drawingNotes": "High-impact numeric countdown paired with a sweeping circular progress arc."
+  },
+  "catalog": {
+    "category": "kinetic-type-motion",
+    "tags": [
+      "countdown",
+      "timer",
+      "ring",
+      "hyperframes"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "hyperframes",
+      "inspiredBy": "HyperFrames (countdown)",
+      "method": "adopted-MIT",
+      "licence": "MIT",
+      "attribution": "HyperFrames registry (MIT)"
+    }
+  }
+}

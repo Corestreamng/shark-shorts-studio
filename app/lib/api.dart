@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 
 typedef Json = Map<String, dynamic>;
+const _unset = Object();
 
 class ApiException implements Exception {
   ApiException(this.message, [this.status, this.data]);
@@ -53,10 +54,23 @@ class Api {
   Future<Json> health() async => (await _send('GET', '/health')) as Json;
   Future<List<Json>> projects() async => ((await _send('GET', '/projects')) as List).cast<Json>();
   Future<Json> catalog() async => (await _send('GET', '/catalog')) as Json;
-  Future<Json> createProject(String format, String topic, String? notes, {String? style, String? dramaStyle}) async =>
-      (await _send('POST', '/projects', body: {'format': format, 'topic': topic, 'notes': ?notes, 'style': ?style, 'dramaStyle': ?dramaStyle})) as Json;
-  Future<Json> setStyles(String slug, {String? style, String? dramaStyle}) async =>
-      (await _send('PUT', '/projects/$slug/brief', body: {'style': ?style, 'dramaStyle': ?dramaStyle})) as Json;
+  Future<Json> createProject(String format, String topic, String? notes, {String? style, String? dramaStyle, String? assetsDir, String? docsDir}) async =>
+      (await _send('POST', '/projects', body: {'format': format, 'topic': topic, 'notes': ?notes, 'style': ?style, 'dramaStyle': ?dramaStyle, 'assetsDir': ?assetsDir, 'docsDir': ?docsDir})) as Json;
+  Future<Json> setStyles(String slug, {String? style, String? dramaStyle, Object? styleOptions = _unset}) async =>
+      (await _send('PUT', '/projects/$slug/brief', body: {
+        'style': ?style,
+        'dramaStyle': ?dramaStyle,
+        if (styleOptions != _unset) 'styleOptions': styleOptions,
+      })) as Json;
+  Future<Json> setMediaFolders(String slug, {String? assetsDir, String? docsDir}) async =>
+      (await _send('PUT', '/projects/$slug/brief', body: {'assetsDir': assetsDir, 'docsDir': ?docsDir})) as Json;
+  Future<Json> scanAssetsFolder(String slug, {String? dir, String? docsDir}) async {
+    final q = <String, String>{if (dir != null && dir.isNotEmpty) 'dir': dir, if (docsDir != null && docsDir.isNotEmpty) 'docsDir': docsDir};
+    final qs = q.isEmpty ? '' : '?${Uri(queryParameters: q).query}';
+    return (await _send('GET', '/projects/$slug/assets-folder$qs')) as Json;
+  }
+  Future<Json> importProjectAssets(String slug, {String? assetsDir, String? docsDir, List<Json>? assignments}) async =>
+      (await _send('POST', '/projects/$slug/assets/import', body: {'assetsDir': ?assetsDir, 'docsDir': ?docsDir, 'assignments': ?assignments})) as Json;
   Future<Json> project(String slug) async => (await _send('GET', '/projects/$slug')) as Json;
   Future<void> deleteProject(String slug) => _send('DELETE', '/projects/$slug');
   Future<Json> saveScript(String slug, Json script, String reason) async =>

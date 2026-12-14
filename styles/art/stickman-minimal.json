@@ -1,0 +1,71 @@
+{
+  "id": "stickman-minimal",
+  "label": "Minimal line stickman",
+  "blurb": "Crisp white/ink line art stick figures on a calm dark slate with clear props and clean focus.",
+  "formats": [
+    "stickman-doc",
+    "animated-story",
+    "explainer",
+    "howto"
+  ],
+  "imagePrompt": "Drawn entirely in code: SVG stickman figures and animated props with GSAP, vertical 9:16",
+  "graphics": "code",
+  "theme": {
+    "ground": "#10141c",
+    "ink": "#f5f5f5",
+    "accent": "#60a5fa",
+    "accent2": "#fbbf24",
+    "font": "Inter",
+    "captionStyle": "bar"
+  },
+  "texture": "none",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "back.out(1.6)",
+    "title": "pop",
+    "transition": "fade",
+    "pace": "brisk"
+  },
+  "swatch": [
+    "#10141c",
+    "#f5f5f5",
+    "#60a5fa",
+    "#fbbf24"
+  ],
+  "defaults": {
+    "kokoroVoice": "am_michael",
+    "sfxProfile": "story"
+  },
+  "direction": {
+    "mode": "dark",
+    "palette": {
+      "dim": "#94a3b8",
+      "grid": "#242c3d"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "Inter",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "sans-fill",
+    "motif": "plain",
+    "lock": true,
+    "drawingNotes": "B1 Minimal Line Art look: expressive SVG stick figures paired with bold geometric props, clean negative space and continuous reaction motion."
+  },
+  "catalog": {
+    "category": "stickman-character",
+    "tags": [
+      "stickman",
+      "story",
+      "minimal"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "doorlessai/stickman-video-director (B1 Minimal Line Art)",
+      "method": "adopted-MIT",
+      "licence": "MIT",
+      "attribution": "doorlessai/stickman-video-director (MIT)"
+    }
+  }
+}

@@ -1,10 +1,10 @@
 import { existsSync, writeFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
-/** Find a user-supplied or previously generated asset for a scene: assets/<sceneId>.(png|jpg|jpeg|webp|mp4|mov|webm) */
+/** Find a user-supplied or previously generated asset for a scene: assets/<sceneId>.(png|jpg|jpeg|webp|gif|mp4|mov|webm) */
 export function findAsset(assetsDir: string, sceneId: string): string | null {
   if (!existsSync(assetsDir)) return null;
-  const hit = readdirSync(assetsDir).find(f => new RegExp(`^${sceneId}\\.(png|jpe?g|webp|mp4|mov|webm)$`, "i").test(f));
+  const hit = readdirSync(assetsDir).find(f => new RegExp(`^${sceneId}\\.(png|jpe?g|webp|gif|mp4|mov|webm)$`, "i").test(f));
   return hit ? join(assetsDir, hit) : null;
 }
 
@@ -12,7 +12,7 @@ export async function generateImage(provider: string, prompt: string, outBase: s
   switch (provider) {
     case "placeholder": return null; // compose renders generated art
     case "openai": return openai(prompt, outBase);
-    default: throw new Error(`Unknown image provider "${provider}" (placeholder | openai). Or drop files into assets/<sceneId>.png|mp4.`);
+    default: throw new Error(`Unknown image provider "${provider}" (placeholder | openai). Video-generation models are not used — drop images, GIFs, or clips into assets/<sceneId>.png|gif|mp4.`);
   }
 }
 

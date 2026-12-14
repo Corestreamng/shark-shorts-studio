@@ -1,0 +1,71 @@
+{
+  "id": "bar-race",
+  "label": "Bar chart race",
+  "blurb": "Ranked horizontal bars racing and overtaking over time.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Drawn entirely in code: SVG and GSAP animated vector graphics, vertical 9:16",
+  "graphics": "code",
+  "theme": {
+    "ground": "#0f172a",
+    "ink": "#f8fafc",
+    "accent": "#38bdf8",
+    "accent2": "#fb923c",
+    "font": "Montserrat",
+    "captionStyle": "bar"
+  },
+  "texture": "none",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "blur-words",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#0f172a",
+    "#f8fafc",
+    "#38bdf8",
+    "#fb923c"
+  ],
+  "defaults": {
+    "kokoroVoice": "am_puck",
+    "sfxProfile": "tech"
+  },
+  "direction": {
+    "mode": "dark",
+    "palette": {
+      "dim": "#94a3b8",
+      "grid": "#1e293b"
+    },
+    "fonts": {
+      "caption": "Montserrat",
+      "value": "Montserrat",
+      "label": "Space Mono"
+    },
+    "captionStyle": "sans-fill",
+    "motif": "plain",
+    "lock": true,
+    "drawingNotes": "Ranked horizontal bars racing and overtaking over time."
+  },
+  "catalog": {
+    "category": "data-charts",
+    "tags": [
+      "race",
+      "ranking",
+      "bars",
+      "hyperframes"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "hyperframes",
+      "inspiredBy": "HyperFrames (bar-chart-race)",
+      "method": "adopted-MIT",
+      "licence": "MIT",
+      "attribution": "HyperFrames registry (MIT)"
+    }
+  }
+}

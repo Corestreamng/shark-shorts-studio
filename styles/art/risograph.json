@@ -38,12 +38,33 @@
       "science",
       "history"
     ],
-    "engine": "images",
+    "engine": "code",
     "source": {
       "origin": "ours",
       "method": "original",
       "licence": "original",
       "attribution": ""
     }
+  },
+  "graphics": "code",
+  "direction": {
+    "mode": "light",
+    "palette": {
+      "dim": "#51619c",
+      "grid": "#d7d0be"
+    },
+    "fonts": {
+      "caption": "EB Garamond",
+      "value": "EB Garamond",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "serif-fill",
+    "motif": "paper",
+    "lock": true,
+    "drawingNotes": "Two-colour cobalt blue and coral orange risograph print on cream paper: bold overlapping shapes with slight offset misregistration."
+  },
+  "defaults": {
+    "kokoroVoice": "bf_emma",
+    "sfxProfile": "paper"
   }
 }

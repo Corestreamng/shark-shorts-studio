@@ -1,0 +1,71 @@
+{
+  "id": "aurora-ambient",
+  "label": "Aurora ambient",
+  "blurb": "Luminous drifting colour ribbons behind clean centered display typography.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Drawn entirely in code: SVG and GSAP animated vector graphics, vertical 9:16",
+  "graphics": "code",
+  "theme": {
+    "ground": "#060814",
+    "ink": "#f8fafc",
+    "accent": "#38bdf8",
+    "accent2": "#c084fc",
+    "font": "Playfair Display",
+    "captionStyle": "bar"
+  },
+  "texture": "none",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "blur-words",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#060814",
+    "#f8fafc",
+    "#38bdf8",
+    "#c084fc"
+  ],
+  "defaults": {
+    "kokoroVoice": "bf_emma",
+    "sfxProfile": "tech"
+  },
+  "direction": {
+    "mode": "dark",
+    "palette": {
+      "dim": "#94a3b8",
+      "grid": "#1e293b"
+    },
+    "fonts": {
+      "caption": "Playfair Display",
+      "value": "Playfair Display",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "sans-fill",
+    "motif": "starfield",
+    "lock": true,
+    "drawingNotes": "Luminous drifting colour ribbons behind clean centered display typography."
+  },
+  "catalog": {
+    "category": "kinetic-type-motion",
+    "tags": [
+      "aurora",
+      "glow",
+      "ambient",
+      "hyperframes"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "hyperframes",
+      "inspiredBy": "HyperFrames (aurora)",
+      "method": "adopted-MIT",
+      "licence": "MIT",
+      "attribution": "HyperFrames registry (MIT)"
+    }
+  }
+}

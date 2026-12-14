@@ -1,0 +1,71 @@
+{
+  "id": "funnel-pyramid",
+  "label": "Funnel & pyramid",
+  "blurb": "Tapered ranking tiers showing conversion drop-off or hierarchy.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Drawn entirely in code: SVG and GSAP animated vector graphics, vertical 9:16",
+  "graphics": "code",
+  "theme": {
+    "ground": "#13111c",
+    "ink": "#faf5ff",
+    "accent": "#a855f7",
+    "accent2": "#38bdf8",
+    "font": "Poppins",
+    "captionStyle": "bar"
+  },
+  "texture": "none",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "blur-words",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#13111c",
+    "#faf5ff",
+    "#a855f7",
+    "#38bdf8"
+  ],
+  "defaults": {
+    "kokoroVoice": "af_bella",
+    "sfxProfile": "tech"
+  },
+  "direction": {
+    "mode": "dark",
+    "palette": {
+      "dim": "#94a3b8",
+      "grid": "#1e293b"
+    },
+    "fonts": {
+      "caption": "Poppins",
+      "value": "Poppins",
+      "label": "Space Mono"
+    },
+    "captionStyle": "sans-fill",
+    "motif": "plain",
+    "lock": true,
+    "drawingNotes": "Tapered ranking tiers showing conversion drop-off or hierarchy."
+  },
+  "catalog": {
+    "category": "data-charts",
+    "tags": [
+      "funnel",
+      "pyramid",
+      "conversion",
+      "ranking"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "Aryanutkarsh/SeeCode (Pyramid / funnel)",
+      "method": "adopted-MIT",
+      "licence": "MIT",
+      "attribution": "Aryanutkarsh/SeeCode (MIT)"
+    }
+  }
+}

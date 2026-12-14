@@ -352,52 +352,97 @@ function extractTarXz(archive: string, destDir: string) {
 }
 
 export async function installStylePreviews(log: Log = say) {
-  const override = process.env.SHARK_SHORTS_STUDIO_PREVIEWS_URL?.replace(/\/+$/, "");
-  const bases = override ? [override] : releaseRepos().map(r => `${r}/releases/download/style-previews`);
+  return installTarXzPack({
+    label: "style previews",
+    envOverride: process.env.SHARK_SHORTS_STUDIO_PREVIEWS_URL,
+    tag: "style-previews",
+    indexName: "style-previews.json",
+    destDir: stylePreviewsDir(),
+    extCount: ".mp4",
+    noun: "clips",
+  }, log);
+}
+
+export function removeStylePreviews() {
+  rmSync(stylePreviewsDir(), { recursive: true, force: true });
+}
+
+// ───────────────────────── CC0 Sound Effects & Transitions Pack ─────────────────────────
+
+export const audioPackDir = () => join(dataDir(), "audio-pack");
+
+export function installedAudioPack(): { installed: boolean; count: number; sha256?: string } {
+  const dir = audioPackDir();
+  if (!existsSync(dir)) return { installed: false, count: 0 };
+  const files = readdirSync(dir).filter(f => /\.(ogg|wav|mp3|m4a)$/i.test(f));
+  let idx: any = null;
+  try { idx = JSON.parse(readFileSync(join(dir, "audio-pack.json"), "utf8")); } catch { /* partial */ }
+  return { installed: files.length > 0, count: files.length, sha256: typeof idx?.sha256 === "string" ? idx.sha256 : undefined };
+}
+
+export async function installAudioPack(log: Log = say) {
+  return installTarXzPack({
+    label: "CC0 audio pack",
+    envOverride: process.env.SHARK_SHORTS_STUDIO_AUDIO_URL,
+    tag: "audio-pack",
+    indexName: "audio-pack.json",
+    destDir: audioPackDir(),
+    extCount: ".ogg",
+    noun: "sounds",
+  }, log);
+}
+
+export function removeAudioPack() {
+  rmSync(audioPackDir(), { recursive: true, force: true });
+}
+
+async function installTarXzPack(
+  o: { label: string; envOverride?: string; tag: string; indexName: string; destDir: string; extCount: string; noun: string },
+  log: Log,
+) {
+  const override = o.envOverride?.replace(/\/+$/, "");
+  const bases = override ? [override] : releaseRepos().map(r => `${r}/releases/download/${o.tag}`);
   if (!bases.length) throw new Error("No release repository is configured.");
 
   let idx: any = null, baseUsed = "";
   const errors: string[] = [];
   for (const base of bases) {
     try {
-      const r = await fetch(`${base}/style-previews.json`, { redirect: "follow" });
+      const r = await fetch(`${base}/${o.indexName}`, { redirect: "follow" });
       if (!r.ok) { errors.push(`${base}: HTTP ${r.status}`); continue; }
       const parsed = await r.json();
       if (typeof parsed?.sha256 !== "string" || !/^[a-f0-9]{64}$/i.test(parsed.sha256) || typeof parsed?.file !== "string") {
-        errors.push(`${base}: invalid style-previews.json`); continue;
+        errors.push(`${base}: invalid ${o.indexName}`); continue;
       }
       idx = parsed; baseUsed = base; break;
     } catch (e: any) {
       errors.push(`${base}: ${e.message}`);
     }
   }
-  if (!idx) throw new Error(`Could not fetch style previews index (${errors.slice(-2).join("; ")})`);
+  if (!idx) throw new Error(`Could not fetch ${o.label} index (${errors.slice(-2).join("; ")})`);
 
-  const cur = installedStylePreviews();
-  if (cur.installed && cur.sha256 === idx.sha256) {
-    log(`  ✓ style previews already up to date (${cur.count} clips)`);
-    return;
+  let curSha: string | undefined;
+  try { curSha = JSON.parse(readFileSync(join(o.destDir, o.indexName), "utf8")).sha256; } catch { /* not installed */ }
+  if (existsSync(o.destDir) && curSha === idx.sha256) {
+    const count = readdirSync(o.destDir).filter(f => f.endsWith(o.extCount) || /\.(ogg|wav|mp3|mp4)$/i.test(f)).length;
+    if (count > 0) { log(`  ✓ ${o.label} already up to date (${count} ${o.noun})`); return; }
   }
 
   const archiveName = String(idx.file).replace(/[^a-zA-Z0-9._-]/g, "");
-  if (!archiveName) throw new Error("invalid archive filename in style-previews.json");
+  if (!archiveName) throw new Error(`invalid archive filename in ${o.indexName}`);
   const archive = join(cacheDir(), archiveName);
-  log(`  style previews: ${idx.styles ?? "?"} clips (${typeof idx.bytes === "number" ? (idx.bytes / 1048576).toFixed(1) : "?"} MB)`);
+  log(`  ${o.label}: ${idx.styles ?? idx.count ?? "?"} ${o.noun} (${typeof idx.bytes === "number" ? (idx.bytes / 1048576).toFixed(1) : "?"} MB)`);
   await download(`${baseUsed}/${archiveName}`, archive, { sha256: idx.sha256, size: typeof idx.bytes === "number" ? idx.bytes : undefined }, archiveName, log);
 
-  const stage = join(dataDir(), "style-previews.tmp");
+  const stage = `${o.destDir}.tmp`;
   rmSync(stage, { recursive: true, force: true });
   extractTarXz(archive, stage);
-  writeFileSync(join(stage, "style-previews.json"), JSON.stringify(idx, null, 2) + "\n");
+  writeFileSync(join(stage, o.indexName), JSON.stringify(idx, null, 2) + "\n");
   rmSync(archive, { force: true });
-  rmSync(stylePreviewsDir(), { recursive: true, force: true });
-  renameSync(stage, stylePreviewsDir());
-  const final = installedStylePreviews();
-  log(`  ✓ ${final.count} style previews ready`);
-}
-
-export function removeStylePreviews() {
-  rmSync(stylePreviewsDir(), { recursive: true, force: true });
+  rmSync(o.destDir, { recursive: true, force: true });
+  renameSync(stage, o.destDir);
+  const count = readdirSync(o.destDir).filter(f => f.endsWith(o.extCount) || /\.(ogg|wav|mp3|mp4)$/i.test(f)).length;
+  log(`  ✓ ${count} ${o.noun} ready`);
 }
 
 // ───────────────────────── Tools, data folder ─────────────────────────
@@ -455,6 +500,7 @@ export function resourcesView() {
   const piperBin = piperManagedBin(), asset = piperAsset();
   const br = browserStatus();
   const prev = installedStylePreviews();
+  const aud = installedAudioPack();
   const dir = dataDir();
   let freeGB: number | null = null;
   try { const s = statfsSync(existsSync(dir) ? dir : dirname(dir)); freeGB = Math.round((s.bavail * s.bsize) / 1e8) / 10; } catch { /* unknown */ }
@@ -473,6 +519,8 @@ export function resourcesView() {
       status: br.source === "missing" ? "missing" : "installed", detail: br.source === "system" ? `using system browser: ${br.path}` : br.source === "downloaded" ? "private copy downloaded" : undefined, sizeMB: 150, source: br.source },
     { id: "style-previews", group: "Catalog", title: "Style previews", description: "Short 5-second video loops showing every art style in motion. Still poster frames are already built in.", license: "Built in CI from this repository's styles", commercial: "yes",
       status: prev.installed ? "installed" : "missing", detail: prev.installed ? `${prev.count} video loops installed (${mb(dirSize(stylePreviewsDir()))} MB)` : "posters built in; download loops when you want moving previews", sizeMB: prev.installed ? mb(dirSize(stylePreviewsDir())) : 3, count: prev.count },
+    { id: "audio-pack", group: "Audio", title: "Sound effects pack (CC0)", description: "Curated public-domain (CC0-1.0) swishes, transitions, UI clicks and room tones for code-drawn videos.", license: "CC0-1.0 (doorlessai/stickman-video-director & elvarofficial/teardown)", commercial: "yes",
+      status: aud.installed ? "installed" : "missing", detail: aud.installed ? `${aud.count} sound files installed` : "optional; zero attribution required", sizeMB: aud.installed ? mb(dirSize(audioPackDir())) : 6, count: aud.count },
     { id: "tools", group: "Tools", title: "Built-in tools", description: "What the engine runs with. The installed app carries its own copies, isolated from anything else on this computer.", license: "Node MIT · Python PSF · FFmpeg GPL-3.0", commercial: "yes", status: "info", tools: toolsView() },
   ];
   return { dataDir: dir, dataSizeMB: mb(dirSize(dir)), freeGB, bundled: !!(bundled("ffmpeg") || bundled("python")), items };
@@ -488,13 +536,15 @@ export async function runResource(action: "install" | "remove", id: string, para
     case "install:piper-voices": return installPiperVoice(String(params.key ?? ""), log);
     case "install:browser": return installBrowser(log);
     case "install:style-previews": return installStylePreviews(log);
+    case "install:audio-pack": return installAudioPack(log);
     case "remove:kokoro-model": return removeKokoroModel(params.variant ?? "full");
     case "remove:kokoro-voices": return removeKokoroPack(String(params.pack ?? ""));
     case "remove:piper": return removePiper();
     case "remove:piper-voices": return removePiperVoice(String(params.key ?? ""));
     case "remove:browser": return removeBrowser();
     case "remove:style-previews": return removeStylePreviews();
+    case "remove:audio-pack": return removeAudioPack();
     default: throw new Error(`can't ${action} "${id}"`);
   }
 }
-export const RESOURCE_IDS = ["kokoro", "kokoro-model", "kokoro-voices", "piper", "piper-voices", "browser", "style-previews"];
+export const RESOURCE_IDS = ["kokoro", "kokoro-model", "kokoro-voices", "piper", "piper-voices", "browser", "style-previews", "audio-pack"];

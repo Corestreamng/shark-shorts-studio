@@ -3,7 +3,7 @@ import { kokoroFiles } from "./lib/paths.ts";
 import { existsSync } from "node:fs";
 import { ROOT, readJson, WORK } from "./lib/util.ts";
 import { FORMAT_IDS, type FormatConfig, type FormatId, type StudioConfig } from "./types.ts";
-import { loadArtStyle, loadDramaStyle, usesDramaStyle, type ArtStyle, type DramaStyle } from "./styles.ts";
+import { loadArtStyle, loadDramaStyle, resolveStyleOptions, usesDramaStyle, type ArtStyle, type DramaStyle, type StyleOptions } from "./styles.ts";
 
 export interface Project {
   slug: string;
@@ -13,10 +13,11 @@ export interface Project {
   format: FormatConfig;
   /** Art style in effect (the project's pick, else the format default). Its theme overrides the format's. */
   style: ArtStyle | null;
+  styleOptions: StyleOptions;
   dramaStyle: DramaStyle | null;
 }
 
-export interface Brief { format: FormatId; topic: string; notes?: string; style?: string; dramaStyle?: string; createdAt?: string }
+export interface Brief { format: FormatId; topic: string; notes?: string; style?: string; styleOptions?: StyleOptions; dramaStyle?: string; assetsDir?: string; docsDir?: string; createdAt?: string }
 
 export function loadConfig(): StudioConfig {
   const base = readJson<StudioConfig>(join(ROOT, "config", "studio.json"));
@@ -52,14 +53,32 @@ export function openProject(slug: string): Project {
 }
 
 /** A project in any folder (previews build in a scratch copy), optionally with its settings changed for that copy only. */
-export function projectFrom(dir: string, slug: string, over: { config?: Partial<StudioConfig>; style?: string } = {}): Project {
+export function projectFrom(dir: string, slug: string, over: { config?: Partial<StudioConfig>; style?: string; styleOptions?: StyleOptions } = {}): Project {
   const brief = join(dir, "brief.json");
   const b = readJson<Brief>(brief);
   const format = loadFormat(b.format);
   const styleId = over.style ?? b.style ?? format.defaultStyle;
   const style = styleId ? loadArtStyle(styleId) : null;
+  const baseCfg = loadConfig();
+  const styleOptions = resolveStyleOptions(style, baseCfg.styleDefaults as StyleOptions | undefined, over.styleOptions ?? b.styleOptions);
+  const theme = {
+    ...format.theme,
+    ...(style?.theme ?? {}),
+    ...(styleOptions.ground ? { ground: styleOptions.ground } : {}),
+    ...(styleOptions.ink ? { ink: styleOptions.ink } : {}),
+    ...(styleOptions.accent ? { accent: styleOptions.accent } : {}),
+    ...(styleOptions.accent2 ? { accent2: styleOptions.accent2 } : {}),
+    ...(styleOptions.font ? { font: styleOptions.font } : {}),
+    ...(styleOptions.captionStyle && ["pop", "bar", "bar-light", "serif-fill"].includes(styleOptions.captionStyle)
+      ? { captionStyle: styleOptions.captionStyle as FormatConfig["theme"]["captionStyle"] } : {}),
+  };
   // The art style's palette and font replace the format theme, so one switch restyles the whole video.
-  const fmt = style ? { ...format, theme: { ...format.theme, ...style.theme }, ...(style.targetSeconds ? { targetSeconds: style.targetSeconds } : {}) } : format;
+  const fmt = style || Object.keys(styleOptions).length
+    ? { ...format, theme, ...(style?.targetSeconds ? { targetSeconds: style.targetSeconds } : {}) }
+    : format;
+  const video = styleOptions.aspect === "16:9" ? { ...baseCfg.video, width: 1920, height: 1080 }
+    : styleOptions.aspect === "9:16" ? { ...baseCfg.video, width: 1080, height: 1920 }
+    : baseCfg.video;
   const dramaStyle = b.dramaStyle && usesDramaStyle(b.format) ? loadDramaStyle(b.dramaStyle) : null;
-  return { slug, dir, p: (...parts) => join(dir, ...parts), config: { ...loadConfig(), ...over.config } as StudioConfig, format: fmt, style, dramaStyle };
+  return { slug, dir, p: (...parts) => join(dir, ...parts), config: { ...baseCfg, ...over.config, video: { ...video, ...(over.config?.video ?? {}) } } as StudioConfig, format: fmt, style, styleOptions, dramaStyle };
 }

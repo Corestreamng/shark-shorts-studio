@@ -1,0 +1,71 @@
+{
+  "id": "sankey-flow",
+  "label": "Sankey flow",
+  "blurb": "Proportional curved ribbons showing where energy, money or traffic flows.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Drawn entirely in code: SVG and GSAP animated vector graphics, vertical 9:16",
+  "graphics": "code",
+  "theme": {
+    "ground": "#0d1117",
+    "ink": "#f0f6fc",
+    "accent": "#58a6ff",
+    "accent2": "#f78166",
+    "font": "Inter",
+    "captionStyle": "bar"
+  },
+  "texture": "none",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "blur-words",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#0d1117",
+    "#f0f6fc",
+    "#58a6ff",
+    "#f78166"
+  ],
+  "defaults": {
+    "kokoroVoice": "am_adam",
+    "sfxProfile": "tech"
+  },
+  "direction": {
+    "mode": "dark",
+    "palette": {
+      "dim": "#94a3b8",
+      "grid": "#1e293b"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "Inter",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "sans-fill",
+    "motif": "plain",
+    "lock": true,
+    "drawingNotes": "Proportional curved ribbons showing where energy, money or traffic flows."
+  },
+  "catalog": {
+    "category": "data-charts",
+    "tags": [
+      "sankey",
+      "flow",
+      "budget",
+      "ribbons"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "Aryanutkarsh/SeeCode (Sankey)",
+      "method": "adopted-MIT",
+      "licence": "MIT",
+      "attribution": "Aryanutkarsh/SeeCode (MIT)"
+    }
+  }
+}

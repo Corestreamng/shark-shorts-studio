@@ -18,6 +18,18 @@ copied into every installer (`engine/THIRD_PARTY_NOTICES.md`).
 | Flutter and Dart (the app window) | BSD-3-Clause | https://github.com/flutter/flutter |
 | Fonts bundled for video: EB Garamond, Playfair Display, Inter, Montserrat, Poppins, Oswald, Archivo Black, Lato, Nunito, Open Sans, Roboto, IBM Plex Mono, JetBrains Mono, Space Mono, Source Code Pro | SIL Open Font License 1.1 (Roboto: Apache-2.0) | https://fonts.google.com |
 
+## Style catalog & audio pack attributions (MIT & CC0-1.0)
+
+| Source | Licence | Scope used |
+|---|---|---|
+| `doorlessai/stickman-video-director` | MIT (code) · CC0-1.0 (curated SFX/transitions subset) | Engine B1–B10 style ideas/rig patterns and curated CC0-1.0 SFX subset (`audio-pack`). |
+| `elvarofficial/teardown` | MIT (code) · CC0-1.0 (`sfx/samples/`) | Exploded machine/gauge patterns and 12 recorded CC0-1.0 OGG sound samples. |
+| `wheresryan22/anatomy` | MIT | Isometric mechanical cutaway & dial/figure diagram patterns. |
+| `AirsupHQ/factory-skill` | MIT (includes Three.js, MIT) | Factory/conveyor process simulation & bottleneck highlight patterns. |
+| `Aryanutkarsh/SeeCode` | MIT | 45-diagram-type taxonomy and animated software/data diagram primitives. |
+| `Garinmckayl/anima` | MIT | Isometric/cross-section biology schematic & source badge patterns. |
+| `kevintngo/statechart-art` & `cursor/plugins/pstack` | MIT | Statechart-driven diagram behaviour concepts (styles implemented clean-room). |
+
 ## What the GPL components mean for you
 
 FFmpeg and espeak-ng are separate programs and libraries under the GNU General Public License v3. You may use, study,

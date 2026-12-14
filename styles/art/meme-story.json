@@ -1,0 +1,71 @@
+{
+  "id": "meme-story",
+  "label": "Meme story",
+  "blurb": "High-energy comic panels, punchy yellow-and-magenta reaction pops and fast character gestures.",
+  "formats": [
+    "stickman-doc",
+    "animated-story",
+    "explainer",
+    "howto"
+  ],
+  "imagePrompt": "Drawn entirely in code: SVG stickman figures and animated props with GSAP, vertical 9:16",
+  "graphics": "code",
+  "theme": {
+    "ground": "#18181b",
+    "ink": "#ffffff",
+    "accent": "#facc15",
+    "accent2": "#ec4899",
+    "font": "Montserrat",
+    "captionStyle": "bar"
+  },
+  "texture": "none",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "back.out(1.6)",
+    "title": "pop",
+    "transition": "fade",
+    "pace": "brisk"
+  },
+  "swatch": [
+    "#18181b",
+    "#ffffff",
+    "#facc15",
+    "#ec4899"
+  ],
+  "defaults": {
+    "kokoroVoice": "am_puck",
+    "sfxProfile": "story"
+  },
+  "direction": {
+    "mode": "dark",
+    "palette": {
+      "dim": "#94a3b8",
+      "grid": "#242c3d"
+    },
+    "fonts": {
+      "caption": "Montserrat",
+      "value": "Montserrat",
+      "label": "Space Mono"
+    },
+    "captionStyle": "sans-fill",
+    "motif": "plain",
+    "lock": true,
+    "drawingNotes": "B6 Meme Story Animation look: expressive SVG stick figures paired with bold geometric props, clean negative space and continuous reaction motion."
+  },
+  "catalog": {
+    "category": "stickman-character",
+    "tags": [
+      "stickman",
+      "story",
+      "meme-story"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "doorlessai/stickman-video-director (B6 Meme Story Animation)",
+      "method": "adopted-MIT",
+      "licence": "MIT",
+      "attribution": "doorlessai/stickman-video-director (MIT)"
+    }
+  }
+}

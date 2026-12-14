@@ -1,0 +1,12 @@
+const T0=at(0);
+K.panel({id:'g-c1',x:150,y:620,w:780,h:340,rx:28,fill:'#111827',stroke:'var(--accent)',sw:4,label:'CORE MODULE',title:'System Heartbeat'});
+K.badge({id:'g-bd',x:780,y:690,w:210,h:54,text:'ACTIVE 99%',color:'var(--accent2)'});
+K.panel({id:'g-c2',x:150,y:1010,w:780,h:340,rx:28,fill:'#0f172a',stroke:'var(--grid)',sw:3,label:'LIVE THROUGHPUT',title:'Signal Flow'});
+K.arrow({id:'g-ar',x1:540,y1:965,x2:540,y2:1005,color:'var(--accent2)',sw:6});
+K.plot({id:'g-pl',x:195,y:1150,w:690,h:155,xr:[0,10],yr:[0,100],f:(x)=>35+45*Math.sin(x*0.7)+x*2,color:'var(--accent)',strokeWidth:8});
+K.show(tl,'#g-c1',T0,{dur:.5});
+K.show(tl,'#g-bd',T0+.4,{dur:.4});
+K.show(tl,'#g-c2',T0+.8,{dur:.5});
+K.draw(tl,'#g-pl-curve',T0+1.1,2.2,'power2.inOut');
+tl.fromTo('#g-c1',{y:0},{y:-12,duration:2.0,repeat:1,yoyo:true,ease:'sine.inOut'},T0+.8);
+K.pulse(tl,'#g-bd',T0+2.5);

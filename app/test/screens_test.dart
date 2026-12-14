@@ -648,6 +648,35 @@ void main() {
       expect(t.takeException(), isNull);
     });
   }
+
+  for (final size in const [Size(390, 844), Size(1280, 800)]) {
+    testWidgets('pictures step shows media folder card, style mode badge and guided video clip card at $size', (t) async {
+      final s = seeded();
+      s.project = {
+        ...s.project!,
+        'artStyle': {'id': 'clean-tech', 'label': 'Clean tech explainer'},
+        'videoGuides': {
+          's1': {'sceneId': 's1', 'prompt': 'Close-up hands packing gloves in store room, 4s vertical clip', 'durationSeconds': 4, 'aspect': '9:16'},
+        },
+      };
+      await pumpAt(t, size, () => const ProjectScreen(), s);
+      final tab = find.textContaining('Pictures').evaluate().isNotEmpty ? find.textContaining('Pictures') : find.text('Pictures');
+      await t.tap(tab.last);
+      await t.pump(const Duration(milliseconds: 300));
+      expect(find.text('Needs pictures'), findsOneWidget);
+      expect(find.text('Project media folder'), findsOneWidget);
+      expect(find.text('Match and pin files'), findsOneWidget);
+      await t.scrollUntilVisible(find.text('Needs a 4s clip'), 300, scrollable: find.byType(Scrollable).first);
+      expect(find.text('Upload clip'), findsOneWidget);
+      expect(find.text('Customize this look'), findsOneWidget);
+      await t.ensureVisible(find.text('Adjust'));
+      await t.tap(find.text('Adjust'));
+      await t.pump();
+      expect(find.text('Wide 16:9'), findsOneWidget);
+      expect(find.text('Save look choices'), findsOneWidget);
+      expect(t.takeException(), isNull);
+    });
+  }
 }
 
 Object? tester(WidgetTester t) => t.takeException();

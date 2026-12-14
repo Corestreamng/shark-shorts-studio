@@ -4,6 +4,86 @@ import { join } from "node:path";
 import { ROOT, readJson } from "./lib/util.ts";
 import type { FormatConfig } from "./types.ts";
 
+export const DISPLAY_FONTS = ["EB Garamond", "Playfair Display", "Inter", "Montserrat", "Poppins", "Oswald", "Archivo Black", "Lato", "Nunito", "Open Sans", "Roboto"] as const;
+export const LABEL_FONTS = ["IBM Plex Mono", "JetBrains Mono", "Space Mono", "Source Code Pro", "Inter", "Montserrat"] as const;
+export const MOTION_INTENSITIES = ["calm", "normal", "energetic"] as const;
+export const DENSITIES = ["minimal", "balanced", "rich"] as const;
+export const STYLE_CAPTION_STYLES = ["pop", "bar", "bar-light", "serif-fill", "sans-fill"] as const;
+export const ASPECTS = ["9:16", "16:9"] as const;
+
+export interface StyleOptions {
+  mode?: "dark" | "light";
+  ground?: string;
+  ink?: string;
+  accent?: string;
+  accent2?: string;
+  font?: string;
+  labelFont?: string;
+  motionIntensity?: (typeof MOTION_INTENSITIES)[number];
+  density?: (typeof DENSITIES)[number];
+  captionStyle?: (typeof STYLE_CAPTION_STYLES)[number];
+  aspect?: (typeof ASPECTS)[number];
+  seed?: string;
+}
+
+export const STYLE_OPTIONS_META = {
+  modes: ["dark", "light"] as const,
+  fonts: DISPLAY_FONTS,
+  labelFonts: LABEL_FONTS,
+  motionIntensities: MOTION_INTENSITIES,
+  densities: DENSITIES,
+  captionStyles: STYLE_CAPTION_STYLES,
+  aspects: ASPECTS,
+  accents: ["#e3a857", "#ff5a36", "#4cc9ff", "#3ddc97", "#ffd166", "#ff7ab6", "#7fd0e0", "#2b6cb0"],
+};
+
+const HEX6 = /^#[0-9a-f]{6}$/i;
+
+/** Validate and clean user style customizations; unknown or invalid fields are dropped or clamped. */
+export function cleanStyleOptions(raw: any): StyleOptions {
+  if (!raw || typeof raw !== "object") return {};
+  const out: StyleOptions = {};
+  if (raw.mode === "dark" || raw.mode === "light") out.mode = raw.mode;
+  for (const k of ["ground", "ink", "accent", "accent2"] as const) {
+    if (typeof raw[k] === "string" && HEX6.test(raw[k].trim())) out[k] = raw[k].trim().toLowerCase();
+  }
+  if (typeof raw.font === "string" && (DISPLAY_FONTS as readonly string[]).includes(raw.font)) out.font = raw.font;
+  if (typeof raw.labelFont === "string" && (LABEL_FONTS as readonly string[]).includes(raw.labelFont)) out.labelFont = raw.labelFont;
+  if ((MOTION_INTENSITIES as readonly string[]).includes(raw.motionIntensity)) out.motionIntensity = raw.motionIntensity;
+  if ((DENSITIES as readonly string[]).includes(raw.density)) out.density = raw.density;
+  if ((STYLE_CAPTION_STYLES as readonly string[]).includes(raw.captionStyle)) out.captionStyle = raw.captionStyle;
+  if ((ASPECTS as readonly string[]).includes(raw.aspect)) out.aspect = raw.aspect;
+  if (raw.seed !== undefined && raw.seed !== null && String(raw.seed).trim()) out.seed = String(raw.seed).trim().slice(0, 40);
+  return out;
+}
+
+/** Parse `--set key=value` CLI arguments with clear validation errors. */
+export function parseStyleSetFlags(items: string[]): StyleOptions {
+  const raw: Record<string, string> = {};
+  const validKeys = new Set(["mode", "ground", "ink", "accent", "accent2", "font", "labelFont", "motionIntensity", "density", "captionStyle", "aspect", "seed"]);
+  for (const item of items) {
+    const eq = item.indexOf("=");
+    if (eq <= 0) throw new Error(`Bad --set "${item}". Use key=value (e.g. --set accent=#ff5a36).`);
+    const k = item.slice(0, eq).trim(), v = item.slice(eq + 1).trim();
+    if (!validKeys.has(k)) throw new Error(`Unknown style option "${k}". Allowed: ${[...validKeys].join(", ")}`);
+    raw[k] = v;
+  }
+  const cleaned = cleanStyleOptions(raw);
+  for (const k of Object.keys(raw)) {
+    if (!(k in cleaned)) throw new Error(`Invalid value "${raw[k]}" for style option "${k}".`);
+  }
+  return cleaned;
+}
+
+/** Merge user global defaults and per-project overrides over a style's own baseline. */
+export function resolveStyleOptions(style: ArtStyle | null, defaults?: StyleOptions, project?: StyleOptions): StyleOptions {
+  return {
+    ...(style?.direction?.mode ? { mode: style.direction.mode } : {}),
+    ...cleanStyleOptions(defaults),
+    ...cleanStyleOptions(project),
+  };
+}
+
 export interface ArtStyle {
   id: string; label: string; blurb: string; formats: string[];
   /** Prefix for every generated picture, so the whole video shares one medium. */
@@ -20,6 +100,8 @@ export interface ArtStyle {
   targetSeconds?: [number, number];
   /** Optional pace override for this style (fields it sets win over Settings; see src/pipeline/pace.ts). */
   delivery?: { lengthScale?: number; sentencePause?: number; sceneTail?: number; wordsPerSecond?: number };
+  /** Default narrator voice & sound bed profile for this style (used when the user hasn't picked another). */
+  defaults?: { kokoroVoice?: string; sfxProfile?: string; bgmTag?: string };
   /** Where it sits in the catalog, and where it came from (every style must say). */
   catalog?: CatalogMeta;
   /**

@@ -71,15 +71,17 @@ export const readScript = (pr: Project): Script | null => (existsSync(pr.p("scri
 export function assetFile(pr: Project, sceneId: string): string | null {
   const dir = pr.p("assets");
   if (!existsSync(dir)) return null;
-  const f = readdirSync(dir).find(n => new RegExp(`^${sceneId}\\.(png|jpe?g|webp|mp4|mov|webm)$`, "i").test(n));
+  const f = readdirSync(dir).find(n => new RegExp(`^${sceneId}\\.(png|jpe?g|webp|gif|mp4|mov|webm)$`, "i").test(n));
   return f ? join(dir, f) : null;
 }
 export const assetMetaPath = (pr: Project, sceneId: string) => pr.p("assets", `${sceneId}.meta.json`);
-export function assetSource(pr: Project, sceneId: string): "upload" | "generated" | null {
+export type AssetSource = "upload" | "folder" | "generated";
+export function assetSource(pr: Project, sceneId: string): AssetSource | null {
   if (!assetFile(pr, sceneId)) return null;
   const mp = assetMetaPath(pr, sceneId);
-  return existsSync(mp) ? (readJson<{ source: "upload" | "generated" }>(mp).source) : "upload"; // unknown file = user-supplied
+  return existsSync(mp) ? (readJson<{ source: AssetSource }>(mp).source) : "upload"; // unknown file = user-supplied
 }
+export const isPinnedAsset = (src: AssetSource | null) => src === "upload" || src === "folder";
 
 export function musicFile(pr: Project): string | null {
   for (const d of [pr.p("assets"), join(WORK, "assets", "music", pr.format.id), join(WORK, "assets", "music")]) {
@@ -115,6 +117,7 @@ export function nodeInputs(pr: Project, id: string): Record<string, string> {
     };
     case "visual": return {
       prompt: hashOf(scene?.visual.prompt ?? null), style: hashOf(s?.styleBible ?? null), artStyle: hashOf(pr.style?.imagePrompt ?? null), provider: pr.config.providers.image,
+      options: hashOf(pr.styleOptions ?? null),
       locks: hashOf(s && sid ? usedLockPhrases(s, sid) : null),
       // Code-drawn diagrams are keyed to the narration's words and the on-screen text, so those matter too.
       ...(pr.style?.graphics === "code" ? { graphics: hashOf({ v: 1, n: scene?.narration, o: scene?.onScreen }) } : {}),
@@ -130,7 +133,7 @@ export function nodeInputs(pr: Project, id: string): Record<string, string> {
     case "compose": {
       const o: Record<string, string> = {
         look: hashOf({ hook: s?.hook, scenes: s?.scenes.map(x => ({ id: x.id, onScreen: x.onScreen, motion: x.visual.motion })) }),
-        theme: hashOf({ t: pr.format.theme, c: pr.format.captionChunk, v: pr.config.video, ch: pr.config.channel, m: pr.style?.motion ?? null, x: pr.style?.texture ?? null }),
+        theme: hashOf({ t: pr.format.theme, c: pr.format.captionChunk, v: pr.config.video, ch: pr.config.channel, m: pr.style?.motion ?? null, x: pr.style?.texture ?? null, o: pr.styleOptions ?? null }),
         mix: nodeOutput(pr, "mix"), composer: fileHash(COMPOSE_SRC),
         direction: hashOf(loadDirection(pr) ? { ...loadDirection(pr), at: 0, provider: 0 } : null),
         presenter: hashOf(s ? { k: presenterKey(pr), b: beatsFor(pr, s), src: fileHash(PRESENTER_SRC) } : null),
@@ -202,7 +205,7 @@ export function plan(pr: Project): Plan {
     if (kind === "script") {
       n.status = existsSync(pr.p("script.json")) ? "source" : "missing";
       if (n.status === "missing") n.reasons.push("No script yet.");
-    } else if (kind === "visual" && assetSource(pr, sceneId!) === "upload") {
+    } else if (kind === "visual" && isPinnedAsset(assetSource(pr, sceneId!))) {
       n.status = "pinned";
       const rec = manifest[id];
       if (rec && rec.inputs.prompt !== nodeInputs(pr, id).prompt) n.reasons.push("The picture prompt changed after you uploaded this file — your upload is kept; replace it if it no longer fits.");

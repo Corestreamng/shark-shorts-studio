@@ -38,12 +38,33 @@
       "editorial",
       "loud"
     ],
-    "engine": "images",
+    "engine": "code",
     "source": {
       "origin": "ours",
       "method": "original",
       "licence": "original",
       "attribution": ""
     }
+  },
+  "graphics": "code",
+  "direction": {
+    "mode": "dark",
+    "palette": {
+      "dim": "#d8c7b8",
+      "grid": "#262322"
+    },
+    "fonts": {
+      "caption": "Oswald",
+      "value": "Oswald",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "sans-fill",
+    "motif": "plain",
+    "lock": true,
+    "drawingNotes": "Loud Swiss/editorial poster: hard-edged blocks of accent red and gold, condensed Oswald display titles, clean geometric emblems, high contrast."
+  },
+  "defaults": {
+    "kokoroVoice": "am_fenrir",
+    "sfxProfile": "punchy"
   }
 }

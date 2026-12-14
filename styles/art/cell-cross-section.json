@@ -1,0 +1,71 @@
+{
+  "id": "cell-cross-section",
+  "label": "Cell cross-section",
+  "blurb": "Isometric cell organelle view with pulsing nucleus and moving vesicles.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Drawn entirely in code: SVG and GSAP animated vector graphics, vertical 9:16",
+  "graphics": "code",
+  "theme": {
+    "ground": "#0c1424",
+    "ink": "#f0fdf4",
+    "accent": "#4ade80",
+    "accent2": "#fb7185",
+    "font": "Nunito",
+    "captionStyle": "bar"
+  },
+  "texture": "none",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "blur-words",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#0c1424",
+    "#f0fdf4",
+    "#4ade80",
+    "#fb7185"
+  ],
+  "defaults": {
+    "kokoroVoice": "af_sarah",
+    "sfxProfile": "tech"
+  },
+  "direction": {
+    "mode": "dark",
+    "palette": {
+      "dim": "#94a3b8",
+      "grid": "#1e293b"
+    },
+    "fonts": {
+      "caption": "Nunito",
+      "value": "Nunito",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "sans-fill",
+    "motif": "dot-grid",
+    "lock": true,
+    "drawingNotes": "Isometric cell organelle view with pulsing nucleus and moving vesicles."
+  },
+  "catalog": {
+    "category": "science-biology",
+    "tags": [
+      "cell",
+      "organelle",
+      "nucleus",
+      "biology"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "Garinmckayl/anima",
+      "method": "adopted-MIT",
+      "licence": "MIT",
+      "attribution": "Garinmckayl/anima (MIT)"
+    }
+  }
+}

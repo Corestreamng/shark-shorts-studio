@@ -10,11 +10,11 @@
 import { existsSync } from "node:fs";
 import { readJson, writeJson } from "../lib/util.ts";
 import { completeJson } from "../providers/llm.ts";
+import { DISPLAY_FONTS, LABEL_FONTS } from "../styles.ts";
 import type { Project } from "../project.ts";
 import type { Script } from "../types.ts";
 
-export const DISPLAY_FONTS = ["EB Garamond", "Playfair Display", "Inter", "Montserrat", "Poppins", "Oswald", "Archivo Black", "Lato", "Nunito", "Open Sans", "Roboto"] as const;
-export const LABEL_FONTS = ["IBM Plex Mono", "JetBrains Mono", "Space Mono", "Source Code Pro", "Inter", "Montserrat"] as const;
+export { DISPLAY_FONTS, LABEL_FONTS };
 export const MOTIFS = ["plain", "perspective-floor", "blueprint", "paper", "chalkboard", "starfield", "dot-grid"] as const;
 export const CAPTION_STYLES = ["serif-fill", "sans-fill"] as const;
 
@@ -88,18 +88,35 @@ export function cleanDirection(raw: any, fallback: Direction): Direction {
   };
 }
 
-/** The style's own look, as a direction (used when the AI is unavailable, and as the repair fallback). */
+/** The style's own look + any user styleOptions, as a direction (contrast-repaired). */
 export function styleDirection(pr: Project): Direction {
   const th = pr.format.theme;
   const preset = pr.style?.direction;
-  const dark = preset?.mode ? preset.mode === "dark" : HEX.test(th.ground) ? lum(th.ground) < 0.2 : true;
-  const base: Direction = {
-    concept: `${pr.style?.label ?? pr.format.label} house look`, mode: dark ? "dark" : "light",
-    palette: { ground: HEX.test(th.ground) ? th.ground : "#07080b", ink: HEX.test(th.ink) ? th.ink : "#ecebe6", accent: HEX.test(th.accent) ? th.accent : "#e3a857", accent2: HEX.test(th.accent2) ? th.accent2 : "#4fc3d9", dim: preset?.palette?.dim ?? (dark ? "#9aa3b2" : "#6b6f78"), grid: preset?.palette?.grid ?? (dark ? "#1b2230" : "#d9d5c8") },
-    fonts: preset?.fonts ?? { caption: "EB Garamond", value: "EB Garamond", label: "IBM Plex Mono" },
-    captionStyle: preset?.captionStyle ?? (th.captionStyle === "serif-fill" ? "serif-fill" : "sans-fill"), motif: preset?.motif ?? "plain", drawingNotes: preset?.drawingNotes ?? "", at: new Date().toISOString(), provider: "style",
+  const opt = pr.styleOptions ?? {};
+  const mode: "dark" | "light" = opt.mode ?? preset?.mode ?? (HEX.test(th.ground) ? (lum(th.ground) < 0.2 ? "dark" : "light") : "dark");
+  const dark = mode === "dark";
+  const raw: Direction = {
+    concept: `${pr.style?.label ?? pr.format.label} house look`, mode,
+    palette: {
+      ground: opt.ground ?? (HEX.test(th.ground) ? th.ground : dark ? "#07080b" : "#f4f1ea"),
+      ink: opt.ink ?? (HEX.test(th.ink) ? th.ink : dark ? "#ecebe6" : "#1b1c20"),
+      accent: opt.accent ?? (HEX.test(th.accent) ? th.accent : "#e3a857"),
+      accent2: opt.accent2 ?? (HEX.test(th.accent2) ? th.accent2 : "#4fc3d9"),
+      dim: preset?.palette?.dim ?? (dark ? "#9aa3b2" : "#6b6f78"),
+      grid: preset?.palette?.grid ?? (dark ? "#1b2230" : "#d9d5c8"),
+    },
+    fonts: {
+      caption: opt.font ?? preset?.fonts?.caption ?? "EB Garamond",
+      value: opt.font ?? preset?.fonts?.value ?? "EB Garamond",
+      label: opt.labelFont ?? preset?.fonts?.label ?? "IBM Plex Mono",
+    },
+    captionStyle: (opt.captionStyle === "serif-fill" || opt.captionStyle === "sans-fill" ? opt.captionStyle : undefined) ?? preset?.captionStyle ?? (th.captionStyle === "serif-fill" ? "serif-fill" : "sans-fill"),
+    motif: (preset?.motif as Direction["motif"]) ?? "plain",
+    drawingNotes: preset?.drawingNotes ?? "",
+    at: new Date().toISOString(),
+    provider: "style",
   };
-  return base;
+  return cleanDirection(raw, raw);
 }
 
 const SYSTEM = `You are the art director of a top narrated explainer channel. For ONE video, you choose the visual system every scene will be drawn in, so the look serves THIS script's subject and mood. The craft bar is fixed (thin precise linework, live-drawn diagrams, generous negative space, read-along captions at the top, legible on a phone); the look is not.

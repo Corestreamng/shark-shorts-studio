@@ -60,3 +60,49 @@ test("every code-drawn style has a valid, lint-safe sample scene for previews", 
     assert.equal(styleContentHash(s).length, 16);
   }
 });
+
+test("styleOptions parse, validate, apply contrast repair and 16:9 dimensions", async () => {
+  const { parseStyleSetFlags, cleanStyleOptions } = await import("../src/styles.ts");
+  const { mkdtempSync, readFileSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const home = mkdtempSync(join(tmpdir(), "sss-opt-"));
+  process.env.SHARK_SHORTS_STUDIO_HOME = home;
+  process.env.STUDIO_TTS = "silent";
+  const { createProject, setStyles } = await import("../src/engine/brief.ts");
+  const { openProject } = await import("../src/project.ts");
+  const { commitScript } = await import("../src/engine/history.ts");
+  const { styleDirection } = await import("../src/pipeline/direction.ts");
+  const { voiceStage } = await import("../src/pipeline/voice.ts");
+  const { composeStage } = await import("../src/pipeline/compose.ts");
+
+  const parsed = parseStyleSetFlags(["mode=light", "accent=#ff5a36", "aspect=16:9", "motionIntensity=energetic", "density=rich", "font=Oswald"]);
+  assert.equal(parsed.aspect, "16:9");
+  assert.equal(parsed.mode, "light");
+  assert.throws(() => parseStyleSetFlags(["unknown=1"]), /Unknown style option/);
+  assert.throws(() => parseStyleSetFlags(["aspect=4:3"]), /Invalid value/);
+  assert.deepEqual(cleanStyleOptions({ accent: "not-hex", mode: "dark" }), { mode: "dark" });
+
+  const slug = createProject({ format: "explainer", topic: "Wide custom test", style: "blueprint", styleOptions: parsed });
+  let pr = openProject(slug);
+  assert.equal(pr.config.video.width, 1920);
+  assert.equal(pr.config.video.height, 1080);
+  const dir = styleDirection(pr);
+  assert.equal(dir.mode, "light");
+  assert.equal(dir.fonts.value, "Oswald");
+
+  commitScript(pr, {
+    title: "Wide test", format: "explainer", hook: "Wide frame.", cta: "Done.",
+    scenes: [
+      { id: "s1", narration: "First scene.", visual: { prompt: "One", motion: "static" } },
+      { id: "s2", narration: "Second scene.", visual: { prompt: "Two", motion: "static" } },
+      { id: "s3", narration: "Third scene.", visual: { prompt: "Three", motion: "static" } },
+    ],
+  }, "wide");
+  await voiceStage(pr);
+  composeStage(pr, true);
+  assert.match(readFileSync(pr.p("video", "index.html"), "utf8"), /data-width="1920" data-height="1080"/);
+
+  setStyles(slug, { styleOptions: null });
+  pr = openProject(slug);
+  assert.equal(pr.config.video.width, 1080);
+});

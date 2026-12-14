@@ -13,6 +13,10 @@ export interface Scene {
     motion?: "push-in" | "pull-out" | "pan-left" | "pan-right" | "rise" | "static";
     /** Lock ids visible in this scene. */
     uses?: string[];
+    /** Desired media kind for this scene ("video" triggers a guided prompt for user supply instead of video-gen). */
+    mediaKind?: "code" | "image" | "gif" | "video";
+    /** Optional explicit guided prompt when the scene calls for a video clip. */
+    videoGuide?: { prompt: string; durationSeconds?: number; aspect?: "9:16" | "16:9"; camera?: string };
   };
   sfx?: string;
   /** On-screen presenter for this scene (see src/pipeline/presenters.ts). Optional; planned automatically when absent. */
@@ -86,4 +90,5 @@ export interface StudioConfig {
   presenter?: { id: string; side?: "left" | "right" | "auto"; frequency?: "rare" | "normal" | "often"; vary?: boolean; prop?: string };
   video: { width: number; height: number; fps: number };
   audio: { targetLufs: number; musicVolume: number };
+  styleDefaults?: Record<string, string>;
 }

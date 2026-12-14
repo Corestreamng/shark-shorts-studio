@@ -8,18 +8,53 @@ Every style records where it came from and how it was built. This file is genera
 
 | id | name | category | pictures | origin | method | licence of the source | attribution |
 |---|---|---|---|---|---|---|---|
+| assembly-line | Assembly line | Machines and simulation | code-drawn | inspired-by (AirsupHQ/factory-skill) | adopted-MIT | MIT | AirsupHQ/factory-skill (MIT) |
+| aurora-ambient | Aurora ambient | Type and motion graphics | code-drawn | hyperframes (HyperFrames (aurora)) | adopted-MIT | MIT | HyperFrames registry (MIT) |
+| avatar-explainer | Avatar explainer | Characters and stories | code-drawn | inspired-by (doorlessai/stickman-video-director (B5 Avatar Explainer)) | adopted-MIT | MIT | doorlessai/stickman-video-director (MIT) |
+| bar-race | Bar chart race | Data and charts | code-drawn | hyperframes (HyperFrames (bar-chart-race)) | adopted-MIT | MIT | HyperFrames registry (MIT) |
+| bio-schematic | Biology schematic | Science and biology | code-drawn | inspired-by (Garinmckayl/anima) | adopted-MIT | MIT | Garinmckayl/anima (MIT) |
 | blueprint | Blueprint | Diagrams and process | code-drawn | inspired-by (lemo-opuscar style idea: blueprint (name only)) | clean-room | docs CC BY-NC 4.0, code MIT; idea only, nothing copied |  |
-| bold-poster | Bold poster | Print and illustration | pictures | ours | original | original |  |
+| bold-poster | Bold poster | Print and illustration | code-drawn | ours | original | original |  |
+| carousel-cards | Carousel cards | Type and motion graphics | code-drawn | hyperframes (HyperFrames (carousel)) | adopted-MIT | MIT | HyperFrames registry (MIT) |
+| cell-cross-section | Cell cross-section | Science and biology | code-drawn | inspired-by (Garinmckayl/anima) | adopted-MIT | MIT | Garinmckayl/anima (MIT) |
 | chalkboard | Chalkboard | Diagrams and process | code-drawn | inspired-by (lemo-opuscar style idea: chalkboard (name only)) | clean-room | docs CC BY-NC 4.0, code MIT; idea only, nothing copied |  |
 | cinematic-drama | Cinematic drama | Cinematic and documentary | pictures | ours | original | original |  |
-| clean-tech | Clean tech explainer | Tech and retro screens | pictures | ours | original | original |  |
+| clean-tech | Clean tech explainer | Tech and retro screens | code-drawn | ours | original | original |  |
+| countdown-timer | Countdown ring | Type and motion graphics | code-drawn | hyperframes (HyperFrames (countdown)) | adopted-MIT | MIT | HyperFrames registry (MIT) |
 | data-dashboard | Data dashboard | Data and charts | code-drawn | inspired-by (HyperFrames data-chart and bar-chart-race blocks (idea only)) | clean-room | ideas only; nothing copied |  |
+| exploded-view | Exploded view | Machines and simulation | code-drawn | inspired-by (elvarofficial/teardown) | adopted-MIT | MIT | elvarofficial/teardown (MIT) |
+| factory-sim | Factory simulation | Machines and simulation | code-drawn | inspired-by (AirsupHQ/factory-skill) | adopted-MIT | MIT | AirsupHQ/factory-skill (MIT) |
+| funnel-pyramid | Funnel & pyramid | Data and charts | code-drawn | inspired-by (Aryanutkarsh/SeeCode (Pyramid / funnel)) | adopted-MIT | MIT | Aryanutkarsh/SeeCode (MIT) |
+| glass-showcase | Glass showcase | Type and motion graphics | code-drawn | hyperframes (HyperFrames (glass-showcase)) | adopted-MIT | MIT | HyperFrames registry (MIT) |
+| greek-myth | Greek myth stickman | Characters and stories | code-drawn | inspired-by (doorlessai/stickman-video-director (B8 Greek Mythology)) | adopted-MIT | MIT | doorlessai/stickman-video-director (MIT) |
+| heatmap-grid | Heatmap grid | Data and charts | code-drawn | inspired-by (Aryanutkarsh/SeeCode (Heatmap)) | adopted-MIT | MIT | Aryanutkarsh/SeeCode (MIT) |
+| isometric-teardown | Isometric teardown | Machines and simulation | code-drawn | inspired-by (wheresryan22/anatomy & elvarofficial/teardown) | adopted-MIT | MIT | wheresryan22/anatomy & elvarofficial/teardown (MIT) |
 | kinetic-type | Kinetic type | Type and motion graphics | code-drawn | inspired-by (HyperFrames typography blocks and lemo-opuscar text-flash-cuts (idea only)) | clean-room | ideas only; nothing copied |  |
+| layer-stack | Layer stack | Diagrams and process | code-drawn | inspired-by (Aryanutkarsh/SeeCode (Layer stack)) | adopted-MIT | MIT | Aryanutkarsh/SeeCode (MIT) |
+| mechanism-cutaway | Mechanism cutaway | Machines and simulation | code-drawn | inspired-by (wheresryan22/anatomy) | adopted-MIT | MIT | wheresryan22/anatomy (MIT) |
+| meme-story | Meme story | Characters and stories | code-drawn | inspired-by (doorlessai/stickman-video-director (B6 Meme Story Animation)) | adopted-MIT | MIT | doorlessai/stickman-video-director (MIT) |
 | night-lab | Live diagrams | Diagrams and process | code-drawn | ours | original | original |  |
 | painterly | Painterly | Print and illustration | pictures | ours | original | original |  |
-| paper-stickman | Stickman on paper | Characters and stories | pictures | ours | original | original |  |
+| paper-stickman | Stickman on paper | Characters and stories | code-drawn | ours | original | original |  |
 | photo-real | Photo-real | Cinematic and documentary | pictures | ours | original | original |  |
 | picture-book | Picture book | Print and illustration | pictures | ours | original | original |  |
-| risograph | Risograph print | Print and illustration | pictures | ours | original | original |  |
+| pixel-theater | Pixel theater | Characters and stories | code-drawn | inspired-by (doorlessai/stickman-video-director (B7 Pixel Theater)) | adopted-MIT | MIT | doorlessai/stickman-video-director (MIT) |
+| quadrant-matrix | Quadrant matrix | Data and charts | code-drawn | inspired-by (Aryanutkarsh/SeeCode (Quadrant)) | adopted-MIT | MIT | Aryanutkarsh/SeeCode (MIT) |
+| radar-profile | Radar profile | Data and charts | code-drawn | inspired-by (Aryanutkarsh/SeeCode (Radar)) | adopted-MIT | MIT | Aryanutkarsh/SeeCode (MIT) |
+| retro-tv | Retro TV stickman | Characters and stories | code-drawn | inspired-by (doorlessai/stickman-video-director (B3 Retro TV)) | adopted-MIT | MIT | doorlessai/stickman-video-director (MIT) |
+| risograph | Risograph print | Print and illustration | code-drawn | ours | original | original |  |
+| sankey-flow | Sankey flow | Data and charts | code-drawn | inspired-by (Aryanutkarsh/SeeCode (Sankey)) | adopted-MIT | MIT | Aryanutkarsh/SeeCode (MIT) |
+| sequence-diagram | Sequence diagram | Diagrams and process | code-drawn | inspired-by (Aryanutkarsh/SeeCode (Sequence)) | adopted-MIT | MIT | Aryanutkarsh/SeeCode (MIT) |
+| slice-of-life | Slice of life | Characters and stories | code-drawn | inspired-by (doorlessai/stickman-video-director (B10 Slice of Life)) | adopted-MIT | MIT | doorlessai/stickman-video-director (MIT) |
+| split-compare | Split compare | Type and motion graphics | code-drawn | hyperframes (HyperFrames (split-compare)) | adopted-MIT | MIT | HyperFrames registry (MIT) |
+| stickman-colorful | Colorful hand-drawn | Characters and stories | code-drawn | inspired-by (doorlessai/stickman-video-director (B2 Colorful Hand-Drawn)) | adopted-MIT | MIT | doorlessai/stickman-video-director (MIT) |
+| stickman-minimal | Minimal line stickman | Characters and stories | code-drawn | inspired-by (doorlessai/stickman-video-director (B1 Minimal Line Art)) | adopted-MIT | MIT | doorlessai/stickman-video-director (MIT) |
+| survival-thriller | Survival thriller | Characters and stories | code-drawn | inspired-by (doorlessai/stickman-video-director (B4 Survival Thriller)) | adopted-MIT | MIT | doorlessai/stickman-video-director (MIT) |
+| swimlane-process | Swimlane process | Diagrams and process | code-drawn | inspired-by (Aryanutkarsh/SeeCode (Swimlane)) | adopted-MIT | MIT | Aryanutkarsh/SeeCode (MIT) |
+| synapse-pathway | Synapse pathway | Science and biology | code-drawn | inspired-by (Garinmckayl/anima) | adopted-MIT | MIT | Garinmckayl/anima (MIT) |
+| system-architecture | System architecture | Diagrams and process | code-drawn | inspired-by (Aryanutkarsh/SeeCode (Architecture)) | adopted-MIT | MIT | Aryanutkarsh/SeeCode (MIT) |
 | terminal-crt | Terminal | Tech and retro screens | code-drawn | inspired-by (lemo-opuscar style idea: ascii-crt (name only)) | clean-room | docs CC BY-NC 4.0, code MIT; idea only, nothing copied |  |
+| treemap-blocks | Treemap blocks | Data and charts | code-drawn | inspired-by (Aryanutkarsh/SeeCode (Treemap)) | adopted-MIT | MIT | Aryanutkarsh/SeeCode (MIT) |
+| venn-overlap | Venn overlap | Data and charts | code-drawn | inspired-by (Aryanutkarsh/SeeCode (Venn)) | adopted-MIT | MIT | Aryanutkarsh/SeeCode (MIT) |
+| waterfall-delta | Waterfall chart | Data and charts | code-drawn | inspired-by (Aryanutkarsh/SeeCode (Waterfall)) | adopted-MIT | MIT | Aryanutkarsh/SeeCode (MIT) |
 | whiteboard | Whiteboard | Diagrams and process | code-drawn | inspired-by (lemo-opuscar style idea: whiteboard (name only)) | clean-room | docs CC BY-NC 4.0, code MIT; idea only, nothing copied |  |
