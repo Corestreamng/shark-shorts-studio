@@ -93,8 +93,8 @@ async function main() {
   const only = arg("--only")?.split(",").filter(Boolean);
   const shardArg = arg("--shard");
   const shard = shardArg ? parseShard(shardArg) : undefined;
-  const budget = Number(arg("--budget-kb", "950")) * 1024;
-  const workers = Math.max(1, Math.min(6, Number(arg("--workers", "3")) || 3));
+  const budget = Number(arg("--budget-kb", "1200")) * 1024;
+  const workers = Math.max(1, Math.min(4, Number(arg("--workers", "2")) || 2));
   const installPosters = process.argv.includes("--sync-posters");
 
   const problems = validateCatalog();
@@ -119,13 +119,14 @@ async function main() {
 
   if (shard) console.log(`Shard ${shard.index}/${shard.total}: rendering ${targets.length} style(s)`);
   const needsBrowser = targets.some(s => !!s.explainerExample);
-  const ctx: PreviewRenderContext | undefined = needsBrowser ? await createPreviewRenderContext() : undefined;
   const postersDest = join(ROOT, "app", "assets", "styles");
   if (installPosters) mkdirSync(postersDest, { recursive: true });
 
-  try {
-    let cursor = 0;
-    const worker = async () => {
+  let cursor = 0;
+  const workerCount = needsBrowser ? Math.min(workers, Math.max(1, targets.length)) : 1;
+  const worker = async () => {
+    const ctx: PreviewRenderContext | undefined = needsBrowser ? await createPreviewRenderContext() : undefined;
+    try {
       while (cursor < targets.length) {
         const s = targets[cursor++];
         const t0 = Date.now();
@@ -142,11 +143,11 @@ async function main() {
           failures.push(`${s.id}: ${e.message}`);
         }
       }
-    };
-    await Promise.all(Array.from({ length: ctx ? workers : 1 }, () => worker()));
-  } finally {
-    if (ctx) await ctx.close();
-  }
+    } finally {
+      if (ctx) await ctx.close();
+    }
+  };
+  await Promise.all(Array.from({ length: workerCount }, () => worker()));
   rmSync(join(out, "_work"), { recursive: true, force: true });
 
   if (shard) {
