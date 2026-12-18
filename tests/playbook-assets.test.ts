@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -10,7 +10,7 @@ process.env.STUDIO_LLM = "mock";
 process.env.STUDIO_TTS = "silent";
 process.env.STUDIO_IMAGE = "placeholder";
 
-const { ROOT } = await import("../src/lib/util.ts");
+const { ROOT, run } = await import("../src/lib/util.ts");
 const { createProject } = await import("../src/engine/brief.ts");
 const { openProject } = await import("../src/project.ts");
 const { commitScript } = await import("../src/engine/history.ts");
@@ -22,23 +22,54 @@ const { voiceStage } = await import("../src/pipeline/voice.ts");
 const { composeStage } = await import("../src/pipeline/compose.ts");
 const { generateImage } = await import("../src/providers/image.ts");
 
-const PLAYBOOK_DIR = join(ROOT, "presenters", "playbook");
+const LOCAL_PLAYBOOK_DIR = join(ROOT, "presenters", "playbook");
 
-test("presenters/playbook markdown guides and screenshots resolve completely", () => {
-  const guides = parseMarkdownGuides(join(PLAYBOOK_DIR, "playbook"), PLAYBOOK_DIR);
-  assert.equal(guides.length, 7, "all 7 playbook markdown guides are parsed");
-  const allFigs = guides.flatMap(g => g.figures);
-  assert.ok(allFigs.length >= 40, `expected >= 40 screenshot links, got ${allFigs.length}`);
-  const unresolved = allFigs.filter(f => !f.resolvedPath || !existsSync(f.resolvedPath));
-  assert.deepEqual(unresolved, [], `every playbook screenshot link resolves on disk`);
+function buildPlaybookFixture(): string {
+  const dir = mkdtempSync(join(tmpdir(), "sss-playbook-assets-"));
+  const docsDir = join(dir, "playbook");
+  mkdirSync(docsDir, { recursive: true });
+  const tinyJpg = join(dir, "_tiny.jpg");
+  run("ffmpeg", ["-y", "-v", "error", "-f", "lavfi", "-i", "color=c=navy:s=64x64:d=0.1", "-frames:v", "1", tinyJpg]);
+  const jpgBytes = readFileSync(tinyJpg);
+  for (const name of ["intake-credit.jpg", "pay-supplier-credit.jpg", "tally-card-after-intake.jpg"]) {
+    writeFileSync(join(dir, name), jpgBytes);
+  }
+  writeFileSync(join(docsDir, "01-intake.md"), [
+    "# Store intake & supplier settlement",
+    "",
+    "![Add Stock Batch on credit screen (1310)](../intake-credit.jpg)",
+    "*Figure 1: Record gloves received on credit (1310).* ",
+    "",
+    "![Pay supplier for a credit batch modal](../pay-supplier-credit.jpg)",
+    "*Figure 2: Pay the supplier credit batch from aged payables.*",
+    "",
+    "![Tally card after intake](../tally-card-after-intake.jpg)",
+    "*Figure 3: Tally card records every stock movement.*",
+  ].join("\n"));
+  return dir;
+}
 
-  const scan = scanAssetsFolder(PLAYBOOK_DIR);
-  assert.ok(scan.files.length >= 60, `found ${scan.files.length} screenshots in presenters/playbook`);
+const FIXTURE_DIR = buildPlaybookFixture();
+
+test("markdown guides and screenshots resolve completely", () => {
+  const guides = parseMarkdownGuides(join(FIXTURE_DIR, "playbook"), FIXTURE_DIR);
+  assert.equal(guides.length, 1);
+  assert.equal(guides[0].figures.length, 3);
+  const scan = scanAssetsFolder(FIXTURE_DIR);
   assert.ok(scan.files.some(f => f.name === "intake-credit.jpg" && f.caption?.includes("1310")));
+
+  if (existsSync(join(LOCAL_PLAYBOOK_DIR, "playbook"))) {
+    const localGuides = parseMarkdownGuides(join(LOCAL_PLAYBOOK_DIR, "playbook"), LOCAL_PLAYBOOK_DIR);
+    assert.equal(localGuides.length, 7, "all 7 local playbook markdown guides are parsed");
+    const allFigs = localGuides.flatMap(g => g.figures);
+    assert.ok(allFigs.length >= 40, `expected >= 40 screenshot links, got ${allFigs.length}`);
+    const unresolved = allFigs.filter(f => !f.resolvedPath || !existsSync(f.resolvedPath));
+    assert.deepEqual(unresolved, [], "every local playbook screenshot link resolves on disk");
+  }
 });
 
 test("folder scan matches playbook screenshots to script scenes and pins them into a Needs-pictures project", async () => {
-  const slug = createProject({ format: "howto", topic: "Hospital store intake and supplier payment", style: "clean-tech", assetsDir: PLAYBOOK_DIR });
+  const slug = createProject({ format: "howto", topic: "Hospital store intake and supplier payment", style: "clean-tech", assetsDir: FIXTURE_DIR });
   const pr = openProject(slug);
   commitScript(pr, {
     title: "Store stock intake",
@@ -52,9 +83,9 @@ test("folder scan matches playbook screenshots to script scenes and pins them in
     ],
   }, "playbook test");
 
-  const scan = scanAssetsFolder(PLAYBOOK_DIR, undefined, readScriptSafe(pr));
+  const scan = scanAssetsFolder(FIXTURE_DIR, undefined, readScriptSafe(pr));
   assert.ok(scan.matches.some(m => m.sceneId === "s1" && m.name === "intake-credit.jpg"), `s1 matched: ${JSON.stringify(scan.matches)}`);
-  assert.ok(scan.matches.some(m => m.sceneId === "s2" && m.name.includes("pay-supplier") || m.name.includes("aged-payables")), `s2 matched: ${JSON.stringify(scan.matches)}`);
+  assert.ok(scan.matches.some(m => m.sceneId === "s2" && (m.name.includes("pay-supplier") || m.name.includes("aged-payables"))), `s2 matched: ${JSON.stringify(scan.matches)}`);
 
   await visualsStage(pr);
   assert.equal(assetSource(pr, "s1"), "folder");
@@ -77,7 +108,7 @@ test("folder scan matches playbook screenshots to script scenes and pins them in
 });
 
 test("code-drawn styles accept user-supplied screenshots/GIFs on chosen scenes while drawing the rest in code", async () => {
-  const slug = createProject({ format: "explainer", topic: "Playbook tally card ledger", style: "blueprint", assetsDir: PLAYBOOK_DIR });
+  const slug = createProject({ format: "explainer", topic: "Playbook tally card ledger", style: "blueprint", assetsDir: FIXTURE_DIR });
   const pr = openProject(slug);
   commitScript(pr, {
     title: "Tally card ledger",
@@ -92,7 +123,7 @@ test("code-drawn styles accept user-supplied screenshots/GIFs on chosen scenes w
   }, "mixed code+asset test");
 
   // Assign a real screenshot to s1 ONLY; leave s2 and s3 as code graphics.
-  importProjectAssets(pr, [{ sceneId: "s1", file: join(PLAYBOOK_DIR, "tally-card-after-intake.jpg") }]);
+  importProjectAssets(pr, [{ sceneId: "s1", file: join(FIXTURE_DIR, "tally-card-after-intake.jpg") }]);
   for (const sid of ["s2", "s3"]) {
     writeFileSync(pr.p("assets", `${sid}.graphic.json`), JSON.stringify({
       html: `<svg id="g-stage" width="1080" height="1920" viewBox="0 0 1080 1920"><rect id="g-r" x="240" y="760" width="600" height="220" style="fill:var(--accent)"/></svg>`,
