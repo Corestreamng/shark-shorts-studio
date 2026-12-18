@@ -1,13 +1,18 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import '../../api.dart';
 import '../../main.dart';
+import '../../state.dart';
 import '../../widgets/common.dart';
 import '../sheets.dart';
 import '../project_screen.dart';
 import '../step_guide.dart';
 import '../settings_screen.dart';
+import '../pace_card.dart' show kokoroLabel;
 import '../../widgets/sample_player.dart';
 import '../../widgets/voice_try_card.dart';
+
+const _voicePalette = [Color(0xFFFB7185), Color(0xFF4ADE80), Color(0xFF38BDF8), Color(0xFFFBBF24)];
 
 class VoiceStep extends StatefulWidget {
   const VoiceStep({super.key, required this.go});
@@ -20,6 +25,8 @@ class _VoiceStepState extends State<VoiceStep> {
   final player = SampleAudioPlayer();
   Json? settings;
   int plays = 0;
+  String? hearingSpeaker;
+  bool savingCast = false;
 
   void go(StepId s) => widget.go(s);
 
@@ -44,6 +51,48 @@ class _VoiceStepState extends State<VoiceStep> {
     }
   }
 
+  Future<void> _hearCast(AppState s, Json script, Json member) async {
+    final api = s.api;
+    if (api == null || s.slug == null) return;
+    final sid = '${member['id']}';
+    setState(() => hearingSpeaker = sid);
+    try {
+      final sample = ((script['scenes'] as List).cast<Json>())
+          .expand((sc) => ((sc['lines'] as List?) ?? const []).cast<Json>())
+          .where((l) => l['speaker'] == sid)
+          .map((l) => '${l['text'] ?? ''}'.trim())
+          .firstOrNull;
+      final r = await api.previewCastVoice(s.slug!, sid, voice: member['kokoroVoice'] as String?, text: sample);
+      await player.playUrl(api.mediaUrl('${r['audio']}', ++plays));
+    } on ApiException catch (e) {
+      if (mounted) toast(context, e.message, error: true);
+    } finally {
+      if (mounted) setState(() => hearingSpeaker = null);
+    }
+  }
+
+  Future<void> _setCastVoice(AppState s, Json script, String speakerId, String? kokoroVoice) async {
+    final api = s.api;
+    if (api == null || s.slug == null) return;
+    setState(() => savingCast = true);
+    try {
+      final next = jsonDecode(jsonEncode(script)) as Json;
+      final cast = ((next['cast'] as List?) ?? const []).cast<Json>();
+      for (final c in cast) {
+        if (c['id'] == speakerId) {
+          if (kokoroVoice == null || kokoroVoice.isEmpty) { c.remove('kokoroVoice'); } else { c['kokoroVoice'] = kokoroVoice; }
+        }
+      }
+      await api.saveScript(s.slug!, next, 'voice for $speakerId');
+      await s.reload();
+      if (mounted) toast(context, 'Updated voice for $speakerId');
+    } on ApiException catch (e) {
+      if (mounted) toast(context, e.message, error: true);
+    } finally {
+      if (mounted) setState(() => savingCast = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = Scope.of(context);
@@ -62,6 +111,17 @@ class _VoiceStepState extends State<VoiceStep> {
       Constrained(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         StepGuide(step: StepId.voice, go: go, checklist: false),
         const SizedBox(height: 10),
+        if (script != null && ((script['cast'] as List?) ?? const []).isNotEmpty) ...[
+          _CastVoicesCard(
+            script: script,
+            voices: (((settings?['kokoro'] as Json?)?['voices'] as List?) ?? const []).cast<String>(),
+            hearingId: hearingSpeaker,
+            busy: savingCast || s.busy,
+            onHear: (m) => _hearCast(s, script, m),
+            onVoice: (id, v) => _setCastVoice(s, script, id, v),
+          ),
+          const SizedBox(height: 14),
+        ],
         if (script != null && settings != null && ((settings!['kokoro'] as Json?)?['installed'] == true) && tts == 'kokoro') ...[
           VoiceTryCard(
             key: ValueKey('try-${settings!['config']?['voice']?['kokoroVoice']}'),
@@ -100,7 +160,12 @@ class _VoiceStepState extends State<VoiceStep> {
               if (total != null && (total < range[0] || total > range[1]))
                 _Warn('Length ${total.toStringAsFixed(0)}s is outside the ${range[0]}–${range[1]}s best range for this kind of video.'),
               for (final sc in (script['scenes'] as List).cast<Json>())
-                _SceneRow(sc: sc, node: node('voice:${sc['id']}'), seconds: ((timing?['scenes'] as List?)?.cast<Json>().cast<Json?>().firstWhere((x) => x!['id'] == sc['id'], orElse: () => null)?['duration'] as num?)?.toDouble()),
+                _SceneRow(
+                  sc: sc,
+                  cast: ((script['cast'] as List?) ?? const []).cast<Json>(),
+                  node: node('voice:${sc['id']}'),
+                  seconds: ((timing?['scenes'] as List?)?.cast<Json>().cast<Json?>().firstWhere((x) => x!['id'] == sc['id'], orElse: () => null)?['duration'] as num?)?.toDouble(),
+                ),
               const SizedBox(height: 12),
               Row(children: [
                 Expanded(child: FilledButton.icon(onPressed: s.busy ? null : () => runStage(context, 'voice'), icon: const Icon(Icons.record_voice_over), label: Text(s.busy ? 'Working…' : 'Voice what changed'))),
@@ -136,22 +201,110 @@ class _Warn extends StatelessWidget {
       );
 }
 
+class _CastVoicesCard extends StatelessWidget {
+  const _CastVoicesCard({
+    required this.script, required this.voices, required this.hearingId, required this.busy,
+    required this.onHear, required this.onVoice,
+  });
+  final Json script;
+  final List<String> voices;
+  final String? hearingId;
+  final bool busy;
+  final void Function(Json) onHear;
+  final void Function(String, String?) onVoice;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context);
+    final cast = ((script['cast'] as List?) ?? const []).cast<Json>();
+    final scenes = ((script['scenes'] as List?) ?? const []).cast<Json>();
+    return Section(
+      title: 'Character voices',
+      help: 'Pick a distinct voice for each speaker in this conversation. Only scenes where that speaker talks are re-voiced.',
+      trailing: Pill('${cast.length} speaker${cast.length == 1 ? '' : 's'}', color: Palette.seafoam),
+      child: Column(children: [
+        for (var i = 0; i < cast.length; i++) ...[
+          () {
+            final c = cast[i];
+            final id = '${c['id']}';
+            final col = _voicePalette[i % _voicePalette.length];
+            final lines = scenes.expand((sc) => ((sc['lines'] as List?) ?? const []).cast<Json>()).where((l) => l['speaker'] == id).length;
+            final cur = '${c['kokoroVoice'] ?? ''}';
+            final list = cur.isNotEmpty && !voices.contains(cur) ? [cur, ...voices] : voices;
+            return Container(
+              margin: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: col.withValues(alpha: .07),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: col.withValues(alpha: .42)),
+              ),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  Container(width: 10, height: 10, decoration: BoxDecoration(color: col, shape: BoxShape.circle)),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text('${c['name'] ?? id}  ($id · $lines line${lines == 1 ? '' : 's'})', style: t.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800))),
+                  OutlinedButton.icon(
+                    onPressed: hearingId == id ? null : () => onHear(c),
+                    icon: hearingId == id ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.play_arrow, size: 16),
+                    label: const Text('Hear'),
+                  ),
+                ]),
+                const SizedBox(height: 8),
+                DropdownButtonFormField<String>(
+                  initialValue: cur,
+                  isExpanded: true,
+                  decoration: const InputDecoration(labelText: 'Voice for this character', isDense: true),
+                  items: [
+                    const DropdownMenuItem(value: '', child: Text('Role default', overflow: TextOverflow.ellipsis)),
+                    for (final v in list) DropdownMenuItem(value: v, child: Text(kokoroLabel(v), overflow: TextOverflow.ellipsis)),
+                  ],
+                  onChanged: busy ? null : (v) => onVoice(id, v),
+                ),
+              ]),
+            );
+          }(),
+        ],
+      ]),
+    );
+  }
+}
+
 class _SceneRow extends StatelessWidget {
-  const _SceneRow({required this.sc, required this.node, required this.seconds});
+  const _SceneRow({required this.sc, required this.cast, required this.node, required this.seconds});
   final Json sc;
+  final List<Json> cast;
   final Json? node;
   final double? seconds;
+
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context);
     final st = node?['status'];
     final fresh = st == 'fresh';
+    final lines = ((sc['lines'] as List?) ?? const []).cast<Json>();
+    final speakerIds = lines.map((l) => '${l['speaker']}').toSet().toList();
+    String labelFor(String id) {
+      if (id == 'narrator') return 'Narrator';
+      final m = cast.cast<Json?>().firstWhere((c) => c?['id'] == id, orElse: () => null);
+      return '${m?['name'] ?? id}';
+    }
+    Color colorFor(String id) {
+      final idx = cast.indexWhere((c) => c['id'] == id);
+      return idx < 0 ? const Color(0xFF94A3B8) : _voicePalette[idx % _voicePalette.length];
+    }
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Icon(fresh ? Icons.check_circle : Icons.sync_problem, size: 20, color: fresh ? Palette.ok : Palette.warn),
         const SizedBox(width: 10),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          if (speakerIds.isNotEmpty) ...[
+            Wrap(spacing: 6, runSpacing: 4, children: [
+              for (final sp in speakerIds) Pill(labelFor(sp), color: colorFor(sp)),
+            ]),
+            const SizedBox(height: 4),
+          ],
           Text('${sc['narration']}'),
           Text(fresh ? '${seconds?.toStringAsFixed(1) ?? '–'}s · up to date' : ((node?['reasons'] as List?)?.join(' ') ?? 'Not voiced yet'), style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant)),
         ])),

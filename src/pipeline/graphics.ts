@@ -12,7 +12,8 @@ import { completeJson } from "../providers/llm.ts";
 import type { Project } from "../project.ts";
 import type { Script } from "../types.ts";
 import { presenterBrief } from "./presenters.ts";
-import { directionBrief, loadDirection } from "./direction.ts";
+import { directionBrief, loadDirection, styleDirection, type Direction } from "./direction.ts";
+import { synthesizeSceneGraphic } from "./scene-synth.ts";
 
 export interface Graphic { html: string; js: string; notes?: string; at: string; provider: string }
 
@@ -79,6 +80,8 @@ DIAGRAM KIT (K) — tested building blocks; prefer them over hand-drawing the sa
 - K.plot({id,x,y,w,h,xr:[a,b],yr:[a,b],f:(x)=>y | points:[[x,y]...],xticks:[..],yticks:[..],xlabel,ylabel,color}) chart with axes; the curve is "#<id>-curve"; K.at(plotId,x,y) → screen point.
 - K.arrow({id,x1,y1,x2,y2,color}) ("#<id>-line", "#<id>-head"); K.orbit({id,cx,cy,rx,ry,dashed}) ("#<id>-path"); K.along(tl,"#g-sat","#g-orb-path",at,dur) moves along it.
 - K.label({id,x,y,text,kind:"mono"|"serif",size,color,anchor,in:"#g-group"}).
+- Editorial/tactical primitives (paper-cutout & broadcast styles): K.stampCard({id,x,y,w,h,fill,kicker,title,leftTag,rightTag,clock}), K.token({id,x,y,r,num,kind:"stamp"|"badge",color,target,name}), K.pitch({id,yHorizon,scheme:"navy"|"turf",perspective,net,zones}), K.tacticalArrow({id,x1,y1,cx,cy,x2,y2,color,width,dashed}).
+- Retro desktop/hardware UI primitives (CRT/arcade HUD styles): K.termWindow({id,x,y,w,h,title,cornerColor}) [(x,y) top-left], K.specSheet({id,x,y,w,header,rows:[{label,value,highlight}]}) [(x,y) top-left], K.rubberStamp({id,x,y,w,h,text,color,angle}) [centred at (x,y)], K.chip({id,x,y,w,h}), K.gpuCard({id,x,y,w,h,title}), K.gauge({id,cx,cy,r,zones:true,valueText,label}), K.thermometer({id,x,y,h,level,color}), K.shieldCard({id,x,y,w,scale,label,pill,color}) [x is horizontal CENTRE, y is top edge, height ~455*scale; use scale:0.55 inside CRT screen].
 - Animation helpers: K.draw(tl,sel,at,dur) draws strokes on; K.count(tl,sel,from,to,at,dur,{digits,suffix,prefix}) counts text; K.show(tl,sel,at,{y,scale,stagger}); K.hide(tl,sel,at); K.pulse(tl,sel,at).
 - Mix freely with your own SVG in the html. Your html may be just <svg id="g-stage" width="1080" height="1920" viewBox="0 0 1080 1920"> with your own elements, and the kit adds its own layer.
 
@@ -89,6 +92,19 @@ CODE CONTRACT
 
 Return ONLY JSON: {"html":"...","js":"...","notes":"one line: what the viewer sees"}`;
 
+function systemFor(pr: Project, dir: Direction): string {
+  const bottomCaps = dir.captionStyle === "paper-card" || dir.captionStyle === "arcade-outline";
+  const stageLine = dir.motif === "retro-desk"
+    ? `- Coordinates are pixels of a 1080x1920 frame. A persistent desktop CRT workstation backdrop is already painted behind the scene; put ALL terminal/GPU/spec diagrams strictly inside the display stage x 165-915, y 365-1045, keeping bottom arcade captions clear (y 1240-1560). Keep the root <svg> transparent (no opaque background fill). Vary hardware primitives cleanly across scenes using K.termWindow, K.specSheet + K.rubberStamp, K.chip + K.count counter, K.gpuCard (animate fans #id-f1/#id-f2 with svgOrigin:"0 0") + K.gauge({zones:true}), K.thermometer, K.bars comparison, and K.shieldCard — never pass single unescaped backslashes in js string literals.`
+    : bottomCaps
+      ? `- Coordinates are pixels of a 1080x1920 frame. Captions sit in the lower third (y 1320-1620); platform UI covers the bottom 400px, left 100px and right 120px. Compose visuals in x 110-965, y 220-1280.${dir.motif === "match-pitch" ? " Keep root <svg> transparent so the persistent stage backdrop shows behind." : ""}`
+      : `- Coordinates are pixels of a 1080x1920 frame. Captions occupy y 290-460 (top); platform UI covers the top 160px, the bottom 400px, the left 120px and the right 160px. Put the diagram inside x 130-920, y 500-1480.`;
+  return SYSTEM.replace(
+    `- Coordinates are pixels of a 1080x1920 frame. Captions occupy y 290-460 (top); platform UI covers the top 160px, the bottom 400px, the left 120px and the right 160px. Put the diagram inside x 130-920, y 500-1480.`,
+    `${stageLine}\n- SVG ORIGIN RULE: never use pixel units inside transformOrigin (e.g. "540px 890px" breaks SVG groups). Use svgOrigin: "cx cy" (or transformOrigin: "50% 50%" on shapes with transform-box:fill-box).`,
+  );
+}
+
 /** Build (or rebuild) the graphic for one scene. Retries with the lint problems fed back. */
 export async function generateGraphic(pr: Project, script: Script, sceneId: string, o: { previous?: Graphic | null; feedback?: string[] } = {}): Promise<Graphic> {
   const i = script.scenes.findIndex(s => s.id === sceneId);
@@ -96,6 +112,8 @@ export async function generateGraphic(pr: Project, script: Script, sceneId: stri
   const words = sc.narration.trim().split(/\s+/).filter(Boolean);
   const neighbour = (k: number) => script.scenes[k] ? `${script.scenes[k].narration}` : "(none)";
   const brief = readJson<{ topic: string; notes?: string }>(pr.p("brief.json"));
+  const dir = loadDirection(pr) ?? styleDirection(pr);
+  const sys = systemFor(pr, dir);
   const user = `VIDEO TOPIC: ${brief.topic}
 WHOLE SCRIPT (context; draw only this scene):
 ${script.scenes.map(s => `[${s.id}] ${s.narration}`).join("\n")}
@@ -112,11 +130,14 @@ Return ONLY the JSON.`;
   let feedback = "";
   let last: string[] = [];
   for (let attempt = 0; attempt < 3; attempt++) {
-    const r = await completeJson(pr.config.providers.llm, { system: SYSTEM, user: user + feedback, mock: () => mockGraphic(sc.onScreen ?? sc.narration.split(/\s+/).slice(0, 4).join(" ")) }, raw => {
+    const r = await completeJson(pr.config.providers.llm, { system: sys, user: user + feedback, mock: () => synthesizeSceneGraphic(pr, script, sceneId) }, raw => {
       const html = String((raw as any)?.html ?? ""), js = String((raw as any)?.js ?? "");
       return { html, js, notes: String((raw as any)?.notes ?? "").slice(0, 300) };
     });
     last = lintGraphic(r.value, words.length);
+    if (/\btransformOrigin\s*:\s*['"][^'"]*px['"]/i.test(r.value.js) && /#g-/.test(r.value.js)) {
+      last.push(`use svgOrigin: "cx cy" instead of pixel transformOrigin on SVG #g- elements`);
+    }
     if (!last.length) {
       const g: Graphic = { ...r.value, at: new Date().toISOString(), provider: r.provider };
       writeJson(graphicPath(pr, sceneId), g);
@@ -127,21 +148,6 @@ Return ONLY the JSON.`;
   throw new Error(`graphic for ${sceneId} failed the code checks: ${last.join("; ")}`);
 }
 
-function mockGraphic(label: string) {
-  const esc = label.replace(/[<>&"]/g, "");
-  return {
-    html: `<svg width="1080" height="1920" viewBox="0 0 1080 1920" style="position:absolute;inset:0">
-  <g id="g-grid" stroke="var(--grid)" stroke-width="1.5">${Array.from({ length: 12 }, (_, k) => `<line x1="${120 + k * 70}" y1="620" x2="${120 + k * 70}" y2="1380"/>`).join("")}${Array.from({ length: 12 }, (_, k) => `<line x1="120" y1="${620 + k * 70}" x2="890" y2="${620 + k * 70}"/>`).join("")}</g>
-  <circle id="g-dot" cx="505" cy="1000" r="70" fill="none" stroke="var(--accent)" stroke-width="4"/>
-  <text id="g-lab" x="540" y="560" text-anchor="middle" class="mono" font-size="28" letter-spacing="3" fill="var(--dim)">${esc.toUpperCase()}</text>
-</svg>`,
-    js: `tl.fromTo("#g-grid",{opacity:0},{opacity:1,duration:.6,ease:"power2.out"},at(0));
-tl.fromTo("#g-dot",{scale:.6,opacity:0,transformOrigin:"50% 50%"},{scale:1,opacity:1,duration:.5,ease:"power3.out"},at(0)+0.2);
-tl.fromTo("#g-lab",{opacity:0,y:16},{opacity:1,y:0,duration:.4,ease:"power3.out"},at(0)+0.1);
-tl.to("#g-dot",{x:120,duration:D-0.6,ease:"sine.inOut"},at(0)+0.6);`,
-    notes: "mock grid with a moving ring",
-  };
-}
 
 /** Scope a graphic's ids/selectors to its scene so scenes can't collide. Used by compose. */
 export function scopeGraphic(g: { html: string; js: string }, sid: string) {

@@ -18,13 +18,37 @@
     var root = document.getElementById("gfx-" + sid);
     function sid_(id) { return id ? (id.indexOf("g-") === 0 ? sid + "-" + id : id) : undefined; }
     function sel(q) { return String(q).replace(/#g-/g, "#" + sid + "-g-").replace(/(^|[\s,>+~])\.g-/g, "$1#gfx-" + sid + " .g-"); }
+    var svgs = root.querySelectorAll("svg");
+    for (var si = 0; si < svgs.length; si++) {
+      var sv = svgs[si];
+      if (!sv.hasAttribute("data-kit-stage") && !sv.hasAttribute("data-kit-bg")) {
+        if (!sv.style.position) { sv.style.position = "absolute"; sv.style.left = "0"; sv.style.top = "0"; }
+      }
+    }
+    function bgStage() {
+      var b = root.querySelector("svg[data-kit-bg]");
+      if (!b) { b = el("svg", { width: 1080, height: 1920, viewBox: "0 0 1080 1920", "data-kit-bg": "1", style: "position:absolute;inset:0;overflow:visible" }); root.insertBefore(b, root.firstChild); }
+      return b;
+    }
     function stage() {
       var s = root.querySelector("svg[data-kit-stage]");
-      if (!s) { s = el("svg", { width: 1080, height: 1920, viewBox: "0 0 1080 1920", "data-kit-stage": "1", style: "position:absolute;inset:0;overflow:visible" }); root.insertBefore(s, root.firstChild); }
+      if (!s) {
+        s = el("svg", { width: 1080, height: 1920, viewBox: "0 0 1080 1920", "data-kit-stage": "1", style: "position:absolute;inset:0;overflow:visible" });
+        var bg = root.querySelector("svg[data-kit-bg]");
+        if (bg && bg.nextSibling) root.insertBefore(s, bg.nextSibling);
+        else root.insertBefore(s, root.firstChild);
+      }
       return s;
     }
-    function parentOf(o) { return o && o.in ? root.querySelector(sel(o.in)) || stage() : stage(); }
-    function group(o) { return el("g", { id: sid_(o.id), class: o.cls }, parentOf(o)); }
+    function parentOf(o) {
+      if (o && o.in === "__bg__") return bgStage();
+      return o && o.in ? root.querySelector(sel(o.in)) || stage() : stage();
+    }
+    function group(o, isBg) {
+      var opts = o || {};
+      var parent = isBg && !opts.in ? bgStage() : parentOf(opts);
+      return el("g", { id: sid_(opts.id), class: opts.cls }, parent);
+    }
 
     var K = {
       C: C,
@@ -192,9 +216,31 @@
         el("path", { d: right, fill: o.right || C.grid, stroke: st, "stroke-width": sw, "stroke-linejoin": "round" }, g);
         return g;
       },
-      /** Dial gauge with #<id>-needle rotatable around (cx, cy). */
+      /** Dial gauge with #<id>-needle rotatable around (cx, cy). Set zones:true for green/yellow/red arc segments. */
       gauge: function (o) {
         var g = group(o), id = o.id || "g-gauge", cx = o.cx || 540, cy = o.cy || 900, r = o.r || 110;
+        if (o.zones) {
+          el("path", { d: "M" + f2(cx - r) + " " + cy + " A" + r + " " + r + " 0 0 1 " + (cx + r) + " " + cy + " L" + (cx + r) + " " + cy + " Z", fill: o.bg || "#151d28", stroke: o.rim || "#64748b", "stroke-width": 4 }, g);
+          var zcols = ["#22c55e", "#eab308", "#ef4444"];
+          for (var zi = 0; zi < 3; zi++) {
+            var a1 = Math.PI + zi * Math.PI / 3, a2 = Math.PI + (zi + 1) * Math.PI / 3;
+            var rr = r * 0.82;
+            el("path", { d: "M" + f2(cx + rr * Math.cos(a1)) + " " + f2(cy + rr * Math.sin(a1)) + " A" + f2(rr) + " " + f2(rr) + " 0 0 1 " + f2(cx + rr * Math.cos(a2)) + " " + f2(cy + rr * Math.sin(a2)), fill: "none", stroke: zcols[zi], "stroke-width": Math.max(10, r * 0.11) }, g);
+          }
+          for (var tk = 0; tk <= 6; tk++) {
+            var ta = Math.PI + tk * Math.PI / 6;
+            el("line", { x1: f2(cx + r * 0.65 * Math.cos(ta)), y1: f2(cy + r * 0.65 * Math.sin(ta)), x2: f2(cx + r * 0.89 * Math.cos(ta)), y2: f2(cy + r * 0.89 * Math.sin(ta)), stroke: "#e2e8f0", "stroke-width": 3 }, g);
+          }
+          el("line", { id: sid_(id + "-needle"), x1: cx, y1: cy, x2: cx, y2: cy - r * 0.72, stroke: o.needle || "#ef4444", "stroke-width": 7, "stroke-linecap": "round", "data-cx": cx, "data-cy": cy }, g);
+          el("circle", { cx: cx, cy: cy, r: 12, fill: "#94a3b8", stroke: "#0f172a", "stroke-width": 3 }, g);
+          if (o.valueText) {
+            var vw = Math.max(112, String(o.valueText).length * 16 + 32);
+            el("rect", { x: cx - vw / 2, y: cy + 18, width: vw, height: 38, rx: 6, fill: "#0b111a", stroke: "#475569", "stroke-width": 2 }, g);
+            K.label({ in: "#" + id, x: cx, y: cy + 46, text: o.valueText, size: 24, color: "#f8fafc", weight: 700 });
+          }
+          if (o.label) K.label({ in: "#" + id, x: cx, y: cy + (o.valueText ? 86 : 44), text: o.label, size: 24, color: o.labelColor || "#f8fafc" });
+          return g;
+        }
         el("circle", { cx: cx, cy: cy, r: r, fill: o.bg || C.faint, stroke: o.rim || C.dim, "stroke-width": 5 }, g);
         el("path", { d: "M" + f2(cx - r * 0.72) + " " + f2(cy + r * 0.42) + " A" + f2(r * 0.82) + " " + f2(r * 0.82) + " 0 1 1 " + f2(cx + r * 0.72) + " " + f2(cy + r * 0.42), fill: "none", stroke: o.color || C.accent2, "stroke-width": 10, "stroke-linecap": "round" }, g);
         el("line", { id: sid_(id + "-needle"), x1: cx, y1: cy, x2: cx, y2: cy - r * 0.68, stroke: o.needle || C.accent, "stroke-width": 7, "stroke-linecap": "round", "data-cx": cx, "data-cy": cy }, g);
@@ -244,6 +290,205 @@
           el("circle", { cx: cx, cy: y + 52, r: 14, fill: o.color || C.accent2 }, g);
         }
         return g;
+      },
+      /** Perforated postage-stamp scalloped paper card with soft drop shadow. */
+      stampCard: function (o) {
+        var g = group(o), x = o.x || 160, y = o.y || 240, w = o.w || 760, h = o.h || 220, fill = o.fill || "#faf7f0";
+        var step = o.tooth || 18, amp = o.amp || 7, d = ["M" + x + " " + y];
+        for (var tx = x; tx < x + w - 1; tx += step) { var nx = Math.min(x + w, tx + step); d.push("Q" + f2((tx + nx) / 2) + " " + (y - amp) + " " + nx + " " + y); }
+        for (var ty = y; ty < y + h - 1; ty += step) { var ny = Math.min(y + h, ty + step); d.push("Q" + (x + w + amp) + " " + f2((ty + ny) / 2) + " " + (x + w) + " " + ny); }
+        for (var bx = x + w; bx > x + 1; bx -= step) { var px = Math.max(x, bx - step); d.push("Q" + f2((bx + px) / 2) + " " + (y + h + amp) + " " + px + " " + (y + h)); }
+        for (var ly = y + h; ly > y + 1; ly -= step) { var py = Math.max(y, ly - step); d.push("Q" + (x - amp) + " " + f2((ly + py) / 2) + " " + x + " " + py); }
+        var pstr = d.join(" ") + " Z";
+        el("path", { d: pstr, transform: "translate(4 9)", fill: "#0b1524", opacity: 0.28 }, g);
+        el("path", { d: pstr, fill: fill, stroke: "#d9d3c5", "stroke-width": 2 }, g);
+        if (o.kicker) K.label({ in: "#" + (o.id || "g-stamp"), x: x + w / 2, y: y + 48, text: o.kicker, size: 28, color: "#14213d", weight: 800 });
+        if (o.title) K.label({ in: "#" + (o.id || "g-stamp"), kind: "serif", x: x + w / 2, y: y + h * 0.62, text: o.title, size: o.titleSize || 62, color: o.titleColor || "#14213d", weight: 900 });
+        if (o.leftTag) K.label({ in: "#" + (o.id || "g-stamp"), x: x + 36, y: y + h - 22, anchor: "start", text: o.leftTag, size: 26, color: "#2e2560", weight: 800 });
+        if (o.rightTag) K.label({ in: "#" + (o.id || "g-stamp"), x: x + w - 36, y: y + h - 22, anchor: "end", text: o.rightTag, size: 26, color: "#b91c1c", weight: 800 });
+        if (o.clock) {
+          var cx = x + w + 24;
+          el("rect", { x: cx, y: y + h / 2 - 28, width: 128, height: 56, rx: 4, fill: "#14213d" }, g);
+          K.label({ in: "#" + (o.id || "g-stamp"), x: cx + 64, y: y + h / 2 + 10, text: o.clock, size: 28, color: "#ffffff", weight: 800 });
+        }
+        return g;
+      },
+      /** Tactical cutout token: scalloped "stamp" badge or circular double-ring "badge" with cast shadow & optional target halo. */
+      token: function (o) {
+        var g = group(o), cx = o.x || 540, cy = o.y || 900, r = o.r || 30;
+        el("ellipse", { cx: cx + 4, cy: cy + r * 0.72, rx: r * 0.88, ry: r * 0.34, fill: "#07101c", opacity: 0.42 }, g);
+        if (o.target) el("circle", { cx: cx, cy: cy, r: r + 13, fill: "rgba(250,204,21,0.18)", stroke: "#fde047", "stroke-width": 5 }, g);
+        if (o.kind === "stamp") {
+          var x = cx - r, y = cy - r, s = r * 2, st = 10, a = 4, p = ["M" + x + " " + y];
+          for (var i = 0; i < s; i += st) p.push("Q" + f2(x + i + st / 2) + " " + (y - a) + " " + Math.min(x + s, x + i + st) + " " + y);
+          for (var j = 0; j < s; j += st) p.push("Q" + (x + s + a) + " " + f2(y + j + st / 2) + " " + (x + s) + " " + Math.min(y + s, y + j + st));
+          for (var k = s; k > 0; k -= st) p.push("Q" + f2(x + k - st / 2) + " " + (y + s + a) + " " + Math.max(x, x + k - st) + " " + (y + s));
+          for (var m = s; m > 0; m -= st) p.push("Q" + (x - a) + " " + f2(y + m - st / 2) + " " + x + " " + Math.max(y, y + m - st));
+          el("path", { d: p.join(" ") + " Z", fill: "#faf7f0" }, g);
+          el("rect", { x: cx - r + 5, y: cy - r + 5, width: s - 10, height: s - 10, rx: 3, fill: o.color || "#5b4b8a" }, g);
+        } else {
+          el("circle", { cx: cx, cy: cy, r: r, fill: "#faf7f0", stroke: "#14213d", "stroke-width": 3 }, g);
+          el("circle", { cx: cx, cy: cy, r: r - 6, fill: o.color || "#b91c1c" }, g);
+        }
+        if (o.num !== undefined) K.label({ in: "#" + (o.id || "g-tok"), x: cx, y: cy + 9, text: String(o.num), size: Math.round(r * 0.85), color: "#ffffff", weight: 800 });
+        if (o.name) {
+          var nw = Math.max(120, String(o.name).length * 16 + 26);
+          el("rect", { x: cx - nw / 2, y: cy - r - 48, width: nw, height: 36, rx: 4, fill: o.color || "#b91c1c", stroke: "#faf7f0", "stroke-width": 2 }, g);
+          K.label({ in: "#" + (o.id || "g-tok"), x: cx, y: cy - r - 23, text: o.name, size: 20, color: "#ffffff", weight: 800 });
+        }
+        return g;
+      },
+      /** Perspective or overhead striped tactical sports pitch with horizon wireframe goal net. */
+      pitch: function (o) {
+        var g = group(o, true), hy = o.yHorizon || 624, turf = o.scheme === "turf";
+        var c1 = turf ? "#2d4c23" : "#183354", c2 = turf ? "#375a2b" : "#1e3d62";
+        el("rect", { x: 0, y: hy, width: 1080, height: 1920 - hy, fill: c1 }, g);
+        for (var s = 0; s < 12; s++) if (s % 2 === 1) el("rect", { x: 0, y: hy + s * 108, width: 1080, height: 108, fill: c2 }, g);
+        // White scalloped paper horizon lip cleanly capping the pitch edge
+        var sc = ["M0 " + (hy - 18) + " L1080 " + (hy - 18) + " L1080 " + hy];
+        for (var sx = 1080; sx > 0; sx -= 28) sc.push("Q" + f2(sx - 14) + " " + (hy + 12) + " " + Math.max(0, sx - 28) + " " + hy);
+        el("path", { d: sc.join(" ") + " Z", fill: "#faf7f0" }, g);
+        // White lines (optional slight perspective taper)
+        var t = o.perspective ? 70 : 0;
+        el("path", { d: "M" + t + " " + (hy + 22) + " L" + (1080 - t) + " " + (hy + 22), stroke: "#f8fafc", "stroke-width": 5 }, g);
+        el("path", { d: "M" + (130 + t * 0.6) + " " + (hy + 22) + " L70 " + (hy + 410) + " L1010 " + (hy + 410) + " L" + (950 - t * 0.6) + " " + (hy + 22), fill: "none", stroke: "#f8fafc", "stroke-width": 5 }, g);
+        el("rect", { x: 330, y: hy + 22, width: 420, height: 145, fill: "none", stroke: "#f8fafc", "stroke-width": 5 }, g);
+        el("circle", { cx: 540, cy: hy + 280, r: 7, fill: "#f8fafc" }, g);
+        el("path", { d: "M370 " + (hy + 410) + " A185 110 0 0 0 710 " + (hy + 410), fill: "none", stroke: "#f8fafc", "stroke-width": 5 }, g);
+        el("path", { d: "M330 1920 A220 220 0 0 1 750 1920", fill: "none", stroke: "#f8fafc", "stroke-width": 5 }, g);
+        (o.zones || []).forEach(function (z) {
+          el("rect", { x: z.x, y: z.y, width: z.w, height: z.h, fill: z.color || "#fde047", opacity: 0.25, stroke: z.color || "#fde047", "stroke-width": 5 }, g);
+        });
+        if (o.net !== false) {
+          var gy = hy + 22;
+          el("path", { d: "M425 " + gy + " L435 " + (gy - 82) + " L645 " + (gy - 82) + " L655 " + gy, fill: "rgba(255,255,255,0.08)", stroke: "#1e293b", "stroke-width": 6 }, g);
+          for (var nx = 445; nx <= 635; nx += 18) el("line", { x1: nx, y1: gy - 80, x2: nx, y2: gy, stroke: "#334155", "stroke-width": 2, opacity: 0.65 }, g);
+          for (var ny = gy - 64; ny < gy; ny += 16) el("line", { x1: 432, y1: ny, x2: 648, y2: ny, stroke: "#334155", "stroke-width": 2, opacity: 0.65 }, g);
+        }
+        return g;
+      },
+      /** Smooth quadratic tactical arrow with curved shaft and oriented arrowhead. */
+      tacticalArrow: function (o) {
+        var g = group(o), x1 = o.x1, y1 = o.y1, cx = o.cx !== undefined ? o.cx : (x1 + o.x2) / 2, cy = o.cy !== undefined ? o.cy : (y1 + o.y2) / 2, x2 = o.x2, y2 = o.y2;
+        var col = o.color || "#fb7185", sw = o.width || 16, a = Math.atan2(y2 - cy, x2 - cx), hl = o.head || 34;
+        var bx = x2 - hl * 0.42 * Math.cos(a), by = y2 - hl * 0.42 * Math.sin(a);
+        el("path", { id: sid_((o.id || "g-ta") + "-shaft"), d: "M" + x1 + " " + y1 + " Q" + cx + " " + cy + " " + f2(bx) + " " + f2(by), fill: "none", stroke: col, "stroke-width": sw, "stroke-linecap": "round", "stroke-dasharray": o.dashed ? "18 14" : null }, g);
+        var p1x = x2 - hl * Math.cos(a - 0.5), p1y = y2 - hl * Math.sin(a - 0.5);
+        var p2x = x2 - hl * Math.cos(a + 0.5), p2y = y2 - hl * Math.sin(a + 0.5);
+        el("polygon", { id: sid_((o.id || "g-ta") + "-head"), points: f2(x2) + "," + f2(y2) + " " + f2(p1x) + "," + f2(p1y) + " " + f2(p2x) + "," + f2(p2y), fill: col }, g);
+        return g;
+      },
+      /** Corner-bracketed dark slate DOS/terminal modal window; (x,y) is top-left corner. */
+      termWindow: function (o) {
+        var g = group(o, true), x = o.x || 150, y = o.y || 390, w = o.w || 780, h = o.h || 780, col = o.cornerColor || "#86efac", cl = 26;
+        el("rect", { x: x, y: y, width: w, height: h, rx: 8, fill: o.fill || "rgba(13, 21, 34, 0.94)", stroke: "#475569", "stroke-width": 3 }, g);
+        el("line", { x1: x, y1: y + 54, x2: x + w, y2: y + 54, stroke: "#334155", "stroke-width": 2 }, g);
+        if (o.title) K.label({ in: "#" + (o.id || "g-win"), x: x + 22, y: y + 36, anchor: "start", text: o.title, size: 22, color: col, weight: 700 });
+        var corners = [
+          "M" + (x - 8) + " " + (y + cl) + " L" + (x - 8) + " " + (y - 8) + " L" + (x + cl) + " " + (y - 8),
+          "M" + (x + w - cl) + " " + (y - 8) + " L" + (x + w + 8) + " " + (y - 8) + " L" + (x + w + 8) + " " + (y + cl),
+          "M" + (x - 8) + " " + (y + h - cl) + " L" + (x - 8) + " " + (y + h + 8) + " L" + (x + cl) + " " + (y + h + 8),
+          "M" + (x + w - cl) + " " + (y + h + 8) + " L" + (x + w + 8) + " " + (y + h + 8) + " L" + (x + w + 8) + " " + (y + h - cl),
+        ];
+        corners.forEach(function (cd) { el("path", { d: cd, fill: "none", stroke: col, "stroke-width": 5, "stroke-linecap": "square" }, g); });
+        return g;
+      },
+      /** Tilted double-bordered editorial rubber stamp centred at (x, y). */
+      rubberStamp: function (o) {
+        var g = group(o), x = o.x || 540, y = o.y || 900, col = o.color || "#dc2626", ang = o.angle === undefined ? -8 : o.angle;
+        var labelTxt = String(o.text || "VERIFIED"), w = Math.max(o.w || 220, labelTxt.length * 22 + 44), h = o.h || 104;
+        var ig = el("g", { transform: "rotate(" + ang + " " + x + " " + y + ")" }, g);
+        el("rect", { x: x - w / 2, y: y - h / 2, width: w, height: h, rx: 8, fill: "rgba(255,255,255,0.9)", stroke: col, "stroke-width": 6 }, ig);
+        el("rect", { x: x - w / 2 + 8, y: y - h / 2 + 8, width: w - 16, height: h - 16, rx: 4, fill: "none", stroke: col, "stroke-width": 2 }, ig);
+        K.label({ in: "#" + (o.id || "g-stamp2"), x: x, y: y + 10, text: labelTxt, size: 28, color: col, weight: 900 });
+        ig.appendChild(g.lastChild);
+        return g;
+      },
+      /** Cream specification table at top-left (x, y). Accepts {label,value} objects OR [label,value,highlight?] pairs. */
+      specSheet: function (o) {
+        var g = group(o), x = o.x || 200, y = o.y || 480, w = o.w || 680, rows = o.rows || [];
+        var rh = rows.length >= 4 ? 88 : 104, h = 96 + rows.length * rh;
+        el("rect", { x: x, y: y, width: w, height: h, rx: 8, fill: "#faf6e8", stroke: "#0f172a", "stroke-width": 4 }, g);
+        el("rect", { x: x, y: y, width: w, height: 60, rx: 6, fill: "#1e293b" }, g);
+        K.label({ in: "#" + (o.id || "g-spec"), x: x + w / 2, y: y + 40, text: o.header || "SPEC SHEET", size: 26, color: "#f8fafc", weight: 800 });
+        rows.forEach(function (rw, idx) {
+          var isArr = Array.isArray(rw);
+          var lbl = isArr ? String(rw[0] == null ? "" : rw[0]) : String((rw && (rw.label || rw.k || rw.name || rw.title)) || "");
+          var val = isArr ? String(rw[1] == null ? "" : rw[1]) : String((rw && (rw.value || rw.v || rw.status)) || "");
+          var hi = isArr ? Boolean(rw[2]) : Boolean(rw && rw.highlight);
+          var scol = (!isArr && rw && rw.statusColor) ? rw.statusColor : (hi ? "#dc2626" : "#15803d");
+          var ry = y + 84 + idx * rh;
+          if (hi) el("rect", { x: x + 12, y: ry - 10, width: w - 24, height: rh - 10, rx: 8, fill: "#fef08a" }, g);
+          el("line", { x1: x + 22, y1: ry + rh - 14, x2: x + w - 22, y2: ry + rh - 14, stroke: "#d6d3c4", "stroke-width": 2 }, g);
+          K.label({ in: "#" + (o.id || "g-spec"), x: x + 32, y: ry + 24, anchor: "start", text: lbl, size: 24, color: "#0f172a", weight: 700 });
+          K.label({ in: "#" + (o.id || "g-spec"), x: x + w - 32, y: ry + 64, anchor: "end", text: val, size: 26, color: scol, weight: 900 });
+          if (hi) el("line", { x1: x + w - 220, y1: ry + 72, x2: x + w - 30, y2: ry + 72, stroke: "#dc2626", "stroke-width": 4 }, g);
+        });
+        return g;
+      },
+      /** Emerald PCB silicon microchip with gold edge pins and shader grid matrix. */
+      chip: function (o) {
+        var g = group(o), x = o.x || 240, y = o.y || 620, w = o.w || 220, h = o.h || 170;
+        el("rect", { x: x, y: y, width: w, height: h, rx: 10, fill: "#15803d", stroke: "#052e16", "stroke-width": 4 }, g);
+        for (var p = 18; p < w - 12; p += 20) {
+          el("rect", { x: x + p, y: y - 7, width: 10, height: 10, fill: "#facc15" }, g);
+          el("rect", { x: x + p, y: y + h - 3, width: 10, height: 10, fill: "#facc15" }, g);
+        }
+        el("rect", { x: x + 24, y: y + 22, width: w - 48, height: h - 44, rx: 6, fill: "#0f172a", stroke: "#475569", "stroke-width": 3 }, g);
+        var cols = 4, rows = 3, cw = (w - 68) / cols, ch = (h - 60) / rows;
+        for (var r = 0; r < rows; r++) for (var c = 0; c < cols; c++) {
+          var active = (r + c) % 3 === 0 ? "#facc15" : (c % 2 === 0 ? "#22d3ee" : "#334155");
+          el("rect", { x: x + 36 + c * cw, y: y + 32 + r * ch, width: cw - 6, height: ch - 6, rx: 2, fill: active }, g);
+        }
+        return g;
+      },
+      /** Dual-fan graphics card vector hardware unit with rotatable fan groups. */
+      gpuCard: function (o) {
+        var g = group(o), id = o.id || "g-gpu", x = o.x || 240, y = o.y || 620, w = o.w || 600, h = o.h || 200;
+        el("rect", { x: x, y: y, width: w, height: h, rx: 12, fill: "#334155", stroke: "#0f172a", "stroke-width": 5 }, g);
+        el("rect", { x: x + 16, y: y + 14, width: w - 32, height: h - 28, rx: 8, fill: "#1e293b", stroke: "#64748b", "stroke-width": 2 }, g);
+        el("rect", { x: x + 40, y: y + h, width: w * 0.42, height: 18, fill: "#eab308" }, g);
+        [0.3, 0.7].forEach(function (fx, fi) {
+          var cx = x + w * fx, cy = y + h / 2 + 8, fr = h * 0.34;
+          el("circle", { cx: cx, cy: cy, r: fr, fill: "#0f172a", stroke: "#64748b", "stroke-width": 4 }, g);
+          var hub = el("g", { transform: "translate(" + cx + " " + cy + ")" }, g);
+          var fg = el("g", { id: sid_(id + "-f" + (fi + 1)) }, hub);
+          el("circle", { cx: 0, cy: 0, r: fr, fill: "transparent" }, fg);
+          for (var b = 0; b < 6; b++) {
+            var ba = b * Math.PI / 3;
+            el("line", { x1: 0, y1: 0, x2: f2(fr * 0.85 * Math.cos(ba)), y2: f2(fr * 0.85 * Math.sin(ba)), stroke: "#94a3b8", "stroke-width": 8, "stroke-linecap": "round" }, fg);
+          }
+          el("circle", { cx: 0, cy: 0, r: fr * 0.25, fill: "#475569" }, hub);
+        });
+        K.label({ in: "#" + id, x: x + w / 2, y: y + 36, text: o.title || "GPU", size: 22, color: "#f8fafc", weight: 800 });
+        return g;
+      },
+      /** Vertical thermometer gauge with graduated scale and animatable #<id>-level bar. */
+      thermometer: function (o) {
+        var g = group(o), id = o.id || "g-therm", cx = o.x || 320, y = o.y || 760, h = o.h || 260, pct = o.level === undefined ? 0.65 : o.level;
+        el("rect", { x: cx - 18, y: y, width: 36, height: h, rx: 18, fill: "#f8fafc", stroke: "#0f172a", "stroke-width": 5 }, g);
+        el("circle", { cx: cx, cy: y + h, r: 34, fill: "#f8fafc", stroke: "#0f172a", "stroke-width": 5 }, g);
+        var lh = Math.max(24, (h - 24) * pct);
+        el("rect", { id: sid_(id + "-level"), x: cx - 10, y: y + h - lh, width: 20, height: lh, rx: 8, fill: o.color || "#ef4444" }, g);
+        el("circle", { cx: cx, cy: y + h, r: 22, fill: o.color || "#ef4444" }, g);
+        for (var tk = 24; tk < h - 20; tk += 36) el("line", { x1: cx + 22, y1: y + tk, x2: cx + 38, y2: y + tk, stroke: "#cbd5e1", "stroke-width": 3 }, g);
+        return g;
+      },
+      /** Two-tone security shield card centred horizontally at x with top edge y (total height ~455). */
+      shieldCard: function (o) {
+        var outer = group(o), cx = o.x || 540, y = o.y || 520, w = o.w || 460, col = o.color || "#22c55e", sc = o.scale || 1;
+        var g = sc !== 1 ? el("g", { transform: "translate(" + cx + " " + y + ") scale(" + sc + ") translate(" + (-cx) + " " + (-y) + ")" }, outer) : outer;
+        el("circle", { cx: cx, cy: y + 110, r: 120, fill: col, opacity: 0.16 }, g);
+        el("path", { d: "M" + cx + " " + (y + 10) + " L" + (cx + 115) + " " + (y + 54) + " L" + (cx + 100) + " " + (y + 160) + " Q" + cx + " " + (y + 235) + " " + cx + " " + (y + 235) + " Q" + cx + " " + (y + 235) + " " + (cx - 100) + " " + (y + 160) + " L" + (cx - 115) + " " + (y + 54) + " Z", fill: col, stroke: "#052e16", "stroke-width": 6 }, g);
+        el("polyline", { points: (cx - 46) + "," + (y + 118) + " " + (cx - 12) + "," + (y + 152) + " " + (cx + 54) + "," + (y + 82), fill: "none", stroke: "#ffffff", "stroke-width": 20, "stroke-linecap": "round", "stroke-linejoin": "round" }, g);
+        el("rect", { x: cx - w / 2, y: y + 265, width: w, height: 190, rx: 14, fill: "#142033", stroke: "#94a3b8", "stroke-width": 4 }, g);
+        K.label({ in: "#" + (o.id || "g-shield"), x: cx, y: y + 325, text: o.label || "SYSTEM GUARD", size: 28, color: "#f8fafc", weight: 800 });
+        if (sc !== 1) g.appendChild(outer.lastChild);
+        var pillStr = "● " + (o.pill || "ON"), pw = Math.max(192, pillStr.length * 24 + 54);
+        el("rect", { x: cx - pw / 2, y: y + 356, width: pw, height: 68, rx: 12, fill: "#052e16", stroke: col, "stroke-width": 4 }, g);
+        K.label({ in: "#" + (o.id || "g-shield"), x: cx, y: y + 402, text: pillStr, size: 30, color: col, weight: 900 });
+        if (sc !== 1) g.appendChild(outer.lastChild);
+        return outer;
       },
     };
     return K;

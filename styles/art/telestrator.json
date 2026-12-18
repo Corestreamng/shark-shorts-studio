@@ -1,7 +1,7 @@
 {
   "id": "telestrator",
   "label": "Telestrator",
-  "blurb": "Tactical broadcast freeze-frame with chalk run-route paths, spotlight ring and moving markers.",
+  "blurb": "Scalloped postage-stamp cutouts over a striped tactical pitch with curved arrows and underlined paper captions.",
   "formats": [
     "explainer",
     "howto",
@@ -10,12 +10,12 @@
   "imagePrompt": "Drawn entirely in code: SVG and GSAP animated vector graphics, vertical 9:16",
   "graphics": "code",
   "theme": {
-    "ground": "#0b2419",
-    "ink": "#f8fafc",
-    "accent": "#facc15",
-    "accent2": "#38bdf8",
+    "ground": "#efeadd",
+    "ink": "#14213d",
+    "accent": "#b91c1c",
+    "accent2": "#2e2560",
     "font": "Oswald",
-    "captionStyle": "bar"
+    "captionStyle": "bar-light"
   },
   "texture": "none",
   "motion": {
@@ -26,30 +26,30 @@
     "pace": "steady"
   },
   "swatch": [
-    "#0b2419",
-    "#f8fafc",
-    "#facc15",
-    "#38bdf8"
+    "#efeadd",
+    "#183354",
+    "#b91c1c",
+    "#fde047"
   ],
   "defaults": {
-    "kokoroVoice": "am_michael",
+    "kokoroVoice": "bm_george",
     "sfxProfile": "whistle"
   },
   "direction": {
-    "mode": "dark",
+    "mode": "light",
     "palette": {
-      "dim": "#94a3b8",
-      "grid": "#1e293b"
+      "dim": "#475569",
+      "grid": "#d6d0c0"
     },
     "fonts": {
       "caption": "Inter",
       "value": "Oswald",
       "label": "IBM Plex Mono"
     },
-    "captionStyle": "sans-fill",
-    "motif": "dot-grid",
+    "captionStyle": "paper-card",
+    "motif": "match-pitch",
     "lock": true,
-    "drawingNotes": "Deep turf green pitch grid, bright yellow telestrator spotlight and sweeping dashed player tracks."
+    "drawingNotes": "Postage-stamp scalloped paper cutouts (K.stampCard) over a scalloped sky-to-pitch horizon (K.pitch scheme navy/turf with perspective net), square stamp & ringed badge tokens (K.token) with yellow target halos, curved tapered K.tacticalArrow tracks, and lower-third paper-card underlined captions."
   },
   "catalog": {
     "category": "news-social",
@@ -57,7 +57,7 @@
       "sports",
       "telestrator",
       "tactics",
-      "playbook"
+      "paper-cutout"
     ],
     "engine": "code",
     "source": {

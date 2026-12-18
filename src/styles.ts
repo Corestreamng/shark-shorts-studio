@@ -8,7 +8,7 @@ export const DISPLAY_FONTS = ["EB Garamond", "Playfair Display", "Inter", "Monts
 export const LABEL_FONTS = ["IBM Plex Mono", "JetBrains Mono", "Space Mono", "Source Code Pro", "Inter", "Montserrat"] as const;
 export const MOTION_INTENSITIES = ["calm", "normal", "energetic"] as const;
 export const DENSITIES = ["minimal", "balanced", "rich"] as const;
-export const STYLE_CAPTION_STYLES = ["pop", "bar", "bar-light", "serif-fill", "sans-fill"] as const;
+export const STYLE_CAPTION_STYLES = ["pop", "bar", "bar-light", "serif-fill", "sans-fill", "paper-card", "arcade-outline"] as const;
 export const ASPECTS = ["9:16", "16:9"] as const;
 
 export interface StyleOptions {
@@ -112,7 +112,7 @@ export interface ArtStyle {
     mode?: "dark" | "light";
     palette?: { dim?: string; grid?: string };
     fonts?: { caption: string; value: string; label: string };
-    captionStyle?: "serif-fill" | "sans-fill";
+    captionStyle?: "serif-fill" | "sans-fill" | "paper-card" | "arcade-outline";
     motif?: string;
     /** One or two sentences telling the diagram artist how this look is drawn. */
     drawingNotes?: string;

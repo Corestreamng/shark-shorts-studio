@@ -15,7 +15,25 @@ export interface LlmProvider { id: string; label: string; /** can search and rea
 
 const registry = new Map<string, LlmProvider>();
 export const registerProvider = (p: LlmProvider) => registry.set(p.id, p);
-export const DEFAULT_CHAIN = ["claude-cli", "anthropic", "gemini", "gemini-cli", "openai", "command"];
+export const DEFAULT_CHAIN = ["claude-cli", "anthropic", "gemini", "gemini-cli", "agy", "openai", "command"];
+
+export function agyBin(): string | null {
+  if (hasBin("agy")) return "agy";
+  const p = join(homedir(), ".gemini", "bin", process.platform === "win32" ? "agy.cmd" : "agy");
+  return existsSync(p) ? p : null;
+}
+
+export function parseAgyCli(r: { status: number | null; stdout: string; stderr?: string }): string {
+  let j: any = null;
+  try { j = JSON.parse(r.stdout.slice(r.stdout.indexOf("{"))); } catch { /* fall through */ }
+  if (j && j.status === "SUCCESS" && typeof j.response === "string") return j.response;
+  if (!j && r.status === 0 && r.stdout.trim()) return r.stdout;
+  const detail = j ? `${j.status ?? "error"}: ${String(j.error ?? j.response ?? "").slice(0, 300)}` : (r.stderr || r.stdout || "").slice(-400);
+  if (isQuota(detail)) throw new QuotaError(`Gemini CLI usage limit reached: ${detail}`);
+  const e = new Error(`agy CLI failed (${r.status}): ${detail}`) as Error & { transient?: boolean };
+  e.transient = isTransient(detail);
+  throw e;
+}
 
 const TIMEOUT = 240_000;
 const fail = (what: string, r: { status: number | null; stderr?: string; stdout?: string }) =>
@@ -127,6 +145,27 @@ registerProvider({
   },
 });
 
+registerProvider({
+  id: "agy", label: "Gemini CLI (Antigravity)", available: () => !!agyBin(),
+  async complete({ system, user }) {
+    const bin = agyBin();
+    if (!bin) throw new Error("agy CLI not found (~/.gemini/bin/agy)");
+    const prompt = `${system}\n\nRespond directly in one turn with no tool calls, shell commands, or file writes.\n\n---\n${user}`;
+    const args = ["-p", prompt, "--disable-slash-commands", "--output-format", "json"];
+    const m = process.env.AGY_MODEL?.trim() || process.env.GEMINI_CLI_MODEL?.trim();
+    if (m && m !== "default") {
+      args.push("--model", m);
+      if (!/-(low|medium|high|xhigh)$/i.test(m) && process.env.AGY_EFFORT?.trim()) {
+        args.push("--effort", process.env.AGY_EFFORT.trim());
+      }
+    } else {
+      args.push("--effort", process.env.AGY_EFFORT?.trim() || "low");
+    }
+    const r = await runAsync(bin, args, { cwd: tmpdir(), timeout: TIMEOUT });
+    return parseAgyCli(r);
+  },
+});
+
 /** Any OpenAI-compatible endpoint: OpenAI, Ollama (http://localhost:11434/v1), LM Studio, OpenRouter, Groq, … */
 registerProvider({
   id: "openai", label: "OpenAI-compatible", available: () => !!(process.env.OPENAI_API_KEY || process.env.OPENAI_BASE_URL),
@@ -222,6 +261,10 @@ export function activeModelOf(id: string): { model: string; isDefault: boolean; 
     case "gemini-cli": {
       const explicit = process.env.GEMINI_CLI_MODEL?.trim() ?? "";
       return { model: explicit || "default", isDefault: !explicit, envKey: "GEMINI_CLI_MODEL" };
+    }
+    case "agy": {
+      const explicit = (process.env.AGY_MODEL ?? process.env.GEMINI_CLI_MODEL)?.trim() ?? "";
+      return { model: explicit || "default", isDefault: !explicit, envKey: "AGY_MODEL" };
     }
     case "openai": {
       const explicit = process.env.OPENAI_MODEL?.trim() ?? "";
@@ -351,6 +394,40 @@ export async function discoverProviderModels(setting: string, opts: { provider?:
     ];
     if (cur.model && cur.model !== "default") list.unshift({ id: cur.model });
     result["gemini-cli"] = { ...cur, available: avail, models: avail ? dedupeModels(list) : [] };
+  }
+
+  if (want("agy")) {
+    const cur = activeModelOf("agy");
+    const bin = agyBin();
+    const avail = !!bin;
+    if (!avail) {
+      result.agy = { ...cur, available: false, models: [] };
+    } else {
+      jobs.push((async () => {
+        const list: DiscoveredModel[] = [{ id: "default", label: "Antigravity / Gemini default" }];
+        try {
+          const r = await runAsync(bin!, ["models"], { cwd: tmpdir(), timeout: 15000 });
+          if (r.status === 0) {
+            const clean = r.stdout.replace(/\x1b\[[0-9;]*[A-Za-z]/g, "").replace(/\r/g, "\n");
+            for (const line of clean.split("\n")) {
+              const parts = line.trim().split(/\s{2,}|\t+/);
+              if (parts[0] && /^[a-z0-9._-]+$/i.test(parts[0]) && !/^(fetching|available|models)$/i.test(parts[0])) {
+                list.push({ id: parts[0], label: parts[1]?.trim() || parts[0] });
+              }
+            }
+          }
+        } catch { /* keep fallback list */ }
+        if (list.length === 1) {
+          list.push(
+            { id: "gemini-4-hydrogen-high", label: "Gemini 4 Hydrogen (High)" },
+            { id: "gemini-4-hydrogen-medium", label: "Gemini 4 Hydrogen (Medium)" },
+            { id: "gemini-4-hydrogen-low", label: "Gemini 4 Hydrogen (Low)" },
+          );
+        }
+        if (cur.model && cur.model !== "default") list.unshift({ id: cur.model });
+        result.agy = { ...cur, available: true, models: dedupeModels(list) };
+      })());
+    }
   }
 
   if (want("gemini")) {

@@ -16,7 +16,7 @@ import { applyVariant, listVariants } from "./engine/variants.ts";
 import { loadReview } from "./engine/review.ts";
 import { referencePath } from "./engine/benchmark.ts";
 import { runEval } from "./eval.ts";
-import { createProject, setMediaFolders, setStyles } from "./engine/brief.ts";
+import { cloneProject, createProject, setMediaFolders, setStyles } from "./engine/brief.ts";
 import { importProjectAssets, scanAssetsFolder } from "./engine/assets.ts";
 import { listArtStyles, listDramaStyles, parseStyleSetFlags, usesDramaStyle } from "./styles.ts";
 import { listPiperVoices, moveDataDir, resourcesView, runResource, RESOURCE_IDS } from "./resources.ts";
@@ -28,10 +28,11 @@ const HELP = `shark-shorts-studio — idea → script → review → voice → p
 Everything here is also in the app (npm run serve). Same engine, same results.
 
 MAKE
-  new <format> "<topic>" [--style <art>] [--drama-style <kind>] [--set key=value ...] [--notes "…"] [--assets <dir>] [--docs <dir>]
+  new <format> "<topic>" [--style <art>] [--drama-style <kind>] [--set key=value ...] [--notes "…"] [--assets <dir>] [--docs <dir>] [--char "Name[:persona[:role[:kokoro]]]"] [--no-names] [--flat]
         formats: explainer · howto · stickman-doc · animated-story · mythic · drama
   styles [format]                       art styles (and drama styles) you can pick
   style <slug> <art-style> [--drama-style <kind>] [--set key=value ...] [--reset]   change look/options; only pictures/layout rebuild
+  restyle <src> [<dest>] --style <art-style> [--set key=value ...] [--run]  clone script into a new styled project
   assets <slug> scan|import [<dir>] [--docs <dir>]  attach a media folder (images/GIFs/clips + .md guides) and match scenes
   run <slug> [--force] [--no-render] [--yes]                 do everything that is out of date
   list                                                       your shorts and their progress
@@ -46,6 +47,7 @@ WRITE & IMPROVE
   facts <slug> [--recheck]              every spoken sentence and its web fact-check status
   fix <slug> [--minor] [--apply]        propose edits for review issues (shows a diff; --apply saves it)
   revise <slug> "<instruction>" [--scene s2,s3] [--global] [--apply]
+  cast <slug> [list|add|voice|tag|remove|play]  manage speaker characters, individual voices, and per-scene speaker tags
   history <slug>   |   restore <slug> <rev>
 
 BUILD
@@ -83,13 +85,15 @@ Paid steps (ElevenLabs, OpenAI images) ask for --yes the first time they would r
 
 const argv = process.argv.slice(2);
 const cmd = argv[0];
-const VALUE_FLAGS = new Set(["--category", "--tag", "--notes", "--assets", "--docs", "--scene", "--n", "--rounds", "--format", "--limit", "--style", "--drama-style", "--set", "--speed", "--pause", "--tail", "--wps", "--text", "--side", "--frequency", "--prop", "--variant", "--pack", "--key", "--lang", "--q"]);
+const VALUE_FLAGS = new Set(["--category", "--tag", "--notes", "--assets", "--docs", "--scene", "--n", "--rounds", "--format", "--limit", "--style", "--drama-style", "--set", "--char", "--speed", "--pause", "--tail", "--wps", "--text", "--side", "--frequency", "--prop", "--variant", "--pack", "--key", "--lang", "--q", "--role", "--voice", "--piper", "--line"]);
 const opts: Record<string, string | true> = {};
 const setFlags: string[] = [];
+const charFlags: string[] = [];
 const pos: string[] = [];
 for (let i = 1; i < argv.length; i++) {
   const a = argv[i];
   if (a === "--set") { setFlags.push(argv[++i] ?? ""); continue; }
+  if (a === "--char") { charFlags.push(argv[++i] ?? ""); continue; }
   if (a.startsWith("--")) { if (VALUE_FLAGS.has(a)) opts[a] = argv[++i] ?? ""; else opts[a] = true; } else pos.push(a);
 }
 const force = !!opts["--force"], yes = !!opts["--yes"];
@@ -163,6 +167,18 @@ async function main() {
       const topic = topicParts.join(" ").trim();
       if (!format || !topic) return console.log(HELP);
       const styleOptions = setFlags.length ? parseStyleSetFlags(setFlags) : undefined;
+      const characters = charFlags.map(raw => {
+        const [name = "", persona = "", role = "", kokoroVoice = ""] = raw.split(":");
+        return {
+          name: name.trim(),
+          ...(persona.trim() ? { persona: persona.trim() } : {}),
+          ...(role.trim() === "male" || role.trim() === "female" || role.trim() === "narrator" ? { role: role.trim() as "male" | "female" | "narrator" } : {}),
+          ...(kokoroVoice.trim() ? { kokoroVoice: kokoroVoice.trim() } : {}),
+        };
+      }).filter(c => c.name);
+      const conversation = (opts["--no-names"] || opts["--flat"] || characters.length)
+        ? { addressByName: !opts["--no-names"], characterDepth: !opts["--flat"], ...(characters.length ? { characters } : {}) }
+        : undefined;
       const slug = createProject({
         format: format as FormatId, topic,
         notes: opts["--notes"] as string | undefined,
@@ -171,6 +187,7 @@ async function main() {
         dramaStyle: opts["--drama-style"] as string | undefined,
         assetsDir: opts["--assets"] as string | undefined,
         docsDir: opts["--docs"] as string | undefined,
+        conversation,
       });
       const pr = openProject(slug);
       console.log(`created ${slug}\n  format: ${pr.format.label}\n  art style: ${pr.style?.label ?? "format default"}${pr.dramaStyle ? `\n  drama style: ${pr.dramaStyle.label}` : ""}\nnext: npm run run -- ${slug}`);
@@ -236,6 +253,22 @@ async function main() {
       console.log(`art style: ${pr.style?.label ?? "format default"}${pr.dramaStyle ? ` · drama style: ${pr.dramaStyle.label}` : ""}`);
       console.log(p.upToDate ? "nothing needs rebuilding" : `${p.stale.length} step(s) will rebuild: ${p.stale.slice(0, 8).join(", ")}${p.stale.length > 8 ? "…" : ""}`);
       if (pr.dramaStyle) console.log("the drama style affects writing: rewrite with `script <slug>` or `variants <slug>` to use it");
+      return;
+    }
+    case "restyle": {
+      const [src, dest] = pos;
+      const art = (opts["--style"] as string | undefined) ?? (!dest ? undefined : undefined);
+      if (!src || (!art && !opts["--drama-style"] && !setFlags.length)) return console.log("usage: restyle <srcSlug> [<destSlug>] --style <art-style> [--set key=value ...] [--run]");
+      const styleOptions = setFlags.length ? parseStyleSetFlags(setFlags) : undefined;
+      const slug = cloneProject(src, { slug: dest, style: art, dramaStyle: opts["--drama-style"] as string | undefined, styleOptions, resetOptions: !!opts["--reset"] });
+      const pr = openProject(slug);
+      console.log(`cloned ${src} → ${slug} (${pr.style?.label ?? "format default"})`);
+      if (opts["--run"]) {
+        const r = await paidRun(slug, opts["--no-render"] ? "draft" : "build");
+        if (r && r.ok === false) process.exitCode = 2;
+      } else {
+        console.log(`next: npm run run -- ${slug}`);
+      }
       return;
     }
     case "run": {
@@ -389,6 +422,105 @@ async function main() {
       const p = plan(openProject(a));
       console.log(p.upToDate ? "nothing needs rebuilding" : `${p.stale.length} step(s) will rebuild: ${p.stale.slice(0, 8).join(", ")}${p.stale.length > 8 ? "…" : ""}`);
       return;
+    }
+    case "cast": {
+      const [slug, sub = "list", a, b, ...rest] = pos;
+      if (!slug) return console.log("usage: cast <slug> [list | add <id> <Name> | voice <id> <voiceId> | tag <sceneId> <speaker> [text] | remove <id> | play <id>]");
+      const pr = openProject(slug);
+      const s = readScript(pr);
+      if (!s) throw new Error("Write a script first (`script <slug>`).");
+      const next = JSON.parse(JSON.stringify(s)) as typeof s;
+      next.cast = next.cast ? [...next.cast] : [];
+      if (sub === "list") {
+        if (!next.cast.length) console.log("no characters declared yet. Add one: cast " + slug + " add max Max --role male --voice am_adam");
+        for (const c of next.cast) {
+          const lineCount = next.scenes.reduce((acc, sc) => acc + (sc.lines ?? []).filter(l => l.speaker === c.id).length, 0);
+          const scenes = next.scenes.filter(sc => (sc.lines ?? []).some(l => l.speaker === c.id)).map(sc => sc.id);
+          console.log(`${c.id.padEnd(12)} ${c.name.padEnd(14)} role=${c.voice.padEnd(8)} voice=${c.kokoroVoice ?? c.piperModel ?? "(default)"} · ${lineCount} line(s) in ${scenes.join(", ") || "(none)"}`);
+        }
+        console.log("");
+        for (const sc of next.scenes) {
+          if (sc.lines?.length) {
+            console.log(`${sc.id.padEnd(5)} ${sc.lines.map((l, idx) => `${idx + 1}:[${l.speaker}] ${l.text}`).join(" | ")}`);
+          } else {
+            console.log(`${sc.id.padEnd(5)} [narrator] ${sc.narration}`);
+          }
+        }
+        return;
+      }
+      if (sub === "add") {
+        if (!a) return console.log("usage: cast <slug> add <id> <Name> [--role male|female|narrator] [--voice <kokoroVoice>] [--piper <model>]");
+        const role = (opts["--role"] as "male" | "female" | "narrator" | undefined) ?? "male";
+        const idx = next.cast.findIndex(c => c.id === a);
+        const member = {
+          id: a, name: b || a, voice: role,
+          ...(typeof opts["--voice"] === "string" ? { kokoroVoice: opts["--voice"] } : idx >= 0 && next.cast[idx].kokoroVoice ? { kokoroVoice: next.cast[idx].kokoroVoice } : {}),
+          ...(typeof opts["--piper"] === "string" ? { piperModel: opts["--piper"] } : idx >= 0 && next.cast[idx].piperModel ? { piperModel: next.cast[idx].piperModel } : {}),
+        };
+        if (idx >= 0) next.cast[idx] = member; else next.cast.push(member);
+        const res = commitScript(pr, next, `cast add ${a}`);
+        console.log(`✓ speaker "${a}" (${member.name}, ${member.voice}${member.kokoroVoice ? `, ${member.kokoroVoice}` : ""})${res.rev ? ` → rev ${res.rev}` : ""}`);
+        return;
+      }
+      if (sub === "voice") {
+        if (!a || (!b && !opts["--role"] && !opts["--piper"])) return console.log("usage: cast <slug> voice <speakerId> <kokoroVoiceId> [--role male|female|narrator] [--piper <model>]");
+        const c = next.cast.find(x => x.id === a);
+        if (!c) throw new Error(`No speaker "${a}" in cast. Add with: cast ${slug} add ${a} "${a}"`);
+        if (b) { if (b === "default") delete c.kokoroVoice; else c.kokoroVoice = b; }
+        if (typeof opts["--role"] === "string") c.voice = opts["--role"] as "male" | "female" | "narrator";
+        if (typeof opts["--piper"] === "string") { if (opts["--piper"] === "default") delete c.piperModel; else c.piperModel = opts["--piper"]; }
+        const res = commitScript(pr, next, `cast voice ${a} -> ${b ?? opts["--piper"] ?? opts["--role"]}`);
+        const p = plan(pr);
+        console.log(`✓ updated ${a}: role=${c.voice} voice=${c.kokoroVoice ?? c.piperModel ?? "default"}${res.rev ? ` → rev ${res.rev}` : ""}`);
+        console.log(p.upToDate ? "no scenes need re-voicing" : `${p.stale.filter(n => n.startsWith("Voice")).length} scene(s) queued to re-voice`);
+        return;
+      }
+      if (sub === "remove") {
+        if (!a) return console.log("usage: cast <slug> remove <speakerId>");
+        next.cast = next.cast.filter(c => c.id !== a);
+        for (const sc of next.scenes) if (sc.lines) sc.lines = sc.lines.map(l => l.speaker === a ? { ...l, speaker: "narrator" } : l);
+        const res = commitScript(pr, next, `cast remove ${a}`);
+        console.log(`✓ removed "${a}" (lines reassigned to narrator)${res.rev ? ` → rev ${res.rev}` : ""}`);
+        return;
+      }
+      if (sub === "tag") {
+        const sceneId = a, speaker = b, lineText = rest.join(" ").trim();
+        if (!sceneId || !speaker) return console.log("usage: cast <slug> tag <sceneId> <speaker> [text] [--line <1-based-idx>] [--replace]");
+        const sc = next.scenes.find(x => x.id === sceneId);
+        if (!sc) throw new Error(`No scene "${sceneId}".`);
+        if (speaker !== "narrator" && !next.cast.some(c => c.id === speaker)) {
+          next.cast.push({ id: speaker, name: speaker[0].toUpperCase() + speaker.slice(1), voice: "male" });
+          console.log(`  + auto-added cast member "${speaker}"`);
+        }
+        sc.lines = sc.lines ? [...sc.lines] : [];
+        if (opts["--line"]) {
+          const idx = Number(opts["--line"]) - 1;
+          if (!Number.isInteger(idx) || idx < 0 || idx >= Math.max(1, sc.lines.length)) throw new Error(`Line #${opts["--line"]} out of range.`);
+          if (!sc.lines.length) sc.lines.push({ speaker, text: sc.narration });
+          else sc.lines[idx] = { speaker, text: lineText || sc.lines[idx].text };
+        } else if (lineText) {
+          if (opts["--replace"] || !sc.lines.length) sc.lines = [{ speaker, text: lineText }];
+          else sc.lines.push({ speaker, text: lineText });
+        } else {
+          if (!sc.lines.length) sc.lines = [{ speaker, text: sc.narration }];
+          else sc.lines = sc.lines.map(l => ({ ...l, speaker }));
+        }
+        sc.narration = sc.lines.map(l => l.text.trim()).join(" ");
+        const res = commitScript(pr, next, `cast tag ${sceneId} (${speaker})`);
+        console.log(`✓ ${sceneId} tagged → ${sc.lines.map((l, idx) => `${idx + 1}:[${l.speaker}] "${l.text}"`).join(" | ")}${res.rev ? ` (rev ${res.rev})` : ""}`);
+        return;
+      }
+      if (sub === "play") {
+        if (!a) return console.log("usage: cast <slug> play <speakerId> [--text \"...\"]");
+        const { voiceFor } = await import("./pipeline/voice.ts");
+        const cfg = { ...pr.config };
+        const vf = voiceFor(pr, s, a);
+        const sample = (opts["--text"] as string | undefined) ?? s.scenes.flatMap(sc => sc.lines ?? []).find(l => l.speaker === a)?.text ?? `Hi, I am ${a}.`;
+        const r = await previewPace(cfg, {}, sample, cfg.providers.tts === "piper" ? vf.piperModel : vf.kokoroVoice);
+        console.log(`sample "${a}" (${vf.kokoroVoice ?? vf.piperModel ?? cfg.providers.tts}): ${r.duration}s\n  file: ${r.file}`);
+        return;
+      }
+      return console.log("usage: cast <slug> [list | add | voice | tag | remove | play]");
     }
     case "locks": {
       const pr = openProject(pos[0]); const s = readScript(pr);

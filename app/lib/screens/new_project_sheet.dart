@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../api.dart';
 import '../main.dart';
 import '../widgets/common.dart';
+import '../widgets/conversation_options.dart';
 import 'project_screen.dart';
 import 'style_picker.dart';
 
@@ -23,6 +24,8 @@ class _NewProjectSheetState extends State<NewProjectSheet> {
   final topic = TextEditingController();
   final notes = TextEditingController();
   final assetsDir = TextEditingController();
+  Json conversation = {'addressByName': true, 'characterDepth': true};
+  List<String> kokoroVoices = const [];
   bool busy = false;
 
   static const ideas = {
@@ -42,9 +45,15 @@ class _NewProjectSheetState extends State<NewProjectSheet> {
 
   Future<void> _load() async {
     try {
-      final c = await Scope.read(context).api!.catalog();
+      final api = Scope.read(context).api!;
+      final c = await api.catalog();
+      List<String> voices = const [];
+      try {
+        final st = await api.settings();
+        voices = (((st['kokoro'] as Json?)?['voices'] as List?) ?? const []).cast<String>();
+      } on ApiException { /* ignore if settings unavailable */ }
       if (!mounted) return;
-      setState(() { catalog = c; _pickFormat(format); });
+      setState(() { catalog = c; kokoroVoices = voices; _pickFormat(format); });
     } on ApiException catch (e) {
       if (mounted) setState(() => loadError = e.message);
     }
@@ -73,6 +82,7 @@ class _NewProjectSheetState extends State<NewProjectSheet> {
         notes.text.trim().isEmpty ? null : notes.text.trim(),
         style: style, dramaStyle: dramaStyle,
         assetsDir: assetsDir.text.trim().isEmpty ? null : assetsDir.text.trim(),
+        conversation: conversation,
       );
       await s.refreshProjects();
       if (!mounted) return;
@@ -129,6 +139,13 @@ class _NewProjectSheetState extends State<NewProjectSheet> {
           ]),
           const SizedBox(height: 12),
           TextField(controller: notes, maxLines: 2, decoration: InputDecoration(labelText: 'Notes for the writer (optional)', hintText: fmt?['factual'] == true ? 'audience, device/platform, sources to use, things to avoid' : 'tone, characters, things to avoid')),
+          const SizedBox(height: 12),
+          ConversationOptionsCard(
+            value: conversation,
+            kokoroVoices: kokoroVoices,
+            initiallyExpanded: false,
+            onChanged: (v) => setState(() => conversation = v),
+          ),
           const SizedBox(height: 12),
           Row(children: [
             Expanded(child: TextField(controller: assetsDir, decoration: const InputDecoration(labelText: 'Pictures & clips folder (optional)', hintText: 'Folder of screenshots, GIFs, video clips or .md guides'))),

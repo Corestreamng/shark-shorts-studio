@@ -1,4 +1,13 @@
 const T0=at(0);
-tl.fromTo('#g-gem',{y:-45,scale:0.9},{y:45,scale:1.15,duration:0.85,repeat:4,yoyo:true,transformOrigin:'540px 860px'},T0);
-tl.fromTo('#g-hp',{scaleX:0.25},{scaleX:1.0,duration:1.5,repeat:2,yoyo:true,transformOrigin:'155px 546px'},T0);
-tl.fromTo('#g-cur',{x:-12},{x:16,duration:0.5,repeat:7,yoyo:true},T0);
+K.termWindow({id:'g-win',x:165,y:370,w:750,h:790,title:'C:\\\\STUDIO> SAME CHIP_',cornerColor:'#86efac'});
+K.panel({id:'g-c1',x:200,y:470,w:325,h:650,rx:16,fill:'rgba(15,23,42,0.85)',stroke:'#facc15',sw:5,label:'TIER A',title:'GAMING'});
+K.panel({id:'g-c2',x:555,y:470,w:325,h:650,rx:16,fill:'rgba(15,23,42,0.85)',stroke:'#38bdf8',sw:5,label:'TIER B',title:'PRO CORE'});
+K.chip({id:'g-ch1',x:252,y:625,w:220,h:165});
+K.chip({id:'g-ch2',x:607,y:625,w:220,h:165});
+K.gauge({id:'g-g1',cx:362,cy:950,r:118,zones:true,valueText:'50%',label:'CLOCK'});
+K.gauge({id:'g-g2',cx:717,cy:950,r:118,zones:true,valueText:'100%',label:'THROUGHPUT'});
+tl.fromTo('#g-win',{y:40,scale:0.94},{y:-20,scale:1.03,duration:1.5,repeat:2,yoyo:true,transformOrigin:'540px 760px',ease:'sine.inOut'},T0);
+tl.fromTo('#g-g1-needle',{rotation:-75,svgOrigin:'362 950'},{rotation:10,svgOrigin:'362 950',duration:1.2,repeat:3,yoyo:true,ease:'sine.inOut'},T0);
+tl.fromTo('#g-g2-needle',{rotation:-20,svgOrigin:'717 950'},{rotation:82,svgOrigin:'717 950',duration:1.2,repeat:3,yoyo:true,ease:'sine.inOut'},T0);
+tl.fromTo('#g-ch1',{scale:0.9},{scale:1.12,duration:1.1,repeat:3,yoyo:true,transformOrigin:'362px 708px'},T0);
+tl.fromTo('#g-ch2',{scale:1.1},{scale:0.92,duration:1.1,repeat:3,yoyo:true,transformOrigin:'717px 708px'},T0);

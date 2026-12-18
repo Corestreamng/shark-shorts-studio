@@ -1,7 +1,7 @@
 {
   "id": "pixel-rpg",
   "label": "Pixel RPG",
-  "blurb": "16-bit beveled RPG dialogue box, segmented health bars, bouncing gem sprite and coin spin.",
+  "blurb": "Atmospheric CRT desk stage with corner-bracketed DOS windows, silicon dies, segmented gauges and blocky outlined captions.",
   "formats": [
     "explainer",
     "howto",
@@ -10,11 +10,11 @@
   "imagePrompt": "Drawn entirely in code: SVG and GSAP animated vector graphics, vertical 9:16",
   "graphics": "code",
   "theme": {
-    "ground": "#1e1b4b",
+    "ground": "#071c1e",
     "ink": "#f8fafc",
-    "accent": "#22c55e",
-    "accent2": "#facc15",
-    "font": "IBM Plex Mono",
+    "accent": "#86efac",
+    "accent2": "#fbbf24",
+    "font": "Archivo Black",
     "captionStyle": "bar"
   },
   "texture": "none",
@@ -23,46 +23,46 @@
     "arrive": "expo.out",
     "title": "blur-words",
     "transition": "fade",
-    "pace": "steady"
+    "pace": "brisk"
   },
   "swatch": [
-    "#1e1b4b",
+    "#071c1e",
     "#f8fafc",
-    "#22c55e",
-    "#facc15"
+    "#86efac",
+    "#fbbf24"
   ],
   "defaults": {
-    "kokoroVoice": "af_bella",
+    "kokoroVoice": "am_adam",
     "sfxProfile": "8bit"
   },
   "direction": {
     "mode": "dark",
     "palette": {
       "dim": "#94a3b8",
-      "grid": "#1e293b"
+      "grid": "#1b3e42"
     },
     "fonts": {
-      "caption": "Inter",
-      "value": "IBM Plex Mono",
+      "caption": "Archivo Black",
+      "value": "Archivo Black",
       "label": "IBM Plex Mono"
     },
-    "captionStyle": "sans-fill",
-    "motif": "dot-grid",
+    "captionStyle": "arcade-outline",
+    "motif": "retro-desk",
     "lock": true,
-    "drawingNotes": "Classic white double-framed navy quest boxes with lively green HP fill bar and bobbing gem."
+    "drawingNotes": "Persistent night CRT desk backdrop with top title placard, corner-bracketed K.termWindow popups, K.specSheet tables with K.rubberStamp overlays, dual K.chip and K.gauge(zones:true) panels, K.gpuCard + K.thermometer telemetry, K.shieldCard toggles, and chunky arcade-outline captions."
   },
   "catalog": {
     "category": "retro-screens-tech",
     "tags": [
       "rpg",
       "pixel",
-      "16bit",
-      "gaming"
+      "retro-desk",
+      "crt-hud"
     ],
     "engine": "code",
     "source": {
       "origin": "inspired-by",
-      "inspiredBy": "clean-room 16-bit console RPG dialogue HUD",
+      "inspiredBy": "clean-room 16-bit console RPG dialogue and desktop CRT HUD",
       "method": "clean-room",
       "licence": "Clean-room specification written from classic console interface structure",
       "attribution": ""

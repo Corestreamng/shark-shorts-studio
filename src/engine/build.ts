@@ -28,7 +28,13 @@ export async function build(pr: Project, o: { force?: boolean; noRender?: boolea
     const lp = lookPath(pr);
     const t = existsSync(lp) ? statSync(lp).mtimeMs : 0;
     const ids = readJson<Script>(pr.p("script.json")).scenes.map(s => s.id);
-    if (o.force || ids.some(id => existsSync(graphicPath(pr, id)) && statSync(graphicPath(pr, id)).mtimeMs > t)) await lookStage(pr, 2);
+    if (o.force || ids.some(id => existsSync(graphicPath(pr, id)) && statSync(graphicPath(pr, id)).mtimeMs > t)) {
+      try {
+        await lookStage(pr, 2);
+      } catch (e: any) {
+        if (!/No AI that can look at images/i.test(String(e?.message ?? e))) throw e;
+      }
+    }
   }
   let ok = true;
   if (!o.noRender) {

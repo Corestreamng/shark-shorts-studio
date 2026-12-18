@@ -112,8 +112,15 @@ export function nodeInputs(pr: Project, id: string): Record<string, string> {
   switch (kind) {
     case "voice": return {
       narration: hashOf(scene?.narration ?? null), engine: voiceEngine(pr),
-      // Dialogue: who says each line (and with which voice) matters as much as the words.
-      ...(scene?.lines?.length ? { lines: hashOf({ l: scene.lines, cast: s?.cast?.map(c => [c.id, c.voice]) }) } : {}),
+      // Dialogue: only lines & the specific speakers talking in THIS scene invalidate this clip.
+      ...(scene?.lines?.length ? {
+        lines: hashOf({
+          l: scene.lines,
+          cast: (s?.cast ?? [])
+            .filter(c => scene.lines!.some(ln => ln.speaker === c.id))
+            .map(c => [c.id, c.voice, c.kokoroVoice ?? "", c.piperModel ?? "", c.elevenlabsVoiceId ?? ""]),
+        }),
+      } : {}),
     };
     case "visual": return {
       prompt: hashOf(scene?.visual.prompt ?? null), style: hashOf(s?.styleBible ?? null), artStyle: hashOf(pr.style?.imagePrompt ?? null), provider: pr.config.providers.image,

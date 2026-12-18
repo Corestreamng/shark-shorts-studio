@@ -35,12 +35,18 @@ export async function voiceStage(pr: Project, force = false) {
 
 const LINE_GAP = 0.22; // a breath between speakers
 
-/** The TTS options for one speaker: their cast role's voice, else the main voice. */
+/** The TTS options for one speaker: their character voice override, else their cast role's voice, else the main voice. */
 export function voiceFor(pr: Project, script: Script, speaker: string) {
-  const role = speaker === "narrator" ? "narrator" : (script.cast?.find(c => c.id === speaker)?.voice ?? "narrator");
+  const member = speaker === "narrator" ? undefined : script.cast?.find(c => c.id === speaker);
+  const role = member?.voice ?? "narrator";
   const r = pr.config.voice.roles?.[role] ?? {};
   const defaultKokoro = pr.config.voice.kokoroVoice ?? pr.style?.defaults?.kokoroVoice;
-  return { ...pr.config.voice, ...delivery(pr), piperModel: r.piperModel ?? pr.config.voice.piperModel, kokoroVoice: r.kokoroVoice ?? defaultKokoro, voiceId: r.elevenlabsVoiceId ?? pr.config.voice.elevenlabsVoiceId };
+  return {
+    ...pr.config.voice, ...delivery(pr),
+    piperModel: member?.piperModel ?? r.piperModel ?? pr.config.voice.piperModel,
+    kokoroVoice: member?.kokoroVoice ?? r.kokoroVoice ?? defaultKokoro,
+    voiceId: member?.elevenlabsVoiceId ?? r.elevenlabsVoiceId ?? pr.config.voice.elevenlabsVoiceId,
+  };
 }
 
 /** The art style's delivery (pace) for the TTS engine. */

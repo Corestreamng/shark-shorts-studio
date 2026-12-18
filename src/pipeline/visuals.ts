@@ -58,7 +58,7 @@ export async function visualsStage(pr: Project, force = false) {
           // generateGraphic only overwrites the file on success, so a failure keeps the previous diagram.
           const g = await generateGraphic(pr, script, sc.id); made++;
           log.info(`${sc.id}: animated diagram drawn (${(g.notes ?? "").slice(0, 140)})`);
-          record(pr, id, inputs);                   // only a real diagram makes the node fresh, so failures retry next run
+          record(pr, id, nodeInputs(pr, id));         // recompute after directStage / directPresenter wrote direction.json
         } catch (e: any) {
           art++; failed.push(sc.id);
           if (/usage limit/i.test(e.message)) { quota = e.message; return; }

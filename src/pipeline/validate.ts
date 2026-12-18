@@ -16,6 +16,9 @@ export function validateScript(s: any): Script {
     else if (castIds.has(c.id)) errs.push(`duplicate cast id ${c.id}`); else castIds.add(c.id);
     str(c?.name, `cast[${i}].name`);
     if (!["female", "male", "narrator"].includes(c?.voice)) errs.push(`cast[${i}].voice must be female, male or narrator`);
+    for (const opt of ["kokoroVoice", "piperModel", "elevenlabsVoiceId"] as const) {
+      if (c?.[opt] !== undefined && c?.[opt] !== null && (typeof c[opt] !== "string" || c[opt].length > 200)) errs.push(`cast[${i}].${opt} invalid`);
+    }
   });
   (s?.scenes ?? []).forEach((sc: any, i: number) => {
     if (!Array.isArray(sc?.lines)) return;

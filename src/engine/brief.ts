@@ -1,10 +1,10 @@
 /** Creating projects and changing their art/drama style — shared by the CLI and the API so both validate identically. */
-import { existsSync, statSync } from "node:fs";
+import { copyFileSync, existsSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { ROOT, ensureDir, readJson, slugify, writeJson, WORK } from "../lib/util.ts";
 import { loadFormat, type Brief } from "../project.ts";
 import { cleanStyleOptions, loadArtStyle, loadDramaStyle, usesDramaStyle, type StyleOptions } from "../styles.ts";
-import type { FormatId } from "../types.ts";
+import type { ConversationCharacter, ConversationOptions, FormatId } from "../types.ts";
 
 export function checkStyles(format: FormatId, style?: string, dramaStyle?: string) {
   if (style) {
@@ -25,7 +25,29 @@ function cleanFolder(dir?: string | null): string | undefined {
   return full;
 }
 
-export function createProject(b: { format: FormatId; topic: string; notes?: string; style?: string; styleOptions?: StyleOptions; dramaStyle?: string; assetsDir?: string; docsDir?: string }): string {
+/** Sanitize conversation/character options; keeps `addressByName` and `characterDepth` ON by default unless explicitly disabled. */
+export function cleanConversation(raw: unknown): ConversationOptions | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const o = raw as Record<string, unknown>;
+  const addressByName = o.addressByName === false ? false : true;
+  const characterDepth = o.characterDepth === false ? false : true;
+  const chars: ConversationCharacter[] = [];
+  if (Array.isArray(o.characters)) {
+    for (const item of o.characters.slice(0, 8)) {
+      if (!item || typeof item !== "object") continue;
+      const c = item as Record<string, unknown>;
+      const name = String(c.name ?? "").trim().slice(0, 40);
+      if (!name) continue;
+      const persona = typeof c.persona === "string" ? c.persona.trim().slice(0, 160) : "";
+      const role = c.role === "male" || c.role === "female" || c.role === "narrator" ? c.role : undefined;
+      const kokoroVoice = typeof c.kokoroVoice === "string" && /^[\w.+/-]{1,64}$/.test(c.kokoroVoice.trim()) ? c.kokoroVoice.trim() : undefined;
+      chars.push({ name, ...(persona ? { persona } : {}), ...(role ? { role } : {}), ...(kokoroVoice ? { kokoroVoice } : {}) });
+    }
+  }
+  return { addressByName, characterDepth, ...(chars.length ? { characters: chars } : {}) };
+}
+
+export function createProject(b: { format: FormatId; topic: string; notes?: string; style?: string; styleOptions?: StyleOptions; dramaStyle?: string; assetsDir?: string; docsDir?: string; conversation?: ConversationOptions }): string {
   const topic = String(b.topic ?? "").trim();
   if (!topic || topic.length > 200) throw new Error("Give a topic (up to 200 characters).");
   loadFormat(b.format);
@@ -33,6 +55,7 @@ export function createProject(b: { format: FormatId; topic: string; notes?: stri
   const assetsDir = cleanFolder(b.assetsDir);
   const docsDir = cleanFolder(b.docsDir);
   const opts = cleanStyleOptions(b.styleOptions);
+  const conv = cleanConversation(b.conversation);
   const base = `${new Date().toISOString().slice(0, 10)}-${slugify(topic)}`;
   let slug = base, n = 2;
   while (existsSync(join(WORK, "projects", slug))) slug = `${base}-${n++}`;
@@ -44,10 +67,26 @@ export function createProject(b: { format: FormatId; topic: string; notes?: stri
     ...(Object.keys(opts).length ? { styleOptions: opts } : {}),
     dramaStyle: b.dramaStyle || undefined,
     ...(assetsDir ? { assetsDir } : {}), ...(docsDir ? { docsDir } : {}),
+    ...(conv ? { conversation: conv } : {}),
     createdAt: new Date().toISOString(),
   };
   writeJson(join(WORK, "projects", slug, "brief.json"), brief);
   return slug;
+}
+
+/** Update conversation/character writing preferences stored on the project brief. */
+export function setConversation(slug: string, conversation: ConversationOptions | null) {
+  const p = join(WORK, "projects", slug, "brief.json");
+  const b = readJson<Brief>(p);
+  const next = { ...b };
+  if (conversation === null) delete next.conversation;
+  else {
+    const cleaned = cleanConversation(conversation);
+    if (cleaned) next.conversation = cleaned;
+    else delete next.conversation;
+  }
+  writeJson(p, next);
+  return next;
 }
 
 /** Set or clear a project's source media folder and optional markdown guides folder. */
@@ -77,4 +116,35 @@ export function setStyles(slug: string, o: { style?: string | null; dramaStyle?:
   checkStyles(b.format, next.style, next.dramaStyle);
   writeJson(p, next);
   return next;
+}
+
+/**
+ * Duplicate a project's brief and script into a new slug with a different art style, so the exact same full video can be
+ * built and rendered reproducibly across styles via the pipeline (`run` / `build`).
+ */
+export function cloneProject(srcSlug: string, o: { slug?: string; style?: string; dramaStyle?: string; styleOptions?: StyleOptions; resetOptions?: boolean } = {}): string {
+  const srcDir = join(WORK, "projects", srcSlug);
+  const briefPath = join(srcDir, "brief.json");
+  if (!existsSync(briefPath)) throw new Error(`No project "${srcSlug}" to clone.`);
+  const b = readJson<Brief & { presenter?: unknown }>(briefPath);
+  const nextStyle = o.style !== undefined ? (o.style || undefined) : b.style;
+  const nextDrama = o.dramaStyle !== undefined ? (o.dramaStyle || undefined) : b.dramaStyle;
+  checkStyles(b.format, nextStyle, nextDrama);
+  const opts = o.resetOptions ? {} : cleanStyleOptions({ ...(b.styleOptions ?? {}), ...(o.styleOptions ?? {}) });
+  const base = o.slug ? slugify(o.slug) : `${srcSlug}-${slugify(nextStyle ?? "default")}`;
+  let slug = base, n = 2;
+  while (existsSync(join(WORK, "projects", slug))) slug = `${base}-${n++}`;
+  const destDir = join(WORK, "projects", slug);
+  ensureDir(destDir);
+  const nextBrief: Brief & { presenter?: unknown } = {
+    ...b,
+    style: nextStyle,
+    dramaStyle: nextDrama,
+    createdAt: new Date().toISOString(),
+  };
+  if (Object.keys(opts).length) nextBrief.styleOptions = opts; else delete nextBrief.styleOptions;
+  writeJson(join(destDir, "brief.json"), nextBrief);
+  const srcScript = join(srcDir, "script.json");
+  if (existsSync(srcScript)) copyFileSync(srcScript, join(destDir, "script.json"));
+  return slug;
 }

@@ -70,7 +70,7 @@ Every style records where it came from and how it was built. This file is genera
 | photo-real | Photo-real | Cinematic and documentary | pictures | ours | original | original |  |
 | picture-book | Picture book | Print and illustration | pictures | ours | original | original |  |
 | pipe-network | Pipe network | Machines and simulation | code-drawn | inspired-by (clean-room industrial fluid conduit schematic) | clean-room | Clean-room specification written from industrial SCADA graphics |  |
-| pixel-rpg | Pixel RPG | Tech and retro screens | code-drawn | inspired-by (clean-room 16-bit console RPG dialogue HUD) | clean-room | Clean-room specification written from classic console interface structure |  |
+| pixel-rpg | Pixel RPG | Tech and retro screens | code-drawn | inspired-by (clean-room 16-bit console RPG dialogue and desktop CRT HUD) | clean-room | Clean-room specification written from classic console interface structure |  |
 | pixel-theater | Pixel theater | Characters and stories | code-drawn | inspired-by (doorlessai/stickman-video-director (B7 Pixel Theater)) | adopted-MIT | MIT | doorlessai/stickman-video-director (MIT) |
 | quadrant-matrix | Quadrant matrix | Data and charts | code-drawn | inspired-by (Aryanutkarsh/SeeCode (Quadrant)) | adopted-MIT | MIT | Aryanutkarsh/SeeCode (MIT) |
 | radar-profile | Radar profile | Data and charts | code-drawn | inspired-by (Aryanutkarsh/SeeCode (Radar)) | adopted-MIT | MIT | Aryanutkarsh/SeeCode (MIT) |

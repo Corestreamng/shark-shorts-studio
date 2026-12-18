@@ -54,8 +54,10 @@ class Api {
   Future<Json> health() async => (await _send('GET', '/health')) as Json;
   Future<List<Json>> projects() async => ((await _send('GET', '/projects')) as List).cast<Json>();
   Future<Json> catalog() async => (await _send('GET', '/catalog')) as Json;
-  Future<Json> createProject(String format, String topic, String? notes, {String? style, String? dramaStyle, String? assetsDir, String? docsDir}) async =>
-      (await _send('POST', '/projects', body: {'format': format, 'topic': topic, 'notes': ?notes, 'style': ?style, 'dramaStyle': ?dramaStyle, 'assetsDir': ?assetsDir, 'docsDir': ?docsDir})) as Json;
+  Future<Json> createProject(String format, String topic, String? notes, {String? style, String? dramaStyle, String? assetsDir, String? docsDir, Json? conversation}) async =>
+      (await _send('POST', '/projects', body: {'format': format, 'topic': topic, 'notes': ?notes, 'style': ?style, 'dramaStyle': ?dramaStyle, 'assetsDir': ?assetsDir, 'docsDir': ?docsDir, 'conversation': ?conversation})) as Json;
+  Future<Json> setConversation(String slug, Json? conversation) async =>
+      (await _send('PUT', '/projects/$slug/brief', body: {'conversation': conversation})) as Json;
   Future<Json> setStyles(String slug, {String? style, String? dramaStyle, Object? styleOptions = _unset}) async =>
       (await _send('PUT', '/projects/$slug/brief', body: {
         'style': ?style,
@@ -102,6 +104,9 @@ class Api {
   /// Voice a sample sentence at [pace] (not saved). Returns words, duration, wordsPerSecond and an `audio` path.
   Future<Json> previewPace(Json pace, {String? text, String? voice, String? engine}) async =>
       (await _send('POST', '/settings/pace-preview', body: {'pace': pace, if (text != null && text.trim().isNotEmpty) 'text': text, 'voice': ?voice, 'engine': ?engine})) as Json;
+  /// Audition one speaker's voice on a sample line (not saved). Returns words, duration and an `audio` path.
+  Future<Json> previewCastVoice(String slug, String speakerId, {String? voice, String? text, double? speed}) async =>
+      (await _send('POST', '/projects/$slug/cast/preview', body: {'speakerId': speakerId, 'voice': ?voice, if (text != null && text.trim().isNotEmpty) 'text': text, 'speed': ?speed})) as Json;
   Future<Json> presenters() async => (await _send('GET', '/presenters')) as Json;
   Future<Json> uploadPresenter(String id, Uint8List bytes, String mime) async =>
       (await _send('PUT', '/presenters/$id', bytes: bytes, headers: {'Content-Type': mime})) as Json;

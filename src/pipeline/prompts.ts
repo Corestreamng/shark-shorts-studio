@@ -1,18 +1,39 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ROOT } from "../lib/util.ts";
-import type { FormatConfig, Script, StudioConfig } from "../types.ts";
+import type { ConversationOptions, FormatConfig, Script, StudioConfig } from "../types.ts";
 import { cleanPace, paceOf } from "./pace.ts";
 import type { ArtStyle, DramaStyle } from "../styles.ts";
 import { dramaBrief } from "../styles.ts";
 
-export interface Styles { style?: ArtStyle | null; dramaStyle?: DramaStyle | null; config?: StudioConfig }
+export interface Styles { style?: ArtStyle | null; dramaStyle?: DramaStyle | null; config?: StudioConfig; conversation?: ConversationOptions }
+
+function conversationRules(conv?: ConversationOptions): string {
+  const byName = conv?.addressByName !== false;
+  const depth = conv?.characterDepth !== false;
+  const chars = conv?.characters ?? [];
+  const rules = [
+    `CONVERSATIONAL / MULTI-CHARACTER SCRIPTS: when the topic, notes, or requested characters call for two or more speakers talking (for example Max and Greg, host and guest, or interviewer and expert), declare them cleanly in top-level \`cast\` (each with \`id\`, \`name\`, \`persona\`, \`voice\`: "male"|"female"|"narrator", and distinct \`kokoroVoice\` values such as "am_adam" for Max and "bm_george" for Greg, or "af_heart"/"bf_emma") and break every scene's speech into ordered \`scenes[].lines: [{ "speaker": "<cast id>", "text": "..." }]\` matching \`narration\` word-for-word.`,
+    depth
+      ? `- CHARACTER DEPTH (important): give each speaker distinct CHARACTER — point of view, temperament, cadence, natural conversational reactions ("Hold on...", "Wait seriously?", "Look at the sheet...", "Yeah, on paper maybe..."), and emotional stakes. NEVER write flat, robotic Q&A bots where one speaker reads textbook questions and the other recites dry definitions.`
+      : `- CHARACTER TONE: keep speaker exchanges concise and direct without theatrical banter.`,
+    byName
+      ? `- NAMES IN DIALOGUE: have characters naturally call each other by name ONLY when relevant to the beat (for instance an opening callout "Greg, my feed says...", a skeptical reaction "Hold on, Max...", a pointed pivot, or a sign-off "...Max!") — natural and sparse, NEVER forcing names into every turn.`
+      : `- NAMES IN DIALOGUE: do NOT have speakers call each other by name aloud inside spoken lines; let natural turn-taking and distinct voices carry the dialogue.`,
+  ];
+  if (chars.length) {
+    const desc = chars.map(c => `- ${c.name}${c.role ? ` (${c.role})` : ""}${c.kokoroVoice ? ` [kokoroVoice: ${c.kokoroVoice}]` : ""}${c.persona ? `: ${c.persona}` : ""}`).join("\n");
+    rules.push(`REQUESTED CAST & PERSONALITIES:\n${desc}\nUse these exact character names, personalities, and Kokoro voice IDs in \`cast\` and write dialogue true to each character's voice.`);
+  }
+  return rules.join("\n");
+}
 
 /** Writer prompt: format rules + craft + the chosen art style (visual medium) + the drama style when one applies. */
 export function systemPrompt(format: FormatConfig, st: Styles = {}) {
   const parts = [basePrompt(format, st.config ? paceOf(st.config, st.style?.delivery).wordsPerSecond : cleanPace(st.style?.delivery ?? undefined).wordsPerSecond)];
   if (st.style) parts.push(`ART STYLE: ${st.style.label}. ${st.style.blurb}\nWrite every visual.prompt so it can be drawn or shot in this medium (${st.style.imagePrompt}). Do not repeat the style words in each prompt; they are added automatically.`);
   if (st.style?.graphics === "code") parts.push(`DIAGRAM SCENES: every scene is an animated diagram drawn in code, not a photo. Write each visual.prompt as a precise DIAGRAM BRIEF: what is drawn (objects, axes, labels, an equation), what moves, and which spoken word triggers each reveal. One idea per scene. Scenes are short (1-2 sentences, 4-9 seconds) so the picture changes with the thought, and consecutive scenes should feel continuous (the same object carried forward, zoomed, re-labelled). Use onScreen for the single key value or term the diagram headlines (e.g. "≈ 470 ns", "space-time"). Structure the video like a great science explainer: a startling concrete claim, the common picture and why it is only an analogy, the real mechanism built step by step, the measurable consequence with real numbers, a mind-bending extreme case, and a closing line that reframes everything. Use 14-24 scenes.`);
+  parts.push(conversationRules(st.conversation));
   if (st.dramaStyle) parts.push(dramaBrief(st.dramaStyle));
   return parts.join("\n\n");
 }

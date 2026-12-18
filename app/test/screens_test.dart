@@ -699,6 +699,74 @@ void main() {
       expect(find.text('Style 99'), findsOneWidget);
       expect(t.takeException(), isNull);
     });
+
+    testWidgets('script and voice steps manage cast voices and scene dialogue tags at $size', (t) async {
+      final s = seeded();
+      s.project = {
+        ...s.project!,
+        'script': {
+          'title': 'GPU Check',
+          'format': 'explainer',
+          'hook': 'Did NVIDIA lock half your GPU?',
+          'cta': 'Follow for more.',
+          'cast': [
+            {'id': 'max', 'name': 'Max', 'voice': 'male', 'kokoroVoice': 'am_adam'},
+            {'id': 'greg', 'name': 'Greg', 'voice': 'male', 'kokoroVoice': 'bm_george'},
+          ],
+          'scenes': [
+            {
+              'id': 's1',
+              'narration': 'Greg, did they lock it? No, check the spec.',
+              'visual': {'prompt': 'Terminal window', 'motion': 'static'},
+              'lines': [
+                {'speaker': 'max', 'text': 'Greg, did they lock it?'},
+                {'speaker': 'greg', 'text': 'No, check the spec.'},
+              ],
+            },
+            {
+              'id': 's2',
+              'narration': 'FP16 runs full speed while FP32 runs half.',
+              'visual': {'prompt': 'Spec sheet', 'motion': 'static'},
+            },
+          ],
+        },
+      };
+      await pumpAt(t, size, () => const ProjectScreen(), s);
+      final scriptTab = find.textContaining('Script').evaluate().isNotEmpty ? find.textContaining('Script') : find.text('Script');
+      if (scriptTab.evaluate().isNotEmpty) await t.tap(scriptTab.last);
+      await t.pump(const Duration(milliseconds: 300));
+      final mainScroll = find.ancestor(of: find.text('Hook & title'), matching: find.byType(Scrollable)).first;
+      await t.dragUntilVisible(find.text('Characters & voices'), mainScroll, const Offset(0, -350));
+      expect(find.text('2 speakers'), findsOneWidget);
+      expect(find.text('Speaker name (max)'), findsOneWidget);
+      expect(find.text('Speaker name (greg)'), findsOneWidget);
+      expect(find.text('Character / personality'), findsNWidgets(2));
+      await t.dragUntilVisible(find.text('Conversation dialogue'), mainScroll, const Offset(0, -350));
+      expect(find.text('2 turns'), findsOneWidget);
+      await t.dragUntilVisible(find.text('Tag speaker:'), mainScroll, const Offset(0, -350));
+      expect(find.text('Split dialogue'), findsOneWidget);
+      await t.dragUntilVisible(find.text('Conversation & character options'), mainScroll, const Offset(0, -400));
+      await t.ensureVisible(find.text('Conversation & character options'));
+      await t.pumpAndSettle();
+      expect(find.textContaining('Names on'), findsOneWidget);
+      await t.tap(find.text('Conversation & character options'));
+      await t.pumpAndSettle();
+      await t.ensureVisible(find.text('Max & Greg preset'));
+      await t.pumpAndSettle();
+      expect(find.text('Call each other by name'), findsOneWidget);
+      expect(find.text('Give speakers distinct character'), findsOneWidget);
+      expect(find.text('Max & Greg preset'), findsOneWidget);
+
+      final voiceTab = find.text('Voice');
+      final targetVoiceTab = size.width > 700 ? voiceTab.first : voiceTab.last;
+      await t.ensureVisible(targetVoiceTab);
+      await t.tap(targetVoiceTab);
+      await t.pump(const Duration(milliseconds: 300));
+      expect(find.text('Character voices'), findsOneWidget);
+      expect(find.textContaining('Max  (max · 1 line)'), findsOneWidget);
+      expect(find.textContaining('Greg  (greg · 1 line)'), findsOneWidget);
+      expect(t.takeException(), isNull);
+    });
   }
 }
 

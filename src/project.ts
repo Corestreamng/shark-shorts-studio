@@ -2,7 +2,7 @@ import { join } from "node:path";
 import { kokoroFiles } from "./lib/paths.ts";
 import { existsSync } from "node:fs";
 import { ROOT, readJson, WORK } from "./lib/util.ts";
-import { FORMAT_IDS, type FormatConfig, type FormatId, type StudioConfig } from "./types.ts";
+import { FORMAT_IDS, type ConversationOptions, type FormatConfig, type FormatId, type StudioConfig } from "./types.ts";
 import { loadArtStyle, loadDramaStyle, resolveStyleOptions, usesDramaStyle, type ArtStyle, type DramaStyle, type StyleOptions } from "./styles.ts";
 
 export interface Project {
@@ -15,9 +15,10 @@ export interface Project {
   style: ArtStyle | null;
   styleOptions: StyleOptions;
   dramaStyle: DramaStyle | null;
+  conversation?: ConversationOptions;
 }
 
-export interface Brief { format: FormatId; topic: string; notes?: string; style?: string; styleOptions?: StyleOptions; dramaStyle?: string; assetsDir?: string; docsDir?: string; createdAt?: string }
+export interface Brief { format: FormatId; topic: string; notes?: string; style?: string; styleOptions?: StyleOptions; dramaStyle?: string; assetsDir?: string; docsDir?: string; conversation?: ConversationOptions; createdAt?: string }
 
 export function loadConfig(): StudioConfig {
   const base = readJson<StudioConfig>(join(ROOT, "config", "studio.json"));
@@ -69,7 +70,7 @@ export function projectFrom(dir: string, slug: string, over: { config?: Partial<
     ...(styleOptions.accent ? { accent: styleOptions.accent } : {}),
     ...(styleOptions.accent2 ? { accent2: styleOptions.accent2 } : {}),
     ...(styleOptions.font ? { font: styleOptions.font } : {}),
-    ...(styleOptions.captionStyle && ["pop", "bar", "bar-light", "serif-fill"].includes(styleOptions.captionStyle)
+    ...(styleOptions.captionStyle && ["pop", "bar", "bar-light", "serif-fill", "sans-fill", "paper-card", "arcade-outline"].includes(styleOptions.captionStyle)
       ? { captionStyle: styleOptions.captionStyle as FormatConfig["theme"]["captionStyle"] } : {}),
   };
   // The art style's palette and font replace the format theme, so one switch restyles the whole video.
@@ -80,5 +81,5 @@ export function projectFrom(dir: string, slug: string, over: { config?: Partial<
     : styleOptions.aspect === "9:16" ? { ...baseCfg.video, width: 1080, height: 1920 }
     : baseCfg.video;
   const dramaStyle = b.dramaStyle && usesDramaStyle(b.format) ? loadDramaStyle(b.dramaStyle) : null;
-  return { slug, dir, p: (...parts) => join(dir, ...parts), config: { ...baseCfg, ...over.config, video: { ...video, ...(over.config?.video ?? {}) } } as StudioConfig, format: fmt, style, styleOptions, dramaStyle };
+  return { slug, dir, p: (...parts) => join(dir, ...parts), config: { ...baseCfg, ...over.config, video: { ...video, ...(over.config?.video ?? {}) } } as StudioConfig, format: fmt, style, styleOptions, dramaStyle, ...(b.conversation ? { conversation: b.conversation } : {}) };
 }

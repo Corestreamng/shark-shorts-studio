@@ -24,7 +24,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Json? modelCatalog;
   bool loadingModels = false;
   String? error;
-  final k = {for (final n in ['ANTHROPIC_API_KEY', 'GEMINI_API_KEY', 'OPENAI_API_KEY', 'OPENAI_BASE_URL', 'OPENAI_MODEL', 'CLAUDE_CLI_MODEL', 'SCRIPT_MODEL', 'GEMINI_MODEL', 'GEMINI_CLI_MODEL', 'ELEVENLABS_API_KEY', 'LLM_COMMAND']) n: TextEditingController()};
+  final k = {for (final n in ['ANTHROPIC_API_KEY', 'GEMINI_API_KEY', 'OPENAI_API_KEY', 'OPENAI_BASE_URL', 'OPENAI_MODEL', 'CLAUDE_CLI_MODEL', 'SCRIPT_MODEL', 'GEMINI_MODEL', 'GEMINI_CLI_MODEL', 'AGY_MODEL', 'ELEVENLABS_API_KEY', 'LLM_COMMAND']) n: TextEditingController()};
   final name = TextEditingController(), handle = TextEditingController(), niche = TextEditingController();
   String llm = 'auto', tts = 'silent', image = 'placeholder', piperModel = '', kokoroVoice = 'af_heart';
 
@@ -54,7 +54,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       handle.text = '${ch['handle']}';
       niche.text = '${ch['niche']}';
     }
-    for (final n in ['OPENAI_BASE_URL', 'OPENAI_MODEL', 'CLAUDE_CLI_MODEL', 'SCRIPT_MODEL', 'GEMINI_MODEL', 'GEMINI_CLI_MODEL', 'LLM_COMMAND']) {
+    for (final n in ['OPENAI_BASE_URL', 'OPENAI_MODEL', 'CLAUDE_CLI_MODEL', 'SCRIPT_MODEL', 'GEMINI_MODEL', 'GEMINI_CLI_MODEL', 'AGY_MODEL', 'LLM_COMMAND']) {
       k[n]!.text = '${keys[n] ?? ''}';
     }
   }
@@ -380,6 +380,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
             const SizedBox(height: 10),
             _modelFieldWithCatalog(t, 'gemini-cli', 'GEMINI_CLI_MODEL', 'Gemini CLI model (optional)', 'gemini-2.5-flash', catProviders),
             const SizedBox(height: 10),
+            _modelFieldWithCatalog(t, 'agy', 'AGY_MODEL', 'Antigravity / Gemini CLI model (optional)', 'gemini-4-hydrogen-high', catProviders),
+            const SizedBox(height: 10),
             const Divider(),
             Text('OpenAI or any compatible server (Ollama, LM Studio, OpenRouter…)', style: t.textTheme.labelLarge),
             const SizedBox(height: 8),
@@ -390,7 +392,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             const SizedBox(height: 10),
             TextField(controller: k['LLM_COMMAND'], decoration: const InputDecoration(labelText: 'Or a custom command', hintText: 'ollama run llama3', helperText: 'The prompt goes to stdin, the answer comes from stdout.')),
             const SizedBox(height: 12),
-            Align(alignment: Alignment.centerRight, child: FilledButton(onPressed: () => _saveKeys(['ANTHROPIC_API_KEY', 'GEMINI_API_KEY', 'OPENAI_API_KEY', 'OPENAI_BASE_URL', 'OPENAI_MODEL', 'CLAUDE_CLI_MODEL', 'SCRIPT_MODEL', 'GEMINI_MODEL', 'GEMINI_CLI_MODEL', 'LLM_COMMAND']), child: const Text('Save connections'))),
+            Align(alignment: Alignment.centerRight, child: FilledButton(onPressed: () => _saveKeys(['ANTHROPIC_API_KEY', 'GEMINI_API_KEY', 'OPENAI_API_KEY', 'OPENAI_BASE_URL', 'OPENAI_MODEL', 'CLAUDE_CLI_MODEL', 'SCRIPT_MODEL', 'GEMINI_MODEL', 'GEMINI_CLI_MODEL', 'AGY_MODEL', 'LLM_COMMAND']), child: const Text('Save connections'))),
             const SizedBox(height: 8),
           ],
         ),
@@ -418,6 +420,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       if (targetId == 'anthropic') ...['ANTHROPIC_API_KEY', 'SCRIPT_MODEL'],
       if (targetId == 'claude-cli') 'CLAUDE_CLI_MODEL',
       if (targetId == 'gemini-cli') 'GEMINI_CLI_MODEL',
+      if (targetId == 'agy') 'AGY_MODEL',
       if (targetId == 'openai') ...['OPENAI_API_KEY', 'OPENAI_BASE_URL', 'OPENAI_MODEL'],
       if (targetId == 'command') 'LLM_COMMAND',
       if (llm == 'auto' && activeEnvKey.isNotEmpty) activeEnvKey,
@@ -490,6 +493,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
               loginCmd: 'gemini',
               portalLabel: 'Gemini CLI & Google login info',
               portalUrl: 'https://github.com/google-gemini/gemini-cli',
+            ),
+            const SizedBox(height: 10),
+          ] else if (targetId == 'agy') ...[
+            _cliLoginCard(
+              t: t,
+              tk: tk,
+              available: available,
+              cliName: 'Gemini / Antigravity CLI (agy)',
+              installCmd: 'agy install',
+              loginCmd: 'agy',
+              portalLabel: 'Antigravity CLI setup',
+              portalUrl: 'https://antigravity.google',
             ),
             const SizedBox(height: 10),
           ] else if (targetId == 'openai') ...[
@@ -644,6 +659,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         'anthropic' => 'SCRIPT_MODEL',
         'gemini' => 'GEMINI_MODEL',
         'gemini-cli' => 'GEMINI_CLI_MODEL',
+        'agy' => 'AGY_MODEL',
         'openai' => 'OPENAI_MODEL',
         _ => null,
       };

@@ -28,7 +28,15 @@ export function renderStage(pr: Project, force = false, opts: { quality?: "draft
   const lint = run(bin, [...pre, "lint"], { cwd: vdir, allowFail: true });
   const lintOut = (lint.stdout + lint.stderr).trim();
   if (lint.status !== 0) log.warn(`hyperframes lint reported issues:\n${lintOut.split("\n").map(l => "      " + l).join("\n")}`);
-  run(bin, [...pre, "render", "--output", out, ...(opts.quality ? ["--quality", opts.quality] : []), ...(opts.fps ? ["--fps", String(opts.fps)] : [])], { cwd: vdir });
+  const fps = opts.fps ?? (Number(process.env.STUDIO_RENDER_FPS) || undefined);
+  const quality = opts.quality ?? (process.env.STUDIO_RENDER_QUALITY as "draft" | "looks" | "delivery" | undefined);
+  const workers = Number(process.env.STUDIO_RENDER_WORKERS) || undefined;
+  run(bin, [
+    ...pre, "render", "--output", out,
+    ...(quality ? ["--quality", quality] : []),
+    ...(fps ? ["--fps", String(fps)] : []),
+    ...(workers ? ["--workers", String(workers), "--no-low-memory-mode"] : []),
+  ], { cwd: vdir });
   record(pr, "render", inputsAtStart);
   log.ok(out);
 }

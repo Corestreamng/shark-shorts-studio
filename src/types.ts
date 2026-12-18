@@ -27,8 +27,38 @@ export interface Scene {
 
 /** One spoken line. `speaker` is a cast id or "narrator". */
 export interface Line { speaker: string; text: string }
-/** A character in a dialogue format. `voice` picks the TTS voice; their look lives in the lock with the same id. */
-export interface CastMember { id: string; name: string; voice: "female" | "male" | "narrator"; look?: string }
+/** Character definition supplied at brief/script-generation time before writing begins. */
+export interface ConversationCharacter {
+  name: string;
+  /** Short personality/speaking trait brief, e.g. "curious, excitable friend" or "dry, calm engineer". */
+  persona?: string;
+  role?: "female" | "male" | "narrator";
+  kokoroVoice?: string;
+}
+/** Script generation controls for conversational / multi-speaker videos. */
+export interface ConversationOptions {
+  /** Have speakers call each other by name when relevant (e.g. hook, reaction, sign-off), not on every line. Default: true. */
+  addressByName?: boolean;
+  /** Give speakers distinct personality, reactions, and banter rather than flat Q&A bots. Default: true. */
+  characterDepth?: boolean;
+  /** Optional upfront character presets / personalities for the script writer. */
+  characters?: ConversationCharacter[];
+}
+/** A character in a dialogue format. `voice` picks the default role; explicit engine voices override per character. */
+export interface CastMember {
+  id: string;
+  name: string;
+  voice: "female" | "male" | "narrator";
+  /** Character personality / speaking vibe preserved across edits and revisions. */
+  persona?: string;
+  /** Optional explicit Kokoro voice id for this character (e.g. "am_adam", "bm_george"). */
+  kokoroVoice?: string;
+  /** Optional explicit Piper voice model path/name for this character. */
+  piperModel?: string;
+  /** Optional explicit ElevenLabs voice id for this character. */
+  elevenlabsVoiceId?: string;
+  look?: string;
+}
 
 /** A look that must stay identical across scenes. `phrase` is pasted verbatim into every picture prompt that uses it. */
 export interface Lock { id: string; label: string; phrase: string }
@@ -65,7 +95,7 @@ export interface FormatConfig {
   targetSeconds: [number, number];
   maxHookSeconds: number;
   motionPool: string[];
-  theme: { ground: string; ink: string; accent: string; accent2: string; font: string; captionStyle: "pop" | "bar" | "bar-light" | "serif-fill" };
+  theme: { ground: string; ink: string; accent: string; accent2: string; font: string; captionStyle: "pop" | "bar" | "bar-light" | "serif-fill" | "sans-fill" | "paper-card" | "arcade-outline" };
   /** Informational format: research an evidence pack first and only state sourced facts. */
   factual?: boolean;
   /** Art style used when the project doesn't pick one. */

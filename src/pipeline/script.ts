@@ -40,9 +40,12 @@ export async function scriptStage(pr: Project, force = false) {
       }
     } catch { /* ignore unreadable external folder */ }
   }
+  const charLines = brief.conversation?.characters?.length
+    ? `Characters: ${brief.conversation.characters.map(c => `${c.name}${c.persona ? ` (${c.persona})` : ""}`).join("; ")}\n`
+    : "";
   const { value, provider, repaired } = await completeJson(setting, {
     system: systemPrompt(pr.format, pr),
-    user: `Format: ${pr.format.id} (${pr.format.label})\nTopic: ${brief.topic}\nChannel niche: ${pr.config.channel.niche}\n${brief.notes ? `Notes: ${brief.notes}\n` : ""}${guideContext}${evidence ? `\n${evidence}\n\n` : ""}Return ONLY the JSON script.`,
+    user: `Format: ${pr.format.id} (${pr.format.label})\nTopic: ${brief.topic}\nChannel niche: ${pr.config.channel.niche}\n${charLines}${brief.notes ? `Notes: ${brief.notes}\n` : ""}${guideContext}${evidence ? `\n${evidence}\n\n` : ""}Return ONLY the JSON script.`,
     mock: () => mockScript(brief.topic, pr.format),
   }, validateScript);
   if (value.format !== pr.format.id) value.format = pr.format.id;

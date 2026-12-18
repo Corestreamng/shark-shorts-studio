@@ -10,8 +10,18 @@ import '../../widgets/storyboard_card.dart';
 import '../sheets.dart';
 import 'review_card.dart';
 import '../style_picker.dart';
+import '../pace_card.dart' show kokoroLabel;
+import '../../widgets/sample_player.dart';
+import '../../widgets/conversation_options.dart';
 
 const motions = ['push-in', 'pull-out', 'pan-left', 'pan-right', 'rise', 'static'];
+const _speakerPalette = [Color(0xFFFB7185), Color(0xFF4ADE80), Color(0xFF38BDF8), Color(0xFFFBBF24)];
+
+class _LineEdit {
+  _LineEdit(this.speaker, this.text);
+  String speaker;
+  final TextEditingController text;
+}
 
 class ScriptStep extends StatefulWidget {
   const ScriptStep({super.key, required this.go});
@@ -26,20 +36,66 @@ class _ScriptStepState extends State<ScriptStep> {
   String sig = '';
   final List<String> lockIds = [];
   final Map<String, Set<String>> uses = {};
+  final List<String> castIds = [];
+  final Map<String, String> castRole = {};
+  final Map<String, String> castKokoro = {};
+  final Map<String, List<_LineEdit>> sceneLines = {};
+  final SampleAudioPlayer _castPlayer = SampleAudioPlayer();
+  List<String> kokoroVoices = const [];
+  String? auditioningId;
+  int _auditionSeq = 0;
   Json? server;
   bool saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadVoices();
+  }
+
+  @override
+  void dispose() {
+    _castPlayer.dispose();
+    for (final x in c.values) { x.dispose(); }
+    for (final ls in sceneLines.values) { for (final l in ls) { l.text.dispose(); } }
+    super.dispose();
+  }
+
+  Future<void> _loadVoices() async {
+    try {
+      final st = await Scope.read(context).api!.settings();
+      final list = (((st['kokoro'] as Json?)?['voices'] as List?) ?? const []).cast<String>();
+      if (mounted) setState(() => kokoroVoices = list);
+    } on ApiException {
+      // keep fallback dropdown empty if offline/test
+    }
+  }
 
   TextEditingController ctl(String k, String v) => c.putIfAbsent(k, () => TextEditingController(text: v)..addListener(() => setState(() {})));
 
   /// Rebuild controllers from the server copy (only when there are no unsaved edits).
   void _load(Json script) {
     for (final x in c.values) { x.dispose(); }
+    for (final ls in sceneLines.values) { for (final l in ls) { l.text.dispose(); } }
     c.clear();
     motion.clear();
     lockIds.clear();
     uses.clear();
+    castIds.clear();
+    castRole.clear();
+    castKokoro.clear();
+    sceneLines.clear();
     server = jsonDecode(jsonEncode(script)) as Json;
     sig = jsonEncode(script);
+    final cast = ((script['cast'] as List?) ?? []).cast<Json>();
+    for (final ch in cast) {
+      final cid = '${ch['id']}';
+      castIds.add(cid);
+      ctl('cast.$cid.name', '${ch['name'] ?? cid}');
+      ctl('cast.$cid.persona', '${ch['persona'] ?? ''}');
+      castRole[cid] = '${ch['voice'] ?? 'male'}';
+      castKokoro[cid] = '${ch['kokoroVoice'] ?? ''}';
+    }
     final locks = ((script['locks'] as List?) ?? []).cast<Json>();
     for (final l in locks) {
       lockIds.add('${l['id']}');
@@ -57,12 +113,28 @@ class _ScriptStepState extends State<ScriptStep> {
     ctl('hook', '${script['hook']}');
     ctl('cta', '${script['cta']}');
     for (final sc in (script['scenes'] as List).cast<Json>()) {
-      final id = sc['id'];
+      final id = '${sc['id']}';
       ctl('$id.narration', '${sc['narration']}');
       ctl('$id.onScreen', '${sc['onScreen'] ?? ''}');
       ctl('$id.prompt', '${(sc['visual'] as Json)['prompt']}');
-      motion['$id'] = '${(sc['visual'] as Json)['motion'] ?? 'push-in'}';
+      motion[id] = '${(sc['visual'] as Json)['motion'] ?? 'push-in'}';
+      final rawLines = ((sc['lines'] as List?) ?? []).cast<Json>();
+      if (rawLines.isNotEmpty) {
+        sceneLines[id] = [
+          for (final ln in rawLines)
+            _LineEdit('${ln['speaker'] ?? 'narrator'}', TextEditingController(text: '${ln['text'] ?? ''}')..addListener(() => _syncSceneNarration(id))),
+        ];
+      }
     }
+  }
+
+  void _syncSceneNarration(String id) {
+    final ls = sceneLines[id];
+    if (ls != null && ls.isNotEmpty && c.containsKey('$id.narration')) {
+      final joined = ls.map((l) => l.text.text.trim()).where((t) => t.isNotEmpty).join(' ');
+      if (c['$id.narration']!.text != joined) c['$id.narration']!.text = joined;
+    }
+    setState(() {});
   }
 
   Json _draft() {
@@ -70,20 +142,49 @@ class _ScriptStepState extends State<ScriptStep> {
     d['title'] = c['title']!.text.trim();
     d['hook'] = c['hook']!.text.trim();
     d['cta'] = c['cta']!.text.trim();
+    final prevCast = {for (final ch in ((server?['cast'] as List?) ?? []).cast<Json>()) '${ch['id']}': ch};
+    if (castIds.isEmpty) {
+      d.remove('cast');
+    } else {
+      d['cast'] = [
+        for (final id in castIds)
+          {
+            ...?(prevCast[id]),
+            'id': id,
+            'name': c['cast.$id.name']!.text.trim().isEmpty ? id : c['cast.$id.name']!.text.trim(),
+            'voice': castRole[id] ?? 'male',
+            if ((c['cast.$id.persona']?.text.trim() ?? '').isNotEmpty) 'persona': c['cast.$id.persona']!.text.trim(),
+            if ((castKokoro[id] ?? '').isNotEmpty) 'kokoroVoice': castKokoro[id]!,
+          }..removeWhere((k, v) => (k == 'kokoroVoice' || k == 'persona') && (v == null || '$v'.trim().isEmpty)),
+      ];
+    }
     if (lockIds.isEmpty) {
       d.remove('locks');
     } else {
       d['locks'] = [for (final id in lockIds) {'id': id, 'label': c['lock.$id.label']!.text.trim(), 'phrase': c['lock.$id.phrase']!.text.trim()}];
     }
     for (final sc in (d['scenes'] as List).cast<Json>()) {
-      final id = sc['id'];
-      final used = lockIds.where((l) => uses['$id']?.contains(l) ?? false).toList();
+      final id = '${sc['id']}';
+      final used = lockIds.where((l) => uses[id]?.contains(l) ?? false).toList();
       if (used.isEmpty) { (sc['visual'] as Json).remove('uses'); } else { (sc['visual'] as Json)['uses'] = used; }
-      sc['narration'] = c['$id.narration']!.text.trim();
+      final ls = sceneLines[id];
+      if (ls != null && ls.isNotEmpty) {
+        final built = [for (final ln in ls) if (ln.text.text.trim().isNotEmpty) {'speaker': ln.speaker, 'text': ln.text.text.trim()}];
+        if (built.isNotEmpty) {
+          sc['lines'] = built;
+          sc['narration'] = built.map((x) => '${x['text']}').join(' ');
+        } else {
+          sc.remove('lines');
+          sc['narration'] = c['$id.narration']!.text.trim();
+        }
+      } else {
+        sc.remove('lines');
+        sc['narration'] = c['$id.narration']!.text.trim();
+      }
       final os = c['$id.onScreen']!.text.trim();
       if (os.isEmpty) { sc.remove('onScreen'); } else { sc['onScreen'] = os; }
       (sc['visual'] as Json)['prompt'] = c['$id.prompt']!.text.trim();
-      (sc['visual'] as Json)['motion'] = motion['$id'];
+      (sc['visual'] as Json)['motion'] = motion[id];
     }
     return d;
   }
@@ -133,6 +234,99 @@ class _ScriptStepState extends State<ScriptStep> {
         for (final u in uses.values) { u.remove(id); }
       });
 
+  void addCastMember() {
+    var n = castIds.length + 1;
+    while (castIds.contains('speaker$n')) { n++; }
+    final id = 'speaker$n';
+    setState(() {
+      castIds.add(id);
+      ctl('cast.$id.name', 'Speaker $n');
+      ctl('cast.$id.persona', '');
+      castRole[id] = n.isOdd ? 'male' : 'female';
+      castKokoro[id] = kokoroVoices.isNotEmpty ? kokoroVoices[castIds.length % kokoroVoices.length] : '';
+    });
+  }
+
+  void removeCastMember(String id) => setState(() {
+        castIds.remove(id);
+        c.remove('cast.$id.name')?.dispose();
+        c.remove('cast.$id.persona')?.dispose();
+        castRole.remove(id);
+        castKokoro.remove(id);
+        for (final ls in sceneLines.values) {
+          for (final l in ls) { if (l.speaker == id) l.speaker = 'narrator'; }
+        }
+      });
+
+  Future<void> auditionSpeaker(String id) async {
+    final s = Scope.read(context);
+    if (s.api == null || s.slug == null) return;
+    setState(() => auditioningId = id);
+    try {
+      final customVoice = (castKokoro[id] ?? '').isEmpty ? null : castKokoro[id];
+      final sampleText = sceneLines.values.expand((x) => x).where((l) => l.speaker == id && l.text.text.trim().isNotEmpty).map((l) => l.text.text.trim()).firstOrNull;
+      final r = await s.api!.previewCastVoice(s.slug!, id, voice: customVoice, text: sampleText);
+      await _castPlayer.playUrl(s.api!.mediaUrl('${r['audio']}', ++_auditionSeq));
+    } on ApiException catch (e) {
+      if (mounted) toast(context, e.message, error: true);
+    } catch (e) {
+      if (mounted) toast(context, 'Could not preview voice. $e', error: true);
+    } finally {
+      if (mounted) setState(() => auditioningId = null);
+    }
+  }
+
+  void tagSceneWithSpeaker(String sceneId, String speaker) {
+    final txt = c['$sceneId.narration']!.text.trim();
+    setState(() {
+      sceneLines.putIfAbsent(sceneId, () => []);
+      if (sceneLines[sceneId]!.isEmpty) {
+        sceneLines[sceneId]!.add(_LineEdit(speaker, TextEditingController(text: txt)..addListener(() => _syncSceneNarration(sceneId))));
+      } else {
+        for (final l in sceneLines[sceneId]!) { l.speaker = speaker; }
+      }
+      _syncSceneNarration(sceneId);
+    });
+  }
+
+  void addDialogueLine(String sceneId) {
+    final nextSpeaker = () {
+      final ls = sceneLines[sceneId] ?? const [];
+      if (ls.isEmpty) return castIds.isNotEmpty ? castIds.first : 'narrator';
+      if (castIds.length >= 2) {
+        final idx = castIds.indexOf(ls.last.speaker);
+        return castIds[(idx + 1) % castIds.length];
+      }
+      return castIds.isNotEmpty ? castIds.first : 'narrator';
+    }();
+    setState(() {
+      final list = sceneLines.putIfAbsent(sceneId, () => []);
+      if (list.isEmpty && c['$sceneId.narration']!.text.trim().isNotEmpty) {
+        list.add(_LineEdit(castIds.isNotEmpty ? castIds.first : 'narrator', TextEditingController(text: c['$sceneId.narration']!.text.trim())..addListener(() => _syncSceneNarration(sceneId))));
+      }
+      list.add(_LineEdit(nextSpeaker, TextEditingController()..addListener(() => _syncSceneNarration(sceneId))));
+      _syncSceneNarration(sceneId);
+    });
+  }
+
+  void removeDialogueLine(String sceneId, int idx) {
+    setState(() {
+      final list = sceneLines[sceneId];
+      if (list == null || idx < 0 || idx >= list.length) return;
+      list[idx].text.dispose();
+      list.removeAt(idx);
+      if (list.isEmpty) sceneLines.remove(sceneId);
+      _syncSceneNarration(sceneId);
+    });
+  }
+
+  void clearDialogueLines(String sceneId) {
+    setState(() {
+      final list = sceneLines.remove(sceneId);
+      if (list != null) { for (final l in list) { l.text.dispose(); } }
+    });
+  }
+
   Json? node(String id) => Scope.read(context).nodes.cast<Json?>().firstWhere((n) => n!['id'] == id, orElse: () => null);
 
   @override
@@ -155,7 +349,17 @@ class _ScriptStepState extends State<ScriptStep> {
             StepChecklist(step: StepId.script, go: widget.go),
             const SizedBox(height: 10),
           ],
-          if (script == null) _Write(topic: '${(p['brief'] as Json)['topic']}') else ..._editor(context, script, s),
+          if (script == null)
+            _Write(
+              topic: '${(p['brief'] as Json)['topic']}',
+              conversation: ((p['brief'] as Json)['conversation'] as Json?) ?? const {'addressByName': true, 'characterDepth': true},
+              kokoroVoices: kokoroVoices,
+              onSaveConversation: (conv) async {
+                await s.api?.setConversation(s.slug!, conv);
+                await s.reload();
+              },
+            )
+          else ..._editor(context, script, s),
         ])),
       ]),
       if (dirty) Positioned(left: 0, right: 0, bottom: 0, child: _SaveBar(saving: saving, onSave: save, onDiscard: () => setState(() => _load(server!)))),
@@ -197,11 +401,25 @@ class _ScriptStepState extends State<ScriptStep> {
         onAdd: addLock, onRemove: removeLock,
       ),
       const SizedBox(height: 12),
+      _CastSection(
+        castIds: castIds, c: c, roles: castRole, kokoro: castKokoro,
+        voices: kokoroVoices, auditioningId: auditioningId,
+        onAdd: addCastMember, onRemove: removeCastMember, onHear: auditionSpeaker,
+        onRole: (id, r) => setState(() => castRole[id] = r),
+        onKokoro: (id, v) => setState(() => castKokoro[id] = v),
+      ),
+      const SizedBox(height: 12),
       for (final sc in scenes) ...[
         _SceneCard(
           sc: sc, c: c, motion: motion, node: node, lockIds: lockIds, uses: uses['${sc['id']}'] ?? <String>{},
+          castIds: castIds, lines: sceneLines['${sc['id']}'] ?? const [],
           onToggleLock: (l, on) => setState(() { final u = uses.putIfAbsent('${sc['id']}', () => <String>{}); on ? u.add(l) : u.remove(l); }),
           onMotion: (v) => setState(() => motion['${sc['id']}'] = v),
+          onAddLine: () => addDialogueLine('${sc['id']}'),
+          onRemoveLine: (idx) => removeDialogueLine('${sc['id']}', idx),
+          onLineSpeaker: (idx, sp) => setState(() { sceneLines['${sc['id']}']![idx].speaker = sp; }),
+          onTagAll: (sp) => tagSceneWithSpeaker('${sc['id']}', sp),
+          onClearLines: () => clearDialogueLines('${sc['id']}'),
           onAi: () => aiEdit(scenes: ['${sc['id']}'], title: 'Edit scene ${sc['id']}'),
         ),
         const SizedBox(height: 12),
@@ -210,6 +428,16 @@ class _ScriptStepState extends State<ScriptStep> {
         title: 'Ending',
         help: 'End with one question, or a line that loops back to the hook. Avoid "like and subscribe".',
         child: TextField(controller: c['cta'], maxLines: null, decoration: const InputDecoration(labelText: 'Call to action')),
+      ),
+      const SizedBox(height: 12),
+      ConversationOptionsCard(
+        value: ((s.project?['brief'] as Json?)?['conversation'] as Json?) ?? const {'addressByName': true, 'characterDepth': true},
+        kokoroVoices: kokoroVoices,
+        initiallyExpanded: false,
+        onChanged: (conv) async {
+          await s.api?.setConversation(s.slug!, conv);
+          await s.reload();
+        },
       ),
       const SizedBox(height: 12),
       Center(child: TextButton.icon(
@@ -230,9 +458,28 @@ class _ScriptStepState extends State<ScriptStep> {
   int _words(String x) => x.trim().isEmpty ? 0 : x.trim().split(RegExp(r'\s+')).length;
 }
 
-class _Write extends StatelessWidget {
-  const _Write({required this.topic});
+class _Write extends StatefulWidget {
+  const _Write({required this.topic, required this.conversation, required this.kokoroVoices, required this.onSaveConversation});
   final String topic;
+  final Json conversation;
+  final List<String> kokoroVoices;
+  final Future<void> Function(Json) onSaveConversation;
+
+  @override
+  State<_Write> createState() => _WriteState();
+}
+
+class _WriteState extends State<_Write> {
+  late Json _conv = Map<String, dynamic>.from(widget.conversation);
+
+  @override
+  void didUpdateWidget(covariant _Write oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (jsonEncode(oldWidget.conversation) != jsonEncode(widget.conversation)) {
+      _conv = Map<String, dynamic>.from(widget.conversation);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = Scope.of(context);
@@ -248,7 +495,17 @@ class _Write extends StatelessWidget {
       title: 'Topic',
       help: 'The writer follows the proven structure for this format: strong hook, one idea per scene, a loopable ending.',
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(topic, style: t.textTheme.titleMedium),
+        Text(widget.topic, style: t.textTheme.titleMedium),
+        const SizedBox(height: 14),
+        ConversationOptionsCard(
+          value: _conv,
+          kokoroVoices: widget.kokoroVoices,
+          initiallyExpanded: false,
+          onChanged: (next) {
+            setState(() => _conv = next);
+            widget.onSaveConversation(next);
+          },
+        ),
         const SizedBox(height: 14),
         if (s.busy) ...[
           const Text('Writing…'),
@@ -275,7 +532,12 @@ class _Write extends StatelessWidget {
 }
 
 class _SceneCard extends StatelessWidget {
-  const _SceneCard({required this.sc, required this.c, required this.motion, required this.node, required this.onMotion, required this.onAi, required this.lockIds, required this.uses, required this.onToggleLock});
+  const _SceneCard({
+    required this.sc, required this.c, required this.motion, required this.node, required this.onMotion, required this.onAi,
+    required this.lockIds, required this.uses, required this.onToggleLock,
+    required this.castIds, required this.lines, required this.onAddLine, required this.onRemoveLine,
+    required this.onLineSpeaker, required this.onTagAll, required this.onClearLines,
+  });
   final List<String> lockIds;
   final Set<String> uses;
   final void Function(String, bool) onToggleLock;
@@ -285,6 +547,25 @@ class _SceneCard extends StatelessWidget {
   final Json? Function(String) node;
   final void Function(String) onMotion;
   final VoidCallback onAi;
+  final List<String> castIds;
+  final List<_LineEdit> lines;
+  final VoidCallback onAddLine;
+  final void Function(int) onRemoveLine;
+  final void Function(int, String) onLineSpeaker;
+  final void Function(String) onTagAll;
+  final VoidCallback onClearLines;
+
+  Color _colorFor(String speaker) {
+    if (speaker == 'narrator') return const Color(0xFF94A3B8);
+    final idx = castIds.indexOf(speaker);
+    return _speakerPalette[(idx < 0 ? 0 : idx) % _speakerPalette.length];
+  }
+
+  String _nameFor(String speaker) {
+    if (speaker == 'narrator') return 'Narrator';
+    final typed = c['cast.$speaker.name']?.text.trim();
+    return typed != null && typed.isNotEmpty ? typed : speaker;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -293,19 +574,84 @@ class _SceneCard extends StatelessWidget {
     final words = c['$id.narration']!.text.trim().isEmpty ? 0 : c['$id.narration']!.text.trim().split(RegExp(r'\s+')).length;
     final voice = node('voice:$id');
     final needs = voice != null && (voice['status'] == 'stale' || voice['status'] == 'missing');
+    final speakers = ['narrator', ...castIds];
     return Section(
       title: 'Scene $id',
       trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+        if (lines.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(right: 6),
+            child: Pill('${lines.length} turn${lines.length == 1 ? '' : 's'}', color: Palette.seafoam),
+          ),
         if (needs) Tooltip(message: ((voice['reasons'] as List?)?.join(' ')) ?? '', child: const Pill('voice to update', color: Palette.warn, icon: Icons.sync_problem)),
         IconButton(tooltip: 'Edit this scene with AI', onPressed: onAi, icon: const Icon(Icons.auto_fix_high)),
       ]),
-      child: Column(children: [
-        TextField(
-          controller: c['$id.narration'],
-          maxLines: null,
-          minLines: 2,
-          decoration: InputDecoration(labelText: 'Narration', helperText: '$words words · ~${(words / 2.7).toStringAsFixed(1)}s spoken', helperStyle: TextStyle(color: words > 26 ? Palette.warn : null)),
-        ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        if (lines.isNotEmpty) ...[
+          Row(children: [
+            Expanded(child: Text('Conversation dialogue', style: t.textTheme.labelMedium?.copyWith(color: t.colorScheme.onSurfaceVariant), overflow: TextOverflow.ellipsis)),
+            const SizedBox(width: 8),
+            TextButton.icon(
+              style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+              onPressed: onClearLines,
+              icon: const Icon(Icons.notes, size: 16),
+              label: const Text('Single text'),
+            ),
+          ]),
+          for (var li = 0; li < lines.length; li++) ...[
+            Container(
+              margin: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: _colorFor(lines[li].speaker).withValues(alpha: .08),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: _colorFor(lines[li].speaker).withValues(alpha: .4)),
+              ),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  Container(width: 10, height: 10, decoration: BoxDecoration(color: _colorFor(lines[li].speaker), shape: BoxShape.circle)),
+                  const SizedBox(width: 8),
+                  DropdownButton<String>(
+                    value: speakers.contains(lines[li].speaker) ? lines[li].speaker : 'narrator',
+                    isDense: true,
+                    underline: const SizedBox.shrink(),
+                    items: [for (final sp in speakers) DropdownMenuItem(value: sp, child: Text(_nameFor(sp), style: const TextStyle(fontWeight: FontWeight.w700)))],
+                    onChanged: (v) { if (v != null) onLineSpeaker(li, v); },
+                  ),
+                  const Spacer(),
+                  IconButton(tooltip: 'Remove line', visualDensity: VisualDensity.compact, onPressed: () => onRemoveLine(li), icon: const Icon(Icons.close, size: 18)),
+                ]),
+                TextField(controller: lines[li].text, maxLines: null, decoration: const InputDecoration(isDense: true, border: InputBorder.none, hintText: 'Spoken line…')),
+              ]),
+            ),
+          ],
+          Align(
+            alignment: Alignment.centerLeft,
+            child: OutlinedButton.icon(onPressed: onAddLine, icon: const Icon(Icons.add_comment_outlined, size: 16), label: const Text('Add spoken line')),
+          ),
+          const SizedBox(height: 6),
+          Text('$words words · ~${(words / 2.7).toStringAsFixed(1)}s spoken', style: t.textTheme.bodySmall?.copyWith(color: words > 26 ? Palette.warn : t.colorScheme.onSurfaceVariant)),
+        ] else ...[
+          TextField(
+            controller: c['$id.narration'],
+            maxLines: null,
+            minLines: 2,
+            decoration: InputDecoration(labelText: 'Narration', helperText: '$words words · ~${(words / 2.7).toStringAsFixed(1)}s spoken', helperStyle: TextStyle(color: words > 26 ? Palette.warn : null)),
+          ),
+          if (castIds.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Wrap(spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+              Text('Tag speaker:', style: t.textTheme.labelSmall?.copyWith(color: t.colorScheme.onSurfaceVariant)),
+              for (final cid in castIds)
+                ActionChip(
+                  avatar: CircleAvatar(radius: 5, backgroundColor: _colorFor(cid)),
+                  label: Text(_nameFor(cid)),
+                  onPressed: () => onTagAll(cid),
+                ),
+              ActionChip(avatar: const Icon(Icons.forum_outlined, size: 15), label: const Text('Split dialogue'), onPressed: onAddLine),
+            ]),
+          ],
+        ],
         const SizedBox(height: 12),
         TextField(controller: c['$id.onScreen'], decoration: const InputDecoration(labelText: 'Big on-screen text (optional)')),
         const SizedBox(height: 12),
@@ -389,6 +735,107 @@ class _LocksSection extends StatelessWidget {
         ],
         OutlinedButton.icon(onPressed: onAdd, icon: const Icon(Icons.add), label: const Text('Add character / place')),
         if (ids.isEmpty && needed) Padding(padding: const EdgeInsets.only(top: 8), child: Text('Tip: ask “Edit with AI” to “keep every recurring character looking the same”.', style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant))),
+      ]),
+    );
+  }
+}
+
+class _CastSection extends StatelessWidget {
+  const _CastSection({
+    required this.castIds, required this.c, required this.roles, required this.kokoro,
+    required this.voices, required this.auditioningId,
+    required this.onAdd, required this.onRemove, required this.onHear, required this.onRole, required this.onKokoro,
+  });
+  final List<String> castIds;
+  final Map<String, TextEditingController> c;
+  final Map<String, String> roles;
+  final Map<String, String> kokoro;
+  final List<String> voices;
+  final String? auditioningId;
+  final VoidCallback onAdd;
+  final void Function(String) onRemove;
+  final void Function(String) onHear;
+  final void Function(String, String) onRole;
+  final void Function(String, String) onKokoro;
+
+  @override
+  Widget build(BuildContext context) {
+    return Section(
+      title: 'Characters & voices',
+      help: 'Give each speaker their own voice and color tag scenes by who speaks each line (e.g. Max vs Greg).',
+      trailing: castIds.isEmpty ? null : Pill('${castIds.length} speaker${castIds.length == 1 ? '' : 's'}', color: Palette.seafoam),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        for (var i = 0; i < castIds.length; i++) ...[
+          () {
+            final id = castIds[i];
+            final col = _speakerPalette[i % _speakerPalette.length];
+            final curK = kokoro[id] ?? '';
+            final vList = curK.isNotEmpty && !voices.contains(curK) ? [curK, ...voices] : voices;
+            return Container(
+              margin: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: col.withValues(alpha: .06),
+                border: Border.all(color: col.withValues(alpha: .45)),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Column(children: [
+                Row(children: [
+                  Container(width: 12, height: 12, decoration: BoxDecoration(color: col, shape: BoxShape.circle)),
+                  const SizedBox(width: 8),
+                  Expanded(child: TextField(controller: c['cast.$id.name'], decoration: InputDecoration(labelText: 'Speaker name ($id)'))),
+                  const SizedBox(width: 8),
+                  IconButton(
+                    tooltip: 'Hear voice sample',
+                    onPressed: auditioningId == id ? null : () => onHear(id),
+                    icon: auditioningId == id ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.volume_up_outlined),
+                  ),
+                  IconButton(tooltip: 'Remove speaker', onPressed: () => onRemove(id), icon: const Icon(Icons.delete_outline)),
+                ]),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: c['cast.$id.persona'],
+                  decoration: const InputDecoration(
+                    labelText: 'Character / personality',
+                    hintText: 'e.g. skeptical, fast-talking tech fan or dry, calm engineer',
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Row(children: [
+                  Expanded(
+                    flex: 2,
+                    child: DropdownButtonFormField<String>(
+                      initialValue: const ['male', 'female', 'narrator'].contains(roles[id]) ? roles[id] : 'male',
+                      isExpanded: true,
+                      decoration: const InputDecoration(labelText: 'Role'),
+                      items: const [
+                        DropdownMenuItem(value: 'male', child: Text('Male')),
+                        DropdownMenuItem(value: 'female', child: Text('Female')),
+                        DropdownMenuItem(value: 'narrator', child: Text('Narrator')),
+                      ],
+                      onChanged: (v) { if (v != null) onRole(id, v); },
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    flex: 3,
+                    child: DropdownButtonFormField<String>(
+                      initialValue: curK,
+                      isExpanded: true,
+                      decoration: const InputDecoration(labelText: 'Kokoro voice'),
+                      items: [
+                        const DropdownMenuItem(value: '', child: Text('Use role default', overflow: TextOverflow.ellipsis)),
+                        for (final v in vList) DropdownMenuItem(value: v, child: Text(kokoroLabel(v), overflow: TextOverflow.ellipsis)),
+                      ],
+                      onChanged: (v) { if (v != null) onKokoro(id, v); },
+                    ),
+                  ),
+                ]),
+              ]),
+            );
+          }(),
+        ],
+        OutlinedButton.icon(onPressed: onAdd, icon: const Icon(Icons.record_voice_over), label: const Text('Add speaker')),
       ]),
     );
   }

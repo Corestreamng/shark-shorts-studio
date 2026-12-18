@@ -29,19 +29,28 @@ export const loadLook = (pr: Project): LookReport | null => (existsSync(lookPath
 
 const BAR = 8;
 
-const RUBRIC = `You are the art director of a top narrated explainer channel (thin precise linework, live-drawn diagrams, read-along captions at the top). Each video has its own art direction (palette, light or dark ground, fonts); judge consistency with it, not with any fixed look. You grade rendered frames of ONE video, scene by scene.
+function rubricFor(d: ReturnType<typeof loadDirection>): string {
+  const bottomCaps = d?.captionStyle === "paper-card" || d?.captionStyle === "arcade-outline";
+  const stageHint = bottomCaps
+    ? `Captions sit in the lower third (y 1320-1620); primary diagram fills the upper/middle frame (y 280-1280).`
+    : `Captions sit at the top (y 290-460); diagram fills y 500-1480 between captions and bottom UI.`;
+  const lookHint = d ? `Style motif: ${d.motif}, mode: ${d.mode}, captions: ${d.captionStyle}.${d.drawingNotes ? ` ${d.drawingNotes}` : ""}` : "Consistent linework, hierarchy, and colour tokens.";
+  return `You are the art director of a top narrated explainer studio. Each video has its own art direction (palette, ground, caption placement, motif); judge consistency with it, not with a single fixed template. You grade rendered frames of ONE video, scene by scene.
 Each image is one scene: three frames side by side (scene start, middle, end) at phone size. Under each image you get what the narrator says in that scene.
+${stageHint}
+${lookHint}
 
 Score each scene 0-10 against this bar (a 10 is indistinguishable from the best channels in the genre):
 - Explains: the drawing shows the exact thing being said, literally, with labels; a viewer with the sound off would follow.
-- Composition: one clear focal point; balanced in the frame; uses the space between the captions (top) and the bottom UI area; nothing cramped, clipped, overlapping or floating meaninglessly.
-- Craft: crisp thin lines, consistent use of this video's palette (ink, one accent for the focus, a secondary, dim labels), legible type (mono labels, serif values), real axes/scales where data is shown.
+- Composition: one clear focal point; balanced in the frame; respects the caption zone and safe margins; nothing cramped, clipped, overlapping or floating meaninglessly.
+- Craft: crisp geometry/typography, consistent use of this video's palette (ink, accent, secondary, dim labels), legible type, real axes/scales where data is shown.
 - Life: something visibly changes between start, middle and end (drawn on, moved, counted, revealed). A static frame is at most 5.
 - Continuity: feels like part of the same film as its neighbours.
 A presenter character may stand on one side in some scenes: the diagram must compose around it (never overlapping or hidden behind it); when the narration is about the viewer's body the presenter may be annotated as the diagram itself.
 Hard caps: any text clipped, overlapping other text, or unreadably small → max 5. Empty or near-empty frame → max 3. Diagram contradicts the narration → max 4.
 For every scene under 9, list concrete problems you can SEE and one specific fix (what to move/add/remove/redraw, with coordinates or sizes when useful). Do not praise.
 Return ONLY JSON: {"scenes":[{"id":"s1","score":7,"problems":["..."],"fix":"..."}]}`;
+}
 
 function sceneTimes(t: Timing, i: number): number[] {
   const s = t.scenes[i];
@@ -124,7 +133,7 @@ async function grade(pr: Project, script: Script, strips: Record<string, string>
     const batch = ids.slice(k, k + 5);
     const d = loadDirection(pr);
     const user = (d ? `ART DIRECTION: ${d.concept} (${d.mode} ground ${d.palette.ground}, ink ${d.palette.ink}, accent ${d.palette.accent}, secondary ${d.palette.accent2}).\n` : "") + batch.map((id, n) => `IMAGE ${n + 1} = scene ${id}: "${script.scenes.find(s => s.id === id)!.narration}"`).join("\n") + "\n\nReturn ONLY the JSON.";
-    const r = await completeJson(pr.config.providers.llm, { system: RUBRIC, user, images: batch.map(id => strips[id]) }, raw => {
+    const r = await completeJson(pr.config.providers.llm, { system: rubricFor(d), user, images: batch.map(id => strips[id]) }, raw => {
       const arr = (raw as any)?.scenes;
       if (!Array.isArray(arr)) throw new Error("Invalid look JSON: missing scenes");
       return arr.map((x: any) => ({ id: String(x?.id), score: Math.max(0, Math.min(10, Number(x?.score) || 0)), problems: (Array.isArray(x?.problems) ? x.problems : []).map(String).slice(0, 6), fix: String(x?.fix ?? "") }));

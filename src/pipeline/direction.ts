@@ -15,8 +15,8 @@ import type { Project } from "../project.ts";
 import type { Script } from "../types.ts";
 
 export { DISPLAY_FONTS, LABEL_FONTS };
-export const MOTIFS = ["plain", "perspective-floor", "blueprint", "paper", "chalkboard", "starfield", "dot-grid"] as const;
-export const CAPTION_STYLES = ["serif-fill", "sans-fill"] as const;
+export const MOTIFS = ["plain", "perspective-floor", "blueprint", "paper", "chalkboard", "starfield", "dot-grid", "match-pitch", "retro-desk"] as const;
+export const CAPTION_STYLES = ["serif-fill", "sans-fill", "paper-card", "arcade-outline"] as const;
 
 export interface Direction {
   concept: string;
@@ -110,7 +110,7 @@ export function styleDirection(pr: Project): Direction {
       value: opt.font ?? preset?.fonts?.value ?? "EB Garamond",
       label: opt.labelFont ?? preset?.fonts?.label ?? "IBM Plex Mono",
     },
-    captionStyle: (opt.captionStyle === "serif-fill" || opt.captionStyle === "sans-fill" ? opt.captionStyle : undefined) ?? preset?.captionStyle ?? (th.captionStyle === "serif-fill" ? "serif-fill" : "sans-fill"),
+    captionStyle: ((CAPTION_STYLES as readonly string[]).includes(String(opt.captionStyle)) ? opt.captionStyle as Direction["captionStyle"] : undefined) ?? preset?.captionStyle ?? (th.captionStyle === "serif-fill" ? "serif-fill" : "sans-fill"),
     motif: (preset?.motif as Direction["motif"]) ?? "plain",
     drawingNotes: preset?.drawingNotes ?? "",
     at: new Date().toISOString(),
@@ -125,7 +125,7 @@ Decide from the content:
 - mode: "dark" or "light". Space, physics, night, mystery → often dark. History, biology, food, how-to, economics, daily life → often light (paper, clinic, studio). Do not default to dark.
 - palette (#rrggbb): ground, ink (main lines/text), accent (the one thing that matters now), accent2 (secondary motion), dim (labels/inactive), grid (quiet guide lines). 4 hues max, chosen for the subject (e.g. parchment + oxblood for medieval history, off-white + teal/coral for biology, slate + amber for engineering).
 - fonts: caption (the read-along line), value (headings/numbers in diagrams) from: ${DISPLAY_FONTS.join(", ")}; label (small UPPERCASE annotations) from: ${LABEL_FONTS.join(", ")}.
-- captionStyle: "serif-fill" (elegant, essayistic) or "sans-fill" (direct, modern). It should match the caption font.
+- captionStyle: "serif-fill" (elegant, essayistic), "sans-fill" (direct, modern), "paper-card" (crisp lower-third paper card with underlined accent cue), or "arcade-outline" (chunky bold pixel/arcade outlined lower-third captions). It should match the caption font.
 - motif: the backdrop texture all scenes share: ${MOTIFS.join(", ")}.
 - concept: one sentence naming the visual idea ("a 1950s physics textbook come alive", "a field notebook on warm paper").
 - drawingNotes: one line of guidance for the diagram artist (motifs to reuse, things to avoid).
@@ -154,6 +154,8 @@ export function directionCss(d: Direction): string {
     "perspective-floor": "",
     blueprint: `background-image:repeating-linear-gradient(0deg,${p.grid} 0 1px,transparent 1px 54px),repeating-linear-gradient(90deg,${p.grid} 0 1px,transparent 1px 54px)`,
     "dot-grid": `background-image:radial-gradient(${p.grid} 2px,transparent 2.5px);background-size:54px 54px`,
+    "match-pitch": `background:linear-gradient(180deg,#d8d1be 0%,#efeadd 32%,#173252 32.1%,#112640 100%)`,
+    "retro-desk": `background:linear-gradient(180deg,#06181a 0%,#0b2b2c 55%,#143937 82%,#3b2919 82.1%,#26190e 100%)`,
     paper: `background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='320' height='320'><filter id='p'><feTurbulence type='fractalNoise' baseFrequency='.04' numOctaves='3' seed='3'/><feColorMatrix values='0 0 0 0 .45  0 0 0 0 .38  0 0 0 0 .28  0 0 0 .10 0'/></filter><rect width='100%' height='100%' filter='url(%23p)'/></svg>")`,
     chalkboard: `background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='320' height='320'><filter id='c'><feTurbulence type='fractalNoise' baseFrequency='.7' numOctaves='2' seed='9'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .05 0'/></filter><rect width='100%' height='100%' filter='url(%23c)'/></svg>")`,
     starfield: `background-image:radial-gradient(1.5px 1.5px at 12% 18%,${p.dim},transparent),radial-gradient(1px 1px at 72% 34%,${p.dim},transparent),radial-gradient(1.5px 1.5px at 38% 76%,${p.dim},transparent),radial-gradient(1px 1px at 86% 82%,${p.dim},transparent),radial-gradient(1px 1px at 55% 52%,${p.dim},transparent);background-size:540px 640px`,
@@ -163,7 +165,17 @@ export function directionCss(d: Direction): string {
 .gfx-in,.gfx-in .serif,.gfx-in [font-family*="Garamond"]{font-family:var(--font-value),Georgia,serif}
 .gfx-in .mono,.gfx-in [font-family*="Mono"],.gfx-in [font-family*="mono"]{font-family:var(--font-label),monospace}
 .cap.serif-fill,.cap.sans-fill{top:300px;bottom:auto;left:130px;right:170px;font-family:var(--font-cap),${cap ? "Georgia,serif" : "Inter,sans-serif"};font-size:${cap ? 60 : 56}px;font-weight:${cap ? 500 : 600};line-height:1.2;letter-spacing:0;text-transform:none;text-shadow:${light ? "none" : "0 2px 18px rgba(0,0,0,.9)"}}
-.cap.serif-fill .w,.cap.sans-fill .w{color:${light ? "#a9a59b" : "#6a6e77"};margin:0 .1em}`;
+.cap.serif-fill .w,.cap.sans-fill .w{color:${light ? "#a9a59b" : "#6a6e77"};margin:0 .1em}
+.cap.paper-card{top:auto;bottom:420px;left:150px;right:150px;width:fit-content;max-width:780px;margin:0 auto;background:#faf7f0;color:#14213d;border:3px solid #14213d;border-radius:6px;padding:18px 28px;font-family:var(--font-cap),Inter,sans-serif;font-size:44px;font-weight:800;line-height:1.25;letter-spacing:-.01em;text-transform:none;text-shadow:none;box-shadow:0 12px 26px rgba(0,0,0,.32)}
+.cap.paper-card .w{color:#14213d;margin:0 .09em;text-decoration:none}
+.cap.arcade-outline{top:auto;bottom:452px;left:90px;right:90px;font-family:var(--font-cap),'DejaVu Sans Mono',monospace;font-size:74px;font-weight:900;line-height:1.06;letter-spacing:.04em;text-transform:uppercase;text-shadow:-4px -4px 0 #070b12,4px -4px 0 #070b12,-4px 4px 0 #070b12,4px 4px 0 #070b12,0 9px 0 #070b12}
+.cap.arcade-outline .w{color:#f8fafc;margin:0 .09em}
+.cap.arcade-outline .spk-tag{display:block;font-family:var(--font-label),monospace;font-size:24px;font-weight:800;letter-spacing:.14em;margin-bottom:8px;color:#4ade80;text-shadow:0 3px 6px rgba(0,0,0,.95)}
+.cap.arcade-outline.spk0 .spk-tag{color:#fb7185}
+.cap.arcade-outline.spk1 .spk-tag{color:#4ade80}
+.cap.arcade-outline.spk2 .spk-tag{color:#38bdf8}
+.cap.arcade-outline.spk3 .spk-tag{color:#fbbf24}
+.cap.arcade-outline.spk,.cap.arcade-outline.spk0,.cap.arcade-outline.spk1,.cap.arcade-outline.spk2,.cap.arcade-outline.spk3{border-left:none;padding-left:0}`;
 }
 
 /** One paragraph for the diagram writer. */

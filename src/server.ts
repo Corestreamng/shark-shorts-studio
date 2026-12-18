@@ -34,7 +34,7 @@ import { applyVariant, listVariants } from "./engine/variants.ts";
 import { estimate } from "./engine/estimate.ts";
 import { referencePath } from "./engine/benchmark.ts";
 import { factDebt, loadLedger } from "./engine/ledger.ts";
-import { createProject, setMediaFolders, setStyles } from "./engine/brief.ts";
+import { createProject, setConversation, setMediaFolders, setStyles } from "./engine/brief.ts";
 import { importProjectAssets, loadVideoGuides, scanAssetsFolder } from "./engine/assets.ts";
 import { installedStylePreviews, listPiperVoices, resourcesView, runResource, stylePreviewPosterPath, stylePreviewVideoPath } from "./resources.ts";
 import { STYLE_OPTIONS_META, cleanStyleOptions, listArtStyles, listCategories, listDramaStyles, loadArtStyle } from "./styles.ts";
@@ -57,8 +57,8 @@ const TOKEN = (() => {
 })();
 const WEB = existsSync(join(ROOT, "app", "build", "web")) ? join(ROOT, "app", "build", "web") : join(ROOT, "web");
 const SLUG = /^[a-z0-9][a-z0-9-]{0,80}$/, SCENE = /^[A-Za-z0-9_-]{1,32}$/;
-const KEYS = ["ANTHROPIC_API_KEY", "GEMINI_API_KEY", "OPENAI_API_KEY", "OPENAI_BASE_URL", "OPENAI_MODEL", "CLAUDE_CLI_MODEL", "SCRIPT_MODEL", "GEMINI_MODEL", "GEMINI_CLI_MODEL", "ELEVENLABS_API_KEY", "LLM_COMMAND"];
-const PLAIN_KEYS = new Set(["OPENAI_BASE_URL", "OPENAI_MODEL", "CLAUDE_CLI_MODEL", "SCRIPT_MODEL", "GEMINI_MODEL", "GEMINI_CLI_MODEL", "LLM_COMMAND"]);
+const KEYS = ["ANTHROPIC_API_KEY", "GEMINI_API_KEY", "OPENAI_API_KEY", "OPENAI_BASE_URL", "OPENAI_MODEL", "CLAUDE_CLI_MODEL", "SCRIPT_MODEL", "GEMINI_MODEL", "GEMINI_CLI_MODEL", "AGY_MODEL", "ELEVENLABS_API_KEY", "LLM_COMMAND"];
+const PLAIN_KEYS = new Set(["OPENAI_BASE_URL", "OPENAI_MODEL", "CLAUDE_CLI_MODEL", "SCRIPT_MODEL", "GEMINI_MODEL", "GEMINI_CLI_MODEL", "AGY_MODEL", "LLM_COMMAND"]);
 
 class HttpError extends Error { status: number; data?: unknown; constructor(status: number, msg: string, data?: unknown) { super(msg); this.status = status; this.data = data; } }
 const MIME: Record<string, string> = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".json": "application/json", ".css": "text/css", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".gif": "image/gif", ".mp4": "video/mp4", ".wav": "audio/wav", ".m4a": "audio/mp4", ".mp3": "audio/mpeg", ".mov": "video/quicktime", ".webm": "video/webm", ".svg": "image/svg+xml", ".wasm": "application/wasm", ".ico": "image/x-icon", ".otf": "font/otf", ".ttf": "font/ttf" };
@@ -336,7 +336,7 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL) {
     if (m === "POST") {
       const b = await readJsonBody(req);
       let final: string;
-      try { final = createProject({ format: b.format, topic: b.topic, notes: b.notes, style: b.style, styleOptions: b.styleOptions, dramaStyle: b.dramaStyle, assetsDir: b.assetsDir, docsDir: b.docsDir }); }
+      try { final = createProject({ format: b.format, topic: b.topic, notes: b.notes, style: b.style, styleOptions: b.styleOptions, dramaStyle: b.dramaStyle, assetsDir: b.assetsDir, docsDir: b.docsDir, conversation: b.conversation }); }
       catch (e: any) { throw new HttpError(400, e.message); }
       return send(res, 201, projectSummary(final));
     }
@@ -413,6 +413,7 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL) {
           setStyles(slug, { style: b.style, dramaStyle: b.dramaStyle, styleOptions: b.styleOptions });
         }
         if ("assetsDir" in b || "docsDir" in b) setMediaFolders(slug, { assetsDir: b.assetsDir, docsDir: b.docsDir });
+        if ("conversation" in b) setConversation(slug, b.conversation);
       } catch (e: any) { throw new HttpError(400, e.message); }
       return send(res, 200, { brief: readJson(join(WORK, "projects", slug, "brief.json")), plan: plan(openProject(slug)) });
     }
@@ -475,6 +476,26 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL) {
       mkdirSync(pr.p("reference"), { recursive: true });
       writeFileSync(referencePath(pr), body);
       return send(res, 200, { ok: true });
+    }
+    case "cast": {
+      if (seg[3] === "preview" && m === "POST") {
+        const b = await readJsonBody(req);
+        const s = readScript(pr);
+        const cfg = loadConfig();
+        const member = s?.cast?.find((c: any) => c.id === b?.speakerId);
+        const voice = typeof b?.voice === "string" && b.voice.trim()
+          ? b.voice.trim()
+          : (cfg.providers.tts === "piper" ? (member?.piperModel ?? cfg.voice.piperModel) : (member?.kokoroVoice ?? cfg.voice.roles?.[member?.voice ?? "narrator"]?.kokoroVoice ?? cfg.voice.kokoroVoice ?? "af_heart"));
+        const sample = typeof b?.text === "string" && b.text.trim()
+          ? b.text.trim()
+          : (s?.scenes.flatMap((sc: any) => sc.lines ?? []).find((l: any) => l.speaker === b?.speakerId)?.text ?? `Hello, I am ${member?.name ?? b?.speakerId ?? "speaker"}.`);
+        let r;
+        try { r = await previewPace(cfg, b?.speed ? { lengthScale: paceOf(cfg).lengthScale * Number(b.speed) } : {}, sample, voice); }
+        catch (e: any) { throw new HttpError(400, `Could not voice character sample: ${String(e.message).slice(0, 300)}`); }
+        const { file: _f, ...out } = r;
+        return send(res, 200, { ...out, audio: `/settings/pace-preview.${r.file.split(".").pop()}` });
+      }
+      break;
     }
     case "assets": {
       const sid = seg[3];
