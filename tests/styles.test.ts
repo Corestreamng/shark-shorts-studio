@@ -53,7 +53,7 @@ test("the licence rules: adopted code must be MIT with an attribution; non-comme
 });
 
 test("the generated licence ledger in docs is up to date", () => {
-  const onDisk = readFileSync(join(ROOT, "docs", "styles", "PROVENANCE.md"), "utf8");
+  const onDisk = readFileSync(join(ROOT, "docs", "styles", "PROVENANCE.md"), "utf8").replace(/\r\n/g, "\n");
   assert.equal(onDisk, provenanceMarkdown(), "run: npm run styles:provenance");
 });
 
