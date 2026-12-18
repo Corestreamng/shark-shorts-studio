@@ -31,6 +31,8 @@ export function cleanConversation(raw: unknown): ConversationOptions | undefined
   const o = raw as Record<string, unknown>;
   const addressByName = o.addressByName === false ? false : true;
   const characterDepth = o.characterDepth === false ? false : true;
+  const presetId = typeof o.presetId === "string" && /^[a-z0-9-]{1,64}$/.test(o.presetId.trim()) ? o.presetId.trim() : undefined;
+  const dynamicTone = typeof o.dynamicTone === "string" ? o.dynamicTone.trim().slice(0, 64) : undefined;
   const chars: ConversationCharacter[] = [];
   if (Array.isArray(o.characters)) {
     for (const item of o.characters.slice(0, 8)) {
@@ -44,7 +46,13 @@ export function cleanConversation(raw: unknown): ConversationOptions | undefined
       chars.push({ name, ...(persona ? { persona } : {}), ...(role ? { role } : {}), ...(kokoroVoice ? { kokoroVoice } : {}) });
     }
   }
-  return { addressByName, characterDepth, ...(chars.length ? { characters: chars } : {}) };
+  return {
+    addressByName,
+    characterDepth,
+    ...(presetId ? { presetId } : {}),
+    ...(dynamicTone ? { dynamicTone } : {}),
+    ...(chars.length ? { characters: chars } : {}),
+  };
 }
 
 export function createProject(b: { format: FormatId; topic: string; notes?: string; style?: string; styleOptions?: StyleOptions; dramaStyle?: string; assetsDir?: string; docsDir?: string; conversation?: ConversationOptions }): string {

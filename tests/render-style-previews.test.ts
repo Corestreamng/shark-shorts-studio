@@ -14,7 +14,7 @@ test("parseShard parses valid i/n specs and rejects invalid ones", () => {
   assert.throws(() => parseShard("bad"), /Invalid --shard/);
 });
 
-test("selectShardStyles partitions all 100 catalog styles disjointly", () => {
+test("selectShardStyles partitions all 132 catalog styles disjointly", () => {
   const all = listArtStyles();
   const seen = new Set<string>();
   const counts: number[] = [];
@@ -26,8 +26,8 @@ test("selectShardStyles partitions all 100 catalog styles disjointly", () => {
       seen.add(s.id);
     }
   }
-  assert.deepEqual(counts, [20, 20, 20, 20, 20]);
-  assert.equal(seen.size, 100);
+  assert.deepEqual(counts, [27, 27, 26, 26, 26]);
+  assert.equal(seen.size, 132);
 });
 
 test("mergeShardDirectories combines shard manifests and media files", () => {

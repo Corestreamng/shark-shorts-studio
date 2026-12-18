@@ -6,7 +6,8 @@
  * Rules: every download is verified (sha256 / md5 / exact size), nothing is fetched twice, nothing is
  * installed outside the data folder, and each item shows its licence and whether it is OK for monetized videos.
  */
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, statfsSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, statfsSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { spawnSync } from "node:child_process";
@@ -14,6 +15,8 @@ import { download } from "./lib/download.ts";
 import { IS_MAC, IS_WIN, dataDir, hyperframesCmd, kokoroFiles, piperManagedBin, piperVoiceDirs, venvBin, venvDir, voicesDir, chromePath, setConfiguredDataDir } from "./lib/paths.ts";
 import { bundled, toolEnv } from "./lib/runtime.ts";
 import { ROOT, hasBin } from "./lib/util.ts";
+import { listArtStyles, resolveStyleId } from "./styles.ts";
+import { PREVIEW, PREVIEW_VERSION, checkPreview, createPreviewRenderContext, renderStylePreview, styleContentHash } from "./engine/stylepreview.ts";
 
 export type Log = (line: string) => void;
 const say: Log = s => console.log(s);
@@ -302,16 +305,26 @@ const SAFE_STYLE_ID = /^[a-z0-9-]+$/;
 
 export function stylePreviewVideoPath(id: string): string | null {
   if (!SAFE_STYLE_ID.test(id)) return null;
-  const f = join(stylePreviewsDir(), `${id}.mp4`);
-  return existsSync(f) ? f : null;
+  const direct = join(stylePreviewsDir(), `${id}.mp4`);
+  if (existsSync(direct)) return direct;
+  const resolved = resolveStyleId(id);
+  if (resolved !== id && SAFE_STYLE_ID.test(resolved)) {
+    const f = join(stylePreviewsDir(), `${resolved}.mp4`);
+    if (existsSync(f)) return f;
+  }
+  return null;
 }
 
 export function stylePreviewPosterPath(id: string): string | null {
   if (!SAFE_STYLE_ID.test(id)) return null;
-  const dl = join(stylePreviewsDir(), `${id}.webp`);
-  if (existsSync(dl)) return dl;
-  const bundledPoster = join(ROOT, "app", "assets", "styles", `${id}.webp`);
-  return existsSync(bundledPoster) ? bundledPoster : null;
+  for (const cand of [id, resolveStyleId(id)]) {
+    if (!SAFE_STYLE_ID.test(cand)) continue;
+    const dl = join(stylePreviewsDir(), `${cand}.webp`);
+    if (existsSync(dl)) return dl;
+    const bundledPoster = join(ROOT, "app", "assets", "styles", `${cand}.webp`);
+    if (existsSync(bundledPoster)) return bundledPoster;
+  }
+  return null;
 }
 
 export function installedStylePreviews(): { installed: boolean; count: number; sha256?: string; version?: number; bytes?: number } {
@@ -361,6 +374,113 @@ export async function installStylePreviews(log: Log = say) {
     extCount: ".mp4",
     noun: "clips",
   }, log);
+}
+
+/** Generate 5s @ 24fps 480p previews + WebP screenshots locally for every replicated style into the app data directory. */
+export async function generateStylePreviews(
+  opts: { only?: string[]; missingOnly?: boolean; force?: boolean; syncPosters?: boolean; budgetKb?: number; workers?: number } = {},
+  log: Log = say,
+): Promise<{ count: number; totalBytes: number; dir: string }> {
+  const out = stylePreviewsDir();
+  mkdirSync(out, { recursive: true });
+  const postersDest = join(ROOT, "app", "assets", "styles");
+  if (opts.syncPosters !== false) mkdirSync(postersDest, { recursive: true });
+
+  const all = listArtStyles();
+  const targets = all.filter(s => (!opts.only?.length || opts.only.includes(s.id)) && (!opts.missingOnly || !existsSync(join(out, `${s.id}.mp4`))));
+  const budget = Math.max(250, Number(opts.budgetKb ?? 1200)) * 1024;
+  const workers = Math.max(1, Math.min(3, Number(opts.workers ?? 3) || 3));
+  const sha = (f: string) => createHash("sha256").update(readFileSync(f)).digest("hex");
+
+  let manifest: Record<string, any> = {};
+  try {
+    const existing = JSON.parse(readFileSync(join(out, "manifest.json"), "utf8"));
+    if (existing?.styles && typeof existing.styles === "object") manifest = { ...existing.styles };
+  } catch { /* fresh manifest */ }
+
+  log(`  generating ${targets.length} style preview(s) (5s @ ${PREVIEW.fps}fps ${PREVIEW.width}w, ${workers} browser workers)…`);
+  const needsBrowser = targets.some(s => !!s.explainerExample);
+  const failures: string[] = [];
+  let done = 0;
+  let totalBytes = 0;
+
+  let cursor = 0;
+  const workerCount = needsBrowser ? Math.min(workers, Math.max(1, targets.length)) : 1;
+  const worker = async () => {
+    // Each worker gets its own browser instance so Puppeteer Page.captureScreenshot never deadlocks across WebGL tabs.
+    const ctx = needsBrowser ? await createPreviewRenderContext() : undefined;
+    try {
+      while (cursor < targets.length) {
+        const s = targets[cursor++];
+        const mp4File = join(out, `${s.id}.mp4`);
+        const webpFile = join(out, `${s.id}.webp`);
+        const hash = styleContentHash(s);
+        if (!opts.force && existsSync(mp4File) && existsSync(webpFile) && manifest[s.id]?.contentHash === hash) {
+          done++;
+          totalBytes += statSync(mp4File).size;
+          if (opts.syncPosters !== false) copyFileSync(webpFile, join(postersDest, `${s.id}.webp`));
+          log(`  ✓ [${done}/${targets.length}] ${s.id} · cached (${(statSync(mp4File).size / 1024).toFixed(0)} KB)`);
+          continue;
+        }
+        const t0 = Date.now();
+        try {
+          const r = await renderStylePreview(s.id, out, () => {}, ctx);
+          const c = checkPreview(r.mp4, { maxBytes: budget });
+          totalBytes += c.metrics.bytes;
+          if (c.ok) {
+            if (opts.syncPosters !== false) copyFileSync(r.poster, join(postersDest, `${s.id}.webp`));
+            manifest[s.id] = {
+              mp4: `${s.id}.mp4`,
+              poster: `${s.id}.webp`,
+              bytes: c.metrics.bytes,
+              posterBytes: statSync(r.poster).size,
+              sha256: sha(r.mp4),
+              contentHash: r.contentHash,
+              metrics: c.metrics,
+            };
+          } else {
+            rmSync(r.mp4, { force: true });
+          }
+          done++;
+          if (done % 5 === 0) {
+            writeFileSync(join(out, "manifest.json"), JSON.stringify({ version: PREVIEW_VERSION, spec: PREVIEW, styles: manifest }, null, 2) + "\n");
+          }
+          const kb = (c.metrics.bytes / 1024).toFixed(0);
+          const sec = ((Date.now() - t0) / 1000).toFixed(0);
+          log(`  ${c.ok ? "✓" : "✗"} [${done}/${targets.length}] ${s.id} · ${kb} KB · motion ${c.metrics.motion} (${sec}s)${c.ok ? "" : ` → ${c.problems.join("; ")}`}`);
+          if (!c.ok) failures.push(`${s.id}: ${c.problems.join("; ")}`);
+        } catch (e: any) {
+          done++;
+          const msg = String(e?.message ?? e);
+          log(`  ✗ [${done}/${targets.length}] ${s.id}: ${msg}`);
+          failures.push(`${s.id}: ${msg}`);
+        }
+      }
+    } finally {
+      if (ctx) await ctx.close();
+    }
+  };
+  await Promise.all(Array.from({ length: workerCount }, () => worker()));
+  rmSync(join(out, "_work"), { recursive: true, force: true });
+
+  const ordered: Record<string, any> = {};
+  for (const id of Object.keys(manifest).sort()) {
+    if (existsSync(join(out, `${id}.mp4`)) && existsSync(join(out, `${id}.webp`))) ordered[id] = manifest[id];
+  }
+  writeFileSync(join(out, "manifest.json"), JSON.stringify({ version: PREVIEW_VERSION, spec: PREVIEW, styles: ordered }, null, 2) + "\n");
+  writeFileSync(join(out, "style-previews.json"), JSON.stringify({
+    version: PREVIEW_VERSION,
+    source: "local-render",
+    styles: Object.keys(ordered).length,
+    bytes: Object.values(ordered).reduce((sum: number, m: any) => sum + Number(m.bytes ?? 0), 0),
+    spec: PREVIEW,
+  }, null, 2) + "\n");
+
+  if (failures.length) {
+    throw new Error(`${failures.length} style preview(s) failed: ${failures.slice(0, 5).join("; ")}`);
+  }
+  log(`  ✓ ${Object.keys(ordered).length} style previews & screenshots ready`);
+  return { count: Object.keys(ordered).length, totalBytes, dir: out };
 }
 
 export function removeStylePreviews() {
@@ -517,8 +637,8 @@ export function resourcesView() {
       status: installedPiperKeys().length ? "installed" : "missing", installed: installedPiperKeys(), needsEngine: !piperBin && !hasBin("piper") },
     { id: "browser", group: "Rendering", title: "Renderer browser", description: "Chrome draws every frame of the video. A system Chrome, Chromium or Edge is used when there is one; otherwise this downloads a private copy.", license: "Chrome for Testing (Google terms)", commercial: "yes",
       status: br.source === "missing" ? "missing" : "installed", detail: br.source === "system" ? `using system browser: ${br.path}` : br.source === "downloaded" ? "private copy downloaded" : undefined, sizeMB: 150, source: br.source },
-    { id: "style-previews", group: "Catalog", title: "Style previews", description: "Short 5-second video loops showing every art style in motion. Still poster frames are already built in.", license: "Built in CI from this repository's styles", commercial: "yes",
-      status: prev.installed ? "installed" : "missing", detail: prev.installed ? `${prev.count} video loops installed (${mb(dirSize(stylePreviewsDir()))} MB)` : "posters built in; download loops when you want moving previews", sizeMB: prev.installed ? mb(dirSize(stylePreviewsDir())) : 3, count: prev.count },
+    { id: "style-previews", group: "Catalog", title: "Style previews", description: "Short 5-second video loops and WebP screenshots showing every art style in motion. Still posters ship built in.", license: "Generated locally from this repository's MIT styles", commercial: "yes",
+      status: prev.installed ? "installed" : "missing", detail: prev.installed ? `${prev.count} / ${listArtStyles().length} video loops installed (${mb(dirSize(stylePreviewsDir()))} MB)` : "posters built in; generate all 132 moving previews locally or download the archive", sizeMB: prev.installed ? mb(dirSize(stylePreviewsDir())) : 60, count: prev.count, total: listArtStyles().length },
     { id: "audio-pack", group: "Audio", title: "Sound effects pack (CC0)", description: "Curated public-domain (CC0-1.0) swishes, transitions, UI clicks and room tones for code-drawn videos.", license: "CC0-1.0 (doorlessai/stickman-video-director & elvarofficial/teardown)", commercial: "yes",
       status: aud.installed ? "installed" : "missing", detail: aud.installed ? `${aud.count} sound files installed` : "optional; zero attribution required", sizeMB: aud.installed ? mb(dirSize(audioPackDir())) : 6, count: aud.count },
     { id: "tools", group: "Tools", title: "Built-in tools", description: "What the engine runs with. The installed app carries its own copies, isolated from anything else on this computer.", license: "Node MIT · Python PSF · FFmpeg GPL-3.0", commercial: "yes", status: "info", tools: toolsView() },
@@ -535,7 +655,18 @@ export async function runResource(action: "install" | "remove", id: string, para
     case "install:piper": return installPiper(log);
     case "install:piper-voices": return installPiperVoice(String(params.key ?? ""), log);
     case "install:browser": return installBrowser(log);
-    case "install:style-previews": return installStylePreviews(log);
+    case "install:style-previews": {
+      if (params?.mode === "local" || params?.local === true) {
+        return generateStylePreviews({
+          only: Array.isArray(params.only) ? params.only.map(String) : undefined,
+          missingOnly: !!params.missingOnly,
+          syncPosters: params.syncPosters !== false,
+          budgetKb: Number(params.budgetKb ?? 1200),
+          workers: Number(params.workers ?? 3),
+        }, log);
+      }
+      return installStylePreviews(log);
+    }
     case "install:audio-pack": return installAudioPack(log);
     case "remove:kokoro-model": return removeKokoroModel(params.variant ?? "full");
     case "remove:kokoro-voices": return removeKokoroPack(String(params.pack ?? ""));

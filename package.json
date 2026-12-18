@@ -20,7 +20,8 @@
     "styles:previews": "node scripts/render-style-previews.ts"
   },
   "dependencies": {
-    "gsap": "3.13.0"
+    "gsap": "3.13.0",
+    "three": "^0.170.0"
   },
   "devDependencies": {
     "hyperframes": "0.10.20"

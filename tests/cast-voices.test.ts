@@ -10,6 +10,7 @@ import { activeModelOf, agyBin, listProviders, parseAgyCli } from "../src/provid
 import { cleanConversation } from "../src/engine/brief.ts";
 import { systemPrompt } from "../src/pipeline/prompts.ts";
 import { loadFormat, type Project } from "../src/project.ts";
+import { loadArtStyle } from "../src/styles.ts";
 import { DEFAULT_PACE } from "../src/pipeline/pace.ts";
 import type { Script } from "../src/types.ts";
 
@@ -142,4 +143,12 @@ test("conversation script generation options enable character depth & sparse nam
   assert.match(offPrompt, /do NOT have speakers call each other by name/i);
   assert.match(offPrompt, /without theatrical banter/i);
   assert.match(offPrompt, /Max \(male\) \[kokoroVoice: am_adam\]: skeptical gamer/);
+
+  const styledPrompt = systemPrompt(fmt, {
+    style: loadArtStyle("frosted-terminal-cli"),
+    conversation: { presetId: "systems-pair", dynamicTone: "pitch-skeptic" },
+  });
+  assert.match(styledPrompt, /Devon \(male\) \[kokoroVoice: am_onyx\]/);
+  assert.match(styledPrompt, /Aria \(female\) \[kokoroVoice: af_sarah\]/);
+  assert.match(styledPrompt, /CONVERSATION DYNAMIC \/ VIBE: pitch-skeptic/i);
 });

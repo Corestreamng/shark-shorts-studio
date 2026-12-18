@@ -1,0 +1,141 @@
+{
+  "id": "swiss-grid-kinetic",
+  "label": "Swiss Grid Typography",
+  "blurb": "Exposed modular grid rules, International Orange slabs, and counter-sliding grotesk bands.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc",
+    "animated-story",
+    "drama",
+    "mythic"
+  ],
+  "imagePrompt": "Deterministic Modular Column Grid, Counter-Sliding Type, Signal-to-Ink Matrix, Diagonal Rhythm visuals following Swiss Grid Typography",
+  "theme": {
+    "ground": "#f4f1ea",
+    "ink": "#111827",
+    "accent": "#0d0d0d",
+    "accent2": "#2563eb",
+    "font": "Montserrat",
+    "captionStyle": "serif-fill"
+  },
+  "texture": "paper",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "line-blur",
+    "transition": "wipe",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#f4f1ea",
+    "#111827",
+    "#0d0d0d",
+    "#2563eb"
+  ],
+  "graphics": "code",
+  "explainerExample": "swiss-grid-kinetic",
+  "defaults": {
+    "kokoroVoice": "am_adam",
+    "sfxProfile": "creative-brand",
+    "bgmTag": "editorial_pulse"
+  },
+  "personalities": [
+    {
+      "id": "max-greg-banter",
+      "label": "Max & Greg (Skeptical Duo)",
+      "blurb": "Fast-talking realist Max presses dry, witty engineer Greg for straight answers.",
+      "dynamicTone": "sharp conversational banter suited for Swiss Grid Typography, calling each other by name naturally at key pivots",
+      "characters": [
+        {
+          "name": "Max",
+          "role": "male",
+          "kokoroVoice": "am_adam",
+          "persona": "curious, skeptical friend who spots hype and asks blunt follow-ups"
+        },
+        {
+          "name": "Greg",
+          "role": "male",
+          "kokoroVoice": "bm_george",
+          "persona": "calm, dry-humored specialist who backs claims with numbers and specs"
+        }
+      ]
+    },
+    {
+      "id": "director-analyst",
+      "label": "Trent & Maya (Tactician & Craft Critic)",
+      "blurb": "Creative director and tactical analyst dissect positioning, rhythm, and composition live.",
+      "dynamicTone": "observant creative breakdown with kinetic callouts and sharp contrasts",
+      "characters": [
+        {
+          "name": "Maya",
+          "role": "female",
+          "kokoroVoice": "bf_alice",
+          "persona": "sharp creative critic noticing visual geometry and pacing"
+        },
+        {
+          "name": "Trent",
+          "role": "male",
+          "kokoroVoice": "am_adam",
+          "persona": "tactical strategist breaking down positioning moves frame by frame"
+        }
+      ]
+    },
+    {
+      "id": "solo-distinct-host",
+      "label": "Solo Signature Narrator",
+      "blurb": "Single unmistakable host voice with a crisp editorial POV (zero robotic textbook tone).",
+      "dynamicTone": "direct solo commentary with strong hooks, rhetorical pivots, and vivid concrete details",
+      "characters": [
+        {
+          "name": "Narrator",
+          "role": "narrator",
+          "kokoroVoice": "af_heart",
+          "persona": "incisive solo storyteller who keeps every sentence taut and visual"
+        }
+      ]
+    }
+  ],
+  "personalityTraits": [
+    "Skeptical & punchy",
+    "Dry engineering wit",
+    "Investigative grit",
+    "Fast startup urgency",
+    "Socratic wonder",
+    "Deadpan irony"
+  ],
+  "catalog": {
+    "category": "creative-brand",
+    "tags": [
+      "creative-brand",
+      "design-system-typography-manifestos",
+      "architecture-brand-identity-product-principles",
+      "cultural-commentary-creative-studio-reels",
+      "threejs"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "doorlessai/explainer-video (swiss-kinetic)",
+      "method": "adopted-MIT",
+      "licence": "MIT",
+      "attribution": "Crazy Mei / doorlessai/explainer-video (MIT)"
+    }
+  },
+  "direction": {
+    "mode": "light",
+    "palette": {
+      "dim": "#4b5563",
+      "grid": "#d6d3cb"
+    },
+    "fonts": {
+      "caption": "Montserrat",
+      "value": "EB Garamond",
+      "label": "Space Mono"
+    },
+    "captionStyle": "serif-fill",
+    "motif": "paper",
+    "lock": true,
+    "drawingNotes": "Replicate the Swiss Grid Typography visual language: Exposed modular grid rules, International Orange slabs, and counter-sliding grotesk bands.. Tech: Modular Column Grid, Counter-Sliding Type, Signal-to-Ink Matrix, Diagonal Rhythm."
+  }
+}

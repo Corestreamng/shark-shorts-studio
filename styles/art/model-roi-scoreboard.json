@@ -1,0 +1,138 @@
+{
+  "id": "model-roi-scoreboard",
+  "label": "Model ROI Scoreboard",
+  "blurb": "Put five creator businesses on the same ninety-day score sheet.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Deterministic Architectural material studies, Staggered load and rebound, Telescoping titanium column, Sunlit plaza shadows visuals following Model ROI Scoreboard",
+  "theme": {
+    "ground": "#dceaf7",
+    "ink": "#111827",
+    "accent": "#0f172a",
+    "accent2": "#1e4e8c",
+    "font": "Inter",
+    "captionStyle": "sans-fill"
+  },
+  "texture": "grid",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "line-blur",
+    "transition": "cut",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#dceaf7",
+    "#111827",
+    "#0f172a",
+    "#1e4e8c"
+  ],
+  "graphics": "code",
+  "explainerExample": "model-roi-scoreboard",
+  "defaults": {
+    "kokoroVoice": "am_adam",
+    "sfxProfile": "ai-tech",
+    "bgmTag": "editorial_pulse"
+  },
+  "personalities": [
+    {
+      "id": "max-greg-banter",
+      "label": "Max & Greg (Skeptical Duo)",
+      "blurb": "Fast-talking realist Max presses dry, witty engineer Greg for straight answers.",
+      "dynamicTone": "sharp conversational banter suited for Model ROI Scoreboard, calling each other by name naturally at key pivots",
+      "characters": [
+        {
+          "name": "Max",
+          "role": "male",
+          "kokoroVoice": "am_adam",
+          "persona": "curious, skeptical friend who spots hype and asks blunt follow-ups"
+        },
+        {
+          "name": "Greg",
+          "role": "male",
+          "kokoroVoice": "bm_george",
+          "persona": "calm, dry-humored specialist who backs claims with numbers and specs"
+        }
+      ]
+    },
+    {
+      "id": "systems-pair",
+      "label": "Aria & Devon (Benchmarks & Internals)",
+      "blurb": "Systems architect traces what actually happens in hardware while Devon tests edge cases.",
+      "dynamicTone": "nerdy deep-dive dialogue with concrete metrics and sharp reactions",
+      "characters": [
+        {
+          "name": "Devon",
+          "role": "male",
+          "kokoroVoice": "am_onyx",
+          "persona": "hands-on developer breaking abstractions with real benchmarks"
+        },
+        {
+          "name": "Aria",
+          "role": "female",
+          "kokoroVoice": "af_sarah",
+          "persona": "lucid systems engineer explaining silicon and architecture intuitively"
+        }
+      ]
+    },
+    {
+      "id": "solo-distinct-host",
+      "label": "Solo Signature Narrator",
+      "blurb": "Single unmistakable host voice with a crisp editorial POV (zero robotic textbook tone).",
+      "dynamicTone": "direct solo commentary with strong hooks, rhetorical pivots, and vivid concrete details",
+      "characters": [
+        {
+          "name": "Narrator",
+          "role": "narrator",
+          "kokoroVoice": "af_heart",
+          "persona": "incisive solo storyteller who keeps every sentence taut and visual"
+        }
+      ]
+    }
+  ],
+  "personalityTraits": [
+    "Skeptical & punchy",
+    "Dry engineering wit",
+    "Investigative grit",
+    "Fast startup urgency",
+    "Socratic wonder",
+    "Deadpan irony"
+  ],
+  "catalog": {
+    "category": "ai-tech",
+    "tags": [
+      "ai-tech",
+      "creator-business-comparisons",
+      "roi-case-studies",
+      "digital-product-reviews",
+      "threejs"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "doorlessai/explainer-video (side-hustle-scoreboard)",
+      "method": "adopted-MIT",
+      "licence": "MIT",
+      "attribution": "Crazy Mei / doorlessai/explainer-video (MIT)"
+    }
+  },
+  "direction": {
+    "mode": "light",
+    "palette": {
+      "dim": "#4b5563",
+      "grid": "#d6d3cb"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "IBM Plex Mono",
+      "label": "JetBrains Mono"
+    },
+    "captionStyle": "sans-fill",
+    "motif": "blueprint",
+    "lock": true,
+    "drawingNotes": "Replicate the Model ROI Scoreboard visual language: Put five creator businesses on the same ninety-day score sheet.. Tech: Architectural material studies, Staggered load and rebound, Telescoping titanium column, Sunlit plaza shadows."
+  }
+}

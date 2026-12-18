@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../api.dart';
 import '../main.dart';
@@ -13,11 +14,12 @@ bool _isCodeStyle(Json s) => (s['catalog'] as Json?)?['engine'] == 'code' || s['
 
 /// Organized catalog browser for art styles: categories, search, offline poster thumbnails, and one-at-a-time loop previews.
 class ArtStylePicker extends StatefulWidget {
-  const ArtStylePicker({super.key, required this.catalog, required this.format, required this.selected, required this.onPick, this.recommended});
+  const ArtStylePicker({super.key, required this.catalog, required this.format, required this.selected, required this.onPick, this.recommended, this.onCatalogRefresh});
   final Json catalog;
   final String format;
   final String? selected, recommended;
   final ValueChanged<String> onPick;
+  final VoidCallback? onCatalogRefresh;
 
   @override
   State<ArtStylePicker> createState() => _ArtStylePickerState();
@@ -29,12 +31,60 @@ class _ArtStylePickerState extends State<ArtStylePicker> {
   String? playingId;
   final searchCtrl = TextEditingController();
   final gridCtrl = ScrollController();
+  Timer? _prevPoll;
+  Json? _prevJob;
+
+  @override
+  void initState() {
+    super.initState();
+    final pj = widget.catalog['previewJob'] as Json?;
+    if (pj?['state'] == 'running') {
+      _prevJob = pj;
+      _startPreviewPolling();
+    }
+  }
 
   @override
   void dispose() {
+    _prevPoll?.cancel();
     searchCtrl.dispose();
     gridCtrl.dispose();
     super.dispose();
+  }
+
+  Future<void> _generateAllPreviews(Api api) async {
+    try {
+      final j = await api.installResource('style-previews', params: {'mode': 'local'});
+      if (!mounted) return;
+      setState(() => _prevJob = j);
+      _startPreviewPolling();
+    } on ApiException catch (e) {
+      if (mounted) toast(context, e.message, error: true);
+    }
+  }
+
+  void _startPreviewPolling() {
+    if (_prevPoll?.isActive == true) return;
+    _prevPoll = Timer.periodic(const Duration(milliseconds: 1400), (_) async {
+      final api = Scope.maybeOf(context)?.api;
+      if (api == null || !mounted) return;
+      try {
+        final r = await api.resources();
+        if (!mounted) return;
+        final j = r['job'] as Json?;
+        setState(() => _prevJob = j);
+        if (j == null || j['state'] != 'running') {
+          _prevPoll?.cancel();
+          PaintingBinding.instance.imageCache.clear();
+          widget.onCatalogRefresh?.call();
+          if (j?['state'] == 'error') {
+            toast(context, '${j?['error'] ?? 'Preview generation failed'}', error: true);
+          } else {
+            toast(context, 'All style previews & screenshots generated');
+          }
+        }
+      } on ApiException { /* ignore transient */ }
+    });
   }
 
   void _resetGridScroll() {
@@ -167,6 +217,7 @@ class _ArtStylePickerState extends State<ArtStylePicker> {
                   s: s,
                   selected: s['id'] == widget.selected,
                   recommended: s['id'] == widget.recommended,
+                  posterUrl: api != null && s['hasPoster'] == true ? api.stylePosterUrl('${s['id']}') : null,
                   canPlay: api != null && (s['hasPreview'] == true || previewsInstalled),
                   playing: playingId == s['id'],
                   onTap: () => widget.onPick(s['id'] as String),
@@ -180,17 +231,36 @@ class _ArtStylePickerState extends State<ArtStylePicker> {
         padding: const EdgeInsets.only(top: 8),
         child: Text('${sel['blurb']}', style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant)),
       ),
-      if (!previewsInstalled && all.length > 5) Padding(
-        padding: const EdgeInsets.only(top: 6),
-        child: Text('Tip: download moving previews in Settings → Resources & models.', style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant)),
-      ),
+      if (api != null && all.length > 5) ...[
+        const SizedBox(height: 8),
+        () {
+          final readyCount = all.where((s) => s['hasPreview'] == true).length;
+          final running = _prevJob?['state'] == 'running';
+          final logs = ((_prevJob?['log'] as List?) ?? const []).cast<String>();
+          final lastLine = logs.isNotEmpty ? logs.last : '';
+          return Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+            FilledButton.tonalIcon(
+              onPressed: running ? null : () => _generateAllPreviews(api),
+              icon: running ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.movie_creation_outlined, size: 16),
+              label: Text(running
+                  ? 'Generating style previews…'
+                  : (readyCount >= all.length ? 'Regenerate all ${all.length} previews' : 'Generate all ${all.length} previews ($readyCount/${all.length} ready)')),
+            ),
+            if (running && lastLine.isNotEmpty)
+              Text(lastLine, style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant), maxLines: 1, overflow: TextOverflow.ellipsis)
+            else if (!previewsInstalled)
+              Text('Renders all 5s 480p loops & screenshots locally.', style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant)),
+          ]);
+        }(),
+      ],
     ]);
   }
 }
 
 class _ArtTile extends StatelessWidget {
-  const _ArtTile({required this.s, required this.selected, required this.recommended, required this.canPlay, required this.playing, required this.onTap, required this.onPlay});
+  const _ArtTile({required this.s, required this.selected, required this.recommended, this.posterUrl, required this.canPlay, required this.playing, required this.onTap, required this.onPlay});
   final Json s;
+  final String? posterUrl;
   final bool selected, recommended, canPlay, playing;
   final VoidCallback onTap, onPlay;
   @override
@@ -227,7 +297,9 @@ class _ArtTile extends StatelessWidget {
             AspectRatio(
               aspectRatio: 1.0,
               child: Stack(fit: StackFit.expand, children: [
-                Image.asset('assets/styles/$id.webp', fit: BoxFit.cover, errorBuilder: (_, _, _) => fallback),
+                posterUrl != null
+                    ? Image.network(posterUrl!, fit: BoxFit.cover, errorBuilder: (_, _, _) => Image.asset('assets/styles/$id.webp', fit: BoxFit.cover, errorBuilder: (_, _, _) => fallback))
+                    : Image.asset('assets/styles/$id.webp', fit: BoxFit.cover, errorBuilder: (_, _, _) => fallback),
                 Positioned(
                   left: 6, top: 6,
                   child: Container(

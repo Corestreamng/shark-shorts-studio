@@ -1,12 +1,42 @@
 [
-  { "id": "diagrams-process", "label": "Diagrams and process", "blurb": "Live-drawn diagrams, flows, timelines and exploded views that move to your words." },
-  { "id": "data-charts", "label": "Data and charts", "blurb": "Numbers that animate: bars, lines, counters and dashboards." },
-  { "id": "isometric-simulation", "label": "Machines and simulation", "blurb": "Isometric machines you can see inside, and processes that run." },
-  { "id": "science-biology", "label": "Science and biology", "blurb": "Sourced schematics of cells, organs and mechanisms." },
-  { "id": "stickman-character", "label": "Characters and stories", "blurb": "Simple characters acting out an idea or a story." },
-  { "id": "print-illustration", "label": "Print and illustration", "blurb": "Poster, print, paint and storybook looks." },
-  { "id": "retro-screens-tech", "label": "Tech and retro screens", "blurb": "Terminals, CRTs, HUDs and product-style screens." },
-  { "id": "kinetic-type-motion", "label": "Type and motion graphics", "blurb": "Typography-led, fast, clean motion design." },
-  { "id": "news-social", "label": "News and social", "blurb": "Headline, telestrator and fast-cut formats." },
-  { "id": "cinematic-documentary", "label": "Cinematic and documentary", "blurb": "Film-like and photographic looks." }
+  {
+    "id": "product-launch",
+    "label": "Product & App Showcases",
+    "blurb": "Hardware reveals, spatial UI walkthroughs, bento specs and founder milestones."
+  },
+  {
+    "id": "viral-shorts",
+    "label": "Viral Shorts & Countdowns",
+    "blurb": "High-tempo typography hooks, receipts, threads and retention patterns."
+  },
+  {
+    "id": "ai-tech",
+    "label": "AI Workflows & Tech Reviews",
+    "blurb": "Terminals, silicon cutaways, agent graphs, code diffs and cost comparisons."
+  },
+  {
+    "id": "documentary",
+    "label": "Investigations & Documentaries",
+    "blurb": "Evidence boards, noir dossiers, black-box timelines and crime dioramas."
+  },
+  {
+    "id": "finance-maps",
+    "label": "Business, Money & Global Maps",
+    "blurb": "Compounding curves, geopolitical chokepoints, campaign atlases and tactical charts."
+  },
+  {
+    "id": "science-3d",
+    "label": "How Things Work & 3D Cutaways",
+    "blurb": "Exploded machines, clinical biology, orbital physics and scale comparisons."
+  },
+  {
+    "id": "courses-books",
+    "label": "Mindset, Psychology & Books",
+    "blurb": "Stick-figure logic, chalkboard history, domino leverage and vintage collages."
+  },
+  {
+    "id": "creative-brand",
+    "label": "Cinematic Essays & Visual Craft",
+    "blurb": "GLSL wavefields, Swiss grid typography, liquid glass and tactical telestrators."
+  }
 ]

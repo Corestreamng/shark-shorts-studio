@@ -228,11 +228,16 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL) {
     const prev = installedStylePreviews();
     return send(res, 200, {
       formats: FORMAT_IDS.map(loadFormat),
-      artStyles: listArtStyles().map(s => ({ ...s, hasPoster: !!stylePreviewPosterPath(s.id), hasPreview: !!stylePreviewVideoPath(s.id) })),
+      artStyles: listArtStyles().map(s => ({
+        ...s,
+        hasPoster: !!stylePreviewPosterPath(s.id) || existsSync(join(ROOT, "app", "assets", "styles", `${s.id}.webp`)),
+        hasPreview: !!stylePreviewVideoPath(s.id),
+      })),
       styleCategories: listCategories(),
       styleOptionsMeta: STYLE_OPTIONS_META,
       dramaStyles: listDramaStyles(),
       previews: { installed: prev.installed, count: prev.count },
+      previewJob: jobView("_resources"),
     });
   }
   if (seg[0] === "styles" && seg[1] && m === "GET") {
@@ -545,6 +550,11 @@ const server = createServer(async (req, res) => {
     if (url.pathname.startsWith("/api")) {
       if (!authed(req, url)) throw new HttpError(401, "Missing or wrong token");
       return await api(req, res, url);
+    }
+    if (url.pathname.startsWith("/styles/runtime/") || url.pathname.startsWith("/styles/vendor/") || url.pathname.startsWith("/styles/examples/")) {
+      const f = normalize(join(ROOT, decodeURIComponent(url.pathname)));
+      if (!f.startsWith(join(ROOT, "styles"))) throw new HttpError(403, "Forbidden");
+      return sendFile(req, res, f);
     }
     if (!existsSync(WEB)) { res.writeHead(200, { "content-type": "text/plain" }); return res.end("shark-shorts-studio API is running. Build the app: cd app && flutter build web\n"); }
     let p = normalize(join(WEB, decodeURIComponent(url.pathname)));

@@ -2,7 +2,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ROOT, readJson } from "./lib/util.ts";
-import type { FormatConfig } from "./types.ts";
+import type { FormatConfig, PersonalityPreset } from "./types.ts";
 
 export const DISPLAY_FONTS = ["EB Garamond", "Playfair Display", "Inter", "Montserrat", "Poppins", "Oswald", "Archivo Black", "Lato", "Nunito", "Open Sans", "Roboto"] as const;
 export const LABEL_FONTS = ["IBM Plex Mono", "JetBrains Mono", "Space Mono", "Source Code Pro", "Inter", "Montserrat"] as const;
@@ -102,6 +102,12 @@ export interface ArtStyle {
   delivery?: { lengthScale?: number; sentencePause?: number; sceneTail?: number; wordsPerSecond?: number };
   /** Default narrator voice & sound bed profile for this style (used when the user hasn't picked another). */
   defaults?: { kokoroVoice?: string; sfxProfile?: string; bgmTag?: string };
+  /** Replicated doorlessai/explainer-video template id under styles/examples/<id>/. */
+  explainerExample?: string;
+  /** Style-tailored personality ensembles & distinct speaker configurations for script generation. */
+  personalities?: PersonalityPreset[];
+  /** Suggested character personality traits / tones for this style's Script stage. */
+  personalityTraits?: string[];
   /** Where it sits in the catalog, and where it came from (every style must say). */
   catalog?: CatalogMeta;
   /**
@@ -149,9 +155,42 @@ const list = <T>(k: "art" | "drama") => readdirSync(dirOf(k)).filter(f => f.ends
 export const listArtStyles = (formatId?: string) => list<ArtStyle>("art").filter(s => !formatId || s.formats.includes(formatId));
 export const listDramaStyles = () => list<DramaStyle>("drama");
 
-export function loadArtStyle(id: string): ArtStyle {
+/** Backward-compatible mapping from earlier style slugs to replicated catalog styles. */
+export const LEGACY_STYLE_ALIASES: Record<string, string> = {
+  "clean-tech": "frosted-terminal-cli",
+  "night-lab": "relativistic-well-shader",
+  "bold-poster": "stomp-drum-typography",
+  "cinematic-drama": "monochrome-noir-essay",
+  "painterly": "storybook-paper-cutout",
+  "paper-stickman": "history-chalk-qa",
+  "photo-real": "obsidian-dossier-mystery",
+  "picture-book": "painted-fable-stage",
+  "risograph": "relief-halftone-map",
+  "blueprint": "creator-stack-blueprint",
+  "telestrator": "pitch-tactical-board",
+  "pixel-rpg": "neural-glitch-hud",
+  "bar-race": "animated-rank-race",
+  "isometric-teardown": "silicon-trace-cutaway",
+  "astro-orbit": "deep-cosmos-voyager",
+  "stickman-minimal": "minimal-doodle-stick",
+  "terminal-crt": "frosted-terminal-cli",
+  "kinetic-type": "swiss-grid-kinetic",
+  "caption-news": "viral-retention-card",
+  "dark-documentary": "silicon-empire-docu",
+  "flow-machine": "autonomous-flow-rig",
+};
+
+export function resolveStyleId(id: string): string {
   const f = join(dirOf("art"), `${id}.json`);
-  if (!/^[a-z0-9-]+$/.test(id) || !existsSync(f)) throw new Error(`Unknown art style "${id}". Available: ${listArtStyles().map(s => s.id).join(", ")}`);
+  if (/^[a-z0-9-]+$/.test(id) && existsSync(f)) return id;
+  if (id in LEGACY_STYLE_ALIASES) return LEGACY_STYLE_ALIASES[id];
+  return id;
+}
+
+export function loadArtStyle(id: string): ArtStyle {
+  const actual = resolveStyleId(id);
+  const f = join(dirOf("art"), `${actual}.json`);
+  if (!/^[a-z0-9-]+$/.test(actual) || !existsSync(f)) throw new Error(`Unknown art style "${id}". Available: ${listArtStyles().slice(0, 12).map(s => s.id).join(", ")}…`);
   return readJson<ArtStyle>(f);
 }
 export function loadDramaStyle(id: string): DramaStyle {
@@ -176,10 +215,20 @@ export function validateCatalog(styles: ArtStyle[] = listArtStyles(), cats: Styl
   const problems: string[] = [];
   const catIds = new Set(cats.map(c => c.id));
   const ids = new Set<string>();
+  const labels = new Set<string>();
   for (const s of styles) {
     const where = `style "${s.id}"`;
     if (ids.has(s.id)) problems.push(`${where}: duplicate id`);
     ids.add(s.id);
+    const normLabel = s.label.trim().toLowerCase();
+    if (!normLabel) problems.push(`${where}: label is empty`);
+    else if (labels.has(normLabel)) problems.push(`${where}: duplicate label "${s.label}"`);
+    labels.add(normLabel);
+    if (s.explainerExample) {
+      const demoFile = join(ROOT, "styles", "examples", s.explainerExample, "demo.html");
+      const docFile = join(ROOT, "styles", "examples", s.explainerExample, "STYLE.md");
+      if (!existsSync(demoFile) || !existsSync(docFile)) problems.push(`${where}: missing styles/examples/${s.explainerExample}/{demo.html,STYLE.md}`);
+    }
     const c = s.catalog;
     if (!c) { problems.push(`${where}: no catalog block (category, tags, engine, source)`); continue; }
     if (!catIds.has(c.category)) problems.push(`${where}: unknown category "${c.category}"`);

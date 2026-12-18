@@ -1,0 +1,138 @@
+{
+  "id": "launch-day-spotlight",
+  "label": "Launch Day Spotlight",
+  "blurb": "Before-and-after workflow contrast, 3D product card flip, maker quotes, and launch-day milestone lockup.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Deterministic Hinged split-flap digits, Brushed terracotta and brass, Ballistic upvote tokens, Three.js trophy lift visuals following Launch Day Spotlight",
+  "theme": {
+    "ground": "#f2efe9",
+    "ink": "#111827",
+    "accent": "#18181b",
+    "accent2": "#ea580c",
+    "font": "Inter",
+    "captionStyle": "sans-fill"
+  },
+  "texture": "none",
+  "motion": {
+    "camera": "power2.out",
+    "arrive": "expo.out",
+    "title": "slot",
+    "transition": "fade",
+    "pace": "brisk"
+  },
+  "swatch": [
+    "#f2efe9",
+    "#111827",
+    "#18181b",
+    "#ea580c"
+  ],
+  "graphics": "code",
+  "explainerExample": "launch-day-spotlight",
+  "defaults": {
+    "kokoroVoice": "am_adam",
+    "sfxProfile": "product-launch",
+    "bgmTag": "editorial_pulse"
+  },
+  "personalities": [
+    {
+      "id": "max-greg-banter",
+      "label": "Max & Greg (Skeptical Duo)",
+      "blurb": "Fast-talking realist Max presses dry, witty engineer Greg for straight answers.",
+      "dynamicTone": "sharp conversational banter suited for Launch Day Spotlight, calling each other by name naturally at key pivots",
+      "characters": [
+        {
+          "name": "Max",
+          "role": "male",
+          "kokoroVoice": "am_adam",
+          "persona": "curious, skeptical friend who spots hype and asks blunt follow-ups"
+        },
+        {
+          "name": "Greg",
+          "role": "male",
+          "kokoroVoice": "bm_george",
+          "persona": "calm, dry-humored specialist who backs claims with numbers and specs"
+        }
+      ]
+    },
+    {
+      "id": "maker-critic",
+      "label": "Chloe & Kai (Design vs Builder)",
+      "blurb": "Pickky UX designer challenges an obsessive founder live during a launch teardown.",
+      "dynamicTone": "brisk product critique with razor-sharp demos and witty pushback",
+      "characters": [
+        {
+          "name": "Chloe",
+          "role": "female",
+          "kokoroVoice": "bf_emma",
+          "persona": "opinionated designer intolerant of fluff or slow workflows"
+        },
+        {
+          "name": "Kai",
+          "role": "male",
+          "kokoroVoice": "am_michael",
+          "persona": "pragmatic builder excited to show real latency and polish wins"
+        }
+      ]
+    },
+    {
+      "id": "solo-distinct-host",
+      "label": "Solo Signature Narrator",
+      "blurb": "Single unmistakable host voice with a crisp editorial POV (zero robotic textbook tone).",
+      "dynamicTone": "direct solo commentary with strong hooks, rhetorical pivots, and vivid concrete details",
+      "characters": [
+        {
+          "name": "Narrator",
+          "role": "narrator",
+          "kokoroVoice": "bf_emma",
+          "persona": "incisive solo storyteller who keeps every sentence taut and visual"
+        }
+      ]
+    }
+  ],
+  "personalityTraits": [
+    "Skeptical & punchy",
+    "Dry engineering wit",
+    "Investigative grit",
+    "Fast startup urgency",
+    "Socratic wonder",
+    "Deadpan irony"
+  ],
+  "catalog": {
+    "category": "product-launch",
+    "tags": [
+      "product-launch",
+      "product-hunt-launch-day-1-gallery-trailers",
+      "open-source-indie-saas-problem-to-solution-reels",
+      "high-converting-landing-page-hero-videos",
+      "threejs"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "doorlessai/explainer-video (product-hunt-teaser)",
+      "method": "adopted-MIT",
+      "licence": "MIT",
+      "attribution": "Crazy Mei / doorlessai/explainer-video (MIT)"
+    }
+  },
+  "direction": {
+    "mode": "light",
+    "palette": {
+      "dim": "#4b5563",
+      "grid": "#d6d3cb"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "Archivo Black",
+      "label": "JetBrains Mono"
+    },
+    "captionStyle": "sans-fill",
+    "motif": "perspective-floor",
+    "lock": true,
+    "drawingNotes": "Replicate the Launch Day Spotlight visual language: Before-and-after workflow contrast, 3D product card flip, maker quotes, and launch-day milestone lockup.. Tech: Hinged split-flap digits, Brushed terracotta and brass, Ballistic upvote tokens, Three.js trophy lift."
+  }
+}

@@ -1,0 +1,139 @@
+{
+  "id": "stomp-drum-typography",
+  "label": "Stomp Drum Typography",
+  "blurb": "Full-bleed color inversions and beat-synced typographic slams built for fast-paced teasers.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc",
+    "animated-story"
+  ],
+  "imagePrompt": "Deterministic Beat Color Inversion, Spring Type Slam, Kinetic Sunburst, Percussion Camera visuals following Stomp Drum Typography",
+  "theme": {
+    "ground": "#bef264",
+    "ink": "#111827",
+    "accent": "#09090b",
+    "accent2": "#2563eb",
+    "font": "Archivo Black",
+    "captionStyle": "sans-fill"
+  },
+  "texture": "paper",
+  "motion": {
+    "camera": "power3.out",
+    "arrive": "back.out(1.6)",
+    "title": "pop",
+    "transition": "cut",
+    "pace": "brisk"
+  },
+  "swatch": [
+    "#bef264",
+    "#111827",
+    "#09090b",
+    "#2563eb"
+  ],
+  "graphics": "code",
+  "explainerExample": "stomp-drum-typography",
+  "defaults": {
+    "kokoroVoice": "am_adam",
+    "sfxProfile": "viral-shorts",
+    "bgmTag": "kinetic_drums"
+  },
+  "personalities": [
+    {
+      "id": "max-greg-banter",
+      "label": "Max & Greg (Skeptical Duo)",
+      "blurb": "Fast-talking realist Max presses dry, witty engineer Greg for straight answers.",
+      "dynamicTone": "sharp conversational banter suited for Stomp Drum Typography, calling each other by name naturally at key pivots",
+      "characters": [
+        {
+          "name": "Max",
+          "role": "male",
+          "kokoroVoice": "am_adam",
+          "persona": "curious, skeptical friend who spots hype and asks blunt follow-ups"
+        },
+        {
+          "name": "Greg",
+          "role": "male",
+          "kokoroVoice": "bm_george",
+          "persona": "calm, dry-humored specialist who backs claims with numbers and specs"
+        }
+      ]
+    },
+    {
+      "id": "deadpan-pair",
+      "label": "Ned & Quinn (Deadpan vs Hyped)",
+      "blurb": "Over-hyped trend chaser collides with deadpan fact-checker in fast short turns.",
+      "dynamicTone": "snappy comedic contrast with deadpan reality checks",
+      "characters": [
+        {
+          "name": "Quinn",
+          "role": "female",
+          "kokoroVoice": "af_bella",
+          "persona": "dramatic internet-native host hooked on viral numbers"
+        },
+        {
+          "name": "Ned",
+          "role": "male",
+          "kokoroVoice": "bm_fable",
+          "persona": "dry deadpan realist who punctures hype in five words"
+        }
+      ]
+    },
+    {
+      "id": "solo-distinct-host",
+      "label": "Solo Signature Narrator",
+      "blurb": "Single unmistakable host voice with a crisp editorial POV (zero robotic textbook tone).",
+      "dynamicTone": "direct solo commentary with strong hooks, rhetorical pivots, and vivid concrete details",
+      "characters": [
+        {
+          "name": "Narrator",
+          "role": "narrator",
+          "kokoroVoice": "af_heart",
+          "persona": "incisive solo storyteller who keeps every sentence taut and visual"
+        }
+      ]
+    }
+  ],
+  "personalityTraits": [
+    "Skeptical & punchy",
+    "Dry engineering wit",
+    "Investigative grit",
+    "Fast startup urgency",
+    "Socratic wonder",
+    "Deadpan irony"
+  ],
+  "catalog": {
+    "category": "viral-shorts",
+    "tags": [
+      "viral-shorts",
+      "high-voltage-product-teasers-sizzle-openers",
+      "thumb-stopping-x-tiktok-shorts-launch-ads",
+      "keynote-hype-reels-bold-creator-manifestos",
+      "threejs"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "doorlessai/explainer-video (kinetic-stomp-drums)",
+      "method": "adopted-MIT",
+      "licence": "MIT",
+      "attribution": "Crazy Mei / doorlessai/explainer-video (MIT)"
+    }
+  },
+  "direction": {
+    "mode": "light",
+    "palette": {
+      "dim": "#4b5563",
+      "grid": "#d6d3cb"
+    },
+    "fonts": {
+      "caption": "Archivo Black",
+      "value": "Oswald",
+      "label": "Space Mono"
+    },
+    "captionStyle": "sans-fill",
+    "motif": "paper",
+    "lock": true,
+    "drawingNotes": "Replicate the Stomp Drum Typography visual language: Full-bleed color inversions and beat-synced typographic slams built for fast-paced teasers.. Tech: Beat Color Inversion, Spring Type Slam, Kinetic Sunburst, Percussion Camera."
+  }
+}

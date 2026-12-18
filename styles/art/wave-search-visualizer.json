@@ -1,0 +1,138 @@
+{
+  "id": "wave-search-visualizer",
+  "label": "Wave Search Visualizer",
+  "blurb": "Watch two search fronts cross a river of violet ink and trace the same shortest path.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Deterministic ExplainerStage Canvas 2D, Three.js vectors and splines, Dijkstra and A* search traces, Marching squares contours visuals following Wave Search Visualizer",
+  "theme": {
+    "ground": "#100d25",
+    "ink": "#f1f5f9",
+    "accent": "#fffbff",
+    "accent2": "#fff568",
+    "font": "Inter",
+    "captionStyle": "sans-fill"
+  },
+  "texture": "grid",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "line-blur",
+    "transition": "cut",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#100d25",
+    "#f1f5f9",
+    "#fffbff",
+    "#fff568"
+  ],
+  "graphics": "code",
+  "explainerExample": "wave-search-visualizer",
+  "defaults": {
+    "kokoroVoice": "am_adam",
+    "sfxProfile": "ai-tech",
+    "bgmTag": "minimal_pad"
+  },
+  "personalities": [
+    {
+      "id": "max-greg-banter",
+      "label": "Max & Greg (Skeptical Duo)",
+      "blurb": "Fast-talking realist Max presses dry, witty engineer Greg for straight answers.",
+      "dynamicTone": "sharp conversational banter suited for Wave Search Visualizer, calling each other by name naturally at key pivots",
+      "characters": [
+        {
+          "name": "Max",
+          "role": "male",
+          "kokoroVoice": "am_adam",
+          "persona": "curious, skeptical friend who spots hype and asks blunt follow-ups"
+        },
+        {
+          "name": "Greg",
+          "role": "male",
+          "kokoroVoice": "bm_george",
+          "persona": "calm, dry-humored specialist who backs claims with numbers and specs"
+        }
+      ]
+    },
+    {
+      "id": "systems-pair",
+      "label": "Aria & Devon (Benchmarks & Internals)",
+      "blurb": "Systems architect traces what actually happens in hardware while Devon tests edge cases.",
+      "dynamicTone": "nerdy deep-dive dialogue with concrete metrics and sharp reactions",
+      "characters": [
+        {
+          "name": "Devon",
+          "role": "male",
+          "kokoroVoice": "am_onyx",
+          "persona": "hands-on developer breaking abstractions with real benchmarks"
+        },
+        {
+          "name": "Aria",
+          "role": "female",
+          "kokoroVoice": "af_sarah",
+          "persona": "lucid systems engineer explaining silicon and architecture intuitively"
+        }
+      ]
+    },
+    {
+      "id": "solo-distinct-host",
+      "label": "Solo Signature Narrator",
+      "blurb": "Single unmistakable host voice with a crisp editorial POV (zero robotic textbook tone).",
+      "dynamicTone": "direct solo commentary with strong hooks, rhetorical pivots, and vivid concrete details",
+      "characters": [
+        {
+          "name": "Narrator",
+          "role": "narrator",
+          "kokoroVoice": "af_heart",
+          "persona": "incisive solo storyteller who keeps every sentence taut and visual"
+        }
+      ]
+    }
+  ],
+  "personalityTraits": [
+    "Skeptical & punchy",
+    "Dry engineering wit",
+    "Investigative grit",
+    "Fast startup urgency",
+    "Socratic wonder",
+    "Deadpan irony"
+  ],
+  "catalog": {
+    "category": "ai-tech",
+    "tags": [
+      "ai-tech",
+      "shortest-paths-and-route-planning",
+      "visual-comparisons-of-search-algorithms",
+      "graph-theory-and-optimization-lessons",
+      "threejs"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "doorlessai/explainer-video (algorithm-manim-canvas)",
+      "method": "adopted-MIT",
+      "licence": "MIT",
+      "attribution": "Crazy Mei / doorlessai/explainer-video (MIT)"
+    }
+  },
+  "direction": {
+    "mode": "dark",
+    "palette": {
+      "dim": "#94a3b8",
+      "grid": "#243044"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "IBM Plex Mono",
+      "label": "JetBrains Mono"
+    },
+    "captionStyle": "sans-fill",
+    "motif": "blueprint",
+    "lock": true,
+    "drawingNotes": "Replicate the Wave Search Visualizer visual language: Watch two search fronts cross a river of violet ink and trace the same shortest path.. Tech: ExplainerStage Canvas 2D, Three.js vectors and splines, Dijkstra and A* search traces, Marching squares contours."
+  }
+}

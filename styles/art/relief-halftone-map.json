@@ -1,0 +1,141 @@
+{
+  "id": "relief-halftone-map",
+  "label": "Relief Halftone Atlas",
+  "blurb": "Trace Vancouver’s shoreline from orbit, then see how a slender tower meets the street.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc",
+    "animated-story",
+    "drama",
+    "mythic"
+  ],
+  "imagePrompt": "Deterministic Satellite relief with elevation displacement, Textured print cartography, Photographic magnification, Orthographic architectural model, Spherical night map and great-circle arcs visuals following Relief Halftone Atlas",
+  "theme": {
+    "ground": "#ffdb26",
+    "ink": "#111827",
+    "accent": "#131313",
+    "accent2": "#231425",
+    "font": "EB Garamond",
+    "captionStyle": "serif-fill"
+  },
+  "texture": "grain",
+  "motion": {
+    "camera": "power1.inOut",
+    "arrive": "power3.out",
+    "title": "blur-words",
+    "transition": "fade",
+    "pace": "tense"
+  },
+  "swatch": [
+    "#ffdb26",
+    "#111827",
+    "#131313",
+    "#231425"
+  ],
+  "graphics": "code",
+  "explainerExample": "relief-halftone-map",
+  "defaults": {
+    "kokoroVoice": "am_adam",
+    "sfxProfile": "documentary",
+    "bgmTag": "editorial_pulse"
+  },
+  "personalities": [
+    {
+      "id": "max-greg-banter",
+      "label": "Max & Greg (Skeptical Duo)",
+      "blurb": "Fast-talking realist Max presses dry, witty engineer Greg for straight answers.",
+      "dynamicTone": "sharp conversational banter suited for Relief Halftone Atlas, calling each other by name naturally at key pivots",
+      "characters": [
+        {
+          "name": "Max",
+          "role": "male",
+          "kokoroVoice": "am_adam",
+          "persona": "curious, skeptical friend who spots hype and asks blunt follow-ups"
+        },
+        {
+          "name": "Greg",
+          "role": "male",
+          "kokoroVoice": "bm_george",
+          "persona": "calm, dry-humored specialist who backs claims with numbers and specs"
+        }
+      ]
+    },
+    {
+      "id": "investigative-duo",
+      "label": "Mara & Vance (Reporter & Insider)",
+      "blurb": "Investigative reporter reconstructs the paper trail with a cautious whistleblower.",
+      "dynamicTone": "tense investigative cross-examination paced around evidence reveals",
+      "characters": [
+        {
+          "name": "Mara",
+          "role": "female",
+          "kokoroVoice": "af_bella",
+          "persona": "relentless investigative journalist pressing timestamps and receipts"
+        },
+        {
+          "name": "Vance",
+          "role": "male",
+          "kokoroVoice": "bm_lewis",
+          "persona": "measured insider revealing quiet structural flaws"
+        }
+      ]
+    },
+    {
+      "id": "solo-distinct-host",
+      "label": "Solo Signature Narrator",
+      "blurb": "Single unmistakable host voice with a crisp editorial POV (zero robotic textbook tone).",
+      "dynamicTone": "direct solo commentary with strong hooks, rhetorical pivots, and vivid concrete details",
+      "characters": [
+        {
+          "name": "Narrator",
+          "role": "narrator",
+          "kokoroVoice": "bm_lewis",
+          "persona": "incisive solo storyteller who keeps every sentence taut and visual"
+        }
+      ]
+    }
+  ],
+  "personalityTraits": [
+    "Skeptical & punchy",
+    "Dry engineering wit",
+    "Investigative grit",
+    "Fast startup urgency",
+    "Socratic wonder",
+    "Deadpan irony"
+  ],
+  "catalog": {
+    "category": "documentary",
+    "tags": [
+      "documentary",
+      "urban-planning-and-architecture",
+      "geographic-comparisons",
+      "documentary-investigations",
+      "threejs"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "doorlessai/explainer-video (vox-halftone)",
+      "method": "adopted-MIT",
+      "licence": "MIT",
+      "attribution": "Crazy Mei / doorlessai/explainer-video (MIT)"
+    }
+  },
+  "direction": {
+    "mode": "light",
+    "palette": {
+      "dim": "#4b5563",
+      "grid": "#d6d3cb"
+    },
+    "fonts": {
+      "caption": "EB Garamond",
+      "value": "Oswald",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "serif-fill",
+    "motif": "paper",
+    "lock": true,
+    "drawingNotes": "Replicate the Relief Halftone Atlas visual language: Trace Vancouver’s shoreline from orbit, then see how a slender tower meets the street.. Tech: Satellite relief with elevation displacement, Textured print cartography, Photographic magnification, Orthographic architectural model, Spherical night map and great-circle arcs."
+  }
+}

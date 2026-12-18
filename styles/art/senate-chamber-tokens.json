@@ -1,0 +1,139 @@
+{
+  "id": "senate-chamber-tokens",
+  "label": "Senate Chamber Tokens",
+  "blurb": "Follow a single square across the senate floor and watch a tied vote release three ships.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc",
+    "animated-story"
+  ],
+  "imagePrompt": "Deterministic Three.js orthographic camera, Canvas 2D engraving, Procedural harbor plan, Position-based vote tally visuals following Senate Chamber Tokens",
+  "theme": {
+    "ground": "#94b2cd",
+    "ink": "#111827",
+    "accent": "#201d19",
+    "accent2": "#2e5b8c",
+    "font": "Playfair Display",
+    "captionStyle": "paper-card"
+  },
+  "texture": "paper",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "power3.out",
+    "title": "word-ink",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#94b2cd",
+    "#111827",
+    "#201d19",
+    "#2e5b8c"
+  ],
+  "graphics": "code",
+  "explainerExample": "senate-chamber-tokens",
+  "defaults": {
+    "kokoroVoice": "am_adam",
+    "sfxProfile": "finance-maps",
+    "bgmTag": "docu_drone"
+  },
+  "personalities": [
+    {
+      "id": "max-greg-banter",
+      "label": "Max & Greg (Skeptical Duo)",
+      "blurb": "Fast-talking realist Max presses dry, witty engineer Greg for straight answers.",
+      "dynamicTone": "sharp conversational banter suited for Senate Chamber Tokens, calling each other by name naturally at key pivots",
+      "characters": [
+        {
+          "name": "Max",
+          "role": "male",
+          "kokoroVoice": "am_adam",
+          "persona": "curious, skeptical friend who spots hype and asks blunt follow-ups"
+        },
+        {
+          "name": "Greg",
+          "role": "male",
+          "kokoroVoice": "bm_george",
+          "persona": "calm, dry-humored specialist who backs claims with numbers and specs"
+        }
+      ]
+    },
+    {
+      "id": "strategist-historian",
+      "label": "Sam & Arthur (Trader & Historian)",
+      "blurb": "Street strategist tracks incentive flows while an economic historian spots historical echoes.",
+      "dynamicTone": "analytical debate linking incentives, geography, and money trails",
+      "characters": [
+        {
+          "name": "Sam",
+          "role": "male",
+          "kokoroVoice": "am_puck",
+          "persona": "street-smart analyst chasing margins, incentives, and chokepoints"
+        },
+        {
+          "name": "Arthur",
+          "role": "male",
+          "kokoroVoice": "bm_daniel",
+          "persona": "seasoned historian connecting centuries of trade and power shifts"
+        }
+      ]
+    },
+    {
+      "id": "solo-distinct-host",
+      "label": "Solo Signature Narrator",
+      "blurb": "Single unmistakable host voice with a crisp editorial POV (zero robotic textbook tone).",
+      "dynamicTone": "direct solo commentary with strong hooks, rhetorical pivots, and vivid concrete details",
+      "characters": [
+        {
+          "name": "Narrator",
+          "role": "narrator",
+          "kokoroVoice": "af_heart",
+          "persona": "incisive solo storyteller who keeps every sentence taut and visual"
+        }
+      ]
+    }
+  ],
+  "personalityTraits": [
+    "Skeptical & punchy",
+    "Dry engineering wit",
+    "Investigative grit",
+    "Fast startup urgency",
+    "Socratic wonder",
+    "Deadpan irony"
+  ],
+  "catalog": {
+    "category": "finance-maps",
+    "tags": [
+      "finance-maps",
+      "parliamentary-votes",
+      "faction-realignments",
+      "trade-and-political-history",
+      "threejs"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "doorlessai/explainer-video (token-senate-diagram)",
+      "method": "adopted-MIT",
+      "licence": "MIT",
+      "attribution": "Crazy Mei / doorlessai/explainer-video (MIT)"
+    }
+  },
+  "direction": {
+    "mode": "light",
+    "palette": {
+      "dim": "#38404a",
+      "grid": "#d6d3cb"
+    },
+    "fonts": {
+      "caption": "Playfair Display",
+      "value": "Oswald",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "paper-card",
+    "motif": "paper",
+    "lock": true,
+    "drawingNotes": "Replicate the Senate Chamber Tokens visual language: Follow a single square across the senate floor and watch a tied vote release three ships.. Tech: Three.js orthographic camera, Canvas 2D engraving, Procedural harbor plan, Position-based vote tally."
+  }
+}

@@ -352,6 +352,7 @@ class _ScriptStepState extends State<ScriptStep> {
           if (script == null)
             _Write(
               topic: '${(p['brief'] as Json)['topic']}',
+              artStyle: p['artStyle'] as Json?,
               conversation: ((p['brief'] as Json)['conversation'] as Json?) ?? const {'addressByName': true, 'characterDepth': true},
               kokoroVoices: kokoroVoices,
               onSaveConversation: (conv) async {
@@ -432,6 +433,7 @@ class _ScriptStepState extends State<ScriptStep> {
       const SizedBox(height: 12),
       ConversationOptionsCard(
         value: ((s.project?['brief'] as Json?)?['conversation'] as Json?) ?? const {'addressByName': true, 'characterDepth': true},
+        artStyle: s.project?['artStyle'] as Json?,
         kokoroVoices: kokoroVoices,
         initiallyExpanded: false,
         onChanged: (conv) async {
@@ -459,8 +461,9 @@ class _ScriptStepState extends State<ScriptStep> {
 }
 
 class _Write extends StatefulWidget {
-  const _Write({required this.topic, required this.conversation, required this.kokoroVoices, required this.onSaveConversation});
+  const _Write({required this.topic, this.artStyle, required this.conversation, required this.kokoroVoices, required this.onSaveConversation});
   final String topic;
+  final Json? artStyle;
   final Json conversation;
   final List<String> kokoroVoices;
   final Future<void> Function(Json) onSaveConversation;
@@ -499,6 +502,7 @@ class _WriteState extends State<_Write> {
         const SizedBox(height: 14),
         ConversationOptionsCard(
           value: _conv,
+          artStyle: widget.artStyle,
           kokoroVoices: widget.kokoroVoices,
           initiallyExpanded: false,
           onChanged: (next) {

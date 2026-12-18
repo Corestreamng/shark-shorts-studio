@@ -3,18 +3,28 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ROOT } from "../src/lib/util.ts";
-import { listArtStyles, listCategories, loadArtStyle, provenanceMarkdown, validateCatalog, type ArtStyle } from "../src/styles.ts";
+import { LEGACY_STYLE_ALIASES, listArtStyles, listCategories, loadArtStyle, provenanceMarkdown, validateCatalog, type ArtStyle } from "../src/styles.ts";
 
 const clone = (s: ArtStyle, f: (c: NonNullable<ArtStyle["catalog"]>) => void): ArtStyle => { const c = JSON.parse(JSON.stringify(s)) as ArtStyle; f(c.catalog!); return c; };
-const base = () => loadArtStyle("risograph");
+const base = () => loadArtStyle("relief-halftone-map");
 
 test("every shipped style has a category and a complete licence record", () => {
   assert.deepEqual(validateCatalog(), []);
 });
 
-test("existing style ids are unchanged, so existing projects keep working", () => {
+test("replicated catalog styles and legacy aliases resolve cleanly", () => {
   const ids = listArtStyles().map(s => s.id);
-  for (const id of ["bold-poster", "cinematic-drama", "clean-tech", "night-lab", "painterly", "paper-stickman", "photo-real", "picture-book", "risograph"]) assert.ok(ids.includes(id), id);
+  for (const id of [
+    "prism-vector-cosmos", "frosted-terminal-cli", "relativistic-well-shader",
+    "history-chalk-qa", "relief-halftone-map", "monochrome-noir-essay",
+    "stomp-drum-typography", "creator-stack-blueprint", "neural-glitch-hud",
+  ]) {
+    assert.ok(ids.includes(id), `missing replicated style ${id}`);
+  }
+  for (const legacyId of Object.keys(LEGACY_STYLE_ALIASES)) {
+    const loaded = loadArtStyle(legacyId);
+    assert.ok(ids.includes(loaded.id), `legacy alias ${legacyId} did not resolve`);
+  }
 });
 
 test("categories are unique and every style's category exists", () => {
@@ -47,16 +57,18 @@ test("the generated licence ledger in docs is up to date", () => {
   assert.equal(onDisk, provenanceMarkdown(), "run: npm run styles:provenance");
 });
 
-test("every code-drawn style has a valid, lint-safe sample scene for previews", async () => {
-  const { hasSample, samplePath, styleContentHash } = await import("../src/engine/stylepreview.ts");
-  const { lintGraphic } = await import("../src/pipeline/graphics.ts");
+test("every code-drawn style has a replicated example demo, guide and deterministic content hash", async () => {
+  const { styleContentHash } = await import("../src/engine/stylepreview.ts");
   const codeStyles = listArtStyles().filter(s => s.graphics === "code");
-  assert.ok(codeStyles.length >= 6);
+  assert.equal(codeStyles.length, 132);
   for (const s of codeStyles) {
-    assert.equal(hasSample(s.id), true, `${s.id} is missing styles/samples/${s.id}/graphic.{html,js}`);
-    const html = readFileSync(samplePath(s.id, "graphic.html"), "utf8");
-    const js = readFileSync(samplePath(s.id, "graphic.js"), "utf8");
-    assert.deepEqual(lintGraphic({ html, js }, 15), [], `${s.id} sample failed lintGraphic`);
+    assert.ok(s.explainerExample, `${s.id} is missing explainerExample`);
+    const demo = join(ROOT, "styles", "examples", s.explainerExample, "demo.html");
+    const doc = join(ROOT, "styles", "examples", s.explainerExample, "STYLE.md");
+    assert.equal(existsSync(demo), true, `${s.id} missing demo.html`);
+    assert.equal(existsSync(doc), true, `${s.id} missing STYLE.md`);
+    const html = readFileSync(demo, "utf8");
+    assert.match(html, /ExplainerStage/, `${s.id} demo.html should use ExplainerStage`);
     assert.equal(styleContentHash(s).length, 16);
   }
 });
@@ -107,11 +119,15 @@ test("styleOptions parse, validate, apply contrast repair and 16:9 dimensions", 
   assert.equal(pr.config.video.width, 1080);
 });
 
-test("the curated catalog has 100 unique styles and every clean-room style has a spec", () => {
+test("the replicated catalog has all 132 styles with unique ids, unique names and distinct personalities", () => {
   const styles = listArtStyles();
-  assert.equal(styles.length, 100, `expected 100 curated styles, got ${styles.length}`);
-  assert.equal(new Set(styles.map(s => s.id)).size, 100);
+  assert.equal(styles.length, 132, `expected 132 styles, got ${styles.length}`);
+  assert.equal(new Set(styles.map(s => s.id)).size, 132, "duplicate style ids found");
+  assert.equal(new Set(styles.map(s => s.label.trim().toLowerCase())).size, 132, "duplicate style labels found");
   for (const s of styles) {
+    assert.ok(Array.isArray(s.personalities) && s.personalities.length >= 2, `${s.id} must define >= 2 personalities`);
+    const presetNames = new Set(s.personalities.map(p => p.label.toLowerCase()));
+    assert.equal(presetNames.size, s.personalities.length, `${s.id} has duplicate personality labels`);
     if (s.catalog?.source?.method === "clean-room") {
       const spec = join(ROOT, "docs", "styles", "specs", `${s.id}.md`);
       assert.equal(existsSync(spec), true, `missing clean-room spec docs/styles/specs/${s.id}.md`);

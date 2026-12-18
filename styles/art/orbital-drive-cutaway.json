@@ -1,0 +1,139 @@
+{
+  "id": "orbital-drive-cutaway",
+  "label": "Propulsion Deck Cutaway",
+  "blurb": "Orbit a starship, peel back its armor and follow a pulse from the core to the exhaust.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc",
+    "animated-story"
+  ],
+  "imagePrompt": "Deterministic Three.js hard-surface modeling, Sectioned hull meshes, Projected callouts, Procedural nebula, Canvas vector lettering visuals following Propulsion Deck Cutaway",
+  "theme": {
+    "ground": "#ffcc00",
+    "ink": "#111827",
+    "accent": "#0a0b0d",
+    "accent2": "#da2139",
+    "font": "Inter",
+    "captionStyle": "sans-fill"
+  },
+  "texture": "none",
+  "motion": {
+    "camera": "sine.inOut",
+    "arrive": "power3.out",
+    "title": "blur-words",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#ffcc00",
+    "#111827",
+    "#0a0b0d",
+    "#da2139"
+  ],
+  "graphics": "code",
+  "explainerExample": "orbital-drive-cutaway",
+  "defaults": {
+    "kokoroVoice": "am_adam",
+    "sfxProfile": "science-3d",
+    "bgmTag": "editorial_pulse"
+  },
+  "personalities": [
+    {
+      "id": "max-greg-banter",
+      "label": "Max & Greg (Skeptical Duo)",
+      "blurb": "Fast-talking realist Max presses dry, witty engineer Greg for straight answers.",
+      "dynamicTone": "sharp conversational banter suited for Propulsion Deck Cutaway, calling each other by name naturally at key pivots",
+      "characters": [
+        {
+          "name": "Max",
+          "role": "male",
+          "kokoroVoice": "am_adam",
+          "persona": "curious, skeptical friend who spots hype and asks blunt follow-ups"
+        },
+        {
+          "name": "Greg",
+          "role": "male",
+          "kokoroVoice": "bm_george",
+          "persona": "calm, dry-humored specialist who backs claims with numbers and specs"
+        }
+      ]
+    },
+    {
+      "id": "explorer-physicist",
+      "label": "Leo & Nova (Wonder vs Mechanism)",
+      "blurb": "Imaginative explorer pictures the scale while Nova unpacks the physical laws underneath.",
+      "dynamicTone": "curiosity-driven wonder grounded in crisp first-principles physics",
+      "characters": [
+        {
+          "name": "Leo",
+          "role": "male",
+          "kokoroVoice": "am_echo",
+          "persona": "imaginative visual thinker asking what happens at the extremes"
+        },
+        {
+          "name": "Nova",
+          "role": "female",
+          "kokoroVoice": "af_nova",
+          "persona": "clear scientist translating physical forces and biology step by step"
+        }
+      ]
+    },
+    {
+      "id": "solo-distinct-host",
+      "label": "Solo Signature Narrator",
+      "blurb": "Single unmistakable host voice with a crisp editorial POV (zero robotic textbook tone).",
+      "dynamicTone": "direct solo commentary with strong hooks, rhetorical pivots, and vivid concrete details",
+      "characters": [
+        {
+          "name": "Narrator",
+          "role": "narrator",
+          "kokoroVoice": "af_heart",
+          "persona": "incisive solo storyteller who keeps every sentence taut and visual"
+        }
+      ]
+    }
+  ],
+  "personalityTraits": [
+    "Skeptical & punchy",
+    "Dry engineering wit",
+    "Investigative grit",
+    "Fast startup urgency",
+    "Socratic wonder",
+    "Deadpan irony"
+  ],
+  "catalog": {
+    "category": "science-3d",
+    "tags": [
+      "science-3d",
+      "fictional-spacecraft-tours",
+      "propulsion-system-cutaways",
+      "vehicle-performance-comparisons",
+      "threejs"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "doorlessai/explainer-video (speculative-ship-systems)",
+      "method": "adopted-MIT",
+      "licence": "MIT",
+      "attribution": "Crazy Mei / doorlessai/explainer-video (MIT)"
+    }
+  },
+  "direction": {
+    "mode": "light",
+    "palette": {
+      "dim": "#4b5563",
+      "grid": "#d6d3cb"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "EB Garamond",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "sans-fill",
+    "motif": "dot-grid",
+    "lock": true,
+    "drawingNotes": "Replicate the Propulsion Deck Cutaway visual language: Orbit a starship, peel back its armor and follow a pulse from the core to the exhaust.. Tech: Three.js hard-surface modeling, Sectioned hull meshes, Projected callouts, Procedural nebula, Canvas vector lettering."
+  }
+}

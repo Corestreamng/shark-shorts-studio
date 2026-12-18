@@ -59,7 +59,11 @@ export function projectFrom(dir: string, slug: string, over: { config?: Partial<
   const b = readJson<Brief>(brief);
   const format = loadFormat(b.format);
   const styleId = over.style ?? b.style ?? format.defaultStyle;
-  const style = styleId ? loadArtStyle(styleId) : null;
+  let style: ArtStyle | null = null;
+  if (styleId) {
+    try { style = loadArtStyle(styleId); }
+    catch { style = format.defaultStyle ? loadArtStyle(format.defaultStyle) : null; }
+  }
   const baseCfg = loadConfig();
   const styleOptions = resolveStyleOptions(style, baseCfg.styleDefaults as StyleOptions | undefined, over.styleOptions ?? b.styleOptions);
   const theme = {

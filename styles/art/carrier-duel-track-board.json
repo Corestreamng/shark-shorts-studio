@@ -1,0 +1,139 @@
+{
+  "id": "carrier-duel-track-board",
+  "label": "Carrier Duel Track Board",
+  "blurb": "Follow two white tracks across a midnight sea and watch the order of events reverse.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc",
+    "animated-story"
+  ],
+  "imagePrompt": "Deterministic Three.js orthographic projection, Canvas 2D procedural sea, flags and relief silhouettes, Time-coded track animation and loss counter visuals following Carrier Duel Track Board",
+  "theme": {
+    "ground": "#041524",
+    "ink": "#f1f5f9",
+    "accent": "#fafbee",
+    "accent2": "#ffd21b",
+    "font": "Playfair Display",
+    "captionStyle": "serif-fill"
+  },
+  "texture": "none",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "power3.out",
+    "title": "word-ink",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#041524",
+    "#f1f5f9",
+    "#fafbee",
+    "#ffd21b"
+  ],
+  "graphics": "code",
+  "explainerExample": "carrier-duel-track-board",
+  "defaults": {
+    "kokoroVoice": "am_adam",
+    "sfxProfile": "finance-maps",
+    "bgmTag": "docu_drone"
+  },
+  "personalities": [
+    {
+      "id": "max-greg-banter",
+      "label": "Max & Greg (Skeptical Duo)",
+      "blurb": "Fast-talking realist Max presses dry, witty engineer Greg for straight answers.",
+      "dynamicTone": "sharp conversational banter suited for Carrier Duel Track Board, calling each other by name naturally at key pivots",
+      "characters": [
+        {
+          "name": "Max",
+          "role": "male",
+          "kokoroVoice": "am_adam",
+          "persona": "curious, skeptical friend who spots hype and asks blunt follow-ups"
+        },
+        {
+          "name": "Greg",
+          "role": "male",
+          "kokoroVoice": "bm_george",
+          "persona": "calm, dry-humored specialist who backs claims with numbers and specs"
+        }
+      ]
+    },
+    {
+      "id": "strategist-historian",
+      "label": "Sam & Arthur (Trader & Historian)",
+      "blurb": "Street strategist tracks incentive flows while an economic historian spots historical echoes.",
+      "dynamicTone": "analytical debate linking incentives, geography, and money trails",
+      "characters": [
+        {
+          "name": "Sam",
+          "role": "male",
+          "kokoroVoice": "am_puck",
+          "persona": "street-smart analyst chasing margins, incentives, and chokepoints"
+        },
+        {
+          "name": "Arthur",
+          "role": "male",
+          "kokoroVoice": "bm_daniel",
+          "persona": "seasoned historian connecting centuries of trade and power shifts"
+        }
+      ]
+    },
+    {
+      "id": "solo-distinct-host",
+      "label": "Solo Signature Narrator",
+      "blurb": "Single unmistakable host voice with a crisp editorial POV (zero robotic textbook tone).",
+      "dynamicTone": "direct solo commentary with strong hooks, rhetorical pivots, and vivid concrete details",
+      "characters": [
+        {
+          "name": "Narrator",
+          "role": "narrator",
+          "kokoroVoice": "af_heart",
+          "persona": "incisive solo storyteller who keeps every sentence taut and visual"
+        }
+      ]
+    }
+  ],
+  "personalityTraits": [
+    "Skeptical & punchy",
+    "Dry engineering wit",
+    "Investigative grit",
+    "Fast startup urgency",
+    "Socratic wonder",
+    "Deadpan irony"
+  ],
+  "catalog": {
+    "category": "finance-maps",
+    "tags": [
+      "finance-maps",
+      "naval-history",
+      "parallel-event-timelines",
+      "fleet-movements",
+      "threejs"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "doorlessai/explainer-video (flotilla-track-diagram)",
+      "method": "adopted-MIT",
+      "licence": "MIT",
+      "attribution": "Crazy Mei / doorlessai/explainer-video (MIT)"
+    }
+  },
+  "direction": {
+    "mode": "dark",
+    "palette": {
+      "dim": "#94a3b8",
+      "grid": "#243044"
+    },
+    "fonts": {
+      "caption": "Playfair Display",
+      "value": "Oswald",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "serif-fill",
+    "motif": "blueprint",
+    "lock": true,
+    "drawingNotes": "Replicate the Carrier Duel Track Board visual language: Follow two white tracks across a midnight sea and watch the order of events reverse.. Tech: Three.js orthographic projection, Canvas 2D procedural sea, flags and relief silhouettes, Time-coded track animation and loss counter."
+  }
+}

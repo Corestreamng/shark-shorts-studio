@@ -124,7 +124,7 @@ class _NewProjectSheetState extends State<NewProjectSheet> {
           }),
           const SizedBox(height: 18),
           _StepTitle('${n()} · How should it look?'),
-          ArtStylePicker(catalog: catalog!, format: format, selected: style, recommended: fmt?['defaultStyle'] as String?, onPick: (id) => setState(() => style = id)),
+          ArtStylePicker(catalog: catalog!, format: format, selected: style, recommended: fmt?['defaultStyle'] as String?, onPick: (id) => setState(() => style = id), onCatalogRefresh: _load),
           if (needsDrama) ...[
             const SizedBox(height: 18),
             _StepTitle('${n()} · What kind of story?', optional: format != 'drama'),
@@ -142,6 +142,7 @@ class _NewProjectSheetState extends State<NewProjectSheet> {
           const SizedBox(height: 12),
           ConversationOptionsCard(
             value: conversation,
+            artStyle: artStylesFor(catalog, format).where((s) => s['id'] == style).firstOrNull,
             kokoroVoices: kokoroVoices,
             initiallyExpanded: false,
             onChanged: (v) => setState(() => conversation = v),

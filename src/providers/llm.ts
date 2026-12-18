@@ -15,7 +15,7 @@ export interface LlmProvider { id: string; label: string; /** can search and rea
 
 const registry = new Map<string, LlmProvider>();
 export const registerProvider = (p: LlmProvider) => registry.set(p.id, p);
-export const DEFAULT_CHAIN = ["claude-cli", "anthropic", "gemini", "gemini-cli", "agy", "openai", "command"];
+export const DEFAULT_CHAIN = ["claude-cli", "anthropic", "gemini", "openai", "gemini-cli", "agy", "command"];
 
 export function agyBin(): string | null {
   if (hasBin("agy")) return "agy";
@@ -171,15 +171,40 @@ registerProvider({
   id: "openai", label: "OpenAI-compatible", available: () => !!(process.env.OPENAI_API_KEY || process.env.OPENAI_BASE_URL),
   async complete({ system, user }) {
     const base = (process.env.OPENAI_BASE_URL ?? "https://api.openai.com/v1").replace(/\/$/, "");
-    const res = await fetch(`${base}/chat/completions`, {
-      method: "POST",
-      headers: { "content-type": "application/json", ...(process.env.OPENAI_API_KEY ? { authorization: `Bearer ${process.env.OPENAI_API_KEY}` } : {}) },
-      body: JSON.stringify({ model: process.env.OPENAI_MODEL ?? "gpt-4o-mini", messages: [{ role: "system", content: system }, { role: "user", content: user }] }),
-      signal: AbortSignal.timeout(45_000),
-    });
-    if (!res.ok) throw new Error(`OpenAI-compatible ${res.status}: ${(await res.text()).slice(0, 300)}`);
-    const j = await res.json() as { choices?: { message?: { content?: string } }[] };
-    return j.choices?.[0]?.message?.content ?? "";
+    const model = process.env.OPENAI_MODEL?.trim() || "auto";
+    const candidates = model === "auto" ? ["auto", "claude-sonnet-4-5"] : [model];
+    let lastErr: Error | null = null;
+    for (let i = 0; i < candidates.length; i++) {
+      const m = candidates[i];
+      try {
+        const res = await fetch(`${base}/chat/completions`, {
+          method: "POST",
+          headers: { "content-type": "application/json", ...(process.env.OPENAI_API_KEY ? { authorization: `Bearer ${process.env.OPENAI_API_KEY}` } : {}) },
+          body: JSON.stringify({ model: m, messages: [{ role: "system", content: system }, { role: "user", content: user }] }),
+          signal: AbortSignal.timeout(150_000),
+        });
+        if (res.ok) {
+          const j = await res.json() as { choices?: { message?: { content?: string } }[] };
+          return j.choices?.[0]?.message?.content ?? "";
+        }
+        const detail = (await res.text()).slice(0, 350);
+        if (isQuota(detail)) throw new QuotaError(`OpenAI-compatible ${res.status}: ${detail}`);
+        const err = new Error(`OpenAI-compatible ${res.status} (${m}): ${detail}`) as Error & { transient?: boolean };
+        err.transient = res.status === 429 || res.status >= 500 || isTransient(detail);
+        lastErr = err;
+        if (err.transient && i < candidates.length - 1) continue;
+        throw err;
+      } catch (e: any) {
+        if (e instanceof QuotaError) throw e;
+        const msg = String(e?.message ?? e);
+        const err = (e instanceof Error ? e : new Error(msg)) as Error & { transient?: boolean };
+        err.transient = err.transient ?? (/timeout|abort/i.test(msg) || isTransient(msg));
+        lastErr = err;
+        if (err.transient && i < candidates.length - 1) continue;
+        throw err;
+      }
+    }
+    throw lastErr ?? new Error("OpenAI-compatible failed");
   },
 });
 

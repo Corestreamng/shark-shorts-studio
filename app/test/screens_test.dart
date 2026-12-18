@@ -23,6 +23,7 @@ import 'package:shark_shorts_studio/screens/guide_screen.dart';
 import 'package:shark_shorts_studio/screens/presenter_picker.dart';
 import 'package:shark_shorts_studio/screens/resources_screen.dart';
 import 'package:shark_shorts_studio/screens/settings_screen.dart';
+import 'package:shark_shorts_studio/widgets/conversation_options.dart';
 
 Json fixture(String n) => jsonDecode(File('test/fixtures/$n.json').readAsStringSync()) as Json;
 
@@ -268,7 +269,8 @@ void main() {
       expect(find.text('/tmp/shark-data'), findsOneWidget);
       expect(find.text('Kokoro voice model'), findsOneWidget);
       expect(find.text('Style previews'), findsOneWidget);
-      expect(find.text('Download preview loops (~3 MB)'), findsOneWidget);
+      expect(find.text('Generate all 132 previews'), findsOneWidget);
+      expect(find.text('Download archive (~3 MB)'), findsOneWidget);
       expect(find.text('Monetize OK'), findsWidgets);
       await t.scrollUntilVisible(find.text('Built-in tools'), 300, scrollable: find.byType(Scrollable).first);
       expect(find.text('Node.js'), findsOneWidget);
@@ -768,6 +770,50 @@ void main() {
       expect(t.takeException(), isNull);
     });
   }
+
+  testWidgets('ConversationOptionsCard exposes per-style personalities and traits', (t) async {
+    Json? emitted;
+    final artStyle = <String, dynamic>{
+      'id': 'frosted-terminal-cli',
+      'label': 'Frosted Terminal CLI',
+      'personalities': [
+        {
+          'id': 'systems-pair',
+          'label': 'Aria & Devon (Benchmarks)',
+          'blurb': 'Systems architect and hands-on developer comparing measurements.',
+          'dynamicTone': 'nerdy deep-dive dialogue',
+          'characters': [
+            {'name': 'Devon', 'role': 'male', 'kokoroVoice': 'am_onyx', 'persona': 'hands-on developer'},
+            {'name': 'Aria', 'role': 'female', 'kokoroVoice': 'af_sarah', 'persona': 'systems architect'},
+          ],
+        },
+      ],
+      'personalityTraits': ['Dry engineering wit', 'Fast startup urgency'],
+    };
+    await t.binding.setSurfaceSize(const Size(1280, 800));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    await t.pumpWidget(MaterialApp(
+      theme: AbyssalTheme.build(Brightness.dark),
+      home: Scaffold(
+        body: SingleChildScrollView(
+          child: ConversationOptionsCard(
+            value: const {'addressByName': true, 'characterDepth': true},
+            artStyle: artStyle,
+            kokoroVoices: const ['am_onyx', 'af_sarah'],
+            initiallyExpanded: true,
+            onChanged: (v) => emitted = v,
+          ),
+        ),
+      ),
+    ));
+    expect(find.text('Style personality presets for Frosted Terminal CLI'), findsOneWidget);
+    await t.tap(find.text('Aria & Devon (Benchmarks)'));
+    await t.pumpAndSettle();
+    expect(emitted?['presetId'], 'systems-pair');
+    expect(emitted?['dynamicTone'], 'nerdy deep-dive dialogue');
+    expect((emitted?['characters'] as List).length, 2);
+    expect(t.takeException(), isNull);
+  });
 }
 
 Object? tester(WidgetTester t) => t.takeException();

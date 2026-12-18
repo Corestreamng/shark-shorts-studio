@@ -1,0 +1,139 @@
+{
+  "id": "liquid-cooled-node-3d",
+  "label": "Liquid-Cooled Node 3D",
+  "blurb": "Follow coolant through copper fins, then lift the cooler to trace data from stacked memory to silicon.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc",
+    "animated-story"
+  ],
+  "imagePrompt": "Deterministic Three.js PBR + planar reflection, Animated section planes, Instanced fins, rotors and microvias, Spline flow shaders, Projected component labels visuals following Liquid-Cooled Node 3D",
+  "theme": {
+    "ground": "#101c29",
+    "ink": "#f1f5f9",
+    "accent": "#63f5bd",
+    "accent2": "#c7d4de",
+    "font": "Inter",
+    "captionStyle": "sans-fill"
+  },
+  "texture": "none",
+  "motion": {
+    "camera": "sine.inOut",
+    "arrive": "power3.out",
+    "title": "blur-words",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#101c29",
+    "#f1f5f9",
+    "#63f5bd",
+    "#c7d4de"
+  ],
+  "graphics": "code",
+  "explainerExample": "liquid-cooled-node-3d",
+  "defaults": {
+    "kokoroVoice": "am_adam",
+    "sfxProfile": "science-3d",
+    "bgmTag": "editorial_pulse"
+  },
+  "personalities": [
+    {
+      "id": "max-greg-banter",
+      "label": "Max & Greg (Skeptical Duo)",
+      "blurb": "Fast-talking realist Max presses dry, witty engineer Greg for straight answers.",
+      "dynamicTone": "sharp conversational banter suited for Liquid-Cooled Node 3D, calling each other by name naturally at key pivots",
+      "characters": [
+        {
+          "name": "Max",
+          "role": "male",
+          "kokoroVoice": "am_adam",
+          "persona": "curious, skeptical friend who spots hype and asks blunt follow-ups"
+        },
+        {
+          "name": "Greg",
+          "role": "male",
+          "kokoroVoice": "bm_george",
+          "persona": "calm, dry-humored specialist who backs claims with numbers and specs"
+        }
+      ]
+    },
+    {
+      "id": "explorer-physicist",
+      "label": "Leo & Nova (Wonder vs Mechanism)",
+      "blurb": "Imaginative explorer pictures the scale while Nova unpacks the physical laws underneath.",
+      "dynamicTone": "curiosity-driven wonder grounded in crisp first-principles physics",
+      "characters": [
+        {
+          "name": "Leo",
+          "role": "male",
+          "kokoroVoice": "am_echo",
+          "persona": "imaginative visual thinker asking what happens at the extremes"
+        },
+        {
+          "name": "Nova",
+          "role": "female",
+          "kokoroVoice": "af_nova",
+          "persona": "clear scientist translating physical forces and biology step by step"
+        }
+      ]
+    },
+    {
+      "id": "solo-distinct-host",
+      "label": "Solo Signature Narrator",
+      "blurb": "Single unmistakable host voice with a crisp editorial POV (zero robotic textbook tone).",
+      "dynamicTone": "direct solo commentary with strong hooks, rhetorical pivots, and vivid concrete details",
+      "characters": [
+        {
+          "name": "Narrator",
+          "role": "narrator",
+          "kokoroVoice": "af_heart",
+          "persona": "incisive solo storyteller who keeps every sentence taut and visual"
+        }
+      ]
+    }
+  ],
+  "personalityTraits": [
+    "Skeptical & punchy",
+    "Dry engineering wit",
+    "Investigative grit",
+    "Fast startup urgency",
+    "Socratic wonder",
+    "Deadpan irony"
+  ],
+  "catalog": {
+    "category": "science-3d",
+    "tags": [
+      "science-3d",
+      "ai-accelerators-and-advanced-packaging",
+      "liquid-cooling-and-thermal-design",
+      "mechanical-assemblies-and-industrial-cutaways",
+      "threejs"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "doorlessai/explainer-video (exploded-3d)",
+      "method": "adopted-MIT",
+      "licence": "MIT",
+      "attribution": "Crazy Mei / doorlessai/explainer-video (MIT)"
+    }
+  },
+  "direction": {
+    "mode": "dark",
+    "palette": {
+      "dim": "#94a3b8",
+      "grid": "#243044"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "EB Garamond",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "sans-fill",
+    "motif": "starfield",
+    "lock": true,
+    "drawingNotes": "Replicate the Liquid-Cooled Node 3D visual language: Follow coolant through copper fins, then lift the cooler to trace data from stacked memory to silicon.. Tech: Three.js PBR + planar reflection, Animated section planes, Instanced fins, rotors and microvias, Spline flow shaders, Projected component labels."
+  }
+}

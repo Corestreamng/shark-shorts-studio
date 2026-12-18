@@ -1,0 +1,141 @@
+{
+  "id": "discipline-taxonomy-poster",
+  "label": "Discipline Taxonomy Map",
+  "blurb": "Follow a falling apple, a curved grid and a photon across one hand-lettered map of physics.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc",
+    "animated-story",
+    "drama",
+    "mythic"
+  ],
+  "imagePrompt": "Deterministic Hand-drawn vector lettering, Seeded paper grain, Three.js orbital projection, Continuous map camera visuals following Discipline Taxonomy Map",
+  "theme": {
+    "ground": "#ffbda8",
+    "ink": "#111827",
+    "accent": "#211b23",
+    "accent2": "#736f63",
+    "font": "Nunito",
+    "captionStyle": "paper-card"
+  },
+  "texture": "paper",
+  "motion": {
+    "camera": "power2.out",
+    "arrive": "back.out(1.4)",
+    "title": "word-ink",
+    "transition": "cut",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#ffbda8",
+    "#111827",
+    "#211b23",
+    "#736f63"
+  ],
+  "graphics": "code",
+  "explainerExample": "discipline-taxonomy-poster",
+  "defaults": {
+    "kokoroVoice": "am_adam",
+    "sfxProfile": "courses-books",
+    "bgmTag": "editorial_pulse"
+  },
+  "personalities": [
+    {
+      "id": "max-greg-banter",
+      "label": "Max & Greg (Skeptical Duo)",
+      "blurb": "Fast-talking realist Max presses dry, witty engineer Greg for straight answers.",
+      "dynamicTone": "sharp conversational banter suited for Discipline Taxonomy Map, calling each other by name naturally at key pivots",
+      "characters": [
+        {
+          "name": "Max",
+          "role": "male",
+          "kokoroVoice": "am_adam",
+          "persona": "curious, skeptical friend who spots hype and asks blunt follow-ups"
+        },
+        {
+          "name": "Greg",
+          "role": "male",
+          "kokoroVoice": "bm_george",
+          "persona": "calm, dry-humored specialist who backs claims with numbers and specs"
+        }
+      ]
+    },
+    {
+      "id": "socratic-coaches",
+      "label": "Elena & Marcus (Socratic Studio)",
+      "blurb": "Reflective mentor unpacks mental models with a restless practitioner testing every habit.",
+      "dynamicTone": "thoughtful Socratic dialogue with memorable analogies and gentle irony",
+      "characters": [
+        {
+          "name": "Marcus",
+          "role": "male",
+          "kokoroVoice": "am_puck",
+          "persona": "restless learner questioning common productivity clichés"
+        },
+        {
+          "name": "Elena",
+          "role": "female",
+          "kokoroVoice": "af_heart",
+          "persona": "lucid essayist weaving philosophy and cognitive experiments smoothly"
+        }
+      ]
+    },
+    {
+      "id": "solo-distinct-host",
+      "label": "Solo Signature Narrator",
+      "blurb": "Single unmistakable host voice with a crisp editorial POV (zero robotic textbook tone).",
+      "dynamicTone": "direct solo commentary with strong hooks, rhetorical pivots, and vivid concrete details",
+      "characters": [
+        {
+          "name": "Narrator",
+          "role": "narrator",
+          "kokoroVoice": "af_heart",
+          "persona": "incisive solo storyteller who keeps every sentence taut and visual"
+        }
+      ]
+    }
+  ],
+  "personalityTraits": [
+    "Skeptical & punchy",
+    "Dry engineering wit",
+    "Investigative grit",
+    "Fast startup urgency",
+    "Socratic wonder",
+    "Deadpan irony"
+  ],
+  "catalog": {
+    "category": "courses-books",
+    "tags": [
+      "courses-books",
+      "subject-overviews",
+      "illustrated-book-summaries",
+      "scientific-family-trees",
+      "threejs"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "doorlessai/explainer-video (domain-knowledge-poster)",
+      "method": "adopted-MIT",
+      "licence": "MIT",
+      "attribution": "Crazy Mei / doorlessai/explainer-video (MIT)"
+    }
+  },
+  "direction": {
+    "mode": "light",
+    "palette": {
+      "dim": "#4b5563",
+      "grid": "#d6d3cb"
+    },
+    "fonts": {
+      "caption": "Nunito",
+      "value": "Playfair Display",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "paper-card",
+    "motif": "paper",
+    "lock": true,
+    "drawingNotes": "Replicate the Discipline Taxonomy Map visual language: Follow a falling apple, a curved grid and a photon across one hand-lettered map of physics.. Tech: Hand-drawn vector lettering, Seeded paper grain, Three.js orbital projection, Continuous map camera."
+  }
+}

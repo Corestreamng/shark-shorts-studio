@@ -74,7 +74,7 @@ function wordCue(words: string[]) {
 function frameDecorator(cat: string, styleId: string, sceneIdx: number, total: number, headline: string, box: StageBox): { svg: string; js: string } {
   const fig = `FIG. ${String(sceneIdx + 1).padStart(2, "0")}/${String(total).padStart(2, "0")}`;
   const x0 = box.x0, x1 = box.x1, y0 = box.y0, y1 = box.y1;
-  if (styleId === "blueprint" || cat === "diagrams-process") {
+  if (cat === "ai-tech" || cat === "diagrams-process" || styleId.includes("blueprint") || styleId.includes("stack")) {
     return {
       svg: `<g id="g-frame" opacity="0.65">
   <path d="M${x0} ${y0 + 26} L${x0} ${y0} L${x0 + 26} ${y0} M${x1 - 26} ${y0} L${x1} ${y0} L${x1} ${y0 + 26} M${x0} ${y1 - 26} L${x0} ${y1} L${x0 + 26} ${y1} M${x1 - 26} ${y1} L${x1} ${y1} L${x1} ${y1 - 26}" fill="none" stroke="var(--dim)" stroke-width="2.5"/>
@@ -84,7 +84,7 @@ function frameDecorator(cat: string, styleId: string, sceneIdx: number, total: n
       js: `tl.fromTo("#g-frame",{opacity:0},{opacity:0.7,duration:0.4,ease:"power2.out"},at(0));`,
     };
   }
-  if (cat === "cinematic-documentary") {
+  if (cat === "documentary" || cat === "cinematic-documentary") {
     return {
       svg: `<g id="g-frame">
   <rect x="${x0}" y="${y0}" width="${box.w}" height="${box.h}" fill="none" stroke="var(--grid)" stroke-width="2" stroke-dasharray="10 10"/>
@@ -94,7 +94,7 @@ function frameDecorator(cat: string, styleId: string, sceneIdx: number, total: n
       js: `tl.fromTo("#g-frame",{opacity:0},{opacity:0.85,duration:0.45,ease:"power2.out"},at(0));`,
     };
   }
-  if (cat === "print-illustration") {
+  if (cat === "creative-brand" || cat === "print-illustration" || cat === "product-launch") {
     return {
       svg: `<g id="g-frame">
   <rect x="${x0 + 12}" y="${y0 + 12}" width="${box.w - 24}" height="${box.h - 24}" rx="12" fill="var(--accent2)" opacity="0.1"/>
@@ -385,7 +385,7 @@ function buildCategoryScene(sc: Scene, i: number, words: string[], cat: string, 
   const phrase = keyPhrase(sc);
   const lines: string[] = [];
 
-  if (cat === "data-charts") {
+  if (cat === "data-charts" || cat === "finance-maps") {
     const items = [
       { label: labels[0]?.toUpperCase() || "METRIC A", value: nums[0]?.val || 88, color: "var(--accent)" },
       { label: labels[1]?.toUpperCase() || "METRIC B", value: nums[1]?.val || 54, color: "var(--accent2)" },
@@ -399,7 +399,7 @@ function buildCategoryScene(sc: Scene, i: number, words: string[], cat: string, 
     return { html: `<svg id="g-stage" width="1080" height="1920" viewBox="0 0 1080 1920" style="position:absolute;inset:0"></svg>`, js: lines.join("\n"), notes: `ranked telemetry bars` };
   }
 
-  if (cat === "isometric-simulation") {
+  if (cat === "isometric-simulation" || cat === "product-launch") {
     const tiers = ["LAYER 01 · INPUT", "LAYER 02 · ENGINE", "LAYER 03 · OUTPUT"];
     tiers.forEach((t, k) => {
       const y = box.y0 + 185 + k * 210;
@@ -412,7 +412,7 @@ function buildCategoryScene(sc: Scene, i: number, words: string[], cat: string, 
     return { html: `<svg id="g-stage" width="1080" height="1920" viewBox="0 0 1080 1920" style="position:absolute;inset:0"></svg>`, js: lines.join("\n"), notes: `3-tier isometric stack` };
   }
 
-  if (cat === "science-biology") {
+  if (cat === "science-biology" || cat === "science-3d") {
     lines.push(`K.globe({id:"g-core",cx:${cx},cy:${cy},r:105});`);
     lines.push(`K.orbit({id:"g-o1",cx:${cx},cy:${cy},rx:310,ry:165,color:"var(--accent2)",dashed:true});`);
     lines.push(`K.orbit({id:"g-o2",cx:${cx},cy:${cy},rx:210,ry:290,color:"var(--accent)",opacity:0.55});`);
@@ -422,7 +422,7 @@ function buildCategoryScene(sc: Scene, i: number, words: string[], cat: string, 
     return { html: `<svg id="g-stage" width="1080" height="1920" viewBox="0 0 1080 1920" style="position:absolute;inset:0"><circle id="g-node" cx="0" cy="0" r="16" fill="var(--accent)"/></svg>`, js: lines.join("\n"), notes: `orbital scientific schematic` };
   }
 
-  if (cat === "stickman-character") {
+  if (cat === "stickman-character" || cat === "courses-books") {
     const twoSpeakers = (sc.lines?.length ?? 0) >= 2;
     lines.push(`K.panel({id:"g-card",x:${box.x0 + 30},y:${box.y0 + 95},w:${box.w - 60},h:220,label:${S(`SCENE ${i + 1}`)},title:${S(phrase)}});`);
     if (twoSpeakers) {
@@ -438,7 +438,7 @@ function buildCategoryScene(sc: Scene, i: number, words: string[], cat: string, 
     return { html: `<svg id="g-stage" width="1080" height="1920" viewBox="0 0 1080 1920" style="position:absolute;inset:0"></svg>`, js: lines.join("\n"), notes: `stickman narrative diagram` };
   }
 
-  if (cat === "kinetic-type-motion" || cat === "print-illustration") {
+  if (cat === "kinetic-type-motion" || cat === "print-illustration" || cat === "viral-shorts" || cat === "creative-brand") {
     const wList = phrase.split(/\s+/).filter(Boolean).slice(0, 3);
     const heroEls = wList.map((w, k) => `<text id="g-kw${k}" x="${cx}" y="${cy - 80 + k * 118}" text-anchor="middle" class="serif" font-size="96" font-weight="900" fill="${k === 1 ? "var(--accent)" : "var(--ink)"}">${esc(w.toUpperCase())}</text>`).join("");
     lines.push(`K.badge({id:"g-tag",x:${cx},y:${box.y0 + 125},w:340,h:58,text:${S(labels[0]?.toUpperCase() || `BEAT ${i + 1}`)}});`);
@@ -454,7 +454,7 @@ function buildCategoryScene(sc: Scene, i: number, words: string[], cat: string, 
     };
   }
 
-  if (cat === "cinematic-documentary" || cat === "news-social") {
+  if (cat === "cinematic-documentary" || cat === "news-social" || cat === "documentary") {
     lines.push(`K.panel({id:"g-doc",x:${box.x0 + 32},y:${box.y0 + 100},w:${box.w - 64},h:${Math.min(540, box.h - 190)},label:${S(`EVIDENCE FILE // #${i + 1}`)},title:${S(phrase)}});`);
     lines.push(`K.rubberStamp({id:"g-st",x:${cx + 120},y:${cy + 140},w:260,h:96,text:${S(nums[0] ? nums[0].raw.toUpperCase() : "VERIFIED")},color:"#dc2626",angle:-8});`);
     lines.push(`K.badge({id:"g-lbl",x:${cx - 110},y:${cy + 140},w:240,h:56,text:${S(labels[0]?.toUpperCase() || "SOURCE CHECK")}});`);
@@ -487,15 +487,15 @@ export function synthesizeSceneGraphic(pr: Project, script: Script, sceneId: str
   let core: SynthesizedGraphic;
   // Style-first routing for distinct categories when restyling across catalog,
   // paired with native semantic routing for genre-matched projects (telestrator, pixel-rpg, night-lab).
-  if (styleId === "telestrator" || dir.motif === "match-pitch") {
+  if (styleId === "telestrator" || styleId.includes("telestrator") || dir.motif === "match-pitch") {
     core = buildTacticalScene(sc, script, i, words, dir, box);
     return core; // telestrator uses its full-bleed stampCard header
   }
-  if (cat === "retro-screens-tech" && (dir.motif === "retro-desk" || styleId === "pixel-rpg" || /gpu|fp16|fp32|rtx|core|secure boot|malware|thermal|throttle|spec|greg|max/i.test(txt))) {
+  if ((cat === "retro-screens-tech" || cat === "ai-tech") && (dir.motif === "retro-desk" || styleId === "pixel-rpg" || /gpu|fp16|fp32|rtx|core|secure boot|malware|thermal|throttle|spec|greg|max/i.test(txt))) {
     core = buildRetroTechScene(sc, script, i, words, dir, box);
     return core; // CRT fits strictly inside monitor glass
   }
-  if ((cat === "diagrams-process" || styleId === "night-lab") && /spacetime|space-time|gravity|relativity|rubber sheet|orbit|cannon|7\.9|black hole|horizon|clock|pound-rebka|hafele|nist|atomic|gps|470|curvature|parabola|throw sideways|earth/i.test(txt)) {
+  if ((cat === "diagrams-process" || cat === "science-3d" || styleId === "night-lab") && /spacetime|space-time|gravity|relativity|rubber sheet|orbit|cannon|7\.9|black hole|horizon|clock|pound-rebka|hafele|nist|atomic|gps|470|curvature|parabola|throw sideways|earth/i.test(txt)) {
     core = buildPhysicsScene(sc, words, box);
   } else {
     core = buildCategoryScene(sc, i, words, cat, box);

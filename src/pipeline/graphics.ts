@@ -6,8 +6,9 @@
  * Safety/determinism: the code runs inside the renderer's page, so it is linted: no network, no timers, no randomness,
  * no clock, no DOM escapes, bounded size; it must parse; ids/selectors are scoped to the scene.
  */
-import { existsSync } from "node:fs";
-import { readJson, writeJson } from "../lib/util.ts";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { readJson, ROOT, writeJson } from "../lib/util.ts";
 import { completeJson } from "../providers/llm.ts";
 import type { Project } from "../project.ts";
 import type { Script } from "../types.ts";
@@ -99,10 +100,16 @@ function systemFor(pr: Project, dir: Direction): string {
     : bottomCaps
       ? `- Coordinates are pixels of a 1080x1920 frame. Captions sit in the lower third (y 1320-1620); platform UI covers the bottom 400px, left 100px and right 120px. Compose visuals in x 110-965, y 220-1280.${dir.motif === "match-pitch" ? " Keep root <svg> transparent so the persistent stage backdrop shows behind." : ""}`
       : `- Coordinates are pixels of a 1080x1920 frame. Captions occupy y 290-460 (top); platform UI covers the top 160px, the bottom 400px, the left 120px and the right 160px. Put the diagram inside x 130-920, y 500-1480.`;
-  return SYSTEM.replace(
+  const base = SYSTEM.replace(
     `- Coordinates are pixels of a 1080x1920 frame. Captions occupy y 290-460 (top); platform UI covers the top 160px, the bottom 400px, the left 120px and the right 160px. Put the diagram inside x 130-920, y 500-1480.`,
     `${stageLine}\n- SVG ORIGIN RULE: never use pixel units inside transformOrigin (e.g. "540px 890px" breaks SVG groups). Use svgOrigin: "cx cy" (or transformOrigin: "50% 50%" on shapes with transform-box:fill-box).`,
   );
+  const ex = pr.style?.explainerExample;
+  if (!ex) return base;
+  const docPath = join(ROOT, "styles", "examples", ex, "STYLE.md");
+  if (!existsSync(docPath)) return base;
+  const guide = readFileSync(docPath, "utf8").slice(0, 1200).trim();
+  return `${base}\n\nSTYLE SPECIFICATION (${pr.style?.label}):\n${guide}`;
 }
 
 /** Build (or rebuild) the graphic for one scene. Retries with the lint problems fed back. */

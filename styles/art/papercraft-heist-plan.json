@@ -1,0 +1,141 @@
+{
+  "id": "papercraft-heist-plan",
+  "label": "Papercraft Heist Plan",
+  "blurb": "A broken cord, three suspects and two photographs trace a missing theatre mask.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc",
+    "animated-story",
+    "drama",
+    "mythic"
+  ],
+  "imagePrompt": "Deterministic Canvas 2D, Articulated ink portraits, Architectural cutaway, Seeded paper grain visuals following Papercraft Heist Plan",
+  "theme": {
+    "ground": "#18171f",
+    "ink": "#f1f5f9",
+    "accent": "#faf3ed",
+    "accent2": "#eeb474",
+    "font": "EB Garamond",
+    "captionStyle": "serif-fill"
+  },
+  "texture": "grain",
+  "motion": {
+    "camera": "power1.inOut",
+    "arrive": "power3.out",
+    "title": "blur-words",
+    "transition": "fade",
+    "pace": "tense"
+  },
+  "swatch": [
+    "#18171f",
+    "#f1f5f9",
+    "#faf3ed",
+    "#eeb474"
+  ],
+  "graphics": "code",
+  "explainerExample": "papercraft-heist-plan",
+  "defaults": {
+    "kokoroVoice": "am_adam",
+    "sfxProfile": "documentary",
+    "bgmTag": "docu_drone"
+  },
+  "personalities": [
+    {
+      "id": "max-greg-banter",
+      "label": "Max & Greg (Skeptical Duo)",
+      "blurb": "Fast-talking realist Max presses dry, witty engineer Greg for straight answers.",
+      "dynamicTone": "sharp conversational banter suited for Papercraft Heist Plan, calling each other by name naturally at key pivots",
+      "characters": [
+        {
+          "name": "Max",
+          "role": "male",
+          "kokoroVoice": "am_adam",
+          "persona": "curious, skeptical friend who spots hype and asks blunt follow-ups"
+        },
+        {
+          "name": "Greg",
+          "role": "male",
+          "kokoroVoice": "bm_george",
+          "persona": "calm, dry-humored specialist who backs claims with numbers and specs"
+        }
+      ]
+    },
+    {
+      "id": "investigative-duo",
+      "label": "Mara & Vance (Reporter & Insider)",
+      "blurb": "Investigative reporter reconstructs the paper trail with a cautious whistleblower.",
+      "dynamicTone": "tense investigative cross-examination paced around evidence reveals",
+      "characters": [
+        {
+          "name": "Mara",
+          "role": "female",
+          "kokoroVoice": "af_bella",
+          "persona": "relentless investigative journalist pressing timestamps and receipts"
+        },
+        {
+          "name": "Vance",
+          "role": "male",
+          "kokoroVoice": "bm_lewis",
+          "persona": "measured insider revealing quiet structural flaws"
+        }
+      ]
+    },
+    {
+      "id": "solo-distinct-host",
+      "label": "Solo Signature Narrator",
+      "blurb": "Single unmistakable host voice with a crisp editorial POV (zero robotic textbook tone).",
+      "dynamicTone": "direct solo commentary with strong hooks, rhetorical pivots, and vivid concrete details",
+      "characters": [
+        {
+          "name": "Narrator",
+          "role": "narrator",
+          "kokoroVoice": "bm_lewis",
+          "persona": "incisive solo storyteller who keeps every sentence taut and visual"
+        }
+      ]
+    }
+  ],
+  "personalityTraits": [
+    "Skeptical & punchy",
+    "Dry engineering wit",
+    "Investigative grit",
+    "Fast startup urgency",
+    "Socratic wonder",
+    "Deadpan irony"
+  ],
+  "catalog": {
+    "category": "documentary",
+    "tags": [
+      "documentary",
+      "heist-reconstructions",
+      "witness-accounts",
+      "locked-room-mysteries",
+      "threejs"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "doorlessai/explainer-video (kento-bento-blueprint)",
+      "method": "adopted-MIT",
+      "licence": "MIT",
+      "attribution": "Crazy Mei / doorlessai/explainer-video (MIT)"
+    }
+  },
+  "direction": {
+    "mode": "dark",
+    "palette": {
+      "dim": "#94a3b8",
+      "grid": "#243044"
+    },
+    "fonts": {
+      "caption": "EB Garamond",
+      "value": "Oswald",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "serif-fill",
+    "motif": "plain",
+    "lock": true,
+    "drawingNotes": "Replicate the Papercraft Heist Plan visual language: A broken cord, three suspects and two photographs trace a missing theatre mask.. Tech: Canvas 2D, Articulated ink portraits, Architectural cutaway, Seeded paper grain."
+  }
+}

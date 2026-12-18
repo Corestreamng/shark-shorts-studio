@@ -28,7 +28,7 @@ const HELP = `shark-shorts-studio — idea → script → review → voice → p
 Everything here is also in the app (npm run serve). Same engine, same results.
 
 MAKE
-  new <format> "<topic>" [--style <art>] [--drama-style <kind>] [--set key=value ...] [--notes "…"] [--assets <dir>] [--docs <dir>] [--char "Name[:persona[:role[:kokoro]]]"] [--no-names] [--flat]
+  new <format> "<topic>" [--style <art>] [--drama-style <kind>] [--set key=value ...] [--notes "…"] [--assets <dir>] [--docs <dir>] [--preset <id>] [--tone <tone>] [--char "Name[:persona[:role[:kokoro]]]"] [--no-names] [--flat]
         formats: explainer · howto · stickman-doc · animated-story · mythic · drama
   styles [format]                       art styles (and drama styles) you can pick
   style <slug> <art-style> [--drama-style <kind>] [--set key=value ...] [--reset]   change look/options; only pictures/layout rebuild
@@ -85,7 +85,7 @@ Paid steps (ElevenLabs, OpenAI images) ask for --yes the first time they would r
 
 const argv = process.argv.slice(2);
 const cmd = argv[0];
-const VALUE_FLAGS = new Set(["--category", "--tag", "--notes", "--assets", "--docs", "--scene", "--n", "--rounds", "--format", "--limit", "--style", "--drama-style", "--set", "--char", "--speed", "--pause", "--tail", "--wps", "--text", "--side", "--frequency", "--prop", "--variant", "--pack", "--key", "--lang", "--q", "--role", "--voice", "--piper", "--line"]);
+const VALUE_FLAGS = new Set(["--category", "--tag", "--notes", "--assets", "--docs", "--scene", "--n", "--rounds", "--format", "--limit", "--style", "--drama-style", "--set", "--char", "--preset", "--tone", "--speed", "--pause", "--tail", "--wps", "--text", "--side", "--frequency", "--prop", "--variant", "--pack", "--key", "--lang", "--q", "--role", "--voice", "--piper", "--line"]);
 const opts: Record<string, string | true> = {};
 const setFlags: string[] = [];
 const charFlags: string[] = [];
@@ -176,8 +176,10 @@ async function main() {
           ...(kokoroVoice.trim() ? { kokoroVoice: kokoroVoice.trim() } : {}),
         };
       }).filter(c => c.name);
-      const conversation = (opts["--no-names"] || opts["--flat"] || characters.length)
-        ? { addressByName: !opts["--no-names"], characterDepth: !opts["--flat"], ...(characters.length ? { characters } : {}) }
+      const presetId = typeof opts["--preset"] === "string" ? opts["--preset"].trim() : undefined;
+      const dynamicTone = typeof opts["--tone"] === "string" ? opts["--tone"].trim() : undefined;
+      const conversation = (opts["--no-names"] || opts["--flat"] || presetId || dynamicTone || characters.length)
+        ? { addressByName: !opts["--no-names"], characterDepth: !opts["--flat"], ...(presetId ? { presetId } : {}), ...(dynamicTone ? { dynamicTone } : {}), ...(characters.length ? { characters } : {}) }
         : undefined;
       const slug = createProject({
         format: format as FormatId, topic,

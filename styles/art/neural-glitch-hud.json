@@ -1,0 +1,141 @@
+{
+  "id": "neural-glitch-hud",
+  "label": "High-Contrast Breach HUD",
+  "blurb": "High-contrast yellow and carbon frames with chamfered type, telemetry matrices, and RGB cuts.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc",
+    "animated-story",
+    "drama",
+    "mythic"
+  ],
+  "imagePrompt": "Deterministic Three.js Physical World, Beveled obsidian sections, Emissive crimson core, Polished stone reflection visuals following High-Contrast Breach HUD",
+  "theme": {
+    "ground": "#0f1117",
+    "ink": "#f1f5f9",
+    "accent": "#f8fafc",
+    "accent2": "#22d3ee",
+    "font": "Montserrat",
+    "captionStyle": "arcade-outline"
+  },
+  "texture": "grain",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "line-blur",
+    "transition": "wipe",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#0f1117",
+    "#f1f5f9",
+    "#f8fafc",
+    "#22d3ee"
+  ],
+  "graphics": "code",
+  "explainerExample": "neural-glitch-hud",
+  "defaults": {
+    "kokoroVoice": "am_adam",
+    "sfxProfile": "creative-brand",
+    "bgmTag": "cyber_grid"
+  },
+  "personalities": [
+    {
+      "id": "max-greg-banter",
+      "label": "Max & Greg (Skeptical Duo)",
+      "blurb": "Fast-talking realist Max presses dry, witty engineer Greg for straight answers.",
+      "dynamicTone": "sharp conversational banter suited for High-Contrast Breach HUD, calling each other by name naturally at key pivots",
+      "characters": [
+        {
+          "name": "Max",
+          "role": "male",
+          "kokoroVoice": "am_adam",
+          "persona": "curious, skeptical friend who spots hype and asks blunt follow-ups"
+        },
+        {
+          "name": "Greg",
+          "role": "male",
+          "kokoroVoice": "bm_george",
+          "persona": "calm, dry-humored specialist who backs claims with numbers and specs"
+        }
+      ]
+    },
+    {
+      "id": "director-analyst",
+      "label": "Trent & Maya (Tactician & Craft Critic)",
+      "blurb": "Creative director and tactical analyst dissect positioning, rhythm, and composition live.",
+      "dynamicTone": "observant creative breakdown with kinetic callouts and sharp contrasts",
+      "characters": [
+        {
+          "name": "Maya",
+          "role": "female",
+          "kokoroVoice": "bf_alice",
+          "persona": "sharp creative critic noticing visual geometry and pacing"
+        },
+        {
+          "name": "Trent",
+          "role": "male",
+          "kokoroVoice": "am_adam",
+          "persona": "tactical strategist breaking down positioning moves frame by frame"
+        }
+      ]
+    },
+    {
+      "id": "solo-distinct-host",
+      "label": "Solo Signature Narrator",
+      "blurb": "Single unmistakable host voice with a crisp editorial POV (zero robotic textbook tone).",
+      "dynamicTone": "direct solo commentary with strong hooks, rhetorical pivots, and vivid concrete details",
+      "characters": [
+        {
+          "name": "Narrator",
+          "role": "narrator",
+          "kokoroVoice": "af_heart",
+          "persona": "incisive solo storyteller who keeps every sentence taut and visual"
+        }
+      ]
+    }
+  ],
+  "personalityTraits": [
+    "Skeptical & punchy",
+    "Dry engineering wit",
+    "Investigative grit",
+    "Fast startup urgency",
+    "Socratic wonder",
+    "Deadpan irony"
+  ],
+  "catalog": {
+    "category": "creative-brand",
+    "tags": [
+      "creative-brand",
+      "ai-infrastructure-security-high-speed-gpu-launches",
+      "cybersecurity-red-team-web3-protocol-trailers",
+      "high-energy-gaming-hardware-benchmark-reels",
+      "threejs"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "doorlessai/explainer-video (cyberpunk-glitch)",
+      "method": "adopted-MIT",
+      "licence": "MIT",
+      "attribution": "Crazy Mei / doorlessai/explainer-video (MIT)"
+    }
+  },
+  "direction": {
+    "mode": "dark",
+    "palette": {
+      "dim": "#94a3b8",
+      "grid": "#243044"
+    },
+    "fonts": {
+      "caption": "Montserrat",
+      "value": "EB Garamond",
+      "label": "Space Mono"
+    },
+    "captionStyle": "arcade-outline",
+    "motif": "plain",
+    "lock": true,
+    "drawingNotes": "Replicate the High-Contrast Breach HUD visual language: High-contrast yellow and carbon frames with chamfered type, telemetry matrices, and RGB cuts.. Tech: Three.js Physical World, Beveled obsidian sections, Emissive crimson core, Polished stone reflection."
+  }
+}

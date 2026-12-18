@@ -1,0 +1,139 @@
+{
+  "id": "vivid-flat-infographic",
+  "label": "Vivid Flat Infographic",
+  "blurb": "A broker takes a four-dollar coupon from the bank steps to a crowded market and a classroom.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc",
+    "animated-story"
+  ],
+  "imagePrompt": "Deterministic Canvas 2D, Articulated character rigs, ExplainerStage camera, Three.js vector math visuals following Vivid Flat Infographic",
+  "theme": {
+    "ground": "#2dc9b3",
+    "ink": "#111827",
+    "accent": "#0d0c2b",
+    "accent2": "#ad3131",
+    "font": "Archivo Black",
+    "captionStyle": "sans-fill"
+  },
+  "texture": "paper",
+  "motion": {
+    "camera": "power3.out",
+    "arrive": "back.out(1.6)",
+    "title": "pop",
+    "transition": "cut",
+    "pace": "brisk"
+  },
+  "swatch": [
+    "#2dc9b3",
+    "#111827",
+    "#0d0c2b",
+    "#ad3131"
+  ],
+  "graphics": "code",
+  "explainerExample": "vivid-flat-infographic",
+  "defaults": {
+    "kokoroVoice": "am_adam",
+    "sfxProfile": "viral-shorts",
+    "bgmTag": "editorial_pulse"
+  },
+  "personalities": [
+    {
+      "id": "max-greg-banter",
+      "label": "Max & Greg (Skeptical Duo)",
+      "blurb": "Fast-talking realist Max presses dry, witty engineer Greg for straight answers.",
+      "dynamicTone": "sharp conversational banter suited for Vivid Flat Infographic, calling each other by name naturally at key pivots",
+      "characters": [
+        {
+          "name": "Max",
+          "role": "male",
+          "kokoroVoice": "am_adam",
+          "persona": "curious, skeptical friend who spots hype and asks blunt follow-ups"
+        },
+        {
+          "name": "Greg",
+          "role": "male",
+          "kokoroVoice": "bm_george",
+          "persona": "calm, dry-humored specialist who backs claims with numbers and specs"
+        }
+      ]
+    },
+    {
+      "id": "deadpan-pair",
+      "label": "Ned & Quinn (Deadpan vs Hyped)",
+      "blurb": "Over-hyped trend chaser collides with deadpan fact-checker in fast short turns.",
+      "dynamicTone": "snappy comedic contrast with deadpan reality checks",
+      "characters": [
+        {
+          "name": "Quinn",
+          "role": "female",
+          "kokoroVoice": "af_bella",
+          "persona": "dramatic internet-native host hooked on viral numbers"
+        },
+        {
+          "name": "Ned",
+          "role": "male",
+          "kokoroVoice": "bm_fable",
+          "persona": "dry deadpan realist who punctures hype in five words"
+        }
+      ]
+    },
+    {
+      "id": "solo-distinct-host",
+      "label": "Solo Signature Narrator",
+      "blurb": "Single unmistakable host voice with a crisp editorial POV (zero robotic textbook tone).",
+      "dynamicTone": "direct solo commentary with strong hooks, rhetorical pivots, and vivid concrete details",
+      "characters": [
+        {
+          "name": "Narrator",
+          "role": "narrator",
+          "kokoroVoice": "af_heart",
+          "persona": "incisive solo storyteller who keeps every sentence taut and visual"
+        }
+      ]
+    }
+  ],
+  "personalityTraits": [
+    "Skeptical & punchy",
+    "Dry engineering wit",
+    "Investigative grit",
+    "Fast startup urgency",
+    "Socratic wonder",
+    "Deadpan irony"
+  ],
+  "catalog": {
+    "category": "viral-shorts",
+    "tags": [
+      "viral-shorts",
+      "economic-explainers",
+      "public-policy-stories",
+      "classroom-animations",
+      "threejs"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "doorlessai/explainer-video (infographics-flat-motion)",
+      "method": "adopted-MIT",
+      "licence": "MIT",
+      "attribution": "Crazy Mei / doorlessai/explainer-video (MIT)"
+    }
+  },
+  "direction": {
+    "mode": "light",
+    "palette": {
+      "dim": "#3c444f",
+      "grid": "#d6d3cb"
+    },
+    "fonts": {
+      "caption": "Archivo Black",
+      "value": "Oswald",
+      "label": "Space Mono"
+    },
+    "captionStyle": "sans-fill",
+    "motif": "paper",
+    "lock": true,
+    "drawingNotes": "Replicate the Vivid Flat Infographic visual language: A broker takes a four-dollar coupon from the bank steps to a crowded market and a classroom.. Tech: Canvas 2D, Articulated character rigs, ExplainerStage camera, Three.js vector math."
+  }
+}

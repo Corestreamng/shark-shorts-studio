@@ -1,0 +1,141 @@
+{
+  "id": "dramatic-sea-campaign",
+  "label": "Dramatic Sea Campaign",
+  "blurb": "A commander signals through a break in the storm. A painted chart follows his fleet through the narrows.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc",
+    "animated-story",
+    "drama",
+    "mythic"
+  ],
+  "imagePrompt": "Deterministic Three.js perspective projection, Seeded cloud and bathymetric painting, Articulated cel animation, Canvas 2D visuals following Dramatic Sea Campaign",
+  "theme": {
+    "ground": "#dcecf4",
+    "ink": "#111827",
+    "accent": "#420f45",
+    "accent2": "#1a303c",
+    "font": "EB Garamond",
+    "captionStyle": "serif-fill"
+  },
+  "texture": "grain",
+  "motion": {
+    "camera": "power1.inOut",
+    "arrive": "power3.out",
+    "title": "blur-words",
+    "transition": "fade",
+    "pace": "tense"
+  },
+  "swatch": [
+    "#dcecf4",
+    "#111827",
+    "#420f45",
+    "#1a303c"
+  ],
+  "graphics": "code",
+  "explainerExample": "dramatic-sea-campaign",
+  "defaults": {
+    "kokoroVoice": "am_adam",
+    "sfxProfile": "documentary",
+    "bgmTag": "docu_drone"
+  },
+  "personalities": [
+    {
+      "id": "max-greg-banter",
+      "label": "Max & Greg (Skeptical Duo)",
+      "blurb": "Fast-talking realist Max presses dry, witty engineer Greg for straight answers.",
+      "dynamicTone": "sharp conversational banter suited for Dramatic Sea Campaign, calling each other by name naturally at key pivots",
+      "characters": [
+        {
+          "name": "Max",
+          "role": "male",
+          "kokoroVoice": "am_adam",
+          "persona": "curious, skeptical friend who spots hype and asks blunt follow-ups"
+        },
+        {
+          "name": "Greg",
+          "role": "male",
+          "kokoroVoice": "bm_george",
+          "persona": "calm, dry-humored specialist who backs claims with numbers and specs"
+        }
+      ]
+    },
+    {
+      "id": "investigative-duo",
+      "label": "Mara & Vance (Reporter & Insider)",
+      "blurb": "Investigative reporter reconstructs the paper trail with a cautious whistleblower.",
+      "dynamicTone": "tense investigative cross-examination paced around evidence reveals",
+      "characters": [
+        {
+          "name": "Mara",
+          "role": "female",
+          "kokoroVoice": "af_bella",
+          "persona": "relentless investigative journalist pressing timestamps and receipts"
+        },
+        {
+          "name": "Vance",
+          "role": "male",
+          "kokoroVoice": "bm_lewis",
+          "persona": "measured insider revealing quiet structural flaws"
+        }
+      ]
+    },
+    {
+      "id": "solo-distinct-host",
+      "label": "Solo Signature Narrator",
+      "blurb": "Single unmistakable host voice with a crisp editorial POV (zero robotic textbook tone).",
+      "dynamicTone": "direct solo commentary with strong hooks, rhetorical pivots, and vivid concrete details",
+      "characters": [
+        {
+          "name": "Narrator",
+          "role": "narrator",
+          "kokoroVoice": "bm_lewis",
+          "persona": "incisive solo storyteller who keeps every sentence taut and visual"
+        }
+      ]
+    }
+  ],
+  "personalityTraits": [
+    "Skeptical & punchy",
+    "Dry engineering wit",
+    "Investigative grit",
+    "Fast startup urgency",
+    "Socratic wonder",
+    "Deadpan irony"
+  ],
+  "catalog": {
+    "category": "documentary",
+    "tags": [
+      "documentary",
+      "ancient-campaigns",
+      "naval-history",
+      "command-portraits",
+      "threejs"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "doorlessai/explainer-video (epichistory-3d-campaign)",
+      "method": "adopted-MIT",
+      "licence": "MIT",
+      "attribution": "Crazy Mei / doorlessai/explainer-video (MIT)"
+    }
+  },
+  "direction": {
+    "mode": "light",
+    "palette": {
+      "dim": "#4b5563",
+      "grid": "#d6d3cb"
+    },
+    "fonts": {
+      "caption": "EB Garamond",
+      "value": "Oswald",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "serif-fill",
+    "motif": "paper",
+    "lock": true,
+    "drawingNotes": "Replicate the Dramatic Sea Campaign visual language: A commander signals through a break in the storm. A painted chart follows his fleet through the narrows.. Tech: Three.js perspective projection, Seeded cloud and bathymetric painting, Articulated cel animation, Canvas 2D."
+  }
+}

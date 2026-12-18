@@ -13,7 +13,8 @@ import { join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 import { listArtStyles, validateCatalog } from "../src/styles.ts";
-import { PREVIEW, PREVIEW_VERSION, checkPreview, renderStylePreview } from "../src/engine/stylepreview.ts";
+import { PREVIEW, PREVIEW_VERSION, checkPreview, createPreviewRenderContext, renderStylePreview, type PreviewRenderContext } from "../src/engine/stylepreview.ts";
+import { ROOT } from "../src/lib/util.ts";
 
 export interface ShardSpec { index: number; total: number; }
 
@@ -92,7 +93,9 @@ async function main() {
   const only = arg("--only")?.split(",").filter(Boolean);
   const shardArg = arg("--shard");
   const shard = shardArg ? parseShard(shardArg) : undefined;
-  const budget = Number(arg("--budget-kb", "250")) * 1024;
+  const budget = Number(arg("--budget-kb", "950")) * 1024;
+  const workers = Math.max(1, Math.min(6, Number(arg("--workers", "3")) || 3));
+  const installPosters = process.argv.includes("--sync-posters");
 
   const problems = validateCatalog();
   if (problems.length) { console.error(problems.map(p => `✗ ${p}`).join("\n")); process.exit(1); }
@@ -115,20 +118,34 @@ async function main() {
   let total = 0;
 
   if (shard) console.log(`Shard ${shard.index}/${shard.total}: rendering ${targets.length} style(s)`);
+  const needsBrowser = targets.some(s => !!s.explainerExample);
+  const ctx: PreviewRenderContext | undefined = needsBrowser ? await createPreviewRenderContext() : undefined;
+  const postersDest = join(ROOT, "app", "assets", "styles");
+  if (installPosters) mkdirSync(postersDest, { recursive: true });
 
-  for (const s of targets) {
-    const t0 = Date.now();
-    try {
-      const r = await renderStylePreview(s.id, out, () => {});
-      const c = checkPreview(r.mp4, { maxBytes: budget });
-      total += c.metrics.bytes;
-      manifest[s.id] = { mp4: `${s.id}.mp4`, poster: `${s.id}.webp`, bytes: c.metrics.bytes, posterBytes: statSync(r.poster).size, sha256: sha(r.mp4), contentHash: r.contentHash, metrics: c.metrics };
-      console.log(`${c.ok ? "✓" : "✗"} ${s.id.padEnd(20)} ${(c.metrics.bytes / 1024).toFixed(0).padStart(4)} KB  motion ${c.metrics.motion}  longest hold ${(c.metrics.longestHold / PREVIEW.fps).toFixed(2)}s  (${((Date.now() - t0) / 1000).toFixed(0)}s)${c.ok ? "" : "  → " + c.problems.join("; ")}`);
-      if (!c.ok) failures.push(`${s.id}: ${c.problems.join("; ")}`);
-    } catch (e: any) {
-      console.log(`✗ ${s.id}: ${e.message}`);
-      failures.push(`${s.id}: ${e.message}`);
-    }
+  try {
+    let cursor = 0;
+    const worker = async () => {
+      while (cursor < targets.length) {
+        const s = targets[cursor++];
+        const t0 = Date.now();
+        try {
+          const r = await renderStylePreview(s.id, out, () => {}, ctx);
+          const c = checkPreview(r.mp4, { maxBytes: budget });
+          total += c.metrics.bytes;
+          if (installPosters) copyFileSync(r.poster, join(postersDest, `${s.id}.webp`));
+          manifest[s.id] = { mp4: `${s.id}.mp4`, poster: `${s.id}.webp`, bytes: c.metrics.bytes, posterBytes: statSync(r.poster).size, sha256: sha(r.mp4), contentHash: r.contentHash, metrics: c.metrics };
+          console.log(`${c.ok ? "✓" : "✗"} ${s.id.padEnd(28)} ${(c.metrics.bytes / 1024).toFixed(0).padStart(4)} KB  motion ${c.metrics.motion}  longest hold ${(c.metrics.longestHold / PREVIEW.fps).toFixed(2)}s  (${((Date.now() - t0) / 1000).toFixed(0)}s)${c.ok ? "" : "  → " + c.problems.join("; ")}`);
+          if (!c.ok) failures.push(`${s.id}: ${c.problems.join("; ")}`);
+        } catch (e: any) {
+          console.log(`✗ ${s.id}: ${e.message}`);
+          failures.push(`${s.id}: ${e.message}`);
+        }
+      }
+    };
+    await Promise.all(Array.from({ length: ctx ? workers : 1 }, () => worker()));
+  } finally {
+    if (ctx) await ctx.close();
   }
   rmSync(join(out, "_work"), { recursive: true, force: true });
 

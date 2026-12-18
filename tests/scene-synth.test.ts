@@ -15,6 +15,8 @@ import type { Script, Timing } from "../src/types.ts";
 const ALL_STYLES = [
   "night-lab", "blueprint", "bar-race", "isometric-teardown", "astro-orbit",
   "stickman-minimal", "risograph", "pixel-rpg", "kinetic-type", "telestrator", "dark-documentary",
+  "frosted-terminal-cli", "prism-vector-cosmos", "silicon-empire-docu", "pastel-logistics-econ",
+  "orbital-drive-cutaway", "margin-quote-highlight", "optical-liquid-glass", "noir-vault-diorama",
 ];
 
 function makeFakeProject(dir: string, styleId: string): Project {
@@ -38,7 +40,7 @@ function makeFakeProject(dir: string, styleId: string): Project {
   };
 }
 
-test("synthesizeSceneGraphic emits lint-clean graphics across all 10 catalog categories + night-lab", () => {
+test("synthesizeSceneGraphic emits lint-clean graphics across all 8 catalog categories + legacy aliases", () => {
   const dir = mkdtempSync(join(tmpdir(), "synth-"));
   try {
     const script: Script = {
@@ -92,8 +94,8 @@ test("synthesizeSceneGraphic emits lint-clean graphics across all 10 catalog cat
 
 test("composeStage renders paper-card / match-pitch and arcade-outline / retro-desk cleanly", async () => {
   for (const [styleId, expectedBgNeedle, expectedCapClass] of [
-    ["telestrator", "#173252", "paper-card"],
-    ["pixel-rpg", "#0b1812", "arcade-outline"],
+    ["pitch-tactical-board", "#142b47", "paper-card"],
+    ["frosted-terminal-cli", "#0b1812", "arcade-outline"],
   ] as const) {
     const dir = mkdtempSync(join(tmpdir(), `cmp-${styleId}-`));
     try {

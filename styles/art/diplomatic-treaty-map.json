@@ -1,0 +1,139 @@
+{
+  "id": "diplomatic-treaty-map",
+  "label": "Diplomatic Treaty Map",
+  "blurb": "Two envoys agree on a price. A flag comes down and Alaska changes color.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc",
+    "animated-story"
+  ],
+  "imagePrompt": "Deterministic Articulated Canvas 2D characters and cutout props, Axonometric harbor and Three.js sailing curve, Projected Natural Earth coastlines and a clipped territory wipe, Hard cuts and aspect-specific camera blocking visuals following Diplomatic Treaty Map",
+  "theme": {
+    "ground": "#f57783",
+    "ink": "#111827",
+    "accent": "#010026",
+    "accent2": "#181419",
+    "font": "Playfair Display",
+    "captionStyle": "paper-card"
+  },
+  "texture": "paper",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "power3.out",
+    "title": "word-ink",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#f57783",
+    "#111827",
+    "#010026",
+    "#181419"
+  ],
+  "graphics": "code",
+  "explainerExample": "diplomatic-treaty-map",
+  "defaults": {
+    "kokoroVoice": "am_adam",
+    "sfxProfile": "finance-maps",
+    "bgmTag": "docu_drone"
+  },
+  "personalities": [
+    {
+      "id": "max-greg-banter",
+      "label": "Max & Greg (Skeptical Duo)",
+      "blurb": "Fast-talking realist Max presses dry, witty engineer Greg for straight answers.",
+      "dynamicTone": "sharp conversational banter suited for Diplomatic Treaty Map, calling each other by name naturally at key pivots",
+      "characters": [
+        {
+          "name": "Max",
+          "role": "male",
+          "kokoroVoice": "am_adam",
+          "persona": "curious, skeptical friend who spots hype and asks blunt follow-ups"
+        },
+        {
+          "name": "Greg",
+          "role": "male",
+          "kokoroVoice": "bm_george",
+          "persona": "calm, dry-humored specialist who backs claims with numbers and specs"
+        }
+      ]
+    },
+    {
+      "id": "strategist-historian",
+      "label": "Sam & Arthur (Trader & Historian)",
+      "blurb": "Street strategist tracks incentive flows while an economic historian spots historical echoes.",
+      "dynamicTone": "analytical debate linking incentives, geography, and money trails",
+      "characters": [
+        {
+          "name": "Sam",
+          "role": "male",
+          "kokoroVoice": "am_puck",
+          "persona": "street-smart analyst chasing margins, incentives, and chokepoints"
+        },
+        {
+          "name": "Arthur",
+          "role": "male",
+          "kokoroVoice": "bm_daniel",
+          "persona": "seasoned historian connecting centuries of trade and power shifts"
+        }
+      ]
+    },
+    {
+      "id": "solo-distinct-host",
+      "label": "Solo Signature Narrator",
+      "blurb": "Single unmistakable host voice with a crisp editorial POV (zero robotic textbook tone).",
+      "dynamicTone": "direct solo commentary with strong hooks, rhetorical pivots, and vivid concrete details",
+      "characters": [
+        {
+          "name": "Narrator",
+          "role": "narrator",
+          "kokoroVoice": "af_heart",
+          "persona": "incisive solo storyteller who keeps every sentence taut and visual"
+        }
+      ]
+    }
+  ],
+  "personalityTraits": [
+    "Skeptical & punchy",
+    "Dry engineering wit",
+    "Investigative grit",
+    "Fast startup urgency",
+    "Socratic wonder",
+    "Deadpan irony"
+  ],
+  "catalog": {
+    "category": "finance-maps",
+    "tags": [
+      "finance-maps",
+      "diplomatic-history",
+      "territorial-change",
+      "trade-and-political-geography",
+      "threejs"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "doorlessai/explainer-video (rise-fall-map-essay)",
+      "method": "adopted-MIT",
+      "licence": "MIT",
+      "attribution": "Crazy Mei / doorlessai/explainer-video (MIT)"
+    }
+  },
+  "direction": {
+    "mode": "light",
+    "palette": {
+      "dim": "#2d333b",
+      "grid": "#d6d3cb"
+    },
+    "fonts": {
+      "caption": "Playfair Display",
+      "value": "Oswald",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "paper-card",
+    "motif": "paper",
+    "lock": true,
+    "drawingNotes": "Replicate the Diplomatic Treaty Map visual language: Two envoys agree on a price. A flag comes down and Alaska changes color.. Tech: Articulated Canvas 2D characters and cutout props, Axonometric harbor and Three.js sailing curve, Projected Natural Earth coastlines and a clipped territory wipe, Hard cuts and aspect-specific camera blocking."
+  }
+}

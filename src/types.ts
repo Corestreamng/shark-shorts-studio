@@ -35,12 +35,24 @@ export interface ConversationCharacter {
   role?: "female" | "male" | "narrator";
   kokoroVoice?: string;
 }
+/** Style-specific conversational preset combining characters, voices, and dynamic tone. */
+export interface PersonalityPreset {
+  id: string;
+  label: string;
+  blurb: string;
+  dynamicTone: string;
+  characters: ConversationCharacter[];
+}
 /** Script generation controls for conversational / multi-speaker videos. */
 export interface ConversationOptions {
   /** Have speakers call each other by name when relevant (e.g. hook, reaction, sign-off), not on every line. Default: true. */
   addressByName?: boolean;
   /** Give speakers distinct personality, reactions, and banter rather than flat Q&A bots. Default: true. */
   characterDepth?: boolean;
+  /** Optional style-level personality preset id chosen in the Script step. */
+  presetId?: string;
+  /** Optional conversational dynamic / tone ("banter", "investigative", "deadpan", "socratic", "pitch-skeptic", "documentary"). */
+  dynamicTone?: string;
   /** Optional upfront character presets / personalities for the script writer. */
   characters?: ConversationCharacter[];
 }

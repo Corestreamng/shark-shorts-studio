@@ -1,0 +1,139 @@
+{
+  "id": "fractionation-column-flow",
+  "label": "Fractionation Column Cutaway",
+  "blurb": "Follow a stream through a cutaway plant, from the feed pipe to a glass of separated product.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc",
+    "animated-story"
+  ],
+  "imagePrompt": "Deterministic Three.js sectional CAD, Procedural studio reflections, Instanced vapor and liquid flow, Animated liquid surfaces, Projected Canvas callouts visuals following Fractionation Column Cutaway",
+  "theme": {
+    "ground": "#030608",
+    "ink": "#f1f5f9",
+    "accent": "#fff126",
+    "accent2": "#d7dfe6",
+    "font": "Inter",
+    "captionStyle": "sans-fill"
+  },
+  "texture": "none",
+  "motion": {
+    "camera": "sine.inOut",
+    "arrive": "power3.out",
+    "title": "blur-words",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#030608",
+    "#f1f5f9",
+    "#fff126",
+    "#d7dfe6"
+  ],
+  "graphics": "code",
+  "explainerExample": "fractionation-column-flow",
+  "defaults": {
+    "kokoroVoice": "am_adam",
+    "sfxProfile": "science-3d",
+    "bgmTag": "editorial_pulse"
+  },
+  "personalities": [
+    {
+      "id": "max-greg-banter",
+      "label": "Max & Greg (Skeptical Duo)",
+      "blurb": "Fast-talking realist Max presses dry, witty engineer Greg for straight answers.",
+      "dynamicTone": "sharp conversational banter suited for Fractionation Column Cutaway, calling each other by name naturally at key pivots",
+      "characters": [
+        {
+          "name": "Max",
+          "role": "male",
+          "kokoroVoice": "am_adam",
+          "persona": "curious, skeptical friend who spots hype and asks blunt follow-ups"
+        },
+        {
+          "name": "Greg",
+          "role": "male",
+          "kokoroVoice": "bm_george",
+          "persona": "calm, dry-humored specialist who backs claims with numbers and specs"
+        }
+      ]
+    },
+    {
+      "id": "explorer-physicist",
+      "label": "Leo & Nova (Wonder vs Mechanism)",
+      "blurb": "Imaginative explorer pictures the scale while Nova unpacks the physical laws underneath.",
+      "dynamicTone": "curiosity-driven wonder grounded in crisp first-principles physics",
+      "characters": [
+        {
+          "name": "Leo",
+          "role": "male",
+          "kokoroVoice": "am_echo",
+          "persona": "imaginative visual thinker asking what happens at the extremes"
+        },
+        {
+          "name": "Nova",
+          "role": "female",
+          "kokoroVoice": "af_nova",
+          "persona": "clear scientist translating physical forces and biology step by step"
+        }
+      ]
+    },
+    {
+      "id": "solo-distinct-host",
+      "label": "Solo Signature Narrator",
+      "blurb": "Single unmistakable host voice with a crisp editorial POV (zero robotic textbook tone).",
+      "dynamicTone": "direct solo commentary with strong hooks, rhetorical pivots, and vivid concrete details",
+      "characters": [
+        {
+          "name": "Narrator",
+          "role": "narrator",
+          "kokoroVoice": "af_heart",
+          "persona": "incisive solo storyteller who keeps every sentence taut and visual"
+        }
+      ]
+    }
+  ],
+  "personalityTraits": [
+    "Skeptical & punchy",
+    "Dry engineering wit",
+    "Investigative grit",
+    "Fast startup urgency",
+    "Socratic wonder",
+    "Deadpan irony"
+  ],
+  "catalog": {
+    "category": "science-3d",
+    "tags": [
+      "science-3d",
+      "refinery-and-chemical-plant-walkthroughs",
+      "industrial-process-training",
+      "fluid-systems-and-separation-equipment",
+      "threejs"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "doorlessai/explainer-video (industrial-flow-cutaway)",
+      "method": "adopted-MIT",
+      "licence": "MIT",
+      "attribution": "Crazy Mei / doorlessai/explainer-video (MIT)"
+    }
+  },
+  "direction": {
+    "mode": "dark",
+    "palette": {
+      "dim": "#94a3b8",
+      "grid": "#243044"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "EB Garamond",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "sans-fill",
+    "motif": "starfield",
+    "lock": true,
+    "drawingNotes": "Replicate the Fractionation Column Cutaway visual language: Follow a stream through a cutaway plant, from the feed pipe to a glass of separated product.. Tech: Three.js sectional CAD, Procedural studio reflections, Instanced vapor and liquid flow, Animated liquid surfaces, Projected Canvas callouts."
+  }
+}

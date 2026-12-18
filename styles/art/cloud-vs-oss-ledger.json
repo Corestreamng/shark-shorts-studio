@@ -1,0 +1,138 @@
+{
+  "id": "cloud-vs-oss-ledger",
+  "label": "Cloud vs Open-Source Ledger",
+  "blurb": "Break a monthly software bill into four replaceable line items.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Deterministic Parallel brass balance linkage, Damped impact response, Refractive crystal wafer, Die-stamped pricing visuals following Cloud vs Open-Source Ledger",
+  "theme": {
+    "ground": "#fbf9f5",
+    "ink": "#111827",
+    "accent": "#18181b",
+    "accent2": "#e11d48",
+    "font": "Inter",
+    "captionStyle": "sans-fill"
+  },
+  "texture": "grid",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "line-blur",
+    "transition": "cut",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#fbf9f5",
+    "#111827",
+    "#18181b",
+    "#e11d48"
+  ],
+  "graphics": "code",
+  "explainerExample": "cloud-vs-oss-ledger",
+  "defaults": {
+    "kokoroVoice": "am_adam",
+    "sfxProfile": "ai-tech",
+    "bgmTag": "cyber_grid"
+  },
+  "personalities": [
+    {
+      "id": "max-greg-banter",
+      "label": "Max & Greg (Skeptical Duo)",
+      "blurb": "Fast-talking realist Max presses dry, witty engineer Greg for straight answers.",
+      "dynamicTone": "sharp conversational banter suited for Cloud vs Open-Source Ledger, calling each other by name naturally at key pivots",
+      "characters": [
+        {
+          "name": "Max",
+          "role": "male",
+          "kokoroVoice": "am_adam",
+          "persona": "curious, skeptical friend who spots hype and asks blunt follow-ups"
+        },
+        {
+          "name": "Greg",
+          "role": "male",
+          "kokoroVoice": "bm_george",
+          "persona": "calm, dry-humored specialist who backs claims with numbers and specs"
+        }
+      ]
+    },
+    {
+      "id": "systems-pair",
+      "label": "Aria & Devon (Benchmarks & Internals)",
+      "blurb": "Systems architect traces what actually happens in hardware while Devon tests edge cases.",
+      "dynamicTone": "nerdy deep-dive dialogue with concrete metrics and sharp reactions",
+      "characters": [
+        {
+          "name": "Devon",
+          "role": "male",
+          "kokoroVoice": "am_onyx",
+          "persona": "hands-on developer breaking abstractions with real benchmarks"
+        },
+        {
+          "name": "Aria",
+          "role": "female",
+          "kokoroVoice": "af_sarah",
+          "persona": "lucid systems engineer explaining silicon and architecture intuitively"
+        }
+      ]
+    },
+    {
+      "id": "solo-distinct-host",
+      "label": "Solo Signature Narrator",
+      "blurb": "Single unmistakable host voice with a crisp editorial POV (zero robotic textbook tone).",
+      "dynamicTone": "direct solo commentary with strong hooks, rhetorical pivots, and vivid concrete details",
+      "characters": [
+        {
+          "name": "Narrator",
+          "role": "narrator",
+          "kokoroVoice": "af_heart",
+          "persona": "incisive solo storyteller who keeps every sentence taut and visual"
+        }
+      ]
+    }
+  ],
+  "personalityTraits": [
+    "Skeptical & punchy",
+    "Dry engineering wit",
+    "Investigative grit",
+    "Fast startup urgency",
+    "Socratic wonder",
+    "Deadpan irony"
+  ],
+  "catalog": {
+    "category": "ai-tech",
+    "tags": [
+      "ai-tech",
+      "software-budget-audits",
+      "self-hosted-stack-reviews",
+      "creator-tooling-comparisons",
+      "threejs"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "doorlessai/explainer-video (api-cost-showdown)",
+      "method": "adopted-MIT",
+      "licence": "MIT",
+      "attribution": "Crazy Mei / doorlessai/explainer-video (MIT)"
+    }
+  },
+  "direction": {
+    "mode": "light",
+    "palette": {
+      "dim": "#4b5563",
+      "grid": "#d6d3cb"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "IBM Plex Mono",
+      "label": "JetBrains Mono"
+    },
+    "captionStyle": "sans-fill",
+    "motif": "blueprint",
+    "lock": true,
+    "drawingNotes": "Replicate the Cloud vs Open-Source Ledger visual language: Break a monthly software bill into four replaceable line items.. Tech: Parallel brass balance linkage, Damped impact response, Refractive crystal wafer, Die-stamped pricing."
+  }
+}
