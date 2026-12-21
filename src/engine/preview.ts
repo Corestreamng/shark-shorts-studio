@@ -17,6 +17,10 @@ import { voiceStage } from "../pipeline/voice.ts";
 import { visualsStage } from "../pipeline/visuals.ts";
 import { composeStage } from "../pipeline/compose.ts";
 import { ensureHyperframesEnv, renderStage } from "../pipeline/render.ts";
+import { buildFilmData, filmHtmlPath, refreshFilmTiming, usesFilmMode } from "../pipeline/film.ts";
+import { ensureExplainerRepo, stageSceneHtml } from "../explainer/repo.ts";
+import { capturePoster } from "../explainer/runtime.ts";
+import { readFileSync } from "node:fs";
 import type { StyleOptions } from "../styles.ts";
 import type { Timing } from "../types.ts";
 
@@ -36,11 +40,16 @@ export function previewKey(slug: string, req: PreviewRequest): string {
   if (!script) throw new Error("Write the script first.");
   const n = Math.max(1, Math.min(req.scenes ?? (req.kind === "look" ? 1 : 3), script.scenes.length));
   const dirFile = pr.p("direction.json");
+  const brief = readJson<any>(pr.p("brief.json"));
   return hashOf({
-    v: 1, kind: req.kind, n, style: req.style ?? pr.style?.id ?? null,
+    v: 2, kind: req.kind, n, style: req.style ?? pr.style?.id ?? null,
     styleOptions: req.styleOptions ?? pr.styleOptions ?? null,
+    styleDefaults: pr.config.styleDefaults ?? null,
     scenes: script.scenes.slice(0, n).map(s => [s.narration, s.onScreen, s.visual]),
     voice: req.kind === "draft" ? voiceEngine(pr) : null,
+    presenter: { config: pr.config.presenter ?? null, brief: brief.presenter ?? null },
+    video: pr.config.video,
+    channel: pr.config.channel,
     direction: !req.style || req.style === pr.style?.id ? (existsSync(dirFile) ? readJson(dirFile) : null) : null,
   }).slice(0, 16);
 }
@@ -96,18 +105,29 @@ export async function makePreview(slug: string, req: PreviewRequest, log: (s: st
   if (req.kind === "look") {
     const timing = readJson<Timing>(pr.p("timing.json"));
     const first = timing.scenes[0];
-    const at = (first.start + first.duration * 0.85).toFixed(2);   // late in the scene, when most of it is on screen
-    const hf = hyperframesCmd();
-    if (!hf) throw new Error("The video maker isn't installed.");
-    ensureHyperframesEnv();
-    const shots = join(scratch, "shots");
-    run(hf[0], [...hf[1], "snapshot", ".", "--at", at, "--no-end", "-o", shots], { cwd: pr.p("video") });
-    const png = readdirSync(shots).find(f => f.endsWith(".png")) ?? readdirSync(join(shots, "raw")).find(f => f.endsWith(".png"));
-    if (!png) throw new Error("The picture could not be captured.");
-    run("ffmpeg", ["-y", "-v", "error", "-i", existsSync(join(shots, png)) ? join(shots, png) : join(shots, "raw", png), "-vf", `scale=${SMALL_WIDTH}:-2`, out]);
+    const at = Number((first.start + first.duration * 0.85).toFixed(2));   // late in the scene, when most of it is on screen
+    if (usesFilmMode(pr) && existsSync(filmHtmlPath(pr))) {
+      refreshFilmTiming(pr);
+      const root = await ensureExplainerRepo();
+      const script = readScript(pr)!;
+      const data = buildFilmData(pr, script, timing);
+      const staged = stageSceneHtml(root, `preview-${key}`, readFileSync(filmHtmlPath(pr), "utf8"));
+      const rawPng = join(scratch, "look.png");
+      await capturePoster({ root, targetAbs: staged.absPath, aspect: data.aspect, time: Math.min(at, Math.max(0.05, data.duration - 0.05)), outPng: rawPng, scale: 0.5, timeoutMs: 180_000 });
+      run("ffmpeg", ["-y", "-v", "error", "-i", rawPng, "-vf", `scale=${SMALL_WIDTH}:-2`, out]);
+    } else {
+      const hf = hyperframesCmd();
+      if (!hf) throw new Error("The video maker isn't installed.");
+      ensureHyperframesEnv();
+      const shots = join(scratch, "shots");
+      run(hf[0], [...hf[1], "snapshot", ".", "--at", at.toFixed(2), "--no-end", "-o", shots], { cwd: pr.p("video") });
+      const png = readdirSync(shots).find(f => f.endsWith(".png")) ?? readdirSync(join(shots, "raw")).find(f => f.endsWith(".png"));
+      if (!png) throw new Error("The picture could not be captured.");
+      run("ffmpeg", ["-y", "-v", "error", "-i", existsSync(join(shots, png)) ? join(shots, png) : join(shots, "raw", png), "-vf", `scale=${SMALL_WIDTH}:-2`, out]);
+    }
   } else {
     log("  making a draft…");
-    renderStage(pr, true, { quality: "draft", fps: 15 });
+    await renderStage(pr, true, { quality: "draft", fps: 15 });
     run("ffmpeg", ["-y", "-v", "error", "-i", pr.p("out", `${slug}.mp4`), "-vf", `scale=${SMALL_WIDTH}:-2`, "-c:v", "libx264", "-preset", "veryfast", "-crf", "30", "-movflags", "+faststart", out]);
   }
   rmSync(scratch, { recursive: true, force: true });

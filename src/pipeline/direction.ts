@@ -151,11 +151,11 @@ export function directionCss(d: Direction): string {
   const cap = d.captionStyle === "serif-fill";
   const motif: Record<string, string> = {
     plain: "",
-    "perspective-floor": "",
+    "perspective-floor": `background:linear-gradient(180deg,${p.ground} 0%,${p.ground} 62%,${p.grid} 100%)`,
     blueprint: `background-image:repeating-linear-gradient(0deg,${p.grid} 0 1px,transparent 1px 54px),repeating-linear-gradient(90deg,${p.grid} 0 1px,transparent 1px 54px)`,
     "dot-grid": `background-image:radial-gradient(${p.grid} 2px,transparent 2.5px);background-size:54px 54px`,
     "match-pitch": `background:linear-gradient(180deg,#d8d1be 0%,#efeadd 32%,#173252 32.1%,#112640 100%)`,
-    "retro-desk": `background:linear-gradient(180deg,#06181a 0%,#0b2b2c 55%,#143937 82%,#3b2919 82.1%,#26190e 100%)`,
+    "retro-desk": light ? `background:linear-gradient(180deg,${p.ground} 0%,${p.ground} 78%,#d5cfc4 78.2%,#c4bdb0 100%)` : `background:linear-gradient(180deg,#06181a 0%,#0b2b2c 55%,#143937 82%,#3b2919 82.1%,#26190e 100%)`,
     paper: `background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='320' height='320'><filter id='p'><feTurbulence type='fractalNoise' baseFrequency='.04' numOctaves='3' seed='3'/><feColorMatrix values='0 0 0 0 .45  0 0 0 0 .38  0 0 0 0 .28  0 0 0 .10 0'/></filter><rect width='100%' height='100%' filter='url(%23p)'/></svg>")`,
     chalkboard: `background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='320' height='320'><filter id='c'><feTurbulence type='fractalNoise' baseFrequency='.7' numOctaves='2' seed='9'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .05 0'/></filter><rect width='100%' height='100%' filter='url(%23c)'/></svg>")`,
     starfield: `background-image:radial-gradient(1.5px 1.5px at 12% 18%,${p.dim},transparent),radial-gradient(1px 1px at 72% 34%,${p.dim},transparent),radial-gradient(1.5px 1.5px at 38% 76%,${p.dim},transparent),radial-gradient(1px 1px at 86% 82%,${p.dim},transparent),radial-gradient(1px 1px at 55% 52%,${p.dim},transparent);background-size:540px 640px`,

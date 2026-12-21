@@ -9,14 +9,18 @@ on:
       - "styles/**"
       - "src/pipeline/**"
       - "src/engine/stylepreview.ts"
+      - "src/explainer/**"
       - "scripts/render-style-previews.ts"
+      - "scripts/explainer-setup.ts"
       - ".github/workflows/style-previews.yml"
   pull_request:
     paths:
       - "styles/**"
       - "src/pipeline/**"
       - "src/engine/stylepreview.ts"
+      - "src/explainer/**"
       - "scripts/render-style-previews.ts"
+      - "scripts/explainer-setup.ts"
   workflow_dispatch:
 
 permissions:
@@ -42,6 +46,7 @@ jobs:
       - name: ffmpeg
         run: sudo apt-get update -q && sudo apt-get install -yq ffmpeg && ffmpeg -hide_banner -encoders 2>/dev/null | grep -E "libx264|libwebp"
       - run: npm ci
+      - run: npm run explainer:setup
       - run: node src/cli.ts styles check
       - name: render shard ${{ matrix.shard }}/5
         run: node scripts/render-style-previews.ts --shard ${{ matrix.shard }}/5 --workers 2 --budget-kb 1200 --out dist-shard-${{ matrix.shard }}
@@ -65,6 +70,7 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - run: npm run explainer:setup
       - uses: actions/download-artifact@v4
         with:
           pattern: style-preview-shard-*

@@ -15,11 +15,17 @@ import type { Script } from "../types.ts";
 import { presenterBrief } from "./presenters.ts";
 import { directionBrief, loadDirection, styleDirection, type Direction } from "./direction.ts";
 import { synthesizeSceneGraphic } from "./scene-synth.ts";
+import { explainerRoot, repoStyle } from "../explainer/repo.ts";
 
 export interface Graphic { html: string; js: string; notes?: string; at: string; provider: string }
 
 export const graphicPath = (pr: Project, sceneId: string) => pr.p("assets", `${sceneId}.graphic.json`);
-export const loadGraphic = (pr: Project, sceneId: string): Graphic | null => (existsSync(graphicPath(pr, sceneId)) ? readJson<Graphic>(graphicPath(pr, sceneId)) : null);
+export const loadGraphic = (pr: Project, sceneId: string): Graphic | null => {
+  const p = graphicPath(pr, sceneId);
+  if (!existsSync(p)) return null;
+  const g = readJson<Graphic>(p);
+  return { ...g, js: sanitizeGraphicJs(g.js) };
+};
 export const usesCodeGraphics = (pr: Project) => pr.style?.graphics === "code";
 
 const FORBIDDEN: [RegExp, string][] = [
@@ -38,12 +44,86 @@ export function lintGraphic(g: { html: string; js: string }, nWords: number): st
   const out: string[] = [];
   const both = `${g.html}\n${g.js}`;
   if (!g.html.trim()) out.push("html is empty");
-  if (both.length > 24000) out.push(`too large (${both.length} chars, max 24000)`);
+  if (both.length > 42000) out.push(`too large (${both.length} chars, max 42000)`);
   for (const [re, why] of FORBIDDEN) if (re.test(both)) out.push(why);
   try { new Function("tl", "$", "at", "D", "W", "H", "K", g.js); } catch (e: any) { out.push(`js does not parse: ${e.message}`); }
   for (const m of g.js.matchAll(/for\s*\([^;]*;[^;]*<\s*=?\s*(\d+)/g)) if (Number(m[1]) > 400) out.push("loops must stay under 400 iterations");
   for (const m of g.js.matchAll(/\bat\(\s*(\d+)\s*\)/g)) if (Number(m[1]) >= nWords) out.push(`at(${m[1]}) is past the last word (the scene has ${nWords} words, indexes 0-${nWords - 1})`);
   if (/\bgsap\.(to|from|fromTo|set|timeline)\b/.test(g.js)) out.push("put every tween on tl (tl.to/tl.fromTo/tl.set) with an explicit position, never gsap.to");
+  if (/\bpathLength\b/.test(g.js)) out.push("never tween or assign pathLength (it is read-only on SVGGeometryElement in Chrome and crashes the renderer); draw strokes with stroke-dasharray/stroke-dashoffset or K.draw");
+  if (/>\s*\.\.\.\s*</.test(g.html)) out.push("html contains a placeholder ellipsis (...) instead of real elements");
+  if (/background\s*:\s*var\(--ground\)/i.test(g.html) && /\bK\.(scene3d|canvas2d)\b/.test(g.js)) out.push("remove opaque background:var(--ground) from html so K.scene3d / K.canvas2d stays visible behind labels");
+  if (/\bd3\b\s*[?.]/.test(g.js)) out.push("d3 is not loaded — never reference d3");
+  const ALLOWED_KIT = new Set(["C", "label", "grid", "on", "globe", "clock", "tick", "plot", "at", "arrow", "orbit", "along", "draw", "count", "show", "hide", "pulse", "bars", "isoBox", "badge", "panel", "stickman", "stampCard", "token", "pitch", "tacticalArrow", "gauge", "termWindow", "rubberStamp", "specSheet", "chip", "gpuCard", "thermometer", "shieldCard", "rng", "ease", "palette", "canvas2d", "scene3d"]);
+  for (const m of g.js.matchAll(/\bK\.([A-Za-z_][A-Za-z0-9_]*)\b/g)) {
+    if (!ALLOWED_KIT.has(m[1])) out.push(`unknown diagram kit helper K.${m[1]}`);
+  }
+  return out;
+}
+
+/**
+ * Remove `pathLength` tween properties from a graphic's JS (older generated graphics may contain them).
+ * Chrome exposes SVGGeometryElement.pathLength as read-only, so GSAP's tween throws at runtime. Scans JS instead of
+ * regex-replacing so nested calls and string literals survive intact.
+ */
+export function sanitizeGraphicJs(js: string): string {
+  if (!/\bpathLength\b/.test(js)) return js;
+  const isIdent = (c: string | undefined) => !!c && /[A-Za-z0-9_$]/.test(c);
+  const skipString = (s: string, i: number): number => {
+    const q = s[i++];
+    while (i < s.length) {
+      if (s[i] === "\\") { i += 2; continue; }
+      if (s[i] === q) return i + 1;
+      i++;
+    }
+    return i;
+  };
+  /** Skip a property value starting at `i`, returning the index of its top-level delimiter (`,` or `}`) or EOF. */
+  const valueEnd = (s: string, i: number): number => {
+    let depth = 0;
+    while (i < s.length) {
+      const c = s[i];
+      if (c === '"' || c === "'" || c === "`") { i = skipString(s, i); continue; }
+      if (c === "/" && s[i + 1] === "/") { const n = s.indexOf("\n", i); i = n < 0 ? s.length : n; continue; }
+      if (c === "/" && s[i + 1] === "*") { const n = s.indexOf("*/", i + 2); i = n < 0 ? s.length : n + 2; continue; }
+      if (c === "(" || c === "[" || c === "{") depth++;
+      else if (c === ")" || c === "]" || c === "}") {
+        if (depth === 0) return i;
+        depth--;
+      } else if (c === "," && depth === 0) return i;
+      i++;
+    }
+    return i;
+  };
+  let out = "";
+  let i = 0;
+  while (i < js.length) {
+    const c = js[i];
+    if (c === '"' || c === "'" || c === "`") { const j = skipString(js, i); out += js.slice(i, j); i = j; continue; }
+    if (c === "/" && js[i + 1] === "/") { const n = js.indexOf("\n", i); const j = n < 0 ? js.length : n; out += js.slice(i, j); i = j; continue; }
+    if (c === "/" && js[i + 1] === "*") { const n = js.indexOf("*/", i + 2); const j = n < 0 ? js.length : n + 2; out += js.slice(i, j); i = j; continue; }
+    if (js.startsWith("pathLength", i) && !isIdent(js[i - 1]) && !isIdent(js[i + 10])) {
+      // Only object-property form `pathLength: ...` (a `.pathLength` read or assignment is left alone).
+      let k = i + 10;
+      while (/\s/.test(js[k] ?? "")) k++;
+      if (js[k] === ":" && /[{,]/.test(js.slice(0, i).trimEnd().slice(-1))) {
+        let end = valueEnd(js, k + 1);
+        // Drop the separator comma: prefer the trailing one, otherwise the leading one (already in `out`).
+        let after = end;
+        while (/\s/.test(js[after] ?? "")) after++;
+        if (js[after] === ",") {
+          end = after + 1;
+          while (js[end] === " " || js[end] === "\t") end++;
+        } else {
+          out = out.replace(/,\s*$/, "");
+        }
+        i = end;
+        continue;
+      }
+    }
+    out += c;
+    i++;
+  }
   return out;
 }
 
@@ -71,7 +151,7 @@ TIMING (critical)
 
 MOTION CRAFT
 - Eases: entrances power3.out/expo.out (0.35-0.7s); continuous motion sine.inOut or none; never bounce/elastic for diagrams.
-- Draw lines on with stroke-dasharray/stroke-dashoffset (set dasharray to the path length you compute or a generous constant like 2000 and animate dashoffset from 2000 to 0).
+- Draw lines on with stroke-dasharray/stroke-dashoffset (set dasharray to the path length you compute or a generous constant like 2000 and animate dashoffset from 2000 to 0). Never tween or assign pathLength: it is read-only on SVGGeometryElement in Chrome and throws a runtime error. Use K.draw or stroke-dashoffset.
 - Vary the entrance per element (draw-on, scale from .9, fade+rise 20px, mask wipe). Stagger lists 0.06-0.12s.
 - Counters: animate a proxy object and write its value in onUpdate into the element's textContent with toFixed.
 
@@ -81,35 +161,68 @@ DIAGRAM KIT (K) — tested building blocks; prefer them over hand-drawing the sa
 - K.plot({id,x,y,w,h,xr:[a,b],yr:[a,b],f:(x)=>y | points:[[x,y]...],xticks:[..],yticks:[..],xlabel,ylabel,color}) chart with axes; the curve is "#<id>-curve"; K.at(plotId,x,y) → screen point.
 - K.arrow({id,x1,y1,x2,y2,color}) ("#<id>-line", "#<id>-head"); K.orbit({id,cx,cy,rx,ry,dashed}) ("#<id>-path"); K.along(tl,"#g-sat","#g-orb-path",at,dur) moves along it.
 - K.label({id,x,y,text,kind:"mono"|"serif",size,color,anchor,in:"#g-group"}).
-- Editorial/tactical primitives (paper-cutout & broadcast styles): K.stampCard({id,x,y,w,h,fill,kicker,title,leftTag,rightTag,clock}), K.token({id,x,y,r,num,kind:"stamp"|"badge",color,target,name}), K.pitch({id,yHorizon,scheme:"navy"|"turf",perspective,net,zones}), K.tacticalArrow({id,x1,y1,cx,cy,x2,y2,color,width,dashed}).
+- Editorial/tactical primitives (paper-cutout & broadcast styles): K.stampCard({id,x,y,w,h,fill,kicker,title,leftTag,rightTag,clock}), K.token({id,x,y,w,r,num,kind:"stamp"|"badge",color,target,name}), K.pitch({id,yHorizon,scheme:"navy"|"turf",perspective,net,zones}), K.tacticalArrow({id,x1,y1,cx,cy,x2,y2,color,width,dashed}).
 - Retro desktop/hardware UI primitives (CRT/arcade HUD styles): K.termWindow({id,x,y,w,h,title,cornerColor}) [(x,y) top-left], K.specSheet({id,x,y,w,header,rows:[{label,value,highlight}]}) [(x,y) top-left], K.rubberStamp({id,x,y,w,h,text,color,angle}) [centred at (x,y)], K.chip({id,x,y,w,h}), K.gpuCard({id,x,y,w,h,title}), K.gauge({id,cx,cy,r,zones:true,valueText,label}), K.thermometer({id,x,y,h,level,color}), K.shieldCard({id,x,y,w,scale,label,pill,color}) [x is horizontal CENTRE, y is top edge, height ~455*scale; use scale:0.55 inside CRT screen].
+- HiDPI Canvas2D & Shared Three.js 3D Studio Stage (USE THESE when the selected style uses Canvas2D, GLSL-like shaders, or Three.js PBR 3D objects/worlds!):
+  * K.canvas2d(tl, (ctx, p, t, info) => { ... }, { seed: 42 }): mounts a crisp WxH HiDPI <canvas> animated deterministically from p=0..1 over the scene's full duration. info gives { W, H, D, colors: { ground, ink, accent, accent2, dim, grid }, rng, ease: { clamp, lerp, smoothstep, outCubic, outBack } }. Draw smooth gradients, Bezier ribbons, multi-pass glows, particle fields (var rand = info.rng() / K.rng(17)), stipple/chalk grain, architectural silhouettes, radial telemetry, or isometric prisms, keeping typography crisp in SVG overlay!
+  * K.scene3d(tl, (THREE, scene, cam, info) => { ...; return { hero, orbit }; }, (THREE, scene, cam, p, t, state, info) => { ... }, { fov: 32, hemi: 0.9, keyIntensity: 2.3 }): renders real PBR Three.js 3D geometry (beveled billets, cutaway rotors/cylinders, glowing cores, terrain slabs, planetary spheres, orbital rings, studio ground shadows, rim lighting) on a single shared WebGL canvas behind SVG/Canvas2D callout labels. Set cam.position & cam.lookAt in both setup and render (smooth orbital drift!), use THREE.MeshStandardMaterial / THREE.MeshPhysicalMaterial, and ALWAYS include a subtle <svg id="g-stage"> foreground layer with K.label / K.badge / callouts pointing cleanly to key parts!
+- Deterministic PRNG: NEVER call Math.random(); use K.rng(seed) (returns deterministic 0..1 generator).
 - Animation helpers: K.draw(tl,sel,at,dur) draws strokes on; K.count(tl,sel,from,to,at,dur,{digits,suffix,prefix}) counts text; K.show(tl,sel,at,{y,scale,stagger}); K.hide(tl,sel,at); K.pulse(tl,sel,at).
-- Mix freely with your own SVG in the html. Your html may be just <svg id="g-stage" width="1080" height="1920" viewBox="0 0 1080 1920"> with your own elements, and the kit adds its own layer.
+- Mix freely with your own SVG in the html. Your html may be just <svg id="g-stage" width="1080" height="1920" viewBox="0 0 1080 1920" style="position:absolute;inset:0"></svg> (keep SVG root background transparent so K.canvas2d and K.scene3d show behind labels!).
 
 CODE CONTRACT
 - All ids MUST start with "g-". The js receives: tl (GSAP timeline), K (the kit), $(sel) (querySelectorAll scoped to this scene), at(i), D, W=1080, H=1920. Select with strings like "#g-orbit" (they are scoped automatically) or with $(".g-tick").
-- Allowed in js: K.*, tl.to/tl.fromTo/tl.set, $(...), arithmetic, Math (not Math.random), bounded for loops (< 400), do not create DOM yourself (use the html or K).
+- Allowed in js: K.*, THREE (via K.scene3d callbacks), tl.to/tl.fromTo/tl.set, $(...), arithmetic, Math (not Math.random), bounded for loops (< 400), do not create DOM yourself (use html, K.canvas2d, K.scene3d, or K.*).
 - Not allowed: <script>, <style>, external URLs or images, fetch, timers, Date, Math.random, window/document globals, while loops.
 
 Return ONLY JSON: {"html":"...","js":"...","notes":"one line: what the viewer sees"}`;
 
+function extractTemplateBlueprint(ex: string): string {
+  let docPath = "", demoPath = "";
+  try {
+    const ref = repoStyle(explainerRoot(), ex);
+    if (ref) { docPath = ref.styleDocPath; demoPath = ref.demoPath; }
+  } catch { /* engine unavailable */ }
+  const parts: string[] = [];
+  if (existsSync(docPath)) {
+    parts.push(readFileSync(docPath, "utf8").slice(0, 1800).trim());
+  }
+  if (existsSync(demoPath)) {
+    const html = readFileSync(demoPath, "utf8");
+    const usesThree = /\bTHREE\b/.test(html);
+    const worldMatch = html.match(/createPhysicalWorld\(\s*["']([^"']+)["']/);
+    const mats = [...html.matchAll(/(?:PhysicalMaterials\.\w+|new THREE\.Mesh\w*Material)\([^)\n]{4,90}\)/g)].slice(0, 8).map(m => m[0]);
+    const colors = [...new Set([...html.matchAll(/#[0-9a-fA-F]{6}\b/g)].map(m => m[0]))].slice(0, 12);
+    const fns = [...html.matchAll(/function\s+([a-zA-Z0-9_]+)\s*\([^)]*\)/g)].map(m => m[1]).filter(n => !["render", "resize"].includes(n)).slice(0, 8);
+    const engine = usesThree
+      ? `Three.js 3D PBR stage${worldMatch ? ` (PhysicalWorld preset: "${worldMatch[1]}")` : ""} — use K.scene3d + layered crisp SVG labels/callouts!`
+      : `HiDPI Canvas2D / Vector stage — use K.canvas2d + crisp SVG overlays (K.label, K.badge, K.panel, K.plot, K.arrow)!`;
+    const meta = [
+      `TEMPLATE RENDER ENGINE: ${engine}`,
+      colors.length ? `SAMPLE PALETTE SWATCHES: ${colors.join(", ")}` : "",
+      mats.length ? `MATERIALS / FINISHES:\n${mats.map(m => `- ${m}`).join("\n")}` : "",
+      fns.length ? `GEOMETRY / VISUAL BUILDING PATTERN NAMES: ${fns.join(", ")}` : "",
+    ].filter(Boolean).join("\n");
+    parts.push(meta);
+  }
+  return parts.join("\n\n");
+}
+
 function systemFor(pr: Project, dir: Direction): string {
   const bottomCaps = dir.captionStyle === "paper-card" || dir.captionStyle === "arcade-outline";
-  const stageLine = dir.motif === "retro-desk"
+  const stageLine = dir.motif === "retro-desk" && dir.mode === "dark"
     ? `- Coordinates are pixels of a 1080x1920 frame. A persistent desktop CRT workstation backdrop is already painted behind the scene; put ALL terminal/GPU/spec diagrams strictly inside the display stage x 165-915, y 365-1045, keeping bottom arcade captions clear (y 1240-1560). Keep the root <svg> transparent (no opaque background fill). Vary hardware primitives cleanly across scenes using K.termWindow, K.specSheet + K.rubberStamp, K.chip + K.count counter, K.gpuCard (animate fans #id-f1/#id-f2 with svgOrigin:"0 0") + K.gauge({zones:true}), K.thermometer, K.bars comparison, and K.shieldCard — never pass single unescaped backslashes in js string literals.`
     : bottomCaps
-      ? `- Coordinates are pixels of a 1080x1920 frame. Captions sit in the lower third (y 1320-1620); platform UI covers the bottom 400px, left 100px and right 120px. Compose visuals in x 110-965, y 220-1280.${dir.motif === "match-pitch" ? " Keep root <svg> transparent so the persistent stage backdrop shows behind." : ""}`
-      : `- Coordinates are pixels of a 1080x1920 frame. Captions occupy y 290-460 (top); platform UI covers the top 160px, the bottom 400px, the left 120px and the right 160px. Put the diagram inside x 130-920, y 500-1480.`;
+      ? `- Coordinates are pixels of a 1080x1920 frame. Captions sit in the lower third (y 1320-1620); platform UI covers the bottom 400px, left 100px and right 120px. Compose visuals in x 110-965, y 220-1280. Keep root <svg> transparent so K.scene3d / K.canvas2d and backdrop layers remain visible behind labels.`
+      : `- Coordinates are pixels of a 1080x1920 frame. Captions occupy y 290-460 (top); platform UI covers the top 160px, the bottom 400px, the left 120px and the right 160px. Put the focal 3D/Canvas/SVG diagram inside x 130-920, y 500-1480. Keep root <svg> transparent so K.scene3d / K.canvas2d and backdrop layers remain visible behind labels.`;
   const base = SYSTEM.replace(
     `- Coordinates are pixels of a 1080x1920 frame. Captions occupy y 290-460 (top); platform UI covers the top 160px, the bottom 400px, the left 120px and the right 160px. Put the diagram inside x 130-920, y 500-1480.`,
     `${stageLine}\n- SVG ORIGIN RULE: never use pixel units inside transformOrigin (e.g. "540px 890px" breaks SVG groups). Use svgOrigin: "cx cy" (or transformOrigin: "50% 50%" on shapes with transform-box:fill-box).`,
   );
   const ex = pr.style?.explainerExample;
   if (!ex) return base;
-  const docPath = join(ROOT, "styles", "examples", ex, "STYLE.md");
-  if (!existsSync(docPath)) return base;
-  const guide = readFileSync(docPath, "utf8").slice(0, 1200).trim();
-  return `${base}\n\nSTYLE SPECIFICATION (${pr.style?.label}):\n${guide}`;
+  const blueprint = extractTemplateBlueprint(ex);
+  return blueprint ? `${base}\n\nSTYLE SPECIFICATION (${pr.style?.label}):\n${blueprint}` : base;
 }
 
 /** Build (or rebuild) the graphic for one scene. Retries with the lint problems fed back. */
@@ -163,6 +276,6 @@ export function scopeGraphic(g: { html: string; js: string }, sid: string) {
     .replace(/\bid\s*=\s*(["'])g-/g, `id=$1${sid}-g-`)
     .replace(/url\(\s*(["']?)#g-/g, `url($1#${sid}-g-`)
     .replace(/\bhref\s*=\s*(["'])#g-/g, `href=$1#${sid}-g-`);
-  const js = g.js.replace(/(["'`])#g-/g, `$1#${sid}-g-`).replace(/(["'`])\.g-/g, `$1#gfx-${sid} .g-`);
+  const js = sanitizeGraphicJs(g.js).replace(/(["'`])#g-/g, `$1#${sid}-g-`).replace(/(["'`])\.g-/g, `$1#gfx-${sid} .g-`);
   return { html, js };
 }

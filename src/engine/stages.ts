@@ -52,7 +52,7 @@ export async function runStage(pr: Project, stage: string, o: { force?: boolean;
     case "visuals": await visualsStage(pr, force); return {};
     case "compose": composeStage(pr, force); return {};
     case "look": await lookStage(pr, o.n ?? 2); return {};
-    case "render": composeStage(pr); renderStage(pr, force); return {};
+    case "render": composeStage(pr); await renderStage(pr, force); return {};
     case "qa": return { ok: qaStage(pr, force) };
     case "meta": metaStage(pr, force); return {};
     case "benchmark": benchmarkStage(pr); return {};

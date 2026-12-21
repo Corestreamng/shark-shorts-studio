@@ -1,4 +1,4 @@
-/** Regenerate docs/styles/PROVENANCE.md from styles/art/*.json (run: npm run styles:provenance). */
+/** Regenerate docs/styles/PROVENANCE.md from the live explainer-video style catalog (run: npm run styles:provenance). */
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ROOT } from "../src/lib/util.ts";

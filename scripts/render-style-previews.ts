@@ -15,6 +15,7 @@ import { pathToFileURL } from "node:url";
 import { listArtStyles, validateCatalog } from "../src/styles.ts";
 import { PREVIEW, PREVIEW_VERSION, checkPreview, createPreviewRenderContext, renderStylePreview, type PreviewRenderContext } from "../src/engine/stylepreview.ts";
 import { ROOT } from "../src/lib/util.ts";
+import { ensureExplainerRepo } from "../src/explainer/repo.ts";
 
 export interface ShardSpec { index: number; total: number; }
 
@@ -97,6 +98,7 @@ async function main() {
   const workers = Math.max(1, Math.min(4, Number(arg("--workers", "2")) || 2));
   const installPosters = process.argv.includes("--sync-posters");
 
+  await ensureExplainerRepo();
   const problems = validateCatalog();
   if (problems.length) { console.error(problems.map(p => `✗ ${p}`).join("\n")); process.exit(1); }
 

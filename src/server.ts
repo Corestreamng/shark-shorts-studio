@@ -34,9 +34,9 @@ import { applyVariant, listVariants } from "./engine/variants.ts";
 import { estimate } from "./engine/estimate.ts";
 import { referencePath } from "./engine/benchmark.ts";
 import { factDebt, loadLedger } from "./engine/ledger.ts";
-import { createProject, setConversation, setMediaFolders, setStyles } from "./engine/brief.ts";
+import { createProject, setConversation, setDuration, setMediaFolders, setStyles } from "./engine/brief.ts";
 import { importProjectAssets, loadVideoGuides, scanAssetsFolder } from "./engine/assets.ts";
-import { installedStylePreviews, listPiperVoices, resourcesView, runResource, stylePreviewPosterPath, stylePreviewVideoPath } from "./resources.ts";
+import { bundledStylePreviewVideoPath, installedStylePreviews, listPiperVoices, resourcesView, runResource, stylePreviewPosterPath, stylePreviewVideoPath } from "./resources.ts";
 import { STYLE_OPTIONS_META, cleanStyleOptions, listArtStyles, listCategories, listDramaStyles, loadArtStyle } from "./styles.ts";
 import { FORMAT_IDS } from "./types.ts";
 import type { FormatId } from "./types.ts";
@@ -165,7 +165,7 @@ function projectDetail(slug: string) {
     compare: existsSync(pr.p("compare.json")) ? readJson(pr.p("compare.json")) : null,
     facts: (() => { const s = readScript(pr); if (!s) return null; const d = factDebt(s, loadLedger(pr)); return { debt: d.total, false: d.false, unverified: d.unverified, unchecked: d.unchecked, items: d.items.map(i => ({ scene: i.scene, text: i.text, status: i.status, basis: i.basis, sources: loadLedger(pr)[i.key]?.sources ?? [] })) }; })(),
     frames: qa ? (qa.frames as { scene: string }[]).filter(f => existsSync(pr.p("out", "frames", `${f.scene}.jpg`))).map(f => f.scene) : [],
-    format: loadFormat(pr.format.id),
+    format: pr.format,
     artStyle: pr.style, styleOptions: pr.styleOptions, dramaStyleInfo: pr.dramaStyle,
     direction: loadDirection(pr),
     presenter: (() => { const p = presenterFor(pr); const s = readScript(pr); if (!p) return null; const b = s ? beatsFor(pr, s) : []; return { id: p.def.id, label: p.def.label, kind: p.def.kind, side: p.look.side, prop: p.look.prop, frequency: p.frequency, fromProject: (readJson<any>(pr.p("brief.json")).presenter ?? null) !== null, scenes: b.map((x, i) => ({ id: s!.scenes[i].id, ...x })).filter(x => x.pose !== "off") }; })(),
@@ -193,7 +193,9 @@ function presentersView(cfg = loadConfig()) {
 function saveSettings(b: any) {
   const p = join(WORK, "config", "studio.local.json");
   const cur = existsSync(p) ? readJson<any>(p) : {};
-  for (const sec of ["channel", "providers", "voice", "audio"]) if (b[sec] && typeof b[sec] === "object") cur[sec] = { ...cur[sec], ...b[sec] };
+  for (const sec of ["channel", "providers", "voice", "audio", "video", "styleDefaults"]) if (b[sec] && typeof b[sec] === "object") cur[sec] = { ...cur[sec], ...b[sec] };
+  // Voice roles are per-role maps: merge them so editing one role keeps the rest.
+  if (b.voice && typeof b.voice === "object" && b.voice.roles && typeof b.voice.roles === "object") cur.voice = { ...cur.voice, roles: { ...(cur.voice?.roles ?? {}), ...b.voice.roles } };
   if (b.presenter && typeof b.presenter === "object") cur.presenter = cleanPresenter(b.presenter, cleanPresenter(cur.presenter));
   writeJson(p, cur);
   // Pace is validated and clamped; null = back to the measured defaults. Absent = left as it is.
@@ -231,7 +233,7 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL) {
       artStyles: listArtStyles().map(s => ({
         ...s,
         hasPoster: !!stylePreviewPosterPath(s.id) || existsSync(join(ROOT, "app", "assets", "styles", `${s.id}.webp`)),
-        hasPreview: !!stylePreviewVideoPath(s.id),
+        hasPreview: !!stylePreviewVideoPath(s.id) || !!bundledStylePreviewVideoPath(s.id),
       })),
       styleCategories: listCategories(),
       styleOptionsMeta: STYLE_OPTIONS_META,
@@ -242,7 +244,11 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL) {
   }
   if (seg[0] === "styles" && seg[1] && m === "GET") {
     if (seg[2] === "poster") { const f = stylePreviewPosterPath(seg[1]); if (!f) throw new HttpError(404, "No poster"); return sendFile(req, res, f); }
-    if (seg[2] === "preview") { const f = stylePreviewVideoPath(seg[1]); if (!f) throw new HttpError(404, "No preview downloaded"); return sendFile(req, res, f); }
+    if (seg[2] === "preview") {
+      const f = stylePreviewVideoPath(seg[1]) ?? bundledStylePreviewVideoPath(seg[1]);
+      if (!f) throw new HttpError(404, "No preview downloaded");
+      return sendFile(req, res, f);
+    }
     throw new HttpError(404, "Unknown route");
   }
   if (seg[0] === "settings" && !seg[1]) {
@@ -341,7 +347,7 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL) {
     if (m === "POST") {
       const b = await readJsonBody(req);
       let final: string;
-      try { final = createProject({ format: b.format, topic: b.topic, notes: b.notes, style: b.style, styleOptions: b.styleOptions, dramaStyle: b.dramaStyle, assetsDir: b.assetsDir, docsDir: b.docsDir, conversation: b.conversation }); }
+      try { final = createProject({ format: b.format, topic: b.topic, notes: b.notes, style: b.style, styleOptions: b.styleOptions, dramaStyle: b.dramaStyle, durationSeconds: b.durationSeconds != null ? Number(b.durationSeconds) : undefined, assetsDir: b.assetsDir, docsDir: b.docsDir, conversation: b.conversation }); }
       catch (e: any) { throw new HttpError(400, e.message); }
       return send(res, 201, projectSummary(final));
     }
@@ -418,6 +424,7 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL) {
           setStyles(slug, { style: b.style, dramaStyle: b.dramaStyle, styleOptions: b.styleOptions });
         }
         if ("assetsDir" in b || "docsDir" in b) setMediaFolders(slug, { assetsDir: b.assetsDir, docsDir: b.docsDir });
+        if ("durationSeconds" in b) setDuration(slug, b.durationSeconds == null ? null : Number(b.durationSeconds));
         if ("conversation" in b) setConversation(slug, b.conversation);
       } catch (e: any) { throw new HttpError(400, e.message); }
       return send(res, 200, { brief: readJson(join(WORK, "projects", slug, "brief.json")), plan: plan(openProject(slug)) });
@@ -486,7 +493,7 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL) {
       if (seg[3] === "preview" && m === "POST") {
         const b = await readJsonBody(req);
         const s = readScript(pr);
-        const cfg = loadConfig();
+        const cfg = pr.config;
         const member = s?.cast?.find((c: any) => c.id === b?.speakerId);
         const voice = typeof b?.voice === "string" && b.voice.trim()
           ? b.voice.trim()
@@ -550,11 +557,6 @@ const server = createServer(async (req, res) => {
     if (url.pathname.startsWith("/api")) {
       if (!authed(req, url)) throw new HttpError(401, "Missing or wrong token");
       return await api(req, res, url);
-    }
-    if (url.pathname.startsWith("/styles/runtime/") || url.pathname.startsWith("/styles/vendor/") || url.pathname.startsWith("/styles/examples/")) {
-      const f = normalize(join(ROOT, decodeURIComponent(url.pathname)));
-      if (!f.startsWith(join(ROOT, "styles"))) throw new HttpError(403, "Forbidden");
-      return sendFile(req, res, f);
     }
     if (!existsSync(WEB)) { res.writeHead(200, { "content-type": "text/plain" }); return res.end("shark-shorts-studio API is running. Build the app: cd app && flutter build web\n"); }
     let p = normalize(join(WEB, decodeURIComponent(url.pathname)));

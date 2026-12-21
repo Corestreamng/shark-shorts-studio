@@ -96,6 +96,8 @@ export function voiceEngine(pr: Project) {
   const { tts } = pr.config.providers, v = pr.config.voice;
   return hashOf({ tts, language: v.language,
     voice: tts === "elevenlabs" ? v.elevenlabsVoiceId : tts === "piper" ? v.piperModel : tts === "kokoro" ? (v.kokoroVoice ?? "af_heart") : undefined,
+    // Per-role voices are used by dialogue scenes and overrides in settings must invalidate cached clips too.
+    roles: v.roles ?? null,
     wps: tts === "silent" ? v.wordsPerSecond : undefined,
     pace: (({ lengthScale, sentencePause }) => [lengthScale, sentencePause])(paceOf(pr.config, pr.style?.delivery)) });
 }
@@ -131,6 +133,19 @@ export function nodeInputs(pr: Project, id: string): Record<string, string> {
       ...(pr.style?.graphics === "code" ? { direction: hashOf((d => d ? { m: d.mode, p: d.palette, f: d.fonts, mo: d.motif, n: d.drawingNotes } : null)(loadDirection(pr))) } : {}),
       // The presenter's place in this scene shapes the composition (only when it is on screen, so toggling it elsewhere doesn't redraw).
       ...(pr.style?.graphics === "code" && s && sid && presenterBrief(pr, s, sid) ? { presenter: hashOf(presenterBrief(pr, s, sid)) } : {}),
+      // Explainer-video film mode authors ONE continuous film from all scenes + exact voice timing.
+      ...(pr.style?.explainerExample ? {
+        film: hashOf({
+          title: s?.title ?? "",
+          scenes: s?.scenes ?? [],
+          timing: existsSync(pr.p("timing.json")) ? fileHash(pr.p("timing.json")) : null,
+          topic: existsSync(pr.p("brief.json")) ? (readJson<any>(pr.p("brief.json"))?.topic ?? null) : null,
+          style: pr.style.explainerExample,
+          label: pr.style.label,
+          llm: pr.config.providers.llm,
+          video: pr.config.video,
+        }),
+      } : {}),
     };
     case "mix": {
       const o: Record<string, string> = { music: musicFile(pr) ? fileHash(musicFile(pr)!) : "none", audioCfg: hashOf(pr.config.audio), tail: String(paceOf(pr.config, pr.style?.delivery).sceneTail) };
@@ -171,7 +186,8 @@ export function nodeOutput(pr: Project, id: string): string {
     case "visual": {
       const a = assetFile(pr, sid);
       const g = pr.p("assets", `${sid}.graphic.json`);
-      return a ? fileHash(a) : existsSync(g) ? fileHash(g) : (loadManifest(pr)[id] ? "placeholder" : "missing");
+      const film = pr.p("video", "film.html");
+      return a ? fileHash(a) : existsSync(g) ? fileHash(g) : pr.style?.explainerExample && existsSync(film) ? fileHash(film) : (loadManifest(pr)[id] ? "placeholder" : "missing");
     }
     case "compose": return fileHash(pr.p("video", "index.html"));
     case "render": return fileHash(pr.p("out", `${pr.slug}.mp4`));

@@ -58,6 +58,34 @@ function sceneTimes(t: Timing, i: number): number[] {
   return [a, b, c].map(x => round(Math.min(x, t.total - 0.05)));
 }
 
+/** Turn a failed snapshot run (non-zero exit, `ok:false`, or no frames) into a readable error with the real cause. */
+function snapshotFailure(stdout: string, stderr: string, status: number | null): string {
+  const i = stdout.indexOf("{");
+  if (i >= 0) {
+    try {
+      const j = JSON.parse(stdout.slice(i));
+      const msg = j?.error?.message ?? (typeof j?.error === "string" ? j.error : j?.message);
+      if (j?.ok === false && msg) return String(msg).slice(0, 800);
+      if (Array.isArray(j?.frames) && !j.frames.length && msg) return String(msg).slice(0, 800);
+    } catch { /* not JSON; fall through to stderr */ }
+  }
+  const lines = (stderr.trim() || stdout.trim()).split(/\r?\n/).map(l => l.trim()).filter((l) => l && !l.startsWith("{"));
+  const tail = lines.slice(-4).join(" | ");
+  return `snapshot failed${status !== null && status !== 0 ? ` (exit ${status})` : ""}${tail ? `: ${tail.slice(0, 800)}` : " with no output"}`;
+}
+
+/** Parse the snapshot JSON even when the process exits non-zero after writing a runtime error. */
+function parseSnapshot(stdout: string, stderr: string, status: number | null): { frames: { path: string; time: number }[] } {
+  const i = stdout.indexOf("{");
+  if (i < 0) throw new Error(snapshotFailure(stdout, stderr, status));
+  let j: any;
+  try { j = JSON.parse(stdout.slice(i)); } catch { throw new Error(snapshotFailure(stdout, stderr, status)); }
+  if (j?.ok === false) throw new Error(snapshotFailure(stdout, stderr, status));
+  const frames = Array.isArray(j?.frames) ? j.frames.filter((f: any) => f && typeof f.path === "string") : [];
+  if (!frames.length) throw new Error(snapshotFailure(stdout, stderr, status));
+  return { frames };
+}
+
 /** Capture three frames for each listed scene and tile them into one strip per scene (phone size, cheap to read). */
 async function captureStrips(pr: Project, script: Script, timing: Timing, ids: string[], dir: string): Promise<Record<string, string>> {
   rmSync(dir, { recursive: true, force: true });
@@ -65,19 +93,24 @@ async function captureStrips(pr: Project, script: Script, timing: Timing, ids: s
   const want = ids.map(id => ({ id, times: sceneTimes(timing, script.scenes.findIndex(s => s.id === id)) }));
   const at = want.flatMap(w => w.times);
   const r = await runAsync(...hf("snapshot", [ ".", "--at", at.join(","), "--no-end", "--json", "-o", join(dir, "raw")]), { cwd: pr.p("video"), timeout: 900_000 });
-  const j = JSON.parse(r.stdout.slice(r.stdout.indexOf("{")));
-  const frames: { path: string; time: number }[] = j.frames ?? [];
-  if (frames.length < at.length) log.warn(`snapshot returned ${frames.length}/${at.length} frames${r.stderr ? ` (${r.stderr.trim().split("\n").slice(-2).join(" ").slice(0, 200)})` : ""}`);
-  // Frames come back in the order asked; fall back to the nearest time (renderers snap to frame boundaries).
-  const pick = (t: number, k: number) => frames.length === at.length ? frames[k].path : frames.reduce((b: { path: string; time: number } | null, f) => (Math.abs(f.time - t) < 0.06 && (!b || Math.abs(f.time - t) < Math.abs(b.time - t)) ? f : b), null)?.path;
+  const { frames } = parseSnapshot(r.stdout, r.stderr, r.status ?? null);
+  if (frames.length < at.length) log.warn(`snapshot returned ${frames.length}/${at.length} frames; matching by scene time`);
+  // Frames normally come back in the order asked; when any are missing, match each requested time to the nearest frame.
+  const ordered = frames.length === at.length;
+  const nearest = (t: number) => frames.reduce((b: { path: string; time: number } | null, f) => (Math.abs(f.time - t) < 0.12 && (!b || Math.abs(f.time - t) < Math.abs(b.time - t)) ? f : b), null)?.path;
+  const pick = (t: number, k: number) => ordered ? frames[k].path : nearest(t);
   const out: Record<string, string> = {};
   let k0 = 0;
   for (const w of want) {
     const fs = w.times.map((t, k) => pick(t, k0 + k)).filter(Boolean) as string[];
     k0 += w.times.length;
-    if (!fs.length) continue;
+    if (!fs.length) { log.warn(`${w.id}: no frames captured; skipped from look review`); continue; }
     const strip = join(dir, `${w.id}.jpg`);
-    run("ffmpeg", ["-v", "error", "-y", ...fs.flatMap(f => ["-i", f]), "-filter_complex", `${fs.map((_, k) => `[${k}]scale=360:-1[v${k}]`).join(";")};${fs.map((_, k) => `[v${k}]`).join("")}hstack=inputs=${fs.length}`, "-q:v", "4", strip]);
+    if (fs.length === 1) {
+      run("ffmpeg", ["-v", "error", "-y", "-i", fs[0], "-vf", "scale=360:-1", "-q:v", "4", strip]);
+    } else {
+      run("ffmpeg", ["-v", "error", "-y", ...fs.flatMap(f => ["-i", f]), "-filter_complex", `${fs.map((_, k) => `[${k}]scale=360:-1[v${k}]`).join(";")};${fs.map((_, k) => `[v${k}]`).join("")}hstack=inputs=${fs.length}`, "-q:v", "4", strip]);
+    }
     out[w.id] = strip;
   }
   rmSync(join(dir, "raw"), { recursive: true, force: true });
@@ -155,10 +188,19 @@ export async function lookStage(pr: Project, maxPasses = 2): Promise<LookReport>
     composeStage(pr, true);
     const timing = readJson<Timing>(pr.p("timing.json"));
     log.info(`pass ${pass + 1}: capturing ${todo.length} scene(s)…`);
-    const strips = await captureStrips(pr, script, timing, todo, pr.p("look", `pass-${pass + 1}`));
-    const findings = await checkFindings(pr, timing, script);
-    const errors = consoleErrors(pr);
-    const grades = await grade(pr, script, strips);
+    let strips: Record<string, string>, findings: Record<string, string[]>, errors: Record<string, string[]>, grades: Record<string, { score: number; problems: string[]; fix: string }>;
+    try {
+      strips = await captureStrips(pr, script, timing, todo, pr.p("look", `pass-${pass + 1}`));
+      if (!Object.keys(strips).length) throw new Error("frame capture produced no scene strips");
+      findings = await checkFindings(pr, timing, script);
+      errors = consoleErrors(pr);
+      grades = await grade(pr, script, strips);
+    } catch (e: any) {
+      // Keep the best graphics already accepted so a capture/reviewer failure never leaves a worse composition behind.
+      for (const [id, b] of best) if (b.g) writeJson(graphicPath(pr, id), b.g);
+      composeStage(pr, true);
+      throw new Error(`look review failed on pass ${pass + 1}; kept the best graphics so far. ${String(e?.message ?? e)}`);
+    }
     // A scene without a grade was not evaluated (capture or reviewer failure). It is never scored, so it can never
     // throw away a redraw or pass the gate by accident. If most scenes are ungraded the review stops loudly.
     const ungraded = todo.filter(id => !grades[id]);

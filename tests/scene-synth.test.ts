@@ -6,6 +6,8 @@ import { join } from "node:path";
 import { lintGraphic } from "../src/pipeline/graphics.ts";
 import { synthesizeSceneGraphic } from "../src/pipeline/scene-synth.ts";
 import { loadArtStyle } from "../src/styles.ts";
+import { createProject } from "../src/engine/brief.ts";
+import { WORK } from "../src/lib/util.ts";
 import { loadFormat, type Project } from "../src/project.ts";
 import { DEFAULT_PACE } from "../src/pipeline/pace.ts";
 import { composeStage } from "../src/pipeline/compose.ts";
@@ -129,10 +131,25 @@ test("composeStage renders paper-card / match-pitch and arcade-outline / retro-d
       composeStage(pr, true);
       const html = readFileSync(join(dir, "video", "index.html"), "utf8");
       assert.ok(html.includes('class="stage-bg"'), `${styleId} missing stage-bg`);
+      assert.ok(html.includes('id="stage-gl"'), `${styleId} missing shared WebGL canvas`);
       assert.ok(html.includes(expectedBgNeedle), `${styleId} missing ${expectedBgNeedle}`);
       assert.ok(html.includes(`class="clip cap ${expectedCapClass}`), `${styleId} missing caption class ${expectedCapClass}`);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  }
+});
+
+test("user desired durationSeconds propagates to targetSeconds and system prompt", async () => {
+  const { openProject } = await import("../src/project.ts");
+  const { systemPrompt } = await import("../src/pipeline/prompts.ts");
+  const slug = createProject({ format: "explainer", topic: "custom 95s test", style: "prism-vector-cosmos", durationSeconds: 95 });
+  try {
+    const pr = openProject(slug);
+    assert.deepEqual(pr.format.targetSeconds, [81, 109]);
+    const prompt = systemPrompt(pr.format, pr);
+    assert.match(prompt, /Target duration: ~95 seconds/);
+  } finally {
+    rmSync(join(WORK, "projects", slug), { recursive: true, force: true });
   }
 });

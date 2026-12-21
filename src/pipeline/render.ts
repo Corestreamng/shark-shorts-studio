@@ -4,6 +4,7 @@ import { ROOT, ensureDir, log, run } from "../lib/util.ts";
 import { chromePath, dataDir, hyperframesCmd } from "../lib/paths.ts";
 import { browserStatus } from "../resources.ts";
 import { isFresh, nodeInputs, record } from "../engine/graph.ts";
+import { filmHtmlPath, renderFilm, usesFilmMode } from "./film.ts";
 import type { Project } from "../project.ts";
 
 /** HyperFrames refuses a group-writable ~/.cache, so point it at a private dir and the detected Chrome. */
@@ -14,10 +15,15 @@ export function ensureHyperframesEnv() {
   if (chrome && !process.env.HYPERFRAMES_BROWSER_PATH && existsSync(chrome)) process.env.HYPERFRAMES_BROWSER_PATH = chrome;
 }
 
-export function renderStage(pr: Project, force = false, opts: { quality?: "draft" | "looks" | "delivery"; fps?: number } = {}) {
+export async function renderStage(pr: Project, force = false, opts: { quality?: "draft" | "looks" | "delivery"; fps?: number } = {}) {
   if (!force && isFresh(pr, "render")) return log.ok("video up to date");
   log.step("render");
   const inputsAtStart = nodeInputs(pr, "render");
+  if (usesFilmMode(pr) && existsSync(filmHtmlPath(pr))) {
+    await renderFilm(pr, opts);
+    record(pr, "render", inputsAtStart);
+    return;
+  }
   const hf = hyperframesCmd();
   if (!hf) throw new Error("hyperframes not installed: run `npm install` in shark-shorts-studio.");
   const [bin, pre] = hf;

@@ -38,7 +38,7 @@ export async function build(pr: Project, o: { force?: boolean; noRender?: boolea
   }
   let ok = true;
   if (!o.noRender) {
-    renderStage(pr, o.force);
+    await renderStage(pr, o.force);
     ok = qaStage(pr, o.force);
     metaStage(pr, o.force);
   }

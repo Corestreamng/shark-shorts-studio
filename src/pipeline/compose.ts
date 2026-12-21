@@ -1,4 +1,6 @@
 import { loadGraphic, scopeGraphic, usesCodeGraphics } from "./graphics.ts";
+import { explainerRoot } from "../explainer/repo.ts";
+import { filmHtmlPath, refreshFilmTiming, usesFilmMode } from "./film.ts";
 import { presenterLayer } from "./presenters.ts";
 import { directionCss, loadDirection } from "./direction.ts";
 import { copyFileSync, existsSync, mkdirSync, writeFileSync, readdirSync } from "node:fs";
@@ -47,6 +49,29 @@ const CURRENT_ARRIVE = { value: "back.out(1.8)" };
 
 function stageBackdropHtml(dir: ReturnType<typeof loadDirection>, script: Script, W: number, H: number): string {
   if (!dir) return "";
+  if (dir.motif === "perspective-floor") {
+    const hy = Math.round(H * 0.64);
+    const vpX = Math.round(W * 0.5);
+    const rays = Array.from({ length: 13 }, (_, k) => {
+      const tx = Math.round((k - 6) * (W * 0.24) + vpX);
+      return `<line x1="${vpX}" y1="${hy}" x2="${tx}" y2="${H}" stroke="${dir.palette.grid}" stroke-width="1.5" opacity="0.55"/>`;
+    }).join("");
+    const rings = Array.from({ length: 7 }, (_, k) => {
+      const y = Math.round(hy + Math.pow((k + 1) / 7, 1.8) * (H - hy));
+      return `<line x1="0" y1="${y}" x2="${W}" y2="${y}" stroke="${dir.palette.grid}" stroke-width="1.2" opacity="${(0.25 + k * 0.08).toFixed(2)}"/>`;
+    }).join("");
+    return `<div class="stage-bg"><svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
+      <defs>
+        <radialGradient id="pf-glow" cx="50%" cy="${Math.round((hy / H) * 100)}%" r="55%">
+          <stop offset="0%" stop-color="${dir.palette.accent}" stop-opacity="0.14"/>
+          <stop offset="100%" stop-color="${dir.palette.ground}" stop-opacity="0"/>
+        </radialGradient>
+      </defs>
+      <rect width="${W}" height="${H}" fill="url(#pf-glow)"/>
+      ${rays}${rings}
+      <line x1="0" y1="${hy}" x2="${W}" y2="${hy}" stroke="${dir.palette.grid}" stroke-width="2" opacity="0.65"/>
+    </svg></div>`;
+  }
   if (dir.motif === "match-pitch") {
     const hy = Math.round(H * 0.325);
     const stripes = Array.from({ length: 12 }, (_, k) => {
@@ -62,6 +87,21 @@ function stageBackdropHtml(dir: ReturnType<typeof loadDirection>, script: Script
   }
   if (dir.motif === "retro-desk") {
     const deskY = Math.round(H * 0.78);
+    if (dir.mode === "light") {
+      // Sunlit studio concrete desk keeps light high-contrast ground while embedding a recessed status scope at foot
+      const monX = Math.round(W * 0.5 - 150), monY = Math.round(H * 0.805);
+      return `<div class="stage-bg"><svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
+        <defs><linearGradient id="rd-sun" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${dir.palette.ground}"/><stop offset="100%" stop-color="#e4dfd4"/></linearGradient></defs>
+        <rect width="${W}" height="${deskY}" fill="url(#rd-sun)"/>
+        <g opacity="0.28">${Array.from({ length: Math.ceil(W / 72) }, (_, k) => `<line x1="${k * 72}" y1="0" x2="${k * 72}" y2="${deskY}" stroke="${dir.palette.grid}" stroke-width="1"/>`).join("")}</g>
+        <rect x="0" y="${deskY}" width="${W}" height="${H - deskY}" fill="#d6cfc1"/>
+        <rect x="0" y="${deskY}" width="${W}" height="6" fill="#bdb5a4"/>
+        <rect x="${monX}" y="${monY}" width="300" height="175" rx="12" fill="#27272a" stroke="#18181b" stroke-width="4"/>
+        <rect x="${monX + 14}" y="${monY + 14}" width="272" height="147" rx="8" fill="#0b1812" stroke="#3f3f46" stroke-width="3"/>
+        <line x1="${monX + 52}" y1="${monY + 70}" x2="${monX + 140}" y2="${monY + 70}" stroke="#86efac" stroke-width="6"/>
+        <line x1="${monX + 52}" y1="${monY + 105}" x2="${monX + 225}" y2="${monY + 105}" stroke="#4ade80" stroke-width="6"/>
+      </svg></div>`;
+    }
     const planks = Array.from({ length: Math.ceil(W / 44) }, (_, k) => `<line x1="${k * 44}" y1="0" x2="${k * 44}" y2="${deskY}" stroke="#041315" stroke-width="2" opacity="0.55"/>`).join("");
     const monX = Math.round(W * 0.5 - 230), monY = Math.round(H * 0.565);
     const title = escapeHtml((script.title || "SYSTEM ANALYSIS").toUpperCase().slice(0, 44));
@@ -109,6 +149,16 @@ export function composeStage(pr: Project, force = false) {
   const inputsAtStart = nodeInputs(pr, "compose");
   const script = readJson<Script>(pr.p("script.json"));
   const timing = readJson<Timing>(pr.p("timing.json"));
+  // Continuous template film mode: sync exact Kokoro timestamps & captions into video/film.html.
+  if (usesFilmMode(pr) && existsSync(filmHtmlPath(pr))) {
+    const vdir = ensureDir(pr.p("video"));
+    const adir = ensureDir(join(vdir, "assets"));
+    if (existsSync(pr.p("audio", "mix.m4a"))) copyFileSync(pr.p("audio", "mix.m4a"), join(adir, "mix.m4a"));
+    refreshFilmTiming(pr);
+    writeJson(join(vdir, "meta.json"), { id: pr.slug, name: script.title, mode: "continuous-film", style: pr.style?.id, createdAt: new Date().toISOString() });
+    record(pr, "compose", inputsAtStart);
+    return log.ok(`continuous film synced → video/film.html (${pr.style?.label}, ${timing.total}s)`);
+  }
   const { width: W, height: H, fps } = pr.config.video;
   const th = pr.format.theme;
   const st = pr.style?.motion ?? { camera: "none", arrive: "back.out(1.8)", title: "pop", transition: "fade", pace: "steady" };
@@ -123,6 +173,8 @@ export function composeStage(pr: Project, force = false) {
   if (codeGfx) {
     for (const pl of ["DrawSVGPlugin", "MotionPathPlugin"]) copyFileSync(join(ROOT, "node_modules", "gsap", "dist", `${pl}.min.js`), join(vdir, `${pl}.min.js`));
     copyFileSync(join(ROOT, "src", "pipeline", "kit.js"), join(vdir, "kit.js"));
+    const threeSrc = join(explainerRoot(), "node_modules", "three", "build", "three.module.js");
+    if (existsSync(threeSrc)) copyFileSync(threeSrc, join(vdir, "three.module.js"));
   }
   const gfxJs: string[] = [];
   copyFileSync(pr.p("audio", "mix.m4a"), join(adir, "mix.m4a"));
@@ -143,7 +195,7 @@ export function composeStage(pr: Project, force = false) {
     const gfx = !asset && codeGfx ? loadGraphic(pr, sc.id) : null;
     if (gfx) {
       const g = scopeGraphic(gfx, sc.id);
-      media = `<div class="media gfx" id="m-${sc.id}"><div class="gfx-in" id="gfx-${sc.id}">${g.html}</div></div>`;
+      media = `<div class="media gfx" id="m-${sc.id}"><div class="gfx-in" id="gfx-${sc.id}" data-start="${tm.start}" data-dur="${tm.duration}">${g.html}</div></div>`;
       // Words of this scene → absolute times, so the diagram reacts to the exact word being spoken.
       const ws = timing.words.filter(w => w.start >= tm.start - 0.01 && w.start < tm.start + tm.duration - 0.01).map(w => round(w.start));
       const n = sc.narration.trim().split(/\s+/).filter(Boolean).length;
@@ -260,7 +312,7 @@ export function composeStage(pr: Project, force = false) {
 *{margin:0;padding:0;box-sizing:border-box}
 html,body{width:${W}px;height:${H}px;overflow:hidden;background:var(--ground)}
 #root{position:relative;width:${W}px;height:${H}px;overflow:hidden;font-family:var(--font);color:var(--ink)}
-.scene{position:absolute;inset:0;z-index:1}
+.scene{position:absolute;inset:0;z-index:2}
 .stage-bg{position:absolute;inset:0;pointer-events:none;z-index:0}
 .frame{position:absolute;inset:0;overflow:hidden}
 .media{position:absolute;inset:-4%;width:108%;height:108%;object-fit:cover;transform-origin:50% 50%}
@@ -291,7 +343,7 @@ html,body{width:${W}px;height:${H}px;overflow:hidden;background:var(--ground)}
 .tex.grid{opacity:.16;background-image:repeating-linear-gradient(0deg,var(--ink) 0 2px,transparent 2px 60px),repeating-linear-gradient(90deg,var(--ink) 0 2px,transparent 2px 60px)}
 .cap.bar{font-size:68px;text-transform:none;font-weight:700;background:rgba(0,0,0,.55);padding:26px 34px;border-radius:18px;left:110px;right:170px}
 .w{display:inline-block;color:var(--ink);transform-origin:50% 80%;margin:0 .06em}
-.gfx{inset:0;width:100%;height:100%;background:var(--ground)}
+.gfx{inset:0;width:100%;height:100%;background:transparent}
 .gfx-in{position:absolute;inset:0}
 .gfx-in svg{overflow:visible}
 ${W > H ? `.gfx-in{display:flex;align-items:center;justify-content:center}
@@ -306,13 +358,14 @@ ${W > H ? `.gfx-in{display:flex;align-items:center;justify-content:center}
 .wm{position:absolute;left:90px;top:120px;font-size:30px;font-weight:700;opacity:.55}
 ${pres.css}
 ${dir ? directionCss(dir) : ""}
-${dir && (dir.motif === "match-pitch" || dir.motif === "retro-desk") ? ".gfx{background:transparent!important}" : ""}
+.gfx{background:transparent!important}
 .bar-progress{position:absolute;left:0;top:0;height:8px;width:100%;background:var(--accent);transform-origin:0 50%}
 </style>
 </head>
 <body>
 <div id="root" data-composition-id="main" data-start="0" data-duration="${timing.total}" data-width="${W}" data-height="${H}" data-fps="${fps}">
 ${stageBackdropHtml(dir, script, W, H)}
+${codeGfx ? `<canvas id="stage-gl" width="${W}" height="${H}" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1;opacity:0"></canvas>` : ""}
 ${sceneHtml}
 ${pres.html}
 ${capHtml}
@@ -321,17 +374,19 @@ ${wm}
 ${codeGfx ? "" : `<div class="bar-progress" id="prog"></div>`}
 <audio id="mix" src="assets/mix.m4a" data-start="0" data-duration="${timing.total}" data-track-index="9"></audio>
 </div>
-<script>
+${codeGfx && existsSync(join(vdir, "three.module.js")) ? `<script type="module">\nimport * as THREE from "./three.module.js";\nwindow.THREE = THREE;` : `<script>`}
 window.__timelines = window.__timelines || {};
 const tl = gsap.timeline({ paused: true });
 ${codeGfx ? `if (window.DrawSVGPlugin) gsap.registerPlugin(DrawSVGPlugin); if (window.MotionPathPlugin) gsap.registerPlugin(MotionPathPlugin);
-function scopeSel(sid,q){return String(q).replace(/#g-/g,"#"+sid+"-g-").replace(/(^|[\\s,>+~])\\.g-/g,"$1#gfx-"+sid+" .g-")}` : `tl.fromTo("#prog", {scaleX:0}, {scaleX:1, duration:${timing.total}, ease:"none"}, 0);`}
+function scopeSel(sid,q){return String(q).replace(/#g-/g,"#"+sid+"-g-").replace(/(^|[\\s,>+~])\\.g-/g,"$1#gfx-"+sid+" .g-")}
+tl.eventCallback("onUpdate", function () { if (window.__STUDIO_3D && window.__STUDIO_3D.renderAt) window.__STUDIO_3D.renderAt(tl.time()); });` : `tl.fromTo("#prog", {scaleX:0}, {scaleX:1, duration:${timing.total}, ease:"none"}, 0);`}
 ${motionTween.join("\n")}
 ${capTween.join("\n")}
 ${gfxJs.join("\n")}
 ${pres.js.join("\n")}
 window.__timelines["main"] = tl;
 tl.seek(0);
+if (window.__STUDIO_3D && window.__STUDIO_3D.renderAt) window.__STUDIO_3D.renderAt(0);
 </script>
 </body>
 </html>

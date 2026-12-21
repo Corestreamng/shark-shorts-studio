@@ -55,7 +55,7 @@ export function cleanConversation(raw: unknown): ConversationOptions | undefined
   };
 }
 
-export function createProject(b: { format: FormatId; topic: string; notes?: string; style?: string; styleOptions?: StyleOptions; dramaStyle?: string; assetsDir?: string; docsDir?: string; conversation?: ConversationOptions }): string {
+export function createProject(b: { format: FormatId; topic: string; notes?: string; style?: string; styleOptions?: StyleOptions; dramaStyle?: string; durationSeconds?: number; assetsDir?: string; docsDir?: string; conversation?: ConversationOptions }): string {
   const topic = String(b.topic ?? "").trim();
   if (!topic || topic.length > 200) throw new Error("Give a topic (up to 200 characters).");
   loadFormat(b.format);
@@ -64,6 +64,8 @@ export function createProject(b: { format: FormatId; topic: string; notes?: stri
   const docsDir = cleanFolder(b.docsDir);
   const opts = cleanStyleOptions(b.styleOptions);
   const conv = cleanConversation(b.conversation);
+  const durRaw = b.durationSeconds != null ? Number(b.durationSeconds) : NaN;
+  const durationSeconds = Number.isFinite(durRaw) ? Math.max(10, Math.min(300, Math.round(durRaw))) : undefined;
   const base = `${new Date().toISOString().slice(0, 10)}-${slugify(topic)}`;
   let slug = base, n = 2;
   while (existsSync(join(WORK, "projects", slug))) slug = `${base}-${n++}`;
@@ -74,12 +76,24 @@ export function createProject(b: { format: FormatId; topic: string; notes?: stri
     style: b.style || undefined,
     ...(Object.keys(opts).length ? { styleOptions: opts } : {}),
     dramaStyle: b.dramaStyle || undefined,
+    ...(durationSeconds !== undefined ? { durationSeconds } : {}),
     ...(assetsDir ? { assetsDir } : {}), ...(docsDir ? { docsDir } : {}),
     ...(conv ? { conversation: conv } : {}),
     createdAt: new Date().toISOString(),
   };
   writeJson(join(WORK, "projects", slug, "brief.json"), brief);
   return slug;
+}
+
+/** Update target video length (in seconds) stored on the project brief. */
+export function setDuration(slug: string, durationSeconds: number | null) {
+  const p = join(WORK, "projects", slug, "brief.json");
+  const b = readJson<Brief>(p);
+  const next = { ...b };
+  if (durationSeconds == null || !Number.isFinite(durationSeconds)) delete next.durationSeconds;
+  else next.durationSeconds = Math.max(10, Math.min(300, Math.round(durationSeconds)));
+  writeJson(p, next);
+  return next;
 }
 
 /** Update conversation/character writing preferences stored on the project brief. */

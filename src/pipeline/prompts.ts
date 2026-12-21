@@ -5,6 +5,7 @@ import type { ConversationOptions, FormatConfig, Script, StudioConfig } from "..
 import { cleanPace, paceOf } from "./pace.ts";
 import type { ArtStyle, DramaStyle } from "../styles.ts";
 import { dramaBrief } from "../styles.ts";
+import { readRepoStyleDoc } from "../explainer/repo.ts";
 
 export interface Styles { style?: ArtStyle | null; dramaStyle?: DramaStyle | null; config?: StudioConfig; conversation?: ConversationOptions }
 
@@ -35,9 +36,11 @@ function conversationRules(conv?: ConversationOptions, style?: ArtStyle | null):
 
 function styleDocExcerpt(style?: ArtStyle | null): string {
   if (!style?.explainerExample) return "";
-  const p = join(ROOT, "styles", "examples", style.explainerExample, "STYLE.md");
-  if (!existsSync(p)) return "";
-  return readFileSync(p, "utf8").split(/\r?\n/).slice(0, 26).join("\n").slice(0, 1200);
+  try {
+    const doc = readRepoStyleDoc(style.explainerExample);
+    if (!doc) return "";
+    return doc.split(/\r?\n/).slice(0, 26).join("\n").slice(0, 1200);
+  } catch { return ""; }
 }
 
 /** Writer prompt: format rules + craft + the chosen art style (visual medium) + the drama style when one applies. */
@@ -47,7 +50,15 @@ export function systemPrompt(format: FormatConfig, st: Styles = {}) {
     const guide = styleDocExcerpt(st.style);
     parts.push(`ART STYLE: ${st.style.label}. ${st.style.blurb}\nWrite every visual.prompt so it can be drawn or shot in this medium (${st.style.imagePrompt}). Do not repeat the style words in each prompt; they are added automatically.${guide ? `\n\nSTYLE STAGING GUIDE:\n${guide}` : ""}`);
   }
-  if (st.style?.graphics === "code") parts.push(`DIAGRAM SCENES: every scene is an animated diagram drawn in code, not a photo. Write each visual.prompt as a precise DIAGRAM BRIEF: what is drawn (objects, axes, labels, an equation), what moves, and which spoken word triggers each reveal. One idea per scene. Scenes are short (1-2 sentences, 4-9 seconds) so the picture changes with the thought, and consecutive scenes should feel continuous (the same object carried forward, zoomed, re-labelled). Use onScreen for the single key value or term the diagram headlines (e.g. "≈ 470 ns", "space-time"). Structure the video like a great science explainer: a startling concrete claim, the common picture and why it is only an analogy, the real mechanism built step by step, the measurable consequence with real numbers, a mind-bending extreme case, and a closing line that reframes everything. Use 14-24 scenes.`);
+  if (st.style?.graphics === "code") {
+    const midSec = Math.round((format.targetSeconds[0] + format.targetSeconds[1]) / 2);
+    const minScenes = Math.max(4, Math.min(20, Math.round(midSec / 6.5)));
+    const maxScenes = Math.max(minScenes + 3, Math.min(34, Math.round(midSec / 3.8)));
+    const continuityRule = st.style.explainerExample
+      ? `CONTINUOUS SINGLE-SHOT FILM: Scene 1 establishes the hero 3D/Canvas world in the exact visual style of "${st.style.label}". Every subsequent scene (s2..sN) MUST be a smooth continuation of that SAME shot and hero assembly — orbiting, zooming, sliding plates apart into a cutaway, highlighting a subsystem, injecting flow/particles, or updating live readouts. NEVER cut away to an unrelated slide or a different object!`
+      : `Keep ONE clear visual idea per scene (~4-7 seconds, <= 22 words per scene so visuals keep pacing lively), evolving continuously from scene to scene.`;
+    parts.push(`DIAGRAM SCENES: every scene is part of an animated 3D/Canvas visual film drawn in code, not a generic photo or slide deck. ${continuityRule} Write each visual.prompt as a precise camera + hero action brief matching "${st.style.label}": what moves, what opens/reveals/glows, and which label or number appears. Use onScreen for the single punchy headline, key number, or equation (e.g. "≈ 470 ns", "1,150°C"). Structure the narrative with a crisp startle hook, intuitive intuition vs misconception, step-by-step physical/logical mechanism with real numbers, concrete consequences, and a memorable closing beat. Target ${minScenes}-${maxScenes} scenes across the ~${midSec}s video.`);
+  }
   parts.push(conversationRules(st.conversation, st.style));
   if (st.dramaStyle) parts.push(dramaBrief(st.dramaStyle));
   return parts.join("\n\n");
@@ -62,8 +73,9 @@ function basePrompt(format: FormatConfig, wps: number) {
   const fmt = readFileSync(join(ROOT, "formats", format.id, "prompt.md"), "utf8");
   const schema = readFileSync(join(ROOT, "formats", "schema.md"), "utf8");
   const craft = readFileSync(join(ROOT, "formats", "craft.md"), "utf8");
+  const midSec = Math.round((format.targetSeconds[0] + format.targetSeconds[1]) / 2);
   const [lo, hi] = wordBudget(format.targetSeconds, wps);
-  return `${fmt}\n\n${craft}\n\nTarget length: ${format.targetSeconds[0]}-${format.targetSeconds[1]} seconds. The narration is delivered at ~${wps} words/second (pauses included), so write ${lo}-${hi} words of narration in total — stay inside that range.\n\n${schema}`;
+  return `${fmt}\n\n${craft}\n\nTarget duration: ~${midSec} seconds (acceptable range ${format.targetSeconds[0]}-${format.targetSeconds[1]} seconds). Narration runs at ~${wps} words/second (pauses included), so write ${lo}-${hi} words of spoken narration across all scenes combined — hit the middle of that budget closely.\n\n${schema}`;
 }
 
 export function reviseSystemPrompt(format: FormatConfig, st: Styles = {}) {

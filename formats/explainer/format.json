@@ -2,8 +2,8 @@
   "id": "explainer",
   "label": "Explainer (motion graphics)",
   "targetSeconds": [
-    30,
-    60
+    35,
+    65
   ],
   "maxHookSeconds": 3,
   "motionPool": [

@@ -1,6 +1,7 @@
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { checklistFor } from "./engine/checklist.ts";
 import { CLI_NAME, cliInstall, cliRemove, cliStatus } from "./lib/cli-install.ts";
+import { parseArgv } from "./lib/argv.ts";
 import { dirname, extname, join } from "node:path";
 import { directStage } from "./pipeline/direction.ts";
 import { addPresenter, cleanPresenter, listPresenters, presenterFor, presenterPreviewSvg, removePresenter } from "./pipeline/presenters.ts";
@@ -28,7 +29,7 @@ const HELP = `shark-shorts-studio — idea → script → review → voice → p
 Everything here is also in the app (npm run serve). Same engine, same results.
 
 MAKE
-  new <format> "<topic>" [--style <art>] [--drama-style <kind>] [--set key=value ...] [--notes "…"] [--assets <dir>] [--docs <dir>] [--preset <id>] [--tone <tone>] [--char "Name[:persona[:role[:kokoro]]]"] [--no-names] [--flat]
+  new <format> "<topic>" [--style <art>] [--drama-style <kind>] [--length <sec>] [--set key=value ...] [--notes "…"] [--assets <dir>] [--docs <dir>] [--preset <id>] [--tone <tone>] [--char "Name[:persona[:role[:kokoro]]]"] [--no-names] [--flat]
         formats: explainer · howto · stickman-doc · animated-story · mythic · drama
   styles [format]                       art styles (and drama styles) you can pick
   style <slug> <art-style> [--drama-style <kind>] [--set key=value ...] [--reset]   change look/options; only pictures/layout rebuild
@@ -84,18 +85,7 @@ Paid steps (ElevenLabs, OpenAI images) ask for --yes the first time they would r
 `;
 
 const argv = process.argv.slice(2);
-const cmd = argv[0];
-const VALUE_FLAGS = new Set(["--category", "--tag", "--notes", "--assets", "--docs", "--scene", "--n", "--rounds", "--format", "--limit", "--style", "--drama-style", "--set", "--char", "--preset", "--tone", "--speed", "--pause", "--tail", "--wps", "--text", "--side", "--frequency", "--prop", "--variant", "--pack", "--key", "--lang", "--q", "--role", "--voice", "--piper", "--line"]);
-const opts: Record<string, string | true> = {};
-const setFlags: string[] = [];
-const charFlags: string[] = [];
-const pos: string[] = [];
-for (let i = 1; i < argv.length; i++) {
-  const a = argv[i];
-  if (a === "--set") { setFlags.push(argv[++i] ?? ""); continue; }
-  if (a === "--char") { charFlags.push(argv[++i] ?? ""); continue; }
-  if (a.startsWith("--")) { if (VALUE_FLAGS.has(a)) opts[a] = argv[++i] ?? ""; else opts[a] = true; } else pos.push(a);
-}
+const { cmd, opts, setFlags, charFlags, pos } = parseArgv(argv);
 const force = !!opts["--force"], yes = !!opts["--yes"];
 
 const fmtVal = (v: unknown) => (v === null || v === undefined ? "—" : String(v));
@@ -135,8 +125,8 @@ async function styleCatalog(pos: string[], opts: Record<string, string | boolean
     const id = pos[1];
     const s = id ? listArtStyles().find(x => x.id === id) : undefined;
     if (!s) { console.error(`No style "${id ?? ""}". Try: styles list`); process.exitCode = 1; return; }
-    const { stylePreviewVideoPath, stylePreviewPosterPath } = await import("./resources.ts");
-    const vid = stylePreviewVideoPath(s.id), poster = stylePreviewPosterPath(s.id);
+    const { bundledStylePreviewVideoPath, stylePreviewVideoPath, stylePreviewPosterPath } = await import("./resources.ts");
+    const vid = stylePreviewVideoPath(s.id) ?? bundledStylePreviewVideoPath(s.id), poster = stylePreviewPosterPath(s.id);
     if (vid) { console.log(vid); return; }
     if (poster) console.log(`poster: ${poster}`);
     console.log("No video loop downloaded yet. Run: styles fetch-previews");
@@ -181,12 +171,15 @@ async function main() {
       const conversation = (opts["--no-names"] || opts["--flat"] || presetId || dynamicTone || characters.length)
         ? { addressByName: !opts["--no-names"], characterDepth: !opts["--flat"], ...(presetId ? { presetId } : {}), ...(dynamicTone ? { dynamicTone } : {}), ...(characters.length ? { characters } : {}) }
         : undefined;
+      const durRaw = opts["--length"] ?? opts["--seconds"];
+      const durationSeconds = typeof durRaw === "string" || typeof durRaw === "number" ? Number(durRaw) : undefined;
       const slug = createProject({
         format: format as FormatId, topic,
         notes: opts["--notes"] as string | undefined,
         style: opts["--style"] as string | undefined,
         styleOptions,
         dramaStyle: opts["--drama-style"] as string | undefined,
+        durationSeconds,
         assetsDir: opts["--assets"] as string | undefined,
         docsDir: opts["--docs"] as string | undefined,
         conversation,

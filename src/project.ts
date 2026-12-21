@@ -18,19 +18,27 @@ export interface Project {
   conversation?: ConversationOptions;
 }
 
-export interface Brief { format: FormatId; topic: string; notes?: string; style?: string; styleOptions?: StyleOptions; dramaStyle?: string; assetsDir?: string; docsDir?: string; conversation?: ConversationOptions; createdAt?: string }
+export interface Brief { format: FormatId; topic: string; notes?: string; style?: string; styleOptions?: StyleOptions; dramaStyle?: string; durationSeconds?: number; assetsDir?: string; docsDir?: string; conversation?: ConversationOptions; createdAt?: string }
 
 export function loadConfig(): StudioConfig {
   const base = readJson<StudioConfig>(join(ROOT, "config", "studio.json"));
   const local = join(WORK, "config", "studio.local.json");
   const o = existsSync(local) ? readJson<Partial<StudioConfig>>(local) : {};
   const cfg = {
+    ...base,
+    ...o,
     channel: { ...base.channel, ...o.channel },
     providers: { ...base.providers, ...o.providers },
-    voice: { ...base.voice, ...o.voice },
+    voice: {
+      ...base.voice, ...o.voice,
+      // Per-role voices merge so saving one role never erases the others.
+      ...(base.voice.roles || o.voice?.roles ? { roles: { ...(base.voice.roles ?? {}), ...(o.voice?.roles ?? {}) } } : {}),
+    },
     presenter: { ...base.presenter, ...o.presenter } as StudioConfig["presenter"],
     video: { ...base.video, ...o.video },
     audio: { ...base.audio, ...o.audio },
+    // Global style customisation defaults saved from Settings apply to every project that doesn't override them.
+    styleDefaults: { ...(base.styleDefaults ?? {}), ...(o.styleDefaults ?? {}) },
   };
   // Environment overrides (CI / tests): STUDIO_LLM, STUDIO_TTS, STUDIO_IMAGE
   if (process.env.STUDIO_LLM) cfg.providers.llm = process.env.STUDIO_LLM;
@@ -77,9 +85,13 @@ export function projectFrom(dir: string, slug: string, over: { config?: Partial<
     ...(styleOptions.captionStyle && ["pop", "bar", "bar-light", "serif-fill", "sans-fill", "paper-card", "arcade-outline"].includes(styleOptions.captionStyle)
       ? { captionStyle: styleOptions.captionStyle as FormatConfig["theme"]["captionStyle"] } : {}),
   };
+  const customRange: [number, number] | undefined =
+    typeof b.durationSeconds === "number" && Number.isFinite(b.durationSeconds) && b.durationSeconds >= 10
+      ? [Math.max(8, Math.round(b.durationSeconds * 0.85)), Math.round(b.durationSeconds * 1.15)]
+      : undefined;
   // The art style's palette and font replace the format theme, so one switch restyles the whole video.
-  const fmt = style || Object.keys(styleOptions).length
-    ? { ...format, theme, ...(style?.targetSeconds ? { targetSeconds: style.targetSeconds } : {}) }
+  const fmt = style || Object.keys(styleOptions).length || customRange
+    ? { ...format, theme, ...(style?.targetSeconds ? { targetSeconds: style.targetSeconds } : {}), ...(customRange ? { targetSeconds: customRange } : {}) }
     : format;
   const video = styleOptions.aspect === "16:9" ? { ...baseCfg.video, width: 1920, height: 1080 }
     : styleOptions.aspect === "9:16" ? { ...baseCfg.video, width: 1080, height: 1920 }

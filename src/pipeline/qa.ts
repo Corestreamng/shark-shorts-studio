@@ -3,6 +3,7 @@ import { hasAudioStream, measureLufs, probeDuration, probeVideo } from "../lib/m
 import { ensureDir, log, readJson, round, run, writeJson } from "../lib/util.ts";
 import { isFresh, nodeInputs, plan, record } from "../engine/graph.ts";
 import { fixPlan, loadReview } from "../engine/review.ts";
+import { loadFilmMeta, usesFilmMode } from "./film.ts";
 import type { Project } from "../project.ts";
 import type { Script, Timing } from "../types.ts";
 
@@ -97,6 +98,10 @@ export function qaStage(pr: Project, force = false): boolean {
     const v = probeVideo(mp4), dur = probeDuration(mp4), mb = statSync(mp4).size / 1e6;
     add("resolution", v.width === pr.config.video.width && v.height === pr.config.video.height, `${v.width}x${v.height} (want ${pr.config.video.width}x${pr.config.video.height})`);
     add("duration-matches", Math.abs(dur - timing.total) < 0.6, `video ${dur.toFixed(2)}s vs plan ${timing.total}s`);
+    if (usesFilmMode(pr)) {
+      const fm = loadFilmMeta(pr);
+      add("film-runtime", !!fm?.probeOk, fm ? `continuous template film (${fm.probeSummary}, ${fm.attempts} attempt${fm.attempts === 1 ? "" : "s"})` : "continuous film metadata missing — regenerate visuals", fm?.probeOk ? "warn" : "fail", { field: "visual" });
+    }
     if (pr.style?.graphics === "code") {
       const lk = existsSync(pr.p("look.json")) ? readJson<{ passed: boolean; average: number; scenes: { id: string; score: number }[] }>(pr.p("look.json")) : null;
       add("look-review", !!lk?.passed, lk ? `diagrams average ${lk.average}/10; below 8: ${lk.scenes.filter(s => s.score < 8).map(s => `${s.id} (${s.score})`).join(", ") || "none"}` : "run the look review (every scene graded from real frames)", "warn");

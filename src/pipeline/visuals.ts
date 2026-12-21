@@ -5,10 +5,11 @@ import { assetFile, assetMetaPath, assetSource, isFresh, isPinnedAsset, nodeInpu
 import { buildVideoGuide, importProjectAssets, saveVideoGuide, scanAssetsFolder } from "../engine/assets.ts";
 import { buildImagePrompt } from "./prompts.ts";
 import { generateGraphic, usesCodeGraphics } from "./graphics.ts";
+import { filmHtmlPath, generateFilm, loadFilmMeta, usesFilmMode } from "./film.ts";
 import { directStage, loadDirection } from "./direction.ts";
 import { directPresenter, presenterFor } from "./presenters.ts";
 import type { Brief, Project } from "../project.ts";
-import type { Script } from "../types.ts";
+import type { Script, Timing } from "../types.ts";
 
 /**
  * Per-scene pictures. Uploaded or folder-assigned files are PINNED: never overwritten or regenerated.
@@ -32,6 +33,25 @@ export async function visualsStage(pr: Project, force = false) {
     }
   }
   const provider = pr.config.providers.image;
+  // Continuous template film mode: for any of the 132 upstream explainer-video `explainerExample` styles
+  // without pinned user photo/video overrides, generate ONE cohesive `video/film.html`.
+  const hasPinnedOverrides = script.scenes.some(sc => isPinnedAsset(assetSource(pr, sc.id)) || sc.visual.mediaKind === "video");
+  if (usesFilmMode(pr) && !hasPinnedOverrides) {
+    const timing = existsSync(pr.p("timing.json")) ? readJson<Timing>(pr.p("timing.json")) : null;
+    const existingMeta = loadFilmMeta(pr);
+    const inputsFresh = script.scenes.every(sc => isFresh(pr, `visual:${sc.id}`));
+    const upToDate = !force && existsSync(filmHtmlPath(pr)) && existingMeta?.probeOk && inputsFresh && existingMeta.styleId === pr.style?.id && existingMeta.shots === script.scenes.length;
+    if (upToDate) {
+      log.ok(`continuous film up to date (${pr.style?.label}, ${existingMeta!.shots} beats)`);
+    } else {
+      await generateFilm(pr, script, timing);
+    }
+    for (const sc of script.scenes) {
+      const id = `visual:${sc.id}`;
+      record(pr, id, nodeInputs(pr, id));
+    }
+    return;
+  }
   let made = 0, kept = 0, pinned = 0, art = 0, guides = 0;
   const failed: string[] = [];
   let quota = "";

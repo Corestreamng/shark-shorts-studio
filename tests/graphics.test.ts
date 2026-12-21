@@ -27,6 +27,14 @@ test("graphic scoping prefixes ids, url refs and selectors per scene", () => {
   assert.match(g.js, /'#gfx-s4 \.g-dot'/);
 });
 
+test("graphic lint accepts K.canvas2d, K.scene3d, and K.rng deterministic helpers", () => {
+  const rich = {
+    html: `<svg id="g-stage" width="1080" height="1920"></svg>`,
+    js: `var rand=K.rng(42); K.canvas2d(tl,function(ctx,p,t,info){ctx.fillStyle=info.colors.accent;ctx.fillRect(0,0,100*p,20);}); K.scene3d(tl,function(THREE,scene,cam){var m=new THREE.Mesh(new THREE.BoxGeometry(1,1,1),new THREE.MeshStandardMaterial({color:"#ffffff"}));scene.add(m);return{m:m};},function(THREE,scene,cam,p,t,s){s.m.rotation.y=p*6.28;});`,
+  };
+  assert.deepEqual(lintGraphic(rich, 5), []);
+});
+
 test("scopeGraphic: single-quoted ids, url() and href are scoped too (unscoped ids silently kill tweens)", () => {
   const g = scopeGraphic({ html: `<g id='g-dot'><rect fill="url('#g-grad')"/><use xlink:href='#g-dot'/></g><circle id="g-b" fill="url(#g-grad)"/>`, js: `tl.to('#g-dot',{x:1},0);tl.set('#g-r'+i,{opacity:0},0);` }, "s15");
   assert.match(g.html, /id='s15-g-dot'/);

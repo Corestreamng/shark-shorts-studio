@@ -8,6 +8,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
   && rm -rf /var/lib/apt/lists/*
 
 ENV SHARK_SHORTS_STUDIO_DATA=/opt/studio-data \
+    EXPLAINER_ROOT=/opt/explainer-video \
     HYPERFRAMES_BROWSER_PATH=/usr/bin/chromium \
     CHROME_BIN=/usr/bin/chromium \
     HYPERFRAMES_NO_TELEMETRY=1 \
@@ -26,7 +27,7 @@ COPY . .
 # Voice model (Kokoro, Apache-2.0) and the web app (prebuilt from the release if app/build/web isn't in the build context).
 ARG VOICE_SIZE=--small
 RUN npm run setup -- --voice kokoro $VOICE_SIZE --app auto \
-  && mkdir -p /data && chown -R node:node /app /opt/studio-data /data
+  && mkdir -p /data && chown -R node:node /app /opt/studio-data /opt/explainer-video /data
 
 USER node
 ENV HOME=/data/home

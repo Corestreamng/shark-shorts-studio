@@ -37,6 +37,8 @@ jobs:
           esac
           ffmpeg -version | head -1
       - run: npm ci
+      - name: explainer-video engine
+        run: npm run explainer:setup
       - name: unit tests
         run: npm test
       - name: cache voice model

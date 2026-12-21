@@ -12,14 +12,14 @@ test("every shipped style has a category and a complete licence record", () => {
   assert.deepEqual(validateCatalog(), []);
 });
 
-test("replicated catalog styles and legacy aliases resolve cleanly", () => {
+test("catalog styles and legacy aliases resolve cleanly", () => {
   const ids = listArtStyles().map(s => s.id);
   for (const id of [
     "prism-vector-cosmos", "frosted-terminal-cli", "relativistic-well-shader",
     "history-chalk-qa", "relief-halftone-map", "monochrome-noir-essay",
     "stomp-drum-typography", "creator-stack-blueprint", "neural-glitch-hud",
   ]) {
-    assert.ok(ids.includes(id), `missing replicated style ${id}`);
+    assert.ok(ids.includes(id), `missing catalog style ${id}`);
   }
   for (const legacyId of Object.keys(LEGACY_STYLE_ALIASES)) {
     const loaded = loadArtStyle(legacyId);
@@ -57,20 +57,29 @@ test("the generated licence ledger in docs is up to date", () => {
   assert.equal(onDisk, provenanceMarkdown(), "run: npm run styles:provenance");
 });
 
-test("every code-drawn style has a replicated example demo, guide and deterministic content hash", async () => {
+test("every code-drawn style points at a real upstream explainer-video style, guide, demo and deterministic content hash", async () => {
   const { styleContentHash } = await import("../src/engine/stylepreview.ts");
+  const { requireExplainerRoot, repoStyle } = await import("../src/explainer/repo.ts");
+  const root = requireExplainerRoot();
   const codeStyles = listArtStyles().filter(s => s.graphics === "code");
   assert.equal(codeStyles.length, 132);
   for (const s of codeStyles) {
     assert.ok(s.explainerExample, `${s.id} is missing explainerExample`);
-    const demo = join(ROOT, "styles", "examples", s.explainerExample, "demo.html");
-    const doc = join(ROOT, "styles", "examples", s.explainerExample, "STYLE.md");
-    assert.equal(existsSync(demo), true, `${s.id} missing demo.html`);
-    assert.equal(existsSync(doc), true, `${s.id} missing STYLE.md`);
-    const html = readFileSync(demo, "utf8");
-    assert.match(html, /ExplainerStage/, `${s.id} demo.html should use ExplainerStage`);
+    const ref = repoStyle(root, s.explainerExample!);
+    assert.ok(ref, `${s.id} points at unknown upstream style ${s.explainerExample}`);
+    assert.equal(existsSync(ref.demoPath), true, `${s.id} missing upstream demo/index.html`);
+    assert.equal(existsSync(ref.styleDocPath), true, `${s.id} missing upstream STYLE.md`);
+    const html = readFileSync(ref.demoPath, "utf8");
+    assert.match(html, /ExplainerStage/, `${s.id} demo/index.html should use ExplainerStage`);
     assert.equal(styleContentHash(s).length, 16);
   }
+});
+
+test("upstream style slugs map one-to-one onto distinct studio ids and labels", () => {
+  const styles = listArtStyles();
+  assert.equal(new Set(styles.map(s => s.explainerExample)).size, 132);
+  assert.equal(new Set(styles.map(s => s.id)).size, 132);
+  assert.equal(new Set(styles.map(s => s.label.toLowerCase())).size, 132);
 });
 
 test("styleOptions parse, validate, apply contrast repair and 16:9 dimensions", async () => {
@@ -119,7 +128,18 @@ test("styleOptions parse, validate, apply contrast repair and 16:9 dimensions", 
   assert.equal(pr.config.video.width, 1080);
 });
 
-test("the replicated catalog has all 132 styles with unique ids, unique names and distinct personalities", () => {
+test("every sample style ships its poster and 5-second clip inside the app", () => {
+  const pubspec = readFileSync(join(ROOT, "app", "pubspec.yaml"), "utf8");
+  assert.match(pubspec, /assets\/previews\//, "app/pubspec.yaml must pack the preview clips");
+  const styles = listArtStyles().filter(s => s.explainerExample);
+  assert.equal(styles.length, 132);
+  for (const s of styles) {
+    assert.equal(existsSync(join(ROOT, "app", "assets", "styles", `${s.id}.webp`)), true, `${s.id} is missing its poster`);
+    assert.equal(existsSync(join(ROOT, "app", "assets", "previews", `${s.id}.mp4`)), true, `${s.id} is missing its 5-second clip`);
+  }
+});
+
+test("the upstream catalog has all 132 styles with unique ids, unique names and distinct personalities", () => {
   const styles = listArtStyles();
   assert.equal(styles.length, 132, `expected 132 styles, got ${styles.length}`);
   assert.equal(new Set(styles.map(s => s.id)).size, 132, "duplicate style ids found");

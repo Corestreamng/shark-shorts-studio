@@ -89,6 +89,31 @@ Every step records a content hash of each of its inputs (`projects/<slug>/manife
 so nothing runs twice and nothing stays stale. `npm run studio -- plan <slug>` and `trace <slug> <node>` expose this from the terminal.
 The QA gate also decodes real frames (every scene, plus frame 0 for the thumbnail) and verifies the voice was built from the current script.
 
+## Explainer-video styles (doorlessai/explainer-video)
+
+The 132 art styles are wrapped live from the MIT-licensed [doorlessai/explainer-video](https://github.com/doorlessai/explainer-video) repository instead of copying its scenes into this tree.
+`npm run setup` clones it into `~/.cache/doorlessai/explainer-video` and runs `npm install` there (override the location with `EXPLAINER_ROOT`); `npm run explainer:setup` does just that step.
+Each project in an explainer style is authored as one continuous `video/film.html` by the local OpenAI-compatible endpoint using the explainer-video skill, the chosen style's `STYLE.md` and its reference demo as the quality bar.
+It is linted and validated in headless Chrome for both 16:9 and 9:16 before rendering; the style's palette and typography still drive the pipeline theme, voice and prompts.
+
+Set the local endpoint in `.env` (all explainer generation goes through it, with no fallback provider):
+
+```bash
+OPENAI_BASE_URL=http://127.0.0.1:31415/v1
+OPENAI_API_KEY=...
+OPENAI_MODEL=auto
+```
+
+Generate 5-second 480p samples on random topics and random styles from the catalog:
+
+```bash
+npm run explainer:samples -- --n 5 --seed 42 --out out/explainer-samples
+```
+
+Each sample writes `index.html`, `clip.mp4` (854×480 or 480×854, H.264), `poster.png` and `result.json` with the model route and validation metrics. Useful flags: `--style <id>` / `--topic "..."` (repeatable), `--aspect 9:16`, `--max-attempts 5`, `--force` (regenerate), `--only <slug>` (rerun one entry of an existing seeded batch), and `--help`.
+
+The wrapper prompt encodes the upstream skill, `STYLE.md`, a reference-demo excerpt and hard-won API rules: paint the canvas background yourself (Canvas2D rejects CSS gradient strings), keep text inside `stage.safe` on both aspects with fixed headline/subject/caption bands so boxes never collide, draw all words through `st.drawText`/`st.drawCaptions`, and actually render 3D worlds every frame (`world.renderToStage(stage)` for `createPhysicalWorld`, `three.render()` for `createThreeStage`). Static lint rejects unrendered 3D worlds, raw `ctx.fillText`, bare `three` imports without an importmap and CSS-gradient canvas colors; runtime validation samples both aspects for JS errors, blank/frozen frames, sparse scenes, text collisions and out-of-frame text, and repair feedback names the exact overlapping labels, undefined identifiers and 3D rendering mistakes to fix.
+
 ## Providers (config/studio.local.json, git-ignored)
 
 | Slot | Free / cheap | Paid |

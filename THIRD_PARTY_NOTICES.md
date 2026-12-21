@@ -23,8 +23,8 @@ copied into every installer (`engine/THIRD_PARTY_NOTICES.md`).
 | Source | Licence | Scope used |
 |---|---|---|
 | `doorlessai/stickman-video-director` | MIT (code) · CC0-1.0 (curated SFX/transitions subset) | Engine B1–B10 style ideas/rig patterns and curated CC0-1.0 SFX subset (`audio-pack`). |
-| `doorlessai/explainer-video` (`Crazy Mei`) | MIT | Core `ExplainerStage` runtime (`styles/runtime/`), style guides (`STYLE.md`), and replicated 132 Three.js / Canvas example templates (`styles/examples/`). |
-| `three` (`three.js`) | MIT | 3D WebGL geometry, lighting, and shader runtime bundled in `styles/vendor/three/`. |
+| `doorlessai/explainer-video` (`Crazy Mei`) | MIT | Upstream 132-style catalog, `ExplainerStage` runtime, skill instructions and example scenes used through the wrapper; cloned on demand into `~/.cache/doorlessai/explainer-video` (MIT notice preserved there). |
+| `three` (`three.js`) | MIT | 3D WebGL geometry, lighting, and shader runtime installed with the external explainer-video engine. |
 | `elvarofficial/teardown` | MIT (code) · CC0-1.0 (`sfx/samples/`) | Exploded machine/gauge patterns and 12 recorded CC0-1.0 OGG sound samples. |
 | `wheresryan22/anatomy` | MIT | Isometric mechanical cutaway & dial/figure diagram patterns. |
 | `AirsupHQ/factory-skill` | MIT (includes Three.js, MIT) | Factory/conveyor process simulation & bottleneck highlight patterns. |

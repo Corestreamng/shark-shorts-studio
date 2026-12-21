@@ -1,0 +1,662 @@
+[
+  {
+    "repo": "macbook-3d-showcase",
+    "id": "titanium-laptop-stage",
+    "label": "Titanium Laptop Stage"
+  },
+  {
+    "repo": "saas-spatial-tour",
+    "id": "spatial-glass-walk",
+    "label": "Spatial Glass Walk"
+  },
+  {
+    "repo": "iphone-spatial-reel",
+    "id": "handset-studio-reel",
+    "label": "Handset Studio Reel"
+  },
+  {
+    "repo": "spatial-command-k",
+    "id": "command-palette-beam",
+    "label": "Command Palette Beam"
+  },
+  {
+    "repo": "github-3d-skyline",
+    "id": "commit-skyline-3d",
+    "label": "Commit Skyline 3D"
+  },
+  {
+    "repo": "bento-keynote",
+    "id": "keynote-bento-wall",
+    "label": "Keynote Bento Wall"
+  },
+  {
+    "repo": "product-hunt-teaser",
+    "id": "launch-day-spotlight",
+    "label": "Launch Day Spotlight"
+  },
+  {
+    "repo": "before-after-ux-slider",
+    "id": "split-wipe-redesign",
+    "label": "Split Wipe Redesign"
+  },
+  {
+    "repo": "pricing-tier-magnet",
+    "id": "pro-tier-magnet",
+    "label": "Pro Tier Magnet"
+  },
+  {
+    "repo": "founder-mrr-milestone",
+    "id": "revenue-milestone-log",
+    "label": "Revenue Milestone Log"
+  },
+  {
+    "repo": "kinetic-stomp-drums",
+    "id": "stomp-drum-typography",
+    "label": "Stomp Drum Typography"
+  },
+  {
+    "repo": "social-thread-viral",
+    "id": "viral-thread-breakdown",
+    "label": "Viral Thread Breakdown"
+  },
+  {
+    "repo": "year-wrapped-recap",
+    "id": "annual-wrapped-mosaic",
+    "label": "Annual Wrapped Mosaic"
+  },
+  {
+    "repo": "satire-punch-explainer",
+    "id": "snark-punch-satire",
+    "label": "Snark Punch Satire"
+  },
+  {
+    "repo": "quiz-countdown-hook",
+    "id": "five-second-brain-quiz",
+    "label": "Five-Second Brain Quiz"
+  },
+  {
+    "repo": "receipt-expose-scroll",
+    "id": "itemized-receipt-expose",
+    "label": "Itemized Receipt Expose"
+  },
+  {
+    "repo": "day30-challenge-tracker",
+    "id": "thirty-day-scoreboard",
+    "label": "Thirty-Day Scoreboard"
+  },
+  {
+    "repo": "quote-highlighter-reel",
+    "id": "margin-quote-highlight",
+    "label": "Margin Quote Highlight"
+  },
+  {
+    "repo": "viral-retention-hook",
+    "id": "viral-retention-card",
+    "label": "Viral Retention Card"
+  },
+  {
+    "repo": "casually-minimal-doodle",
+    "id": "minimal-doodle-stick",
+    "label": "Minimal Doodle Stick"
+  },
+  {
+    "repo": "infographics-flat-motion",
+    "id": "vivid-flat-infographic",
+    "label": "Vivid Flat Infographic"
+  },
+  {
+    "repo": "agent-swarm-orch",
+    "id": "agent-swarm-topology",
+    "label": "Agent Swarm Topology"
+  },
+  {
+    "repo": "cinema-code-diff",
+    "id": "code-diff-flamegraph",
+    "label": "Code Diff & Flamegraph"
+  },
+  {
+    "repo": "cli-terminal-launch",
+    "id": "frosted-terminal-cli",
+    "label": "Frosted Terminal CLI"
+  },
+  {
+    "repo": "llm-transformer-3d",
+    "id": "neural-matrix-lattice",
+    "label": "Neural Matrix Lattice"
+  },
+  {
+    "repo": "system-arch-iso",
+    "id": "isometric-cloud-mesh",
+    "label": "Isometric Cloud Mesh"
+  },
+  {
+    "repo": "algorithm-manim-canvas",
+    "id": "wave-search-visualizer",
+    "label": "Wave Search Visualizer"
+  },
+  {
+    "repo": "intuitive-3d-physics",
+    "id": "semiconductor-field-3d",
+    "label": "Semiconductor Field 3D"
+  },
+  {
+    "repo": "kinetic-data-poster",
+    "id": "kinetic-metric-poster",
+    "label": "Kinetic Metric Poster"
+  },
+  {
+    "repo": "stat-chart-race",
+    "id": "animated-rank-race",
+    "label": "Animated Rank Race"
+  },
+  {
+    "repo": "ai-risk-creature-fable",
+    "id": "painted-fable-stage",
+    "label": "Painted Fable Stage"
+  },
+  {
+    "repo": "ai-automation-pipeline",
+    "id": "autonomous-flow-rig",
+    "label": "Autonomous Flow Rig"
+  },
+  {
+    "repo": "old-vs-new-workflow",
+    "id": "dual-clock-comparison",
+    "label": "Dual Clock Comparison"
+  },
+  {
+    "repo": "prompt-to-profit-loop",
+    "id": "channel-flywheel-loop",
+    "label": "Channel Flywheel Loop"
+  },
+  {
+    "repo": "side-hustle-scoreboard",
+    "id": "model-roi-scoreboard",
+    "label": "Model ROI Scoreboard"
+  },
+  {
+    "repo": "api-cost-showdown",
+    "id": "cloud-vs-oss-ledger",
+    "label": "Cloud vs Open-Source Ledger"
+  },
+  {
+    "repo": "local-vs-cloud-stack",
+    "id": "local-vs-cloud-compute",
+    "label": "Local vs Cloud Compute"
+  },
+  {
+    "repo": "tool-stack-blueprint",
+    "id": "creator-stack-blueprint",
+    "label": "Creator Stack Blueprint"
+  },
+  {
+    "repo": "branch-hardware-3d",
+    "id": "silicon-trace-cutaway",
+    "label": "Silicon Trace Cutaway"
+  },
+  {
+    "repo": "coldfusion-empire",
+    "id": "silicon-empire-docu",
+    "label": "Silicon Empire Chronicle"
+  },
+  {
+    "repo": "vox-halftone",
+    "id": "relief-halftone-map",
+    "label": "Relief Halftone Atlas"
+  },
+  {
+    "repo": "magnates-corkboard",
+    "id": "red-thread-corkboard",
+    "label": "Red-Thread Corkboard"
+  },
+  {
+    "repo": "split-timeline-heist",
+    "id": "dual-timeline-heist",
+    "label": "Dual Timeline Heist"
+  },
+  {
+    "repo": "sunnyv2-rise-fall",
+    "id": "creator-rise-fall-reel",
+    "label": "Creator Rise & Fall Reel"
+  },
+  {
+    "repo": "aviation-blackbox-radar",
+    "id": "blackbox-flight-radar",
+    "label": "Black-Box Flight Radar"
+  },
+  {
+    "repo": "fern-3d-crime-room",
+    "id": "noir-vault-diorama",
+    "label": "Noir Vault Diorama"
+  },
+  {
+    "repo": "ponzi-pyramid-collapse",
+    "id": "pyramid-liquidity-crash",
+    "label": "Pyramid Liquidity Crash"
+  },
+  {
+    "repo": "dayone-docu-essay",
+    "id": "crimson-monochrome-essay",
+    "label": "Crimson Monochrome Essay"
+  },
+  {
+    "repo": "aviation-design-chronicle",
+    "id": "polar-airframe-cutaway",
+    "label": "Polar Airframe Cutaway"
+  },
+  {
+    "repo": "kento-bento-blueprint",
+    "id": "papercraft-heist-plan",
+    "label": "Papercraft Heist Plan"
+  },
+  {
+    "repo": "lemmino-noir-dossier",
+    "id": "casefile-noir-dossier",
+    "label": "Casefile Noir Dossier"
+  },
+  {
+    "repo": "epichistory-3d-campaign",
+    "id": "dramatic-sea-campaign",
+    "label": "Dramatic Sea Campaign"
+  },
+  {
+    "repo": "macmave-3d-mystery",
+    "id": "obsidian-dossier-mystery",
+    "label": "Night Search Diorama"
+  },
+  {
+    "repo": "3d-globe-network",
+    "id": "subsea-orbital-globe",
+    "label": "Subsea & Orbital Globe"
+  },
+  {
+    "repo": "geopolitics-chokepoint",
+    "id": "strait-chokepoint-globe",
+    "label": "Strait Chokepoint Globe"
+  },
+  {
+    "repo": "wealth-compounding",
+    "id": "compound-ledger-curve",
+    "label": "Compound Ledger Curve"
+  },
+  {
+    "repo": "macro-cycle-clock",
+    "id": "macro-credit-gearwork",
+    "label": "Macro Credit Gearwork"
+  },
+  {
+    "repo": "rich-vs-broke-cashflow",
+    "id": "dual-paycheck-cashflow",
+    "label": "Dual Paycheck Cashflow"
+  },
+  {
+    "repo": "inflation-basket-shrink",
+    "id": "grocery-shrinkflation-test",
+    "label": "Grocery Shrinkflation Test"
+  },
+  {
+    "repo": "spotlight-map-flyover",
+    "id": "topographic-spotlight-map",
+    "label": "Topographic Spotlight Map"
+  },
+  {
+    "repo": "empire-territory-timelapse",
+    "id": "hub-footprint-timelapse",
+    "label": "Hub Footprint Timelapse"
+  },
+  {
+    "repo": "battle-map-tactics",
+    "id": "double-envelopment-map",
+    "label": "Tactical Envelopment Map"
+  },
+  {
+    "repo": "billion-dark-cinema",
+    "id": "monochrome-noir-essay",
+    "label": "Quiet Capital Essay"
+  },
+  {
+    "repo": "metro-line-growth",
+    "id": "transit-rail-chronicle",
+    "label": "Transit Rail Chronicle"
+  },
+  {
+    "repo": "ops-room-track",
+    "id": "fleet-taskforce-radar",
+    "label": "Fleet Task-Force Radar"
+  },
+  {
+    "repo": "military-toe-cards",
+    "id": "formation-order-cards",
+    "label": "Formation Order Cards"
+  },
+  {
+    "repo": "siege-fortress-diagram",
+    "id": "bastion-siege-cutaway",
+    "label": "Bastion Siege Cutaway"
+  },
+  {
+    "repo": "naval-convoy-chart",
+    "id": "sea-convoy-lane-chart",
+    "label": "Sea Convoy Lane Chart"
+  },
+  {
+    "repo": "polity-year-morph",
+    "id": "dynasty-border-atlas",
+    "label": "Dynasty Border Atlas"
+  },
+  {
+    "repo": "empire-rank-timeline",
+    "id": "sovereign-peak-timeline",
+    "label": "Sovereign Peak Timeline"
+  },
+  {
+    "repo": "border-microcartography",
+    "id": "enclave-border-zoom",
+    "label": "Enclave Border Zoom"
+  },
+  {
+    "repo": "geo-puzzle-diagram",
+    "id": "lost-harbor-cartography",
+    "label": "Lost Harbor Cartography"
+  },
+  {
+    "repo": "nation-animated-chronicle",
+    "id": "partition-border-chronicle",
+    "label": "Partition Border Chronicle"
+  },
+  {
+    "repo": "rise-fall-map-essay",
+    "id": "diplomatic-treaty-map",
+    "label": "Diplomatic Treaty Map"
+  },
+  {
+    "repo": "ancient-civ-mapboard",
+    "id": "bronze-age-migration-board",
+    "label": "Bronze Age Migration Board"
+  },
+  {
+    "repo": "token-senate-diagram",
+    "id": "senate-chamber-tokens",
+    "label": "Senate Chamber Tokens"
+  },
+  {
+    "repo": "flotilla-track-diagram",
+    "id": "carrier-duel-track-board",
+    "label": "Carrier Duel Track Board"
+  },
+  {
+    "repo": "finance-diorama-3d",
+    "id": "exchange-floor-diorama",
+    "label": "Exchange Floor Diorama"
+  },
+  {
+    "repo": "polymatter-vector-econ",
+    "id": "pastel-logistics-econ",
+    "label": "Pastel Logistics Econ"
+  },
+  {
+    "repo": "realdata-3d-columns",
+    "id": "monument-height-lineup",
+    "label": "Monument Height Lineup"
+  },
+  {
+    "repo": "bazbattles-war-parchment",
+    "id": "parchment-heraldry-map",
+    "label": "Parchment Heraldry Map"
+  },
+  {
+    "repo": "eastory-frontline-map",
+    "id": "frontline-advance-atlas",
+    "label": "Frontline Advance Atlas"
+  },
+  {
+    "repo": "geohistory-map-chronicle",
+    "id": "flat-treaty-reunification",
+    "label": "Flat Border Evolution"
+  },
+  {
+    "repo": "oversimplified-history-stage",
+    "id": "comic-campaign-atlas",
+    "label": "Comic Campaign Atlas"
+  },
+  {
+    "repo": "blackhole-glsl",
+    "id": "relativistic-well-shader",
+    "label": "Relativistic Well Shader"
+  },
+  {
+    "repo": "exploded-3d",
+    "id": "liquid-cooled-node-3d",
+    "label": "Liquid-Cooled Node 3D"
+  },
+  {
+    "repo": "kurzgesagt-cosmos",
+    "id": "prism-vector-cosmos",
+    "label": "Prism Vector Cosmos"
+  },
+  {
+    "repo": "bio-cellular-micro",
+    "id": "islet-micro-anatomy",
+    "label": "Pancreatic Tissue Anatomy"
+  },
+  {
+    "repo": "wealth-scale-skyscraper",
+    "id": "billion-cube-skyline",
+    "label": "Million-Cube City Scale"
+  },
+  {
+    "repo": "dopamine-brain-spike",
+    "id": "dopamine-synapse-pathway",
+    "label": "Dopamine Synapse Pathway"
+  },
+  {
+    "repo": "clean-vector-explainer",
+    "id": "habit-feedback-vector",
+    "label": "Habit Feedback Vector"
+  },
+  {
+    "repo": "motorsport-crash-replay",
+    "id": "slipstream-impact-replay",
+    "label": "Slipstream Impact Replay"
+  },
+  {
+    "repo": "heritage-architecture-walk",
+    "id": "colonnade-stone-walk",
+    "label": "Colonnade Stone Reconstruction"
+  },
+  {
+    "repo": "amerra-medical-3d",
+    "id": "airway-droplet-3d",
+    "label": "Airway Droplet 3D"
+  },
+  {
+    "repo": "ancient-athens-3d",
+    "id": "acropolis-marble-walk",
+    "label": "Marble Acropolis Walk"
+  },
+  {
+    "repo": "astrum-space-odyssey",
+    "id": "deep-cosmos-voyager",
+    "label": "Deep Cosmos Probe Flyby"
+  },
+  {
+    "repo": "cellular-bio-3d",
+    "id": "bioluminescent-atp-cell",
+    "label": "Bioluminescent ATP Synthase"
+  },
+  {
+    "repo": "crash-physics-3d",
+    "id": "chassis-collision-sim",
+    "label": "Chassis Collision Dynamics"
+  },
+  {
+    "repo": "evolution-agent-blobs",
+    "id": "cooperation-blob-sim",
+    "label": "Cooperation Blob Arena"
+  },
+  {
+    "repo": "hoog-3d-monolith",
+    "id": "kinetic-viaduct-monolith",
+    "label": "Kinetic Viaduct Engineering"
+  },
+  {
+    "repo": "lesics-engineering-3d",
+    "id": "brushless-stator-cutaway",
+    "label": "Brushless Stator Cutaway"
+  },
+  {
+    "repo": "science-scale-journeys",
+    "id": "stratosphere-altitude-run",
+    "label": "Stratosphere Altitude Scale"
+  },
+  {
+    "repo": "pharma-moa-whiteboard",
+    "id": "receptor-binding-whiteboard",
+    "label": "Receptor Binding Whiteboard"
+  },
+  {
+    "repo": "machine-cutaway-3d",
+    "id": "hydraulic-dozer-cutaway",
+    "label": "Hydraulic Actuator Cutaway"
+  },
+  {
+    "repo": "engineering-force-diagram",
+    "id": "bernoulli-flow-vectors",
+    "label": "Fluid Force & Vector Sketch"
+  },
+  {
+    "repo": "civic-infra-exploded",
+    "id": "subsea-cable-exploded",
+    "label": "Subsea Infrastructure Exploded"
+  },
+  {
+    "repo": "structural-load-sketch",
+    "id": "retaining-wall-moments",
+    "label": "Structural Moment Diagram"
+  },
+  {
+    "repo": "industrial-flow-cutaway",
+    "id": "fractionation-column-flow",
+    "label": "Fractionation Column Cutaway"
+  },
+  {
+    "repo": "nautical-diagram-cutaway",
+    "id": "trimaran-hull-stability",
+    "label": "Trimaran Hull Stability"
+  },
+  {
+    "repo": "anatomy-orbit-tutorial",
+    "id": "rotator-cuff-orbit-3d",
+    "label": "Shoulder Muscle Orbit 3D"
+  },
+  {
+    "repo": "organ-physiology-anim",
+    "id": "venous-return-circulation",
+    "label": "Venous Return Physiology"
+  },
+  {
+    "repo": "clinical-procedure-3d",
+    "id": "surgical-layer-cutaway",
+    "label": "Clinical Layer Animation"
+  },
+  {
+    "repo": "cosmos-ambient-odyssey",
+    "id": "observable-horizon-drift",
+    "label": "Observable Horizon Odyssey"
+  },
+  {
+    "repo": "speculative-ship-systems",
+    "id": "orbital-drive-cutaway",
+    "label": "Propulsion Deck Cutaway"
+  },
+  {
+    "repo": "canon-ship-turntable",
+    "id": "hull-strut-turntable",
+    "label": "Starship Frame Turntable"
+  },
+  {
+    "repo": "globaldata-3d-scale",
+    "id": "dark-stage-lunar-lineup",
+    "label": "Planetary Radius Arena"
+  },
+  {
+    "repo": "nasa-cosmos-sim",
+    "id": "orbital-telescope-lensing",
+    "label": "Deep Orbit Lensing Sim"
+  },
+  {
+    "repo": "domino-chain-3d",
+    "id": "exponential-domino-chain",
+    "label": "Exponential Domino Chain"
+  },
+  {
+    "repo": "pareto-80-20-lever",
+    "id": "pareto-fulcrum-balance",
+    "label": "Pareto Fulcrum Balance"
+  },
+  {
+    "repo": "desktop-stickman-studio",
+    "id": "cursor-rebellion-desk",
+    "label": "Cursor Rebellion Workspace"
+  },
+  {
+    "repo": "mindset-minimal-ink",
+    "id": "mythic-ink-chronicle",
+    "label": "Noise Subtraction Essay"
+  },
+  {
+    "repo": "stick-qa-history",
+    "id": "history-chalk-qa",
+    "label": "Stickman History Q&A"
+  },
+  {
+    "repo": "illustrated-civilization-story",
+    "id": "chalk-seal-archaeology",
+    "label": "Chalkboard Civilization Sketch"
+  },
+  {
+    "repo": "domain-knowledge-poster",
+    "id": "discipline-taxonomy-poster",
+    "label": "Discipline Taxonomy Map"
+  },
+  {
+    "repo": "cgpgrey-stick-logic",
+    "id": "monochrome-crown-logic",
+    "label": "Monochrome Ballot Logic"
+  },
+  {
+    "repo": "schooloflife-vintage-collage",
+    "id": "vintage-collage-essay",
+    "label": "Vintage Gouache Collage"
+  },
+  {
+    "repo": "quantum-fluid-shader",
+    "id": "quantum-wavefield-glsl",
+    "label": "Quantum Wavefield Shader"
+  },
+  {
+    "repo": "swiss-kinetic",
+    "id": "swiss-grid-kinetic",
+    "label": "Swiss Grid Typography"
+  },
+  {
+    "repo": "cyberpunk-glitch",
+    "id": "neural-glitch-hud",
+    "label": "High-Contrast Breach HUD"
+  },
+  {
+    "repo": "liquid-glass-manifesto",
+    "id": "optical-liquid-glass",
+    "label": "Optical Liquid Glass"
+  },
+  {
+    "repo": "teded-editorial-cutout",
+    "id": "storybook-paper-cutout",
+    "label": "Botanical Paper Cutout"
+  },
+  {
+    "repo": "sports-telestrator",
+    "id": "pitch-tactical-board",
+    "label": "Match Telestrator Pitch"
+  }
+]

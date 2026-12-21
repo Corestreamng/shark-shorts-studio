@@ -6,7 +6,9 @@
  */
 import { openProject } from "./project.ts";
 import { runStage } from "./engine/stages.ts";
+import { loadEnv } from "./lib/util.ts";
 
+loadEnv();
 const a = JSON.parse(process.argv[2] ?? "{}");
 try {
   if (a.stage === "setup-voice") {

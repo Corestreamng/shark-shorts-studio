@@ -52,7 +52,9 @@ registerProvider({
       args.push("--tools", web ? "WebSearch,WebFetch" : "");
       if (web) args.push("--allowedTools", "WebSearch", "WebFetch");
     }
-    if (process.env.CLAUDE_CLI_MODEL) args.push("--model", process.env.CLAUDE_CLI_MODEL);
+    // Pin to claude-opus-5-5 by default (avoids local proxy's "auto" alias resolution to weak model)
+    const model = process.env.CLAUDE_CLI_MODEL?.trim() || "claude-opus-5-5";
+    args.push("--model", model);
     args.push("--output-format", "json");
     const r = await runAsync("claude", args, { input: user, cwd: tmpdir(), timeout: TIMEOUT });
     return parseClaudeCli(r);
@@ -543,6 +545,37 @@ export async function discoverProviderModels(setting: string, opts: { provider?:
 }
 
 export interface Attempt { provider: string; ok: boolean; error?: string }
+/**
+ * Ask the chain for raw text (used for complete single-file HTML continuous films).
+ * Retries transient errors per provider, falling back down the chain on failure.
+ */
+export async function completeText(setting: string, req: LlmRequest): Promise<{ text: string; provider: string; attempts: Attempt[] }> {
+  const chain = resolveChain(setting).filter(p => (!req.web || p.web) && (!req.images?.length || p.vision));
+  if (!chain.length) throw new Error("No LLM is available. Configure a provider in Settings.");
+  const attempts: Attempt[] = [];
+  for (const p of chain) {
+    const waits = backoff();
+    try {
+      let text = "";
+      for (let k = 0; ; k++) {
+        try { text = await p.complete(req); break; } catch (e: any) {
+          const transient = e?.transient ?? isTransient(String(e?.message ?? e));
+          if (!transient || k >= waits.length) throw e;
+          process.stderr.write(`    ${p.id}: transient error, retrying in ${Math.round(waits[k] / 1000)}s (${String(e.message).slice(0, 120)})\n`);
+          await sleep(waits[k]);
+        }
+      }
+      attempts.push({ provider: p.id, ok: true });
+      return { text, provider: p.id, attempts };
+    } catch (e: any) {
+      const msg = String(e.message ?? e);
+      attempts.push({ provider: p.id, ok: false, error: msg.slice(0, 300) });
+      if (e instanceof QuotaError && chain.length === 1) throw e;
+    }
+  }
+  throw new Error("Every LLM failed:\n" + attempts.filter(a => !a.ok).map(a => ` - ${a.provider}: ${a.error}`).join("\n"));
+}
+
 /**
  * Ask the chain for JSON and validate it. Each provider gets one self-repair retry that feeds back the exact
  * validation error; if it still fails we move to the next provider.

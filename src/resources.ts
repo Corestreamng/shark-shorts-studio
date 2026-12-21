@@ -315,6 +315,17 @@ export function stylePreviewVideoPath(id: string): string | null {
   return null;
 }
 
+/** The 5-second sample clip that ships inside the Flutter app build, used when no newer download exists. */
+export function bundledStylePreviewVideoPath(id: string): string | null {
+  if (!SAFE_STYLE_ID.test(id)) return null;
+  for (const cand of [id, resolveStyleId(id)]) {
+    if (!SAFE_STYLE_ID.test(cand)) continue;
+    const bundled = join(ROOT, "app", "assets", "previews", `${cand}.mp4`);
+    if (existsSync(bundled)) return bundled;
+  }
+  return null;
+}
+
 export function stylePreviewPosterPath(id: string): string | null {
   if (!SAFE_STYLE_ID.test(id)) return null;
   for (const cand of [id, resolveStyleId(id)]) {
@@ -376,7 +387,7 @@ export async function installStylePreviews(log: Log = say) {
   }, log);
 }
 
-/** Generate 5s @ 24fps 480p previews + WebP screenshots locally for every replicated style into the app data directory. */
+/** Generate 5s @ 24fps 480p previews + WebP posters from the upstream explainer-video demos into the app data directory. */
 export async function generateStylePreviews(
   opts: { only?: string[]; missingOnly?: boolean; force?: boolean; syncPosters?: boolean; budgetKb?: number; workers?: number } = {},
   log: Log = say,

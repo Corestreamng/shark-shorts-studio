@@ -81,6 +81,13 @@ export async function runSetup(argv: string[]) {
   if (!existsSync(join(ROOT, "node_modules", "hyperframes"))) { say("▶ npm install"); sh(IS_WIN ? "npm.cmd" : "npm", ["install"], { cwd: ROOT }); }
   ok("node packages");
 
+  say("▶ explainer-video engine (doorlessai/explainer-video, MIT · 132 styles)");
+  {
+    const { ensureExplainerRepo } = await import("./explainer/repo.ts");
+    const root = await ensureExplainerRepo({ logSteps: false });
+    ok(`explainer-video ready at ${root}`);
+  }
+
   if (voice === "kokoro") await setupKokoro(small);
   else if (voice !== "none") warn(`unknown --voice ${voice} (kokoro | none)`);
   if (app !== "skip") await setupApp(app).catch(e => warn(`web app: ${e.message}. The CLI works without it; see README → The studio app.`));

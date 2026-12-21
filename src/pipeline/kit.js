@@ -474,6 +474,142 @@
         for (var tk = 24; tk < h - 20; tk += 36) el("line", { x1: cx + 22, y1: y + tk, x2: cx + 38, y2: y + tk, stroke: "#cbd5e1", "stroke-width": 3 }, g);
         return g;
       },
+      /** Seeded deterministic Mulberry32 PRNG (returns fn() in [0, 1)). Safe replacement for Math.random. */
+      rng: function (seed) {
+        var s = (seed >>> 0) || 1337;
+        return function () {
+          s |= 0; s = (s + 0x6D2B79F5) | 0;
+          var t = Math.imul(s ^ (s >>> 15), 1 | s);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      },
+      /** Ease helpers for Canvas2D / 3D frame functions. */
+      ease: {
+        clamp: function (v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; },
+        lerp: function (a, b, t) { return a + (b - a) * t; },
+        smoothstep: function (e0, e1, x) { var t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0 || 1))); return t * t * (3 - 2 * t); },
+        outCubic: function (t) { t = Math.max(0, Math.min(1, t)); return 1 - Math.pow(1 - t, 3); },
+        outBack: function (t) { t = Math.max(0, Math.min(1, t)) - 1; var s = 1.70158; return 1 + (s + 1) * t * t * t + s * t * t; },
+      },
+      /** Resolved hex/CSS palette colors of the current scene stage. */
+      palette: function () {
+        var cs = getComputedStyle(root);
+        var get = function (v, fb) { var val = cs.getPropertyValue(v).trim(); return val || fb; };
+        return {
+          ground: get("--ground", "#0b0f17"),
+          ink: get("--ink", "#f1f5f9"),
+          accent: get("--accent", "#38bdf8"),
+          accent2: get("--accent2", "#fbbf24"),
+          dim: get("--dim", "#94a3b8"),
+          grid: get("--grid", "#1e293b"),
+        };
+      },
+      /** HiDPI Canvas2D layer deterministic over the scene's GSAP timeline.
+       *  fn(ctx, p, tLocal, info) where p in [0,1], info = { W, H, D, colors, rng, ease }. */
+      canvas2d: function (tl, fn, o) {
+        var opts = o || {};
+        var cw = opts.w || 1080, ch = opts.h || 1920;
+        var dur = opts.duration || Number(root.getAttribute("data-dur")) || 5;
+        var start = opts.start !== undefined ? opts.start : (Number(root.getAttribute("data-start")) || 0);
+        var cv = document.createElement("canvas");
+        cv.width = cw; cv.height = ch;
+        cv.className = "g-cv";
+        cv.style.cssText = "position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:" + (opts.z || 1);
+        root.insertBefore(cv, root.firstChild);
+        var ctx = cv.getContext("2d");
+        var pal = K.palette();
+        var info = { W: cw, H: ch, D: dur, colors: pal, rng: K.rng(opts.seed || 42), ease: K.ease };
+        var state = { p: 0 };
+        var paint = function (p) {
+          ctx.save();
+          if (opts.clear !== false) ctx.clearRect(0, 0, cw, ch);
+          try { fn(ctx, p, p * dur, info); } catch (e) { console.error("canvas2d", sid, e); }
+          ctx.restore();
+        };
+        paint(0);
+        if (tl && typeof tl.to === "function") {
+          tl.to(state, { p: 1, duration: dur, ease: "none", onUpdate: function () { paint(state.p); } }, start);
+        }
+        return cv;
+      },
+      /** Shared single-WebGL Three.js 3D stage per video (avoids Chrome WebGL context caps).
+       *  setupFn(THREE, scene, camera, info) runs once; renderFn(THREE, scene, camera, p, tLocal, state, info) runs on timeline tick. */
+      scene3d: function (tl, setupFn, renderFn, o) {
+        var T = window.THREE;
+        if (!T) return null;
+        var opts = o || {};
+        var glCanvas = document.getElementById("stage-gl");
+        if (!glCanvas) return null;
+        if (!window.__STUDIO_3D) {
+          try {
+            var renderer = new T.WebGLRenderer({ canvas: glCanvas, antialias: true, alpha: true, preserveDrawingBuffer: true, powerPreference: "high-performance" });
+            renderer.setPixelRatio(1);
+            renderer.setSize(glCanvas.width || 1080, glCanvas.height || 1920, false);
+            renderer.outputColorSpace = T.SRGBColorSpace;
+            renderer.toneMapping = T.ACESFilmicToneMapping;
+            renderer.toneMappingExposure = 1.08;
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = T.PCFSoftShadowMap;
+            var ec = document.createElement("canvas"); ec.width = 256; ec.height = 128;
+            var eg = ec.getContext("2d");
+            var grad = eg.createLinearGradient(0, 0, 0, 128);
+            grad.addColorStop(0, "#ffffff"); grad.addColorStop(0.45, "#cbd5e1"); grad.addColorStop(0.55, "#334155"); grad.addColorStop(1, "#0f172a");
+            eg.fillStyle = grad; eg.fillRect(0, 0, 256, 128);
+            eg.fillStyle = "rgba(255,255,255,0.95)"; eg.fillRect(36, 18, 64, 24); eg.fillRect(154, 16, 68, 28);
+            var envTex = new T.CanvasTexture(ec);
+            envTex.mapping = T.EquirectangularReflectionMapping;
+            envTex.colorSpace = T.SRGBColorSpace;
+            window.__STUDIO_3D = {
+              renderer: renderer, envTex: envTex, list: [], lastKey: "",
+              renderAt: function (t) {
+                var chosen = null;
+                for (var idx = 0; idx < this.list.length; idx++) {
+                  var item = this.list[idx];
+                  if (t >= item.start - 0.001 && t <= item.start + item.dur + 0.05) chosen = item;
+                }
+                if (!chosen) { glCanvas.style.opacity = "0"; return; }
+                glCanvas.style.opacity = "1";
+                var p = Math.max(0, Math.min(1, (t - chosen.start) / (chosen.dur || 1)));
+                chosen.draw(p);
+              }
+            };
+          } catch (e) { console.error("scene3d init", e); return null; }
+        }
+        var mgr = window.__STUDIO_3D;
+        var pal = K.palette();
+        var cw = glCanvas.width || 1080, ch = glCanvas.height || 1920;
+        var scene = new T.Scene();
+        scene.environment = mgr.envTex;
+        scene.environmentIntensity = opts.envIntensity !== undefined ? opts.envIntensity : 0.72;
+        var isLight = /^#[def]/i.test(pal.ground);
+        scene.add(new T.HemisphereLight(isLight ? 0xffffff : 0xdbeafe, isLight ? 0xcbd5e1 : 0x0f172a, opts.hemi !== undefined ? opts.hemi : (isLight ? 0.92 : 0.78)));
+        var key = new T.DirectionalLight(isLight ? 0xfff8eb : 0xffffff, opts.keyIntensity !== undefined ? opts.keyIntensity : (isLight ? 2.4 : 2.1));
+        key.position.set(8, 13, 9);
+        key.castShadow = true;
+        key.shadow.mapSize.set(1024, 1024);
+        key.shadow.bias = -0.0002;
+        scene.add(key);
+        var rim = new T.DirectionalLight(new T.Color(pal.accent2 || "#4fc3d9"), opts.rimIntensity !== undefined ? opts.rimIntensity : 0.85);
+        rim.position.set(-9, 6, -8);
+        scene.add(rim);
+        var camera = new T.PerspectiveCamera(opts.fov || 34, cw / ch, 0.1, 200);
+        camera.position.set(0, 3.2, 10);
+        camera.lookAt(0, 0, 0);
+        var dur = opts.duration || Number(root.getAttribute("data-dur")) || 5;
+        var start = opts.start !== undefined ? opts.start : (Number(root.getAttribute("data-start")) || 0);
+        var info = { W: cw, H: ch, D: dur, colors: pal, rng: K.rng(opts.seed || 77), ease: K.ease };
+        var uState = {};
+        try { uState = (setupFn && setupFn(T, scene, camera, info)) || {}; } catch (e) { console.error("scene3d setup", sid, e); }
+        camera.updateProjectionMatrix();
+        var draw3d = function (p) {
+          try { if (renderFn) renderFn(T, scene, camera, p, p * dur, uState, info); } catch (e) { console.error("scene3d frame", sid, e); }
+          mgr.renderer.render(scene, camera);
+        };
+        mgr.list.push({ sid: sid, start: start, dur: dur, draw: draw3d });
+        if (mgr.list.length === 1) mgr.renderAt(0);
+        return { scene: scene, camera: camera, state: uState };
+      },
       /** Two-tone security shield card centred horizontally at x with top edge y (total height ~455). */
       shieldCard: function (o) {
         var outer = group(o), cx = o.x || 540, y = o.y || 520, w = o.w || 460, col = o.color || "#22c55e", sc = o.scale || 1;
