@@ -4,11 +4,9 @@ import 'package:flutter/material.dart';
 import '../../api.dart';
 import '../../main.dart';
 import '../../widgets/common.dart';
-import '../style_picker.dart';
 import '../presenter_picker.dart';
 import '../project_screen.dart';
 import '../step_guide.dart';
-import '../../widgets/look_try_card.dart';
 import '../../widgets/style_customize_card.dart';
 
 const _mime = {'png': 'image/png', 'jpg': 'image/jpeg', 'jpeg': 'image/jpeg', 'webp': 'image/webp', 'gif': 'image/gif', 'mp4': 'video/mp4', 'webm': 'video/webm', 'mov': 'video/quicktime'};
@@ -41,6 +39,7 @@ class PicturesStep extends StatelessWidget {
     final t = Theme.of(context);
     final script = p['script'] as Json?;
     final assets = (p['assets'] as Json?) ?? {};
+    final frames = ((p['frames'] as List?) ?? const []).cast<String>().toSet();
     final videoGuides = (p['videoGuides'] as Json?) ?? {};
     final art = p['artStyle'] as Json?;
     final needsPictures = art?['graphics'] != 'code';
@@ -48,9 +47,7 @@ class PicturesStep extends StatelessWidget {
       Constrained(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         StepGuide(step: StepId.pictures, go: go, checklist: false),
         const SizedBox(height: 10),
-        if (script != null) _LookTry(project: p),
         Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
-          const StyleChip(),
           const PresenterChip(),
           Pill(needsPictures ? 'Needs pictures' : 'Drawn by code', color: needsPictures ? Palette.warn : Palette.ok, icon: needsPictures ? Icons.image_outlined : Icons.auto_awesome),
         ]),
@@ -77,6 +74,7 @@ class PicturesStep extends StatelessWidget {
                   SizedBox(width: w, child: _Tile(
                     sc: sc,
                     asset: assets['${sc['id']}'] as Json?,
+                    frameUrl: frames.contains('${sc['id']}') ? s.api!.frameUrl(s.slug!, '${sc['id']}', s.mediaVersion) : null,
                     guide: videoGuides['${sc['id']}'] as Json?,
                     url: s.api!.assetUrl(s.slug!, '${sc['id']}', s.mediaVersion),
                     onUpload: () => upload(context, '${sc['id']}'),
@@ -190,9 +188,10 @@ class _MediaFolderCardState extends State<_MediaFolderCard> {
 }
 
 class _Tile extends StatelessWidget {
-  const _Tile({required this.sc, required this.asset, required this.guide, required this.url, required this.onUpload, required this.onRemove});
+  const _Tile({required this.sc, required this.asset, required this.frameUrl, required this.guide, required this.url, required this.onUpload, required this.onRemove});
   final Json sc;
   final Json? asset;
+  final String? frameUrl;
   final Json? guide;
   final String url;
   final VoidCallback onUpload;
@@ -205,25 +204,29 @@ class _Tile extends StatelessWidget {
     final isVideo = ext != null && {'mp4', 'webm', 'mov'}.contains(ext);
     final idea = '${(sc['visual'] as Json)['prompt']}';
     final clipGuideText = guide?['prompt'] as String?;
+    final generated = asset == null && frameUrl != null;
+    final placeholder = Container(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [const Color(0xFF0A1626), const Color(0xFF0E5B66).withValues(alpha: .85)]),
+      ),
+      padding: const EdgeInsets.all(10),
+      child: Center(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          if (clipGuideText != null) ...[
+            const Icon(Icons.videocam_outlined, color: Color(0xFFFFD166), size: 28),
+            const SizedBox(height: 6),
+            Text('Needs a ${guide?['durationSeconds'] ?? 4}s clip', style: t.textTheme.labelSmall?.copyWith(color: const Color(0xFFFFD166), fontWeight: FontWeight.w700)),
+            const SizedBox(height: 4),
+          ],
+          Text(clipGuideText ?? idea, maxLines: 5, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: t.textTheme.bodySmall?.copyWith(fontStyle: FontStyle.italic, color: const Color(0xFFBFEEE8))),
+        ]),
+      ),
+    );
     Widget pic;
-    if (asset == null) {
-      pic = Container(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [const Color(0xFF0A1626), const Color(0xFF0E5B66).withValues(alpha: .85)]),
-        ),
-        padding: const EdgeInsets.all(10),
-        child: Center(
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            if (clipGuideText != null) ...[
-              const Icon(Icons.videocam_outlined, color: Color(0xFFFFD166), size: 28),
-              const SizedBox(height: 6),
-              Text('Needs a ${guide?['durationSeconds'] ?? 4}s clip', style: t.textTheme.labelSmall?.copyWith(color: const Color(0xFFFFD166), fontWeight: FontWeight.w700)),
-              const SizedBox(height: 4),
-            ],
-            Text(clipGuideText ?? idea, maxLines: 5, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: t.textTheme.bodySmall?.copyWith(fontStyle: FontStyle.italic, color: const Color(0xFFBFEEE8))),
-          ]),
-        ),
-      );
+    if (asset == null && frameUrl != null) {
+      pic = Image.network(frameUrl!, fit: BoxFit.cover, errorBuilder: (_, _, _) => placeholder);
+    } else if (asset == null) {
+      pic = placeholder;
     } else if (isVideo) {
       pic = Container(color: cs.surfaceContainerHighest, child: const Center(child: Icon(Icons.videocam, size: 36)));
     } else {
@@ -240,6 +243,7 @@ class _Tile extends StatelessWidget {
           pic,
           Positioned(left: 8, top: 8, child: Pill('Scene ${sc['id']}', color: const Color(0xFFBFEEE8))),
           if (pinned) const Positioned(right: 8, top: 8, child: Pill('Pinned', color: Palette.ok, icon: Icons.push_pin)),
+          if (generated) const Positioned(right: 8, top: 8, child: Pill('Generated', color: Palette.seafoam, icon: Icons.auto_awesome)),
           if (ext == 'gif') const Positioned(left: 8, bottom: 8, child: Pill('GIF', color: Colors.white)),
         ]))),
       ),
@@ -256,55 +260,5 @@ class _Tile extends StatelessWidget {
         ),
       ]),
     ]);
-  }
-}
-
-/// Connects the "Try a look" card to the engine for this project.
-class _LookTry extends StatefulWidget {
-  const _LookTry({required this.project});
-  final Json project;
-  @override
-  State<_LookTry> createState() => _LookTryState();
-}
-
-class _LookTryState extends State<_LookTry> {
-  Json? catalog;
-
-  @override
-  void initState() {
-    super.initState();
-    _load();
-  }
-
-  Future<void> _load() async {
-    try {
-      final c = await Scope.read(context).api!.catalog();
-      if (mounted) setState(() => catalog = c);
-    } on ApiException {
-      // the card simply stays hidden
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final s = Scope.of(context);
-    final fmt = '${(widget.project['format'] as Json?)?['id'] ?? ''}';
-    final styles = artStylesFor(catalog, fmt);
-    if (styles.isEmpty) return const SizedBox.shrink();
-    final slug = s.slug!;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 14),
-      child: LookTryCard(
-        styles: styles,
-        currentId: '${(widget.project['artStyle'] as Json?)?['id'] ?? ''}',
-        request: (id, peek) => s.api!.previewRequest(slug, kind: 'look', style: id, peek: peek),
-        poll: () => s.api!.job(slug),
-        imageUrl: (key) => s.api!.previewUrl(slug, key, 'look'),
-        onUse: (id) async {
-          await s.api!.setStyles(slug, style: id);
-          await s.reload();
-        },
-      ),
-    );
   }
 }
