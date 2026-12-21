@@ -6,6 +6,7 @@ import '../../api.dart';
 import '../project_screen.dart';
 import '../step_guide.dart';
 import '../sheets.dart';
+import 'video_step.dart';
 
 class PublishStep extends StatelessWidget {
   const PublishStep({super.key, required this.go});
@@ -28,6 +29,19 @@ class PublishStep extends StatelessWidget {
       Constrained(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         StepGuide(step: StepId.publish, go: go),
         const SizedBox(height: 14),
+        if (p['hasVideo'] == true) ...[
+          Section(
+            title: 'Your finished short',
+            help: 'Watch it once before you post, then copy the title, description and pinned comment below.',
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 280),
+                child: ClipPlayer(key: ValueKey('publish-${s.slug}-${s.mediaVersion}'), url: s.api!.videoUrl(s.slug!, s.mediaVersion)),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+        ],
         if (qa == null)
           const Section(title: 'Quality check', help: 'Make the video first. Then the studio checks the opening line, pacing, loudness and every scene.', child: SizedBox.shrink())
         else
