@@ -54,8 +54,10 @@ class Api {
   Future<Json> health() async => (await _send('GET', '/health')) as Json;
   Future<List<Json>> projects() async => ((await _send('GET', '/projects')) as List).cast<Json>();
   Future<Json> catalog() async => (await _send('GET', '/catalog')) as Json;
-  Future<Json> createProject(String format, String topic, String? notes, {String? style, String? dramaStyle, String? assetsDir, String? docsDir, Json? conversation}) async =>
-      (await _send('POST', '/projects', body: {'format': format, 'topic': topic, 'notes': ?notes, 'style': ?style, 'dramaStyle': ?dramaStyle, 'assetsDir': ?assetsDir, 'docsDir': ?docsDir, 'conversation': ?conversation})) as Json;
+  Future<Json> createProject(String format, String topic, String? notes, {String? style, String? dramaStyle, int? durationSeconds, String? assetsDir, String? docsDir, Json? conversation}) async =>
+      (await _send('POST', '/projects', body: {'format': format, 'topic': topic, 'notes': ?notes, 'style': ?style, 'dramaStyle': ?dramaStyle, 'durationSeconds': ?durationSeconds, 'assetsDir': ?assetsDir, 'docsDir': ?docsDir, 'conversation': ?conversation})) as Json;
+  Future<Json> setDuration(String slug, int? durationSeconds) async =>
+      (await _send('PUT', '/projects/$slug/brief', body: {'durationSeconds': durationSeconds})) as Json;
   Future<Json> setConversation(String slug, Json? conversation) async =>
       (await _send('PUT', '/projects/$slug/brief', body: {'conversation': conversation})) as Json;
   Future<Json> setStyles(String slug, {String? style, String? dramaStyle, Object? styleOptions = _unset}) async =>

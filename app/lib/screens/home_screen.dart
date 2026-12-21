@@ -5,10 +5,15 @@ import '../main.dart';
 import '../state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
-import 'new_project_sheet.dart';
+import 'create_short_page.dart';
 import 'project_screen.dart';
 import 'resources_screen.dart';
 import 'settings_screen.dart';
+import 'steps/video_step.dart';
+import 'style_picker.dart';
+
+void _openCreate(BuildContext context) =>
+    Navigator.push(context, MaterialPageRoute(builder: (_) => const CreateShortPage()));
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -31,7 +36,7 @@ class HomeScreen extends StatelessWidget {
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => showSheet(context, (_) => const NewProjectSheet()),
+        onPressed: () => _openCreate(context),
         icon: const Icon(Icons.add),
         label: const Text('New short'),
       ),
@@ -51,6 +56,10 @@ class HomeScreen extends StatelessWidget {
                   if (problems.isNotEmpty) ...[
                     _SetupBanner(problems: problems),
                     const SizedBox(height: 16),
+                  ],
+                  if (s.catalog != null) ...[
+                    _StyleSpotlight(catalog: s.catalog!),
+                    const SizedBox(height: 22),
                   ],
                   if (s.projects.isEmpty && !s.loading)
                     const _Empty()
@@ -145,7 +154,7 @@ class _HeroStrip extends StatelessWidget {
                   backgroundColor: Palette.seafoam,
                   foregroundColor: const Color(0xFF042229),
                 ),
-                onPressed: () => showSheet(context, (_) => const NewProjectSheet()),
+                onPressed: () => _openCreate(context),
                 icon: const Icon(Icons.add),
                 label: const Text('New short'),
               ),
@@ -372,6 +381,216 @@ class _SetupBanner extends StatelessWidget {
   }
 }
 
+class _StyleSpotlight extends StatefulWidget {
+  const _StyleSpotlight({required this.catalog});
+  final Json catalog;
+
+  @override
+  State<_StyleSpotlight> createState() => _StyleSpotlightState();
+}
+
+class _StyleSpotlightState extends State<_StyleSpotlight> {
+  String? catId;
+  String? previewId;
+  final searchCtrl = TextEditingController();
+
+  @override
+  void dispose() {
+    searchCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context);
+    final tk = AbyssalTokens.of(context);
+    final api = Scope.maybeOf(context)?.api;
+    final all = ((widget.catalog['artStyles'] as List?) ?? const []).cast<Json>().where(isSampleStyle).toList();
+    if (all.isEmpty) return const SizedBox.shrink();
+    final cats = ((widget.catalog['styleCategories'] as List?) ?? const []).cast<Json>();
+    final used = {for (final s in all) '${(s['catalog'] as Json?)?['category'] ?? ''}'};
+    final visibleCats = [for (final c in cats) if (used.contains(c['id'])) c];
+    final q = searchCtrl.text.trim().toLowerCase();
+    final list = all.where((s) {
+      if (catId != null && (s['catalog'] as Json?)?['category'] != catId) return false;
+      if (q.isNotEmpty) {
+        final tags = (((s['catalog'] as Json?)?['tags'] as List?) ?? const []).join(' ');
+        if (!'${s['label']} ${s['blurb']} ${s['id']} $tags'.toLowerCase().contains(q)) return false;
+      }
+      return true;
+    }).toList();
+    final catNames = {for (final c in cats) '${c['id']}': '${c['label']}'};
+    final previewing = previewId == null ? null : all.where((s) => s['id'] == previewId).firstOrNull;
+
+    void openWithStyle(Json s) {
+      final fmts = ((s['formats'] as List?) ?? const []).cast<String>();
+      Navigator.push(context, MaterialPageRoute(builder: (_) => CreateShortPage(initialStyle: '${s['id']}', initialFormat: fmts.isNotEmpty ? fmts.first : 'explainer')));
+    }
+
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        const Icon(Icons.movie_filter_outlined, size: 20, color: Palette.seafoam),
+        const SizedBox(width: 8),
+        Expanded(child: Text('${all.length} Style Templates', style: t.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800))),
+        SizedBox(
+          width: 220,
+          child: TextField(
+            controller: searchCtrl,
+            onChanged: (_) => setState(() {}),
+            decoration: InputDecoration(
+              hintText: 'Search 132 templates…',
+              prefixIcon: const Icon(Icons.search, size: 18),
+              isDense: true,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              suffixIcon: q.isEmpty ? null : IconButton(tooltip: 'Clear', icon: const Icon(Icons.close, size: 16), onPressed: () => setState(() => searchCtrl.clear())),
+            ),
+          ),
+        ),
+      ]),
+      const SizedBox(height: 6),
+      Text('Pick any template below, set your topic and desired video length, and render in that exact craft.', style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant)),
+      const SizedBox(height: 10),
+      SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(children: [
+          Padding(
+            padding: const EdgeInsets.only(right: 6),
+            child: FilterChip(label: Text('All (${all.length})'), selected: catId == null, onSelected: (_) => setState(() => catId = null)),
+          ),
+          for (final c in visibleCats)
+            Padding(
+              padding: const EdgeInsets.only(right: 6),
+              child: FilterChip(
+                label: Text('${c['label']}'),
+                selected: catId == c['id'],
+                onSelected: (_) => setState(() => catId = catId == c['id'] ? null : '${c['id']}'),
+              ),
+            ),
+        ]),
+      ),
+      if (previewing != null) ...[
+        const SizedBox(height: 12),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              SizedBox(
+                width: 150,
+                child: ClipPlayer(
+                  key: ValueKey('spot-clip-${previewing['id']}'),
+                  asset: sampleStyleClip(previewing),
+                  url: api?.stylePreviewUrl('${previewing['id']}'),
+                  autoPlay: true,
+                  muted: true,
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  Expanded(child: Text('${previewing['label']}', style: t.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800))),
+                  IconButton(tooltip: 'Close preview', icon: const Icon(Icons.close), onPressed: () => setState(() => previewId = null)),
+                ]),
+                Text('${previewing['blurb'] ?? ''}', style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant)),
+                const SizedBox(height: 12),
+                FilledButton.icon(
+                  style: FilledButton.styleFrom(backgroundColor: tk.seafoam, foregroundColor: const Color(0xFF042229)),
+                  onPressed: () => openWithStyle(previewing),
+                  icon: const Icon(Icons.auto_awesome),
+                  label: const Text('Create video in this style'),
+                ),
+              ])),
+            ]),
+          ),
+        ),
+      ],
+      const SizedBox(height: 10),
+      if (list.isEmpty)
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 16),
+          child: Text('No style templates match "$q".', style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant)),
+        )
+      else
+        LayoutBuilder(builder: (c, box) {
+          final cols = box.maxWidth > 760 ? 4 : box.maxWidth > 500 ? 3 : 2;
+          const spacing = 10.0;
+          final w = (box.maxWidth - (cols - 1) * spacing) / cols;
+          final tileH = w * 0.92 + 54;
+          return SizedBox(
+            height: 390,
+            child: GridView.builder(
+              primary: false,
+              itemCount: list.length,
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: cols,
+                crossAxisSpacing: spacing,
+                mainAxisSpacing: spacing,
+                mainAxisExtent: tileH,
+              ),
+              itemBuilder: (_, idx) {
+                final s = list[idx];
+                final id = '${s['id']}';
+                final catLabel = catNames['${(s['catalog'] as Json?)?['category'] ?? ''}'] ?? '';
+                final isPrev = previewId == id;
+                final poster = api != null && s['hasPoster'] == true
+                    ? Image.network(api.stylePosterUrl(id), fit: BoxFit.cover, errorBuilder: (_, _, _) => Image.asset('assets/styles/$id.webp', fit: BoxFit.cover))
+                    : Image.asset('assets/styles/$id.webp', fit: BoxFit.cover);
+                return Semantics(
+                  button: true,
+                  label: '${s['label']} template',
+                  child: Card(
+                    margin: EdgeInsets.zero,
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: () => openWithStyle(s),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                        Expanded(
+                          child: Stack(fit: StackFit.expand, children: [
+                            poster,
+                            if (catLabel.isNotEmpty)
+                              Positioned(
+                                left: 6, top: 6,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                  decoration: BoxDecoration(color: Colors.black.withValues(alpha: .72), borderRadius: BorderRadius.circular(6)),
+                                  child: Text(catLabel, style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700)),
+                                ),
+                              ),
+                            Positioned(
+                              right: 6, bottom: 6,
+                              child: Material(
+                                color: Colors.black.withValues(alpha: .72),
+                                shape: const CircleBorder(),
+                                child: InkWell(
+                                  customBorder: const CircleBorder(),
+                                  onTap: () => setState(() => previewId = isPrev ? null : id),
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(5),
+                                    child: Icon(isPrev ? Icons.stop : Icons.play_arrow, size: 17, color: Colors.white),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ]),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(9, 7, 9, 8),
+                          child: Row(children: [
+                            Expanded(child: Text('${s['label']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5))),
+                            const Icon(Icons.arrow_forward, size: 14, color: Palette.seafoam),
+                          ]),
+                        ),
+                      ]),
+                    ),
+                  ),
+                );
+              },
+            ),
+          );
+        }),
+    ]);
+  }
+}
+
 class _Empty extends StatelessWidget {
   const _Empty();
 
@@ -397,7 +616,7 @@ class _Empty extends StatelessWidget {
               const SizedBox(height: 18),
               FilledButton.icon(
                 style: FilledButton.styleFrom(backgroundColor: tk.seafoam, foregroundColor: tk.isDark ? const Color(0xFF042229) : Colors.white),
-                onPressed: () => showSheet(context, (_) => const NewProjectSheet()),
+                onPressed: () => _openCreate(context),
                 icon: const Icon(Icons.add),
                 label: const Text('New short'),
               ),

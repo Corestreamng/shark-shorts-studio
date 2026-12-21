@@ -10,6 +10,7 @@ class AppState extends ChangeNotifier {
   String? connectError;
   List<Json> projects = [];
   Json? health;
+  Json? catalog;
   bool loading = false;
 
   // open project
@@ -100,6 +101,7 @@ class AppState extends ChangeNotifier {
     try {
       projects = await api!.projects();
       health = await api!.health();
+      catalog ??= await api!.catalog();
     } finally {
       loading = false;
       notifyListeners();
