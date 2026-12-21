@@ -679,6 +679,37 @@ void main() {
       expect(t.takeException(), isNull);
     });
 
+    testWidgets('sample templates stay first and older looks move to Others at $size', (t) async {
+      final theme = {'ground': '#111827', 'ink': '#f8fafc', 'accent': '#38bdf8', 'accent2': '#fbbf24'};
+      final cat = {
+        'styleCategories': [{'id': 'samples', 'label': 'Sample looks'}],
+        'artStyles': [
+          {
+            'id': 'sample-one', 'label': 'Sample one', 'blurb': 'A sample look.', 'formats': ['explainer'],
+            'theme': theme, 'swatch': ['#111827', '#f8fafc', '#38bdf8'], 'graphics': 'code',
+            'explainerExample': 'sample-one',
+            'catalog': {
+              'category': 'samples', 'tags': ['sample'], 'engine': 'code',
+              'source': {'origin': 'inspired-by', 'inspiredBy': 'doorlessai/explainer-video', 'method': 'adopted-MIT', 'licence': 'MIT', 'attribution': 'Sample, MIT'},
+            },
+          },
+          {
+            'id': 'old-one', 'label': 'Old one', 'blurb': 'An older look.', 'formats': ['explainer'],
+            'theme': theme, 'swatch': ['#111827', '#f8fafc', '#38bdf8'],
+          },
+        ],
+      };
+      String? picked = 'sample-one';
+      await pumpAt(t, size, () => Scaffold(body: SingleChildScrollView(child: StatefulBuilder(builder: (c, set) =>
+          ArtStylePicker(catalog: cat, format: 'explainer', selected: picked, onPick: (id) => set(() => picked = id))))), seeded());
+      expect(find.text('1 explainer-video templates'), findsOneWidget);
+      expect(find.text('Sample one'), findsOneWidget);
+      expect(find.text('Others'), findsOneWidget);
+      expect(find.text('Old one'), findsOneWidget);
+      expect(find.byType(GridView), findsNWidgets(2));
+      expect(t.takeException(), isNull);
+    });
+
     testWidgets('style catalog virtualizes 100 styles at $size', (t) async {
       final many = List.generate(100, (i) => {
         'id': 'style-$i', 'label': 'Style $i', 'blurb': 'Look $i', 'formats': ['explainer'],

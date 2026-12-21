@@ -3,6 +3,7 @@ node_modules/
 projects/*/
 !projects/.gitkeep
 *.mp4
+!app/assets/previews/*.mp4
 *.wav
 .DS_Store
 config/studio.local.json

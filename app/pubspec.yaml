@@ -27,6 +27,7 @@ flutter:
   assets:
     - assets/brand/
     - assets/styles/
+    - assets/previews/
   fonts:
     - family: Roboto
       fonts:

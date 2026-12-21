@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../api.dart';
 import '../main.dart';
 import '../widgets/common.dart';
+import '../widgets/video_opener.dart';
 import 'steps/video_step.dart';
 
 List<Json> artStylesFor(Json? catalog, String format) =>
@@ -11,6 +12,19 @@ List<Json> artStylesFor(Json? catalog, String format) =>
 Color _hex(String h) => Color(int.parse('ff${h.replaceAll('#', '')}', radix: 16));
 
 bool _isCodeStyle(Json s) => (s['catalog'] as Json?)?['engine'] == 'code' || s['graphics'] == 'code';
+
+/// A style wrapped from the 132 doorlessai/explainer-video styles. Those are the main catalog;
+/// older or one-off looks live in the "Others" section below it.
+bool _isSampleStyle(Json s) {
+  if ('${s['explainerExample'] ?? ''}'.isNotEmpty) return true;
+  final source = (s['catalog'] as Json?)?['source'] as Json?;
+  return '${source?['inspiredBy'] ?? ''}'.toLowerCase().contains('doorlessai/explainer-video');
+}
+
+/// The 5-second moving sample that ships in the app for a sample style.
+String? sampleStyleClip(Json s) => _isSampleStyle(s) ? 'assets/previews/${s['id']}.mp4' : null;
+bool isSampleStyle(Json s) => _isSampleStyle(s);
+String? _bundledClip(Json s) => sampleStyleClip(s);
 
 /// Organized catalog browser for art styles: categories, search, offline poster thumbnails, and one-at-a-time loop previews.
 class ArtStylePicker extends StatefulWidget {
@@ -103,7 +117,7 @@ class _ArtStylePickerState extends State<ArtStylePicker> {
     final hasCode = all.any(_isCodeStyle), hasImg = all.any((s) => !_isCodeStyle(s));
     final q = searchCtrl.text.trim().toLowerCase();
 
-    final styles = all.where((s) {
+    bool matches(Json s) {
       final cat = (s['catalog'] as Json?)?['category'];
       if (categoryId != null && cat != categoryId) return false;
       if (codeOnly && !_isCodeStyle(s)) return false;
@@ -113,13 +127,60 @@ class _ArtStylePickerState extends State<ArtStylePicker> {
         if (!hay.contains(q)) return false;
       }
       return true;
-    }).toList();
+    }
+
+    final samples = all.where(_isSampleStyle).toList();
+    final others = all.where((s) => !_isSampleStyle(s)).toList();
+    final grouped = samples.isNotEmpty;
+    final styles = (grouped ? samples : all).where(matches).toList();
+    final otherStyles = grouped ? others.where(matches).toList() : const <Json>[];
 
     final sel = all.where((s) => s['id'] == widget.selected).firstOrNull;
     final playing = playingId == null ? null : all.where((s) => s['id'] == playingId).firstOrNull;
     final api = Scope.maybeOf(context)?.api;
     final previewsInstalled = (widget.catalog['previews'] as Json?)?['installed'] == true;
     final showFilters = visibleCats.length > 1 || all.length > 5;
+    bool canPlay(Json s) => _isSampleStyle(s) || s['hasPreview'] == true || previewsInstalled;
+    String? clipUrl(Json s) => api != null && (s['hasPreview'] == true || previewsInstalled) ? api.stylePreviewUrl('${s['id']}') : null;
+
+    Widget gridFor(List<Json> list) => LayoutBuilder(builder: (c, box) {
+      final cols = box.maxWidth > 700 ? 4 : box.maxWidth > 420 ? 3 : 2;
+      const spacing = 10.0;
+      final w = (box.maxWidth - (cols - 1) * spacing) / cols;
+      final tileH = w + 42.0;
+      final rows = (list.length / cols).ceil();
+      final fullH = rows * tileH + (rows - 1) * spacing;
+      final viewH = fullH > 460.0 ? 460.0 : fullH;
+      return SizedBox(
+        height: viewH,
+        child: GridView.builder(
+          controller: identical(list, styles) ? gridCtrl : null,
+          primary: false,
+          itemCount: list.length,
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: cols,
+            crossAxisSpacing: spacing,
+            mainAxisSpacing: spacing,
+            mainAxisExtent: tileH,
+          ),
+          itemBuilder: (_, i) {
+            final s = list[i];
+            return _ArtTile(
+              s: s,
+              selected: s['id'] == widget.selected,
+              recommended: s['id'] == widget.recommended,
+              posterUrl: api != null && s['hasPoster'] == true ? api.stylePosterUrl('${s['id']}') : null,
+              clipAsset: _bundledClip(s),
+              clipUrl: clipUrl(s),
+              canPlay: canPlay(s),
+              playing: playingId == s['id'],
+              onTap: () => widget.onPick(s['id'] as String),
+              onPlay: () => setState(() => playingId = playingId == s['id'] ? null : s['id'] as String),
+            );
+          },
+        ),
+      );
+    });
 
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       if (showFilters) ...[
@@ -179,62 +240,55 @@ class _ArtStylePickerState extends State<ArtStylePicker> {
             Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 240),
-                child: ClipPlayer(key: ValueKey('style-prev-${playing['id']}'), url: api.stylePreviewUrl('${playing['id']}'), autoPlay: true),
+                child: ClipPlayer(
+                  key: ValueKey('style-prev-${playing['id']}'),
+                  asset: _bundledClip(playing),
+                  url: clipUrl(playing),
+                  autoPlay: true,
+                  muted: true,
+                ),
               ),
             ),
           ]),
         ),
       ],
-      if (styles.isEmpty)
+      if (grouped) Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Row(children: [
+          const Icon(Icons.movie_filter_outlined, size: 18, color: Palette.seafoam),
+          const SizedBox(width: 8),
+          Expanded(child: Text('${samples.length} explainer-video templates', style: const TextStyle(fontWeight: FontWeight.w800))),
+          Text('5s samples', style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant)),
+        ]),
+      ),
+      if (styles.isEmpty && otherStyles.isEmpty)
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 14),
           child: Text('No looks match that filter.', style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant)),
         )
-      else
-        LayoutBuilder(builder: (c, box) {
-          final cols = box.maxWidth > 700 ? 4 : box.maxWidth > 420 ? 3 : 2;
-          const spacing = 10.0;
-          final w = (box.maxWidth - (cols - 1) * spacing) / cols;
-          final tileH = w + 42.0;
-          final rows = (styles.length / cols).ceil();
-          final fullH = rows * tileH + (rows - 1) * spacing;
-          final viewH = fullH > 460.0 ? 460.0 : fullH;
-          return SizedBox(
-            height: viewH,
-            child: GridView.builder(
-              controller: gridCtrl,
-              primary: false,
-              itemCount: styles.length,
-              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: cols,
-                crossAxisSpacing: spacing,
-                mainAxisSpacing: spacing,
-                mainAxisExtent: tileH,
-              ),
-              itemBuilder: (_, i) {
-                final s = styles[i];
-                return _ArtTile(
-                  s: s,
-                  selected: s['id'] == widget.selected,
-                  recommended: s['id'] == widget.recommended,
-                  posterUrl: api != null && s['hasPoster'] == true ? api.stylePosterUrl('${s['id']}') : null,
-                  canPlay: api != null && (s['hasPreview'] == true || previewsInstalled),
-                  playing: playingId == s['id'],
-                  onTap: () => widget.onPick(s['id'] as String),
-                  onPlay: () => setState(() => playingId = playingId == s['id'] ? null : s['id'] as String),
-                );
-              },
-            ),
-          );
-        }),
+      else if (styles.isNotEmpty)
+        gridFor(styles),
       if (sel != null) Padding(
         padding: const EdgeInsets.only(top: 8),
         child: Text('${sel['blurb']}', style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant)),
       ),
+      if (otherStyles.isNotEmpty) ...[
+        const SizedBox(height: 18),
+        Row(children: [
+          Text('Others', style: t.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
+          const SizedBox(width: 8),
+          Pill('${otherStyles.length}', color: Palette.warn),
+        ]),
+        const SizedBox(height: 2),
+        Text('Older or one-off looks that are not part of the explainer-video samples.', style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant)),
+        const SizedBox(height: 8),
+        gridFor(otherStyles),
+      ],
       if (api != null && all.length > 5) ...[
         const SizedBox(height: 8),
         () {
-          final readyCount = all.where((s) => s['hasPreview'] == true).length;
+          final bundled = all.where((s) => _bundledClip(s) != null).length;
+          final readyCount = all.where((s) => s['hasPreview'] == true || _bundledClip(s) != null).length;
           final running = _prevJob?['state'] == 'running';
           final logs = ((_prevJob?['log'] as List?) ?? const []).cast<String>();
           final lastLine = logs.isNotEmpty ? logs.last : '';
@@ -248,6 +302,8 @@ class _ArtStylePickerState extends State<ArtStylePicker> {
             ),
             if (running && lastLine.isNotEmpty)
               Text(lastLine, style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant), maxLines: 1, overflow: TextOverflow.ellipsis)
+            else if (bundled > 0)
+              Text('$bundled five-second samples ship with the app.', style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant))
             else if (!previewsInstalled)
               Text('Renders all 5s 480p loops & screenshots locally.', style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant)),
           ]);
@@ -257,20 +313,42 @@ class _ArtStylePickerState extends State<ArtStylePicker> {
   }
 }
 
-class _ArtTile extends StatelessWidget {
-  const _ArtTile({required this.s, required this.selected, required this.recommended, this.posterUrl, required this.canPlay, required this.playing, required this.onTap, required this.onPlay});
+class _ArtTile extends StatefulWidget {
+  const _ArtTile({
+    required this.s,
+    required this.selected,
+    required this.recommended,
+    this.posterUrl,
+    this.clipAsset,
+    this.clipUrl,
+    required this.canPlay,
+    required this.playing,
+    required this.onTap,
+    required this.onPlay,
+  });
   final Json s;
-  final String? posterUrl;
+  final String? posterUrl, clipAsset, clipUrl;
   final bool selected, recommended, canPlay, playing;
   final VoidCallback onTap, onPlay;
+
+  @override
+  State<_ArtTile> createState() => _ArtTileState();
+}
+
+class _ArtTileState extends State<_ArtTile> {
+  bool hovering = false;
+
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final s = widget.s;
     final id = '${s['id']}';
     final th = s['theme'] as Json;
     final sw = ((s['swatch'] as List?) ?? []).cast<String>();
     final ground = _hex('${th['ground']}'), ink = _hex('${th['ink']}'), accent = _hex('${th['accent']}');
     final isCode = _isCodeStyle(s);
+    final canPlayInline = !desktopVideoUnsupported && (widget.clipAsset != null || widget.clipUrl != null);
+    final showInline = canPlayInline && hovering;
 
     final fallback = Container(
       color: ground,
@@ -284,56 +362,77 @@ class _ArtTile extends StatelessWidget {
       ]),
     );
 
+    final poster = widget.posterUrl != null
+        ? Image.network(widget.posterUrl!, fit: BoxFit.cover, errorBuilder: (_, _, _) => Image.asset('assets/styles/$id.webp', fit: BoxFit.cover, errorBuilder: (_, _, _) => fallback))
+        : Image.asset('assets/styles/$id.webp', fit: BoxFit.cover, errorBuilder: (_, _, _) => fallback);
+
     return Semantics(
-      button: true, selected: selected, label: '${s['label']} art style',
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 160),
-          decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), border: Border.all(color: selected ? cs.primary : cs.outlineVariant, width: selected ? 3 : 1)),
-          clipBehavior: Clip.antiAlias,
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            AspectRatio(
-              aspectRatio: 1.0,
-              child: Stack(fit: StackFit.expand, children: [
-                posterUrl != null
-                    ? Image.network(posterUrl!, fit: BoxFit.cover, errorBuilder: (_, _, _) => Image.asset('assets/styles/$id.webp', fit: BoxFit.cover, errorBuilder: (_, _, _) => fallback))
-                    : Image.asset('assets/styles/$id.webp', fit: BoxFit.cover, errorBuilder: (_, _, _) => fallback),
-                Positioned(
-                  left: 6, top: 6,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    decoration: BoxDecoration(color: Colors.black.withValues(alpha: .68), borderRadius: BorderRadius.circular(6)),
-                    child: Text(isCode ? 'Code' : 'Needs pictures', style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700)),
-                  ),
-                ),
-                if (canPlay)
+      button: true, selected: widget.selected, label: '${s['label']} art style',
+      child: MouseRegion(
+        onEnter: (_) { if (canPlayInline) setState(() => hovering = true); },
+        onExit: (_) { if (hovering) setState(() => hovering = false); },
+        child: InkWell(
+          onTap: widget.onTap,
+          borderRadius: BorderRadius.circular(14),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 160),
+            decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), border: Border.all(color: widget.selected ? cs.primary : cs.outlineVariant, width: widget.selected ? 3 : 1)),
+            clipBehavior: Clip.antiAlias,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              AspectRatio(
+                aspectRatio: 1.0,
+                child: Stack(fit: StackFit.expand, children: [
+                  poster,
+                  if (showInline)
+                    IgnorePointer(
+                      child: ClipPlayer(
+                        key: ValueKey('tile-clip-$id'),
+                        asset: widget.clipAsset,
+                        url: widget.clipUrl,
+                        autoPlay: true,
+                        muted: true,
+                        fit: BoxFit.cover,
+                        showControls: false,
+                      ),
+                    ),
                   Positioned(
-                    right: 6, bottom: 6,
-                    child: Material(
-                      color: Colors.black.withValues(alpha: .7),
-                      shape: const CircleBorder(),
-                      child: InkWell(
-                        customBorder: const CircleBorder(),
-                        onTap: onPlay,
-                        child: Padding(
-                          padding: const EdgeInsets.all(6),
-                          child: Icon(playing ? Icons.stop : Icons.play_arrow, size: 18, color: Colors.white),
+                    left: 6, top: 6,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(color: Colors.black.withValues(alpha: .68), borderRadius: BorderRadius.circular(6)),
+                      child: Text(isCode ? 'Code' : 'Needs pictures', style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700)),
+                    ),
+                  ),
+                  if (widget.canPlay)
+                    Positioned(
+                      right: 6, bottom: 6,
+                      child: Tooltip(
+                        message: widget.playing ? 'Stop sample' : 'Play 5s sample',
+                        child: Material(
+                          color: Colors.black.withValues(alpha: .7),
+                          shape: const CircleBorder(),
+                          child: InkWell(
+                            customBorder: const CircleBorder(),
+                            onTap: widget.onPlay,
+                            child: Padding(
+                              padding: const EdgeInsets.all(6),
+                              child: Icon(widget.playing ? Icons.stop : Icons.play_arrow, size: 18, color: Colors.white),
+                            ),
+                          ),
                         ),
                       ),
                     ),
-                  ),
-              ]),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
-              child: Row(children: [
-                Expanded(child: Text('${s['label']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13))),
-                if (selected) Icon(Icons.check_circle, size: 18, color: cs.primary) else if (recommended) const Icon(Icons.star_rounded, size: 18, color: Palette.warn),
-              ]),
-            ),
-          ]),
+                ]),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
+                child: Row(children: [
+                  Expanded(child: Text('${s['label']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13))),
+                  if (widget.selected) Icon(Icons.check_circle, size: 18, color: cs.primary) else if (widget.recommended) const Icon(Icons.star_rounded, size: 18, color: Palette.warn),
+                ]),
+              ),
+            ]),
+          ),
         ),
       ),
     );

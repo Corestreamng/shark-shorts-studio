@@ -140,10 +140,26 @@ class _NodeChip extends StatelessWidget {
   }
 }
 
+/// Plays a finished video or a short preview. Give it a [url] from the studio server,
+/// or an [asset] that ships inside the app (style previews do).
 class ClipPlayer extends StatefulWidget {
-  const ClipPlayer({super.key, required this.url, this.autoPlay = false});
-  final String url;
+  const ClipPlayer({
+    super.key,
+    this.url,
+    this.asset,
+    this.autoPlay = false,
+    this.muted = false,
+    this.fit = BoxFit.contain,
+    this.showControls = true,
+  }) : assert(url != null || asset != null, 'Give ClipPlayer a url or an asset');
+
+  final String? url;
+  final String? asset;
   final bool autoPlay;
+  final bool muted;
+  final BoxFit fit;
+  final bool showControls;
+
   @override
   State<ClipPlayer> createState() => _PlayerState();
 }
@@ -157,15 +173,53 @@ class _PlayerState extends State<ClipPlayer> {
   @override
   void initState() {
     super.initState();
-    if (!desktopVideoUnsupported) {
-      c = VideoPlayerController.networkUrl(Uri.parse(widget.url))
-        ..setLooping(true)
-        ..initialize().then((_) {
+    if (!desktopVideoUnsupported) _start();
+  }
+
+  Future<void> _start() async {
+    final asset = widget.asset;
+    final url = widget.url;
+    if (asset == null && url == null) return;
+    final next = asset != null ? VideoPlayerController.asset(asset) : VideoPlayerController.networkUrl(Uri.parse(url!));
+    c = next;
+    next.addListener(() { if (mounted) setState(() {}); });
+    try {
+      await next.initialize();
+      if (!mounted) return;
+      await next.setLooping(true);
+      if (widget.muted) await next.setVolume(0);
+      if (widget.autoPlay) await next.play();
+      setState(() => ready = true);
+    } catch (_) {
+      // A bundled clip can be missing in an old build; fall back to the server copy when there is one.
+      if (asset != null && url != null && mounted) {
+        try {
+          final fallback = VideoPlayerController.networkUrl(Uri.parse(url));
+          await fallback.initialize();
           if (!mounted) return;
-          if (widget.autoPlay) c!.play();
+          await fallback.setLooping(true);
+          if (widget.muted) await fallback.setVolume(0);
+          if (widget.autoPlay) await fallback.play();
+          await next.dispose();
+          c = fallback;
+          fallback.addListener(() { if (mounted) setState(() {}); });
           setState(() => ready = true);
-        }).catchError((_) { if (mounted) setState(() => failed = true); });
-      c!.addListener(() { if (mounted) setState(() {}); });
+          return;
+        } catch (_) { /* show the plain error below */ }
+      }
+      if (mounted) setState(() => failed = true);
+    }
+  }
+
+  @override
+  void didUpdateWidget(ClipPlayer old) {
+    super.didUpdateWidget(old);
+    if (old.url != widget.url || old.asset != widget.asset) {
+      c?.dispose();
+      c = null;
+      ready = false;
+      failed = false;
+      if (!desktopVideoUnsupported) _start();
     }
   }
 
@@ -178,7 +232,11 @@ class _PlayerState extends State<ClipPlayer> {
   Future<void> _openExternal() async {
     setState(() => opening = true);
     try {
-      await openDesktopVideo(widget.url);
+      if (widget.asset != null) {
+        await openDesktopVideoAsset(widget.asset!);
+      } else {
+        await openDesktopVideo(widget.url!);
+      }
     } catch (e) {
       if (mounted) toast(context, 'Could not open video: $e', error: true);
     } finally {
@@ -186,9 +244,24 @@ class _PlayerState extends State<ClipPlayer> {
     }
   }
 
+  Widget _video(VideoPlayerController ctrl) {
+    if (widget.fit == BoxFit.cover) {
+      final size = ctrl.value.size;
+      return SizedBox.expand(
+        child: FittedBox(
+          fit: BoxFit.cover,
+          clipBehavior: Clip.hardEdge,
+          child: SizedBox(width: size.width, height: size.height, child: VideoPlayer(ctrl)),
+        ),
+      );
+    }
+    return AspectRatio(aspectRatio: ctrl.value.aspectRatio, child: VideoPlayer(ctrl));
+  }
+
   @override
   Widget build(BuildContext context) {
     if (desktopVideoUnsupported) {
+      final isStyleClip = widget.asset != null;
       return AspectRatio(
         aspectRatio: 9 / 16,
         child: Padding(
@@ -198,10 +271,10 @@ class _PlayerState extends State<ClipPlayer> {
             children: [
               const Icon(Icons.play_circle_outline, size: 52, color: Palette.seafoam),
               const SizedBox(height: 12),
-              Text('Your video is ready', textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleSmall?.copyWith(color: Colors.white, fontWeight: FontWeight.w800)),
+              Text(isStyleClip ? 'See this look in motion' : 'Your video is ready', textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleSmall?.copyWith(color: Colors.white, fontWeight: FontWeight.w800)),
               const SizedBox(height: 6),
               Text(
-                'Inline video preview uses your system player on desktop.',
+                isStyleClip ? 'Opens the 5-second sample in your player.' : 'Inline video preview uses your system player on desktop.',
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(color: const Color(0xFFBFEEE8)),
               ),
@@ -209,14 +282,16 @@ class _PlayerState extends State<ClipPlayer> {
               FilledButton.icon(
                 onPressed: opening ? null : _openExternal,
                 icon: opening ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.open_in_new),
-                label: Text(opening ? 'Opening…' : 'Watch video'),
+                label: Text(opening ? 'Opening…' : (isStyleClip ? 'Play sample' : 'Watch video')),
               ),
-              const SizedBox(height: 8),
-              TextButton.icon(
-                onPressed: () => copyText(context, widget.url, 'Copied video URL'),
-                icon: const Icon(Icons.copy, size: 16),
-                label: const Text('Copy video URL'),
-              ),
+              if (widget.url != null) ...[
+                const SizedBox(height: 8),
+                TextButton.icon(
+                  onPressed: () => copyText(context, widget.url!, 'Copied video URL'),
+                  icon: const Icon(Icons.copy, size: 16),
+                  label: const Text('Copy video URL'),
+                ),
+              ],
             ],
           ),
         ),
@@ -227,14 +302,13 @@ class _PlayerState extends State<ClipPlayer> {
     final ctrl = c!;
     return ClipRRect(
       borderRadius: BorderRadius.circular(16),
-      child: AspectRatio(
-        aspectRatio: ctrl.value.aspectRatio,
-        child: Stack(alignment: Alignment.bottomCenter, children: [
-          GestureDetector(onTap: () => ctrl.value.isPlaying ? ctrl.pause() : ctrl.play(), child: VideoPlayer(ctrl)),
-          if (!ctrl.value.isPlaying) IgnorePointer(child: Center(child: Container(padding: const EdgeInsets.all(14), decoration: const BoxDecoration(color: Colors.black54, shape: BoxShape.circle), child: const Icon(Icons.play_arrow, color: Colors.white, size: 38)))),
-          VideoProgressIndicator(ctrl, allowScrubbing: true, padding: EdgeInsets.zero),
-        ]),
-      ),
+      child: widget.showControls
+          ? Stack(alignment: Alignment.bottomCenter, children: [
+              GestureDetector(onTap: () => ctrl.value.isPlaying ? ctrl.pause() : ctrl.play(), child: _video(ctrl)),
+              if (!ctrl.value.isPlaying) IgnorePointer(child: Center(child: Container(padding: const EdgeInsets.all(14), decoration: const BoxDecoration(color: Colors.black54, shape: BoxShape.circle), child: const Icon(Icons.play_arrow, color: Colors.white, size: 38)))),
+              VideoProgressIndicator(ctrl, allowScrubbing: true, padding: EdgeInsets.zero),
+            ])
+          : _video(ctrl),
     );
   }
 }
