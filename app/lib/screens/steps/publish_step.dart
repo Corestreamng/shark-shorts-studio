@@ -1,4 +1,3 @@
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import '../../main.dart';
 import '../../widgets/common.dart';
@@ -8,9 +7,52 @@ import '../step_guide.dart';
 import '../sheets.dart';
 import 'video_step.dart';
 
-class PublishStep extends StatelessWidget {
+class PublishStep extends StatefulWidget {
   const PublishStep({super.key, required this.go});
   final void Function(StepId) go;
+
+  @override
+  State<PublishStep> createState() => _PublishStepState();
+}
+
+class _PublishStepState extends State<PublishStep> {
+  Set<String> _checked = {};
+  bool _loading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final s = Scope.of(context);
+    final p = s.project;
+    if (p == null) return;
+    final kit = p['publish'] as Json?;
+    // Load persisted checklist state from project out dir
+    if (kit != null && kit['checklistState'] != null) {
+      setState(() {
+        _checked = Set<String>.from(kit['checklistState'] ?? []);
+      });
+    }
+  }
+
+  Future<void> _toggleChecklistItem(String item) async {
+    setState(() {
+      if (_checked.contains(item)) {
+        _checked.remove(item);
+      } else {
+        _checked.add(item);
+      }
+    });
+    // Persist to server
+    final s = Scope.of(context);
+    final p = s.project;
+    if (p == null) return;
+    final title = (p['publish'] as Json?)?['title'] as String?;
+    if (title == null) return;
+    final resp = await s.api!.setChecklist(p.slug!, title, _checked.toList());
+    if (!mounted) return;
+    // Refresh project to get updated state
+    await s.api!.project(p.slug!).then((j) { if (mounted) setState(() {}); });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -78,8 +120,22 @@ class PublishStep extends StatelessWidget {
                 child: const Row(children: [Icon(Icons.info_outline, color: Palette.warn), SizedBox(width: 10), Expanded(child: Text('This video uses realistic AI visuals. Turn ON the “altered or synthetic content” label when you upload.'))]),
               ),
               Text('Before you post', style: t.textTheme.titleSmall),
-              for (final c in (kit['checklist'] as List).cast<String>()) Padding(padding: const EdgeInsets.only(top: 6), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [const Icon(Icons.check_box_outline_blank, size: 18), const SizedBox(width: 8), Expanded(child: Text(c))])),
-            ]),
+              for (final c in (kit['checklist'] as List).cast<String>()) Padding(padding: const EdgeInsets.only(top: 6), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Icon(
+                  _checked.contains(c) ? Icons.check_box : Icons.check_box_outline_blank,
+                  size: 18,
+                  color: _checked.contains(c) ? Palette.ok : null,
+                ),
+                const SizedBox(width: 8),
+                Expanded(child: Tooltip(message: c, child: Text(c))),
+                IconButton(
+                  icon: Icon(_checked.contains(c) ? Icons.check_circle : Icons.remove),
+                  tooltip: _checked.contains(c) ? 'Uncheck' : 'Check',
+                  onPressed: () => _toggleChecklistItem(c),
+                  constraints: const BoxConstraints(),
+                ),
+              ])),
+            ],
           ),
         ],
       ])),
@@ -178,7 +234,7 @@ class _Copy extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(14, 10, 6, 10),
         decoration: BoxDecoration(border: Border.all(color: t.colorScheme.outlineVariant), borderRadius: BorderRadius.circular(12)),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(child: Column(crossAxisAlignment: CrossAlignment.start, children: [
             Text(label, style: t.textTheme.labelMedium?.copyWith(color: t.colorScheme.onSurfaceVariant)),
             const SizedBox(height: 2),
             SelectableText(text),

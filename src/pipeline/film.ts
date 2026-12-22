@@ -39,6 +39,8 @@ export interface FilmData extends ExplainerData {
   shots: FilmShot[];
   captions: FilmCaption[];
 }
+export interface SrtCaption { text: string; start: number; end: number }
+export interface SrtOutput { path: string; mime: string }
 
 export interface FilmMeta {
   styleId: string;
@@ -146,6 +148,39 @@ export function injectFilmData(html: string, data: FilmData | ExplainerData): st
     shots: data.shots,
     captions: data.captions,
   });
+}
+
+/** Generate an SRT file from FilmCaption data. */
+export function writeSrt(path: string, captions: FilmCaption[]): void {
+  const lines: string[] = [];
+  captions.forEach((c, i) => {
+    const start = formatSrtTime(c.start);
+    const end = formatSrtTime(c.end);
+    lines.push(`${i + 1}`);
+    lines.push(`${start} --> ${end}`);
+    lines.push(c.text.replace(/\n/g, " "));
+    lines.push("");
+  });
+  const content = lines.join("\n");
+  const idx = path.lastIndexOf(".");
+  const out = idx >= 0 ? path.slice(0, idx) + ".srt" : path + ".srt";
+  const fs = require("node:fs");
+  fs.writeFileSync(out, content, "utf8");
+}
+
+function formatSrtTime(ms: number): string {
+  const h = Math.floor(ms / 3_600_000);
+  const m = Math.floor((ms % 3_600_000) / 60_000);
+  const s = Math.floor((ms % 60_000) / 1_000);
+  const msRem = ms % 1_000;
+  return `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")},${String(msRem).padStart(2, "0")}`;
+}
+
+/** Generate an SRT file path from FilmData captions and write it, returning the output info. */
+export function srtFromFilmData(pr: Project, data: FilmData): SrtOutput {
+  const srtPath = pr.p("out", `${pr.slug}.srt`);
+  writeSrt(srtPath, data.captions);
+  return { path: srtPath, mime: "application/x-subrip" };
 }
 
 /** Update an existing `video/film.html` with fresh `timing.json` / `captions` without regenerating the film. */
@@ -264,7 +299,7 @@ export async function probeFilm(pr: Project): Promise<{ ok: boolean; issues: str
 export async function renderFilm(
   pr: Project,
   opts: { quality?: "draft" | "looks" | "delivery"; fps?: number; scale?: number } = {},
-): Promise<string> {
+): Promise<{ video: string; silent?: string; audio?: string; srt?: SrtOutput }> {
   const script = readJson<Script>(pr.p("script.json"));
   const timing = readJson<Timing>(pr.p("timing.json"));
   const data = buildFilmData(pr, script, timing);
@@ -281,6 +316,7 @@ export async function renderFilm(
   const staged = stageSceneHtml(root, `project-${pr.slug}`, html);
   const out = pr.p("out", `${pr.slug}.mp4`);
   const audio = pr.p("audio", "mix.m4a");
+  const useAudio = existsSync(audio);
 
   log.info(`rendering explainer film (${data.aspect}, ${data.duration}s @ ${fps}fps, scale ${scale})…`);
   const res = await renderExplainerScene({
@@ -291,7 +327,7 @@ export async function renderFilm(
     duration: data.duration,
     scale,
     outMp4: out,
-    audioPath: existsSync(audio) ? audio : null,
+    audioPath: useAudio ? audio : null,
     crf: Number(crf),
     timeoutMs: 240_000,
     onProgress: (i, total) => {
@@ -302,5 +338,31 @@ export async function renderFilm(
     log.warn(`film stage duration ${res.meta.duration.toFixed(2)}s differs from timing total ${data.duration.toFixed(2)}s`);
   }
   log.ok(`${out} (${res.width}x${res.height}, ${res.frames} frames @ ${fps}fps)`);
-  return out;
+
+  const result: { video: string; silent?: string; audio?: string; srt?: SrtOutput } = { video: out };
+
+  // Generate silent video (stream-copy, strip audio) if video has audio
+  if (useAudio) {
+    const silent = pr.p("out", `${pr.slug}.silent.mp4`);
+    log.info("creating silent video (stream-copy video only)…");
+    run("ffmpeg", ["-y", "-i", out, "-c", "copy", "-an", silent]);
+    result.silent = silent;
+    log.ok(`silent: ${silent}`);
+  }
+
+  // Generate audio-only m4a (stream-copy) from mix.m4a
+  if (useAudio) {
+    const audioOut = pr.p("out", `${pr.slug}.audio.m4a`);
+    log.info("creating audio-only m4a (stream-copy)…");
+    run("ffmpeg", ["-y", "-i", audio, "-c", "copy", audioOut]);
+    result.audio = audioOut;
+    log.ok(`audio: ${audioOut}`);
+  }
+
+  // Generate SRT from captions
+  const srt = srtFromFilmData(pr, data);
+  result.srt = srt;
+  log.ok(`SRT: ${srt.path}`);
+
+  return result;
 }

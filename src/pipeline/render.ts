@@ -1,11 +1,21 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync, appendFileSync } from "node:fs";
 import { join } from "node:path";
-import { ROOT, ensureDir, log, run } from "../lib/util.ts";
+import { ROOT, ensureDir, log, run, readJson } from "../lib/util.ts";
 import { chromePath, dataDir, hyperframesCmd } from "../lib/paths.ts";
+import { hasAudioStream } from "../lib/media.ts";
 import { browserStatus } from "../resources.ts";
 import { isFresh, nodeInputs, record } from "../engine/graph.ts";
-import { filmHtmlPath, renderFilm, usesFilmMode } from "./film.ts";
+import { filmHtmlPath, renderFilm, usesFilmMode, srtFromFilmData, buildFilmData, type SrtOutput } from "./film.ts";
 import type { Project } from "../project.ts";
+import type { Timing } from "../types.ts";
+
+/** Output paths for the render stage. */
+export interface RenderOutputs {
+  video: string;
+  silent?: string;
+  audio?: string;
+  srt?: SrtOutput;
+}
 
 /** HyperFrames refuses a group-writable ~/.cache, so point it at a private dir and the detected Chrome. */
 export function ensureHyperframesEnv() {
@@ -15,23 +25,26 @@ export function ensureHyperframesEnv() {
   if (chrome && !process.env.HYPERFRAMES_BROWSER_PATH && existsSync(chrome)) process.env.HYPERFRAMES_BROWSER_PATH = chrome;
 }
 
-export async function renderStage(pr: Project, force = false, opts: { quality?: "draft" | "looks" | "delivery"; fps?: number } = {}) {
-  if (!force && isFresh(pr, "render")) return log.ok("video up to date");
+export async function renderStage(pr: Project, force = false, opts: { quality?: "draft" | "looks" | "delivery"; fps?: number } = {}): Promise<RenderOutputs> {
+  if (!force && isFresh(pr, "render")) {
+    const out = pr.p("out", `${pr.slug}.mp4`);
+    log.ok("video up to date");
+    return { video: out };
+  }
   log.step("render");
   const inputsAtStart = nodeInputs(pr, "render");
   if (usesFilmMode(pr) && existsSync(filmHtmlPath(pr))) {
-    await renderFilm(pr, opts);
+    const result = await renderFilm(pr, opts);
     record(pr, "render", inputsAtStart);
-    return;
+    return result;
   }
   const hf = hyperframesCmd();
   if (!hf) throw new Error("hyperframes not installed: run `npm install` in shark-shorts-studio.");
   const [bin, pre] = hf;
   ensureHyperframesEnv();
-  const vdir = pr.p("video");
   ensureDir(pr.p("out"));
   const out = pr.p("out", `${pr.slug}.mp4`);
-  const lint = run(bin, [...pre, "lint"], { cwd: vdir, allowFail: true });
+  const lint = run(bin, [...pre, "lint"], { cwd: pr.p("video"), allowFail: true });
   const lintOut = (lint.stdout + lint.stderr).trim();
   if (lint.status !== 0) log.warn(`hyperframes lint reported issues:\n${lintOut.split("\n").map(l => "      " + l).join("\n")}`);
   const fps = opts.fps ?? (Number(process.env.STUDIO_RENDER_FPS) || undefined);
@@ -42,7 +55,38 @@ export async function renderStage(pr: Project, force = false, opts: { quality?: 
     ...(quality ? ["--quality", quality] : []),
     ...(fps ? ["--fps", String(fps)] : []),
     ...(workers ? ["--workers", String(workers), "--no-low-memory-mode"] : []),
-  ], { cwd: vdir });
+  ], { cwd: pr.p("video") });
   record(pr, "render", inputsAtStart);
   log.ok(out);
+
+  const result: RenderOutputs = { video: out };
+  const timing = existsSync(pr.p("timing.json")) ? readJson<Timing>(pr.p("timing.json")) : null;
+  if (timing?.words?.length || timing?.scenes?.length) {
+    const script = readJson(pr.p("script.json"));
+    const data = buildFilmData(pr, script, timing);
+    const srt = srtFromFilmData(pr, data);
+    result.srt = srt;
+    log.ok(`SRT: ${srt.path}`);
+  }
+
+  // Generate silent video if original has audio
+  if (hasAudioStream(out)) {
+    const silent = pr.p("out", `${pr.slug}.silent.mp4`);
+    log.info("creating silent video (stream-copy video only)…");
+    run("ffmpeg", ["-y", "-i", out, "-c", "copy", "-an", silent]);
+    result.silent = silent;
+    log.ok(`silent: ${silent}`);
+  }
+
+  // Generate audio-only m4a from mix.m4a if it exists
+  const mixM4a = pr.p("audio", "mix.m4a");
+  if (existsSync(mixM4a)) {
+    const audioOut = pr.p("out", `${pr.slug}.audio.m4a`);
+    log.info("creating audio-only m4a (stream-copy)…");
+    run("ffmpeg", ["-y", "-i", mixM4a, "-c", "copy", audioOut]);
+    result.audio = audioOut;
+    log.ok(`audio: ${audioOut}`);
+  }
+
+  return result;
 }

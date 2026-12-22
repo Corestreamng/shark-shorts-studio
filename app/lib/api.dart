@@ -150,4 +150,8 @@ class Api {
   String videoUrl(String slug, int bust) => mediaUrl('/projects/$slug/video', bust);
   String frameUrl(String slug, String scene, int bust) => mediaUrl('/projects/$slug/frame/$scene', bust);
   String assetUrl(String slug, String scene, int bust) => mediaUrl('/projects/$slug/assets/$scene', bust);
+  Future<Json> outputs(String slug) async => (await _send('GET', '/projects/$slug/outputs')) as Json;
+  Future<Json> srt(String slug) async => (await _send('GET', '/projects/$slug/srt')) as Json;
+  Future<Json> setChecklist(String slug, String title, List<String> completed) async =>
+      (await _send('PUT', '/projects/$slug/publish/checklist', body: {'title': title, 'completed': completed})) as Json;
 }

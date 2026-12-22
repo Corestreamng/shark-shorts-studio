@@ -45,64 +45,17 @@ class _ArtStylePickerState extends State<ArtStylePicker> {
   String? playingId;
   final searchCtrl = TextEditingController();
   final gridCtrl = ScrollController();
-  Timer? _prevPoll;
-  Json? _prevJob;
 
   @override
   void initState() {
     super.initState();
-    final pj = widget.catalog['previewJob'] as Json?;
-    if (pj?['state'] == 'running') {
-      _prevJob = pj;
-      _startPreviewPolling();
-    }
   }
 
   @override
   void dispose() {
-    _prevPoll?.cancel();
     searchCtrl.dispose();
     gridCtrl.dispose();
     super.dispose();
-  }
-
-  Future<void> _generateAllPreviews(Api api) async {
-    try {
-      final j = await api.installResource('style-previews', params: {'mode': 'local'});
-      if (!mounted) return;
-      setState(() => _prevJob = j);
-      _startPreviewPolling();
-    } on ApiException catch (e) {
-      if (mounted) toast(context, e.message, error: true);
-    }
-  }
-
-  void _startPreviewPolling() {
-    if (_prevPoll?.isActive == true) return;
-    _prevPoll = Timer.periodic(const Duration(milliseconds: 1400), (_) async {
-      final api = Scope.maybeOf(context)?.api;
-      if (api == null || !mounted) return;
-      try {
-        final r = await api.resources();
-        if (!mounted) return;
-        final j = r['job'] as Json?;
-        setState(() => _prevJob = j);
-        if (j == null || j['state'] != 'running') {
-          _prevPoll?.cancel();
-          PaintingBinding.instance.imageCache.clear();
-          widget.onCatalogRefresh?.call();
-          if (j?['state'] == 'error') {
-            toast(context, '${j?['error'] ?? 'Preview generation failed'}', error: true);
-          } else {
-            toast(context, 'All style previews & screenshots generated');
-          }
-        }
-      } on ApiException { /* ignore transient */ }
-    });
-  }
-
-  void _resetGridScroll() {
-    if (gridCtrl.hasClients) gridCtrl.jumpTo(0);
   }
 
   @override
@@ -137,6 +90,7 @@ class _ArtStylePickerState extends State<ArtStylePicker> {
 
     final sel = all.where((s) => s['id'] == widget.selected).firstOrNull;
     final playing = playingId == null ? null : all.where((s) => s['id'] == playingId).firstOrNull;
+
     final api = Scope.maybeOf(context)?.api;
     final previewsInstalled = (widget.catalog['previews'] as Json?)?['installed'] == true;
     final showFilters = visibleCats.length > 1 || all.length > 5;
@@ -213,8 +167,8 @@ class _ArtStylePickerState extends State<ArtStylePicker> {
                 selected: codeOnly,
                 onSelected: (v) => setState(() { codeOnly = v; _resetGridScroll(); }),
               ),
-          ]),
-        ],
+          ],
+        ),
         const SizedBox(height: 10),
       ],
       if (playing != null && api != null) ...[
@@ -284,31 +238,6 @@ class _ArtStylePickerState extends State<ArtStylePicker> {
         const SizedBox(height: 8),
         gridFor(otherStyles),
       ],
-      if (api != null && all.length > 5) ...[
-        const SizedBox(height: 8),
-        () {
-          final bundled = all.where((s) => _bundledClip(s) != null).length;
-          final readyCount = all.where((s) => s['hasPreview'] == true || _bundledClip(s) != null).length;
-          final running = _prevJob?['state'] == 'running';
-          final logs = ((_prevJob?['log'] as List?) ?? const []).cast<String>();
-          final lastLine = logs.isNotEmpty ? logs.last : '';
-          return Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
-            FilledButton.tonalIcon(
-              onPressed: running ? null : () => _generateAllPreviews(api),
-              icon: running ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.movie_creation_outlined, size: 16),
-              label: Text(running
-                  ? 'Generating style previews…'
-                  : (readyCount >= all.length ? 'Regenerate all ${all.length} previews' : 'Generate all ${all.length} previews ($readyCount/${all.length} ready)')),
-            ),
-            if (running && lastLine.isNotEmpty)
-              Text(lastLine, style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant), maxLines: 1, overflow: TextOverflow.ellipsis)
-            else if (bundled > 0)
-              Text('$bundled five-second samples ship with the app.', style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant))
-            else if (!previewsInstalled)
-              Text('Renders all 5s 480p loops & screenshots locally.', style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant)),
-          ]);
-        }(),
-      ],
     ]);
   }
 }
@@ -344,7 +273,7 @@ class _ArtTileState extends State<_ArtTile> {
     final s = widget.s;
     final id = '${s['id']}';
     final th = s['theme'] as Json;
-    final sw = ((s['swatch'] as List?) ?? []).cast<String>();
+    final sw = ((s['swatch'] as List[]) ?? []).cast<String>();
     final ground = _hex('${th['ground']}'), ink = _hex('${th['ink']}'), accent = _hex('${th['accent']}');
     final isCode = _isCodeStyle(s);
     final canPlayInline = !desktopVideoUnsupported && (widget.clipAsset != null || widget.clipUrl != null);

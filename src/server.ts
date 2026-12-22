@@ -61,7 +61,7 @@ const KEYS = ["ANTHROPIC_API_KEY", "GEMINI_API_KEY", "OPENAI_API_KEY", "OPENAI_B
 const PLAIN_KEYS = new Set(["OPENAI_BASE_URL", "OPENAI_MODEL", "CLAUDE_CLI_MODEL", "SCRIPT_MODEL", "GEMINI_MODEL", "GEMINI_CLI_MODEL", "AGY_MODEL", "LLM_COMMAND"]);
 
 class HttpError extends Error { status: number; data?: unknown; constructor(status: number, msg: string, data?: unknown) { super(msg); this.status = status; this.data = data; } }
-const MIME: Record<string, string> = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".json": "application/json", ".css": "text/css", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".gif": "image/gif", ".mp4": "video/mp4", ".wav": "audio/wav", ".m4a": "audio/mp4", ".mp3": "audio/mpeg", ".mov": "video/quicktime", ".webm": "video/webm", ".svg": "image/svg+xml", ".wasm": "application/wasm", ".ico": "image/x-icon", ".otf": "font/otf", ".ttf": "font/ttf" };
+const MIME: Record<string, string> = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".json": "application/json", ".css": "text/css", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".gif": "image/gif", ".mp4": "video/mp4", ".wav": "audio/wav", ".m4a": "audio/mp4", ".mp3": "audio/mpeg", ".mov": "video/quicktime", ".webm": "video/webm", ".svg": "image/svg+xml", ".wasm": "application/wasm", ".ico": "image/x-icon", ".otf": "font/otf", ".ttf": "font/ttf", ".srt": "application/x-subrip" };
 
 // ---------- jobs (one at a time: renders are heavy and stages share process state)
 interface Job { id: string; slug: string; stage: string; state: "running" | "done" | "error"; log: string[]; error?: string; ok?: boolean; startedAt: string; endedAt?: string }
@@ -148,8 +148,13 @@ function projectDetail(slug: string) {
   const pr = openProject(slug);
   const script = readScript(pr);
   const tj = pr.p("timing.json");
+  const existingVideo = existsSync(pr.p("out", `${slug}.mp4`)) ? pr.p("out", `${slug}.mp4`) : null;
+  const silent = existsSync(pr.p("out", `${slug}.silent.mp4`)) ? pr.p("out", `${slug}.silent.mp4`) : null;
+  const audio = existsSync(pr.p("out", `${slug}.audio.m4a`)) ? pr.p("out", `${slug}.audio.m4a`) : null;
+  const srtPath = existsSync(pr.p("out", `${slug}.srt`)) ? pr.p("out", `${slug}.srt`) : null;
   const qa = existsSync(pr.p("qa.json")) ? readJson<any>(pr.p("qa.json")) : null;
   const pub = existsSync(pr.p("out", "publish.json")) ? readJson<any>(pr.p("out", "publish.json")) : null;
+  const checklistState = existsSync(pr.p("out", "publish-checklist.json")) ? readJson<any>(pr.p("out", "publish-checklist.json")) : null;
   const assets: Record<string, { source: string; ext: string } | null> = {};
   for (const sc of script?.scenes ?? []) { const f = assetFile(pr, sc.id); assets[sc.id] = f ? { source: assetSource(pr, sc.id)!, ext: extname(f).slice(1) } : null; }
   const pl = script ? plan(pr) : null;
@@ -157,6 +162,7 @@ function projectDetail(slug: string) {
     ...projectSummary(slug), brief: readJson(pr.p("brief.json")), script, timing: existsSync(tj) ? readJson(tj) : null,
     qa, publish: pub, assets, videoGuides: loadVideoGuides(pr, script), plan: pl, history: listHistory(pr), job: jobView(slug),
     checklist: checklistFor(pr, jobView(slug)?.state === "running"),
+    checklistState: checklistState,
     review: (() => { const r = loadReview(pr); return r ? { ...r, fix: fixPlan(r) } : null; })(),
     variants: listVariants(pr),
     benchmark: existsSync(pr.p("benchmark.json")) ? readJson(pr.p("benchmark.json")) : null,
@@ -170,6 +176,8 @@ function projectDetail(slug: string) {
     direction: loadDirection(pr),
     presenter: (() => { const p = presenterFor(pr); const s = readScript(pr); if (!p) return null; const b = s ? beatsFor(pr, s) : []; return { id: p.def.id, label: p.def.label, kind: p.def.kind, side: p.look.side, prop: p.look.prop, frequency: p.frequency, fromProject: (readJson<any>(pr.p("brief.json")).presenter ?? null) !== null, scenes: b.map((x, i) => ({ id: s!.scenes[i].id, ...x })).filter(x => x.pose !== "off") }; })(),
     presenterOff: readJson<any>(pr.p("brief.json")).presenter === "none",
+    outputs: { video: existingVideo, silent, audio },
+    srt: srtPath ? { path: srtPath, mime: "application/x-subrip" } : null,
   };
 }
 
@@ -403,6 +411,29 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL) {
       return sendFile(req, res, previewFile(slug, key, kind));
     }
     case "checklist": return send(res, 200, checklistFor(pr, job?.state === "running" && job.slug === slug));
+    case "outputs": {
+      const pr = openProject(slug);
+      const existing = existsSync(pr.p("out", `${slug}.mp4`)) ? pr.p("out", `${slug}.mp4`) : null;
+      const silent = existsSync(pr.p("out", `${slug}.silent.mp4`)) ? pr.p("out", `${slug}.silent.mp4`) : null;
+      const audio = existsSync(pr.p("out", `${slug}.audio.m4a`)) ? pr.p("out", `${slug}.audio.m4a`) : null;
+      return send(res, 200, { video: existing, silent, audio });
+    }
+    case "srt": {
+      const pr = openProject(slug);
+      const srtPath = pr.p("out", `${slug}.srt`);
+      if (existsSync(srtPath)) return sendFile(req, res, srtPath);
+      return send(res, 200, { path: srtPath, mime: "application/x-subrip", exists: false });
+    }
+    case "publish": {
+      if (seg[3] === "checklist" && m === "PUT") {
+        const b = await readJsonBody(req);
+        const pr = openProject(slug);
+        const path = pr.p("out", "publish-checklist.json");
+        writeJson(path, { title: b.title, completed: Array.isArray(b.completed) ? b.completed : [] });
+        return send(res, 200, { ok: true });
+      }
+      break;
+    }
     case "plan": return send(res, 200, { plan: plan(pr), trace: seg[3] ? backtrace(plan(pr), decodeURIComponent(seg[3])) : null });
     case "history": {
       if (m === "GET" && !seg[3]) return send(res, 200, listHistory(pr));

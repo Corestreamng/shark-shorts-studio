@@ -94,6 +94,33 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: dist-desktop-linux, path: dist-desktop }
 
+  desktop-linux-arm64:
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ needs.check.outputs.tag }}" }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - uses: subosito/flutter-action@v2
+        with: { flutter-version: 3.41.6, channel: stable, cache: true }
+      - name: Linux ARM64 desktop build & packaging deps
+        run: |
+          sudo apt-get update -o Acquire::Retries=3
+          sudo apt-get install -yq libgtk-3-dev ninja-build clang cmake pkg-config rpm
+      - run: npm ci
+      - working-directory: app
+        run: |
+          flutter pub get
+          flutter build web --release --no-web-resources-cdn --build-name=${{ needs.check.outputs.version }}
+          flutter build linux --release --build-name=${{ needs.check.outputs.version }} --build-number=${{ needs.check.outputs.build_number }} --target-platform linux-arm64
+      - run: |
+          node scripts/bundle.ts --target linux-arm64 --out dist-stage/linux-arm64
+          bash scripts/package-linux.sh dist-stage/linux-arm64 dist-desktop ${{ needs.check.outputs.version }} arm64
+      - uses: actions/upload-artifact@v4
+        with: { name: dist-desktop-linux-arm64, path: dist-desktop }
+
   desktop-macos:
     needs: check
     name: desktop-macos (${{ matrix.arch }})

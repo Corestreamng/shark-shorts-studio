@@ -138,10 +138,15 @@ class AppState extends ChangeNotifier {
     _startPolling();
   }
 
+  bool _polling = false;
+
   void _startPolling() {
     _poll?.cancel();
+    _polling = false;
     var fails = 0;
     _poll = Timer.periodic(const Duration(milliseconds: 1200), (t) async {
+      if (_polling) return; // in-flight guard — skip overlapping tick
+      _polling = true;
       try {
         final j = await api!.job(slug!);
         fails = 0;
@@ -168,6 +173,8 @@ class AppState extends ChangeNotifier {
           };
           notifyListeners();
         }
+      } finally {
+        _polling = false;
       }
     });
   }

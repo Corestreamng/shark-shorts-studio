@@ -289,7 +289,6 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
         if (id == 'piper') _piperEngine(it),
         if (id == 'piper-voices') _piperVoices(it),
         if (id == 'browser') _browser(it),
-        if (id == 'style-previews') _stylePreviewsButtons(it),
         if (id == 'audio-pack') _packButtons(it, id, 'Download sound pack', 'Remove the downloaded sound effects pack?'),
         if (id == 'tools') _tools(t, it),
       ]),
@@ -379,28 +378,6 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
       icon: const Icon(Icons.download),
       label: Text('Download renderer browser (~${it['sizeMB'] ?? 150} MB)'),
     );
-  }
-
-  Widget _stylePreviewsButtons(Json it) {
-    final installed = it['status'] == 'installed';
-    final total = (it['total'] as int?) ?? 132;
-    return Wrap(spacing: 8, runSpacing: 8, children: [
-      FilledButton.tonalIcon(
-        onPressed: _busy ? null : () => _install('style-previews', params: {'mode': 'local'}),
-        icon: const Icon(Icons.movie_creation_outlined),
-        label: Text(installed ? 'Regenerate all $total previews' : 'Generate all $total previews'),
-      ),
-      OutlinedButton.icon(
-        onPressed: _busy ? null : () => _install('style-previews', params: {'mode': 'download'}),
-        icon: const Icon(Icons.download),
-        label: Text(installed ? 'Download archive' : 'Download archive (~${it['sizeMB'] ?? 60} MB)'),
-      ),
-      if (installed)
-        OutlinedButton(
-          onPressed: _busy ? null : () => _remove('style-previews', confirmText: 'Remove the generated style preview loops?'),
-          child: const Text('Remove'),
-        ),
-    ]);
   }
 
   Widget _packButtons(Json it, String id, String dlLabel, String confirm) {
