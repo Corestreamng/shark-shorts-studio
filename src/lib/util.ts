@@ -37,21 +37,24 @@ export function ensureDir(p: string) { mkdirSync(p, { recursive: true }); return
  * Resolve them and run through the shell with each argument quoted.
  */
 const winShims = new Map<string, boolean>();
-function winSpawn(cmd: string, args: string[]): { cmd: string; args: string[]; shell: boolean } {
-  if (process.platform !== "win32" || /[\\/]|\.(exe|com)$/i.test(cmd)) return { cmd, args, shell: false };
+function winSpawn(cmd: string, args: string[]): { cmd: string; args: string[]; shell: boolean; verbatim: boolean } {
+  if (process.platform !== "win32" || /[\\/]|\.(exe|com)$/i.test(cmd)) return { cmd, args, shell: false, verbatim: false };
   if (!winShims.has(cmd)) {
     const w = spawnSync("where", [cmd], { encoding: "utf8" });
     const first = (w.stdout ?? "").split(/\r?\n/).find(Boolean) ?? "";
     winShims.set(cmd, /\.(cmd|bat)$/i.test(first) && !/\.exe$/i.test(first));
   }
-  if (!winShims.get(cmd)) return { cmd, args, shell: false };
-  const q = (a: string) => `"${a.replace(/"/g, '""')}"`;
-  return { cmd: q(cmd), args: args.map(q), shell: true };
+  if (!winShims.get(cmd)) return { cmd, args, shell: false, verbatim: false };
+  // cmd.exe only recognises .cmd shims; pass one verbatim /d /s /c line instead of shell:true,
+  // which would forward quoted flags literally to the shim.
+  const q = (a: string) => /[\s"]/.test(a) ? `"${a.replace(/"/g, '""')}"` : a;
+  const line = [cmd, ...args.map(q)].join(" ");
+  return { cmd: process.env.ComSpec || "cmd.exe", args: ["/d", "/s", "/c", `"${line}"`], shell: false, verbatim: true };
 }
 
 export function run(cmd: string, args: string[], opts: { cwd?: string; allowFail?: boolean; timeout?: number } = {}) {
   const w = winSpawn(resolveTool(cmd), args);
-  const r = spawnSync(w.cmd, w.args, { cwd: opts.cwd, env: toolEnv(), encoding: "utf8", maxBuffer: 64 * 1024 * 1024, timeout: opts.timeout, shell: w.shell });
+  const r = spawnSync(w.cmd, w.args, { cwd: opts.cwd, env: toolEnv(), encoding: "utf8", maxBuffer: 64 * 1024 * 1024, timeout: opts.timeout, shell: w.shell, windowsVerbatimArguments: w.verbatim });
   if (r.status !== 0 && !opts.allowFail) {
     throw new Error(`${cmd} ${args.join(" ")} failed (${r.status})\n${r.stderr?.slice(-1500) ?? ""}`);
   }
@@ -87,7 +90,7 @@ export function round(n: number, d = 3) { const f = 10 ** d; return Math.round(n
 export function runAsync(cmd: string, args: string[], o: { input?: string; cwd?: string; timeout?: number } = {}): Promise<{ status: number | null; stdout: string; stderr: string }> {
   return new Promise(resolve => {
     const w = winSpawn(resolveTool(cmd), args);
-    const p = spawn(w.cmd, w.args, { cwd: o.cwd, env: toolEnv(), stdio: ["pipe", "pipe", "pipe"], shell: w.shell });
+    const p = spawn(w.cmd, w.args, { cwd: o.cwd, env: toolEnv(), stdio: ["pipe", "pipe", "pipe"], shell: w.shell, windowsVerbatimArguments: w.verbatim });
     let stdout = "", stderr = "", done = false;
     const finish = (status: number | null) => { if (!done) { done = true; clearTimeout(t); resolve({ status, stdout, stderr }); } };
     const t = setTimeout(() => { p.kill("SIGKILL"); stderr += "\n(timed out)"; finish(null); }, o.timeout ?? 240_000);
