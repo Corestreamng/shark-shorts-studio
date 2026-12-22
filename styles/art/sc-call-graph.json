@@ -1,0 +1,67 @@
+{
+  "id": "sc-call-graph",
+  "label": "Function Call Graph",
+  "blurb": "Hierarchical execution tree highlighting hot call paths.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Drawn entirely in code: Function Call Graph visual language with SVG/Canvas/Three.js, animated cleanly.",
+  "theme": {
+    "ground": "#f8fafc",
+    "ink": "#0f172a",
+    "accent": "#34d399",
+    "accent2": "#f59e0b",
+    "font": "Inter",
+    "captionStyle": "bar-light"
+  },
+  "texture": "paper",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "line-blur",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#f8fafc",
+    "#0f172a",
+    "#34d399",
+    "#f59e0b"
+  ],
+  "graphics": "code",
+  "direction": {
+    "mode": "light",
+    "palette": {
+      "dim": "#5c6670",
+      "grid": "#d8d3c8"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "Inter",
+      "label": "JetBrains Mono"
+    },
+    "captionStyle": "paper-card",
+    "motif": "sc-call-graph",
+    "lock": true,
+    "drawingNotes": "Clean semantic JSON-driven Function Call Graph diagram: crisp rounded nodes, orthogonal routed arrows, subtle animated signal pulses, and balanced whitespace."
+  },
+  "catalog": {
+    "category": "ai-tech",
+    "tags": [
+      "seecode",
+      "diagram",
+      "architecture",
+      "hyperframes"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "Aryanutkarsh/SeeCode (sc-call-graph)",
+      "method": "clean-room",
+      "licence": "MIT",
+      "attribution": "Clean-room style inspired by Aryanutkarsh/SeeCode (MIT)"
+    }
+  }
+}

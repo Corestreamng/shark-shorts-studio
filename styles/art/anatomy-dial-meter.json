@@ -1,0 +1,67 @@
+{
+  "id": "anatomy-dial-meter",
+  "label": "Mechanical Dial Diagram",
+  "blurb": "Crisp isometric dial indicators illustrating quotas, throughput, and backpressure.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Drawn entirely in code: Mechanical Dial Diagram visual language with SVG/Canvas/Three.js, animated cleanly.",
+  "theme": {
+    "ground": "#fafafa",
+    "ink": "#18181b",
+    "accent": "#6366f1",
+    "accent2": "#f59e0b",
+    "font": "Oswald",
+    "captionStyle": "bar-light"
+  },
+  "texture": "paper",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "line-blur",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#fafafa",
+    "#18181b",
+    "#6366f1",
+    "#f59e0b"
+  ],
+  "graphics": "code",
+  "direction": {
+    "mode": "light",
+    "palette": {
+      "dim": "#5c6670",
+      "grid": "#d8d3c8"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "Oswald",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "paper-card",
+    "motif": "anatomy-dial-meter",
+    "lock": true,
+    "drawingNotes": "Precision studio lighting feel, clean SVG bevels, rotating dial hands, and thin callout leaders."
+  },
+  "catalog": {
+    "category": "product-launch",
+    "tags": [
+      "anatomy",
+      "dial",
+      "meter",
+      "hyperframes"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "wheresryan22/anatomy (dial-meter)",
+      "method": "clean-room",
+      "licence": "MIT",
+      "attribution": "Clean-room style inspired by wheresryan22/anatomy (MIT)"
+    }
+  }
+}

@@ -18,19 +18,19 @@ class PublishStep extends StatefulWidget {
 
 class _PublishStepState extends State<PublishStep> {
   Set<String> _checked = {};
+  String? _loadedSlug;
 
   @override
-  void initState() {
-    super.initState();
-    final s = Scope.of(context);
-    final p = s.project;
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final p = Scope.of(context).project;
     if (p == null) return;
-    final kit = p['publish'] as Json?;
-    if (kit != null && kit['checklistState'] != null) {
-      setState(() {
-        _checked = Set<String>.from(kit['checklistState'] ?? []);
-      });
-    }
+    final slug = '${p['slug'] ?? ''}';
+    if (slug == _loadedSlug) return;
+    _loadedSlug = slug;
+    final state = p['checklistState'] as Json?;
+    final completed = (state?['completed'] as List?) ?? const [];
+    _checked = completed.map((e) => '$e').toSet();
   }
 
   Future<void> _toggleChecklistItem(String item) async {
@@ -41,14 +41,17 @@ class _PublishStepState extends State<PublishStep> {
         _checked.add(item);
       }
     });
-    final s = Scope.of(context);
+    final s = Scope.read(context);
     final p = s.project;
     if (p == null) return;
-    final title = (p['publish'] as Json?)?['title'] as String?;
-    if (title == null) return;
-    await s.api!.setChecklist(p['slug']!, title, _checked.toList());
-    if (!mounted) return;
-    await s.api!.project(p['slug']).then((j) { if (mounted) setState(() {}); });
+    final slug = '${p['slug'] ?? s.slug ?? ''}';
+    final title = '${(p['publish'] as Json?)?['title'] ?? ''}';
+    if (slug.isEmpty) return;
+    try {
+      await s.api!.setChecklist(slug, title, _checked.toList());
+    } on ApiException catch (e) {
+      if (mounted) toast(context, e.message, error: true);
+    }
   }
 
   @override
@@ -71,15 +74,47 @@ class _PublishStepState extends State<PublishStep> {
     columnChildren.add(const SizedBox(height: 14));
 
     if (p['hasVideo'] == true) {
+      final outputs = (p['outputs'] as Json?) ?? const {};
+      final hasSilent = outputs['silent'] != null;
+      final hasAudio = outputs['audio'] != null;
+      final hasSrt = p['srt'] != null;
       columnChildren.add(Section(
         title: 'Your finished short',
-        help: 'Watch it once before you post, then copy the title, description and pinned comment below.',
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 280),
-            child: ClipPlayer(key: ValueKey('publish-${s.slug}-${s.mediaVersion}'), url: s.api!.videoUrl(s.slug!, s.mediaVersion)),
+        help: 'Watch it once before you post, then copy the title, description, sources and exports below.',
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 280),
+              child: ClipPlayer(key: ValueKey('publish-${s.slug}-${s.mediaVersion}'), url: s.api!.videoUrl(s.slug!, s.mediaVersion)),
+            ),
           ),
-        ),
+          const SizedBox(height: 12),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            OutlinedButton.icon(
+              onPressed: () => copyText(context, s.api!.videoUrl(s.slug!, s.mediaVersion), 'Video link copied'),
+              icon: const Icon(Icons.movie_outlined, size: 18),
+              label: const Text('Video (.mp4)'),
+            ),
+            if (hasSilent)
+              OutlinedButton.icon(
+                onPressed: () => copyText(context, s.api!.silentVideoUrl(s.slug!, s.mediaVersion), 'Silent video link copied'),
+                icon: const Icon(Icons.volume_off_outlined, size: 18),
+                label: const Text('Silent (.mp4)'),
+              ),
+            if (hasAudio)
+              OutlinedButton.icon(
+                onPressed: () => copyText(context, s.api!.audioOnlyUrl(s.slug!, s.mediaVersion), 'Audio link copied'),
+                icon: const Icon(Icons.audiotrack_outlined, size: 18),
+                label: const Text('Audio only (.m4a)'),
+              ),
+            if (hasSrt)
+              OutlinedButton.icon(
+                onPressed: () => copyText(context, s.api!.srtUrl(s.slug!, s.mediaVersion), 'Captions SRT link copied'),
+                icon: const Icon(Icons.closed_caption_outlined, size: 18),
+                label: const Text('Captions (.srt)'),
+              ),
+          ]),
+        ]),
       ));
       columnChildren.add(const SizedBox(height: 12));
     }
@@ -116,37 +151,24 @@ class _PublishStepState extends State<PublishStep> {
 
     if (kit != null) {
       columnChildren.add(const SizedBox(height: 12));
-      
-      // Build checklist items
-      final List<Widget> checklistItems = [];
-      for (final c in (kit['checklist'] as List).cast<String>()) {
-        checklistItems.add(Padding(
-          padding: const EdgeInsets.only(top: 6),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Icon(
-              _checked.contains(c) ? Icons.check_box : Icons.check_box_outline_blank,
-              size: 18,
-              color: _checked.contains(c) ? Palette.ok : null,
-            ),
-            const SizedBox(width: 8),
-            Expanded(child: Tooltip(message: c, child: Text(c))),
-            IconButton(
-              icon: Icon(_checked.contains(c) ? Icons.check_circle : Icons.remove),
-              tooltip: _checked.contains(c) ? 'Uncheck' : 'Check',
-              onPressed: () => _toggleChecklistItem(c),
-              constraints: const BoxConstraints(),
-            ),
-          ]),
-        ));
-      }
+      final items = ((kit['checklist'] as List?) ?? const []).cast<String>();
+      final doneCount = items.where(_checked.contains).length;
+      final sources = ((kit['sources'] as List?) ?? const []).map((e) => '$e').where((e) => e.isNotEmpty).toList();
 
       columnChildren.add(Section(
         title: 'Publish kit',
         help: 'Copy these into YouTube Shorts, TikTok or Reels.',
+        trailing: Pill('$doneCount / ${items.length} done', color: items.isNotEmpty && doneCount == items.length ? Palette.ok : t.colorScheme.secondary),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           _Copy('Title', '${kit['title']}'),
           _Copy('Description', '${kit['description']}'),
           _Copy('Pinned comment', '${kit['pinnedComment']}'),
+          if (sources.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text('Sources (${sources.length})', style: t.textTheme.titleSmall),
+            const SizedBox(height: 6),
+            for (final src in sources) _Copy('Source', src),
+          ],
           if (kit['altOrSyntheticDisclosureRequired'] == true) Container(
             margin: const EdgeInsets.only(top: 4, bottom: 8),
             padding: const EdgeInsets.all(12),
@@ -154,7 +176,16 @@ class _PublishStepState extends State<PublishStep> {
             child: const Row(children: [Icon(Icons.info_outline, color: Palette.warn), SizedBox(width: 10), Expanded(child: Text('This video uses realistic AI visuals. Turn ON the "altered or synthetic content" label when you upload.'))]),
           ),
           Text('Before you post', style: t.textTheme.titleSmall),
-          ...checklistItems,
+          const SizedBox(height: 4),
+          for (final c in items)
+            CheckboxListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              controlAffinity: ListTileControlAffinity.leading,
+              value: _checked.contains(c),
+              title: Text(c, style: _checked.contains(c) ? TextStyle(decoration: TextDecoration.lineThrough, color: t.colorScheme.onSurfaceVariant) : null),
+              onChanged: (_) => _toggleChecklistItem(c),
+            ),
         ]),
       ));
     }

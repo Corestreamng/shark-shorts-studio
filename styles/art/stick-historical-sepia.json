@@ -1,0 +1,67 @@
+{
+  "id": "stick-historical-sepia",
+  "label": "Sepia Chronicle Stick",
+  "blurb": "Vintage parchment stick-figure battle and history scenes drawn with dip-pen flair.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Sepia Chronicle Stick editorial art direction, cohesive palette #efe2c6/#33261a/#9b2226, clean composition.",
+  "theme": {
+    "ground": "#efe2c6",
+    "ink": "#33261a",
+    "accent": "#9b2226",
+    "accent2": "#6c584c",
+    "font": "Oswald",
+    "captionStyle": "bar-light"
+  },
+  "texture": "paper",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "line-blur",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#efe2c6",
+    "#33261a",
+    "#9b2226",
+    "#6c584c"
+  ],
+  "graphics": "images",
+  "direction": {
+    "mode": "light",
+    "palette": {
+      "dim": "#5c6670",
+      "grid": "#d8d3c8"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "Oswald",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "paper-card",
+    "motif": "stick-historical-sepia",
+    "lock": true,
+    "drawingNotes": "Warm parchment fiber texture, sepia ink strokes, crimson route arrows, and era banner ribbons."
+  },
+  "catalog": {
+    "category": "documentary",
+    "tags": [
+      "stickman",
+      "history",
+      "parchment",
+      "hyperframes"
+    ],
+    "engine": "images",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "doorlessai/stickman-video-director (A7)",
+      "method": "clean-room",
+      "licence": "MIT (code) · CC0-1.0 (SFX subset)",
+      "attribution": "Clean-room style inspired by doorlessai/stickman-video-director (MIT)"
+    }
+  }
+}

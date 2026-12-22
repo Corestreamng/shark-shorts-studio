@@ -96,7 +96,7 @@ jobs:
 
   desktop-linux-arm64:
     needs: check
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -114,7 +114,7 @@ jobs:
         run: |
           flutter pub get
           flutter build web --release --no-web-resources-cdn --build-name=${{ needs.check.outputs.version }}
-          flutter build linux --release --build-name=${{ needs.check.outputs.version }} --build-number=${{ needs.check.outputs.build_number }} --target-platform linux-arm64
+          flutter build linux --release --build-name=${{ needs.check.outputs.version }} --build-number=${{ needs.check.outputs.build_number }}
       - run: |
           node scripts/bundle.ts --target linux-arm64 --out dist-stage/linux-arm64
           bash scripts/package-linux.sh dist-stage/linux-arm64 dist-desktop ${{ needs.check.outputs.version }} arm64
@@ -185,7 +185,7 @@ jobs:
         with: { name: dist-desktop-windows, path: dist-desktop }
 
   publish:
-    needs: [check, app, desktop-linux, desktop-macos, desktop-windows]
+    needs: [check, app, desktop-linux, desktop-linux-arm64, desktop-macos, desktop-windows]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -194,6 +194,8 @@ jobs:
         with: { name: dist, path: dist }
       - uses: actions/download-artifact@v4
         with: { name: dist-desktop-linux, path: dist }
+      - uses: actions/download-artifact@v4
+        with: { name: dist-desktop-linux-arm64, path: dist }
       - uses: actions/download-artifact@v4
         with: { pattern: "dist-desktop-macos-*", path: dist, merge-multiple: true }
       - uses: actions/download-artifact@v4

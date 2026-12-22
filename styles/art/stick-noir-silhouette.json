@@ -1,0 +1,67 @@
+{
+  "id": "stick-noir-silhouette",
+  "label": "Noir Silhouette Stick",
+  "blurb": "High-contrast silhouette figures against moody rainy streetlamp gradients.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Noir Silhouette Stick editorial art direction, cohesive palette #0f1116/#eaeaea/#f4a261, clean composition.",
+  "theme": {
+    "ground": "#0f1116",
+    "ink": "#eaeaea",
+    "accent": "#f4a261",
+    "accent2": "#4ea8de",
+    "font": "Inter",
+    "captionStyle": "bar"
+  },
+  "texture": "grain",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "line-blur",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#0f1116",
+    "#eaeaea",
+    "#f4a261",
+    "#4ea8de"
+  ],
+  "graphics": "images",
+  "direction": {
+    "mode": "dark",
+    "palette": {
+      "dim": "#8b98a8",
+      "grid": "#1d2734"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "Oswald",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "sans-fill",
+    "motif": "stick-noir-silhouette",
+    "lock": true,
+    "drawingNotes": "Stark black silhouettes rim-lit by amber streetlamps, diagonal rain lines, and slow suspenseful pans."
+  },
+  "catalog": {
+    "category": "documentary",
+    "tags": [
+      "stickman",
+      "noir",
+      "silhouette",
+      "hyperframes"
+    ],
+    "engine": "images",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "doorlessai/stickman-video-director (A3)",
+      "method": "clean-room",
+      "licence": "MIT (code) · CC0-1.0 (SFX subset)",
+      "attribution": "Clean-room style inspired by doorlessai/stickman-video-director (MIT)"
+    }
+  }
+}

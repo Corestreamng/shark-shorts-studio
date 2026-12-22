@@ -1,0 +1,67 @@
+{
+  "id": "teardown-thermal-cutaway",
+  "label": "Thermal Flow Cutaway",
+  "blurb": "Cross-section heat-transfer visualization blending cool blues into hot amber/crimson zones.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Drawn entirely in code: Thermal Flow Cutaway visual language with SVG/Canvas/Three.js, animated cleanly.",
+  "theme": {
+    "ground": "#090b10",
+    "ink": "#e5e7eb",
+    "accent": "#ef4444",
+    "accent2": "#3b82f6",
+    "font": "Inter",
+    "captionStyle": "bar"
+  },
+  "texture": "grain",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "line-blur",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#090b10",
+    "#e5e7eb",
+    "#ef4444",
+    "#3b82f6"
+  ],
+  "graphics": "code",
+  "direction": {
+    "mode": "dark",
+    "palette": {
+      "dim": "#8b98a8",
+      "grid": "#1d2734"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "Oswald",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "sans-fill",
+    "motif": "teardown-thermal-cutaway",
+    "lock": true,
+    "drawingNotes": "Thermal gradient ramps inside clean housing silhouettes, animated convection arrows, and temp scale bar."
+  },
+  "catalog": {
+    "category": "science-3d",
+    "tags": [
+      "teardown",
+      "thermal",
+      "cutaway",
+      "hyperframes"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "elvarofficial/teardown (thermal-cutaway)",
+      "method": "clean-room",
+      "licence": "MIT (code) · CC0-1.0 (sfx/samples/)",
+      "attribution": "Clean-room style inspired by elvarofficial/teardown (MIT)"
+    }
+  }
+}

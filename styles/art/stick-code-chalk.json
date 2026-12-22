@@ -1,0 +1,67 @@
+{
+  "id": "stick-code-chalk",
+  "label": "Code Chalk Stick",
+  "blurb": "Procedural chalk stick figures drawn stroke-by-stroke on a slate classroom board.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Drawn entirely in code: Code Chalk Stick visual language with SVG/Canvas/Three.js, animated cleanly.",
+  "theme": {
+    "ground": "#1c2b24",
+    "ink": "#f3f1e9",
+    "accent": "#ffd166",
+    "accent2": "#72efdd",
+    "font": "Inter",
+    "captionStyle": "bar"
+  },
+  "texture": "grain",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "line-blur",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#1c2b24",
+    "#f3f1e9",
+    "#ffd166",
+    "#72efdd"
+  ],
+  "graphics": "code",
+  "direction": {
+    "mode": "dark",
+    "palette": {
+      "dim": "#8b98a8",
+      "grid": "#1d2734"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "Oswald",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "sans-fill",
+    "motif": "stick-code-chalk",
+    "lock": true,
+    "drawingNotes": "Pure-code stroke-animated stick figures and diagrams on dusty green slate with chalk arrow connectors."
+  },
+  "catalog": {
+    "category": "courses-books",
+    "tags": [
+      "stickman",
+      "chalk",
+      "autopilot",
+      "hyperframes"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "doorlessai/stickman-video-director (B1)",
+      "method": "clean-room",
+      "licence": "MIT (code) · CC0-1.0 (SFX subset)",
+      "attribution": "Clean-room style inspired by doorlessai/stickman-video-director (MIT)"
+    }
+  }
+}

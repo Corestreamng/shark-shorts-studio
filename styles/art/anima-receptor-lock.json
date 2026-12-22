@@ -1,0 +1,67 @@
+{
+  "id": "anima-receptor-lock",
+  "label": "Receptor Binding",
+  "blurb": "Ligand docking schematic showing lock-and-key binding and downstream signal activation.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Drawn entirely in code: Receptor Binding visual language with SVG/Canvas/Three.js, animated cleanly.",
+  "theme": {
+    "ground": "#f4f9f9",
+    "ink": "#12262e",
+    "accent": "#0d9488",
+    "accent2": "#e11d48",
+    "font": "Oswald",
+    "captionStyle": "bar-light"
+  },
+  "texture": "paper",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "line-blur",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#f4f9f9",
+    "#12262e",
+    "#0d9488",
+    "#e11d48"
+  ],
+  "graphics": "code",
+  "direction": {
+    "mode": "light",
+    "palette": {
+      "dim": "#5c6670",
+      "grid": "#d8d3c8"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "Oswald",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "paper-card",
+    "motif": "anima-receptor-lock",
+    "lock": true,
+    "drawingNotes": "Minimal vector membrane receptor silhouette, smooth docking ligand motion, glowing cascade indicator."
+  },
+  "catalog": {
+    "category": "science-3d",
+    "tags": [
+      "anima",
+      "pharmacology",
+      "receptor",
+      "hyperframes"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "Garinmckayl/anima (receptor-binding)",
+      "method": "clean-room",
+      "licence": "MIT",
+      "attribution": "Clean-room style inspired by Garinmckayl/anima (MIT)"
+    }
+  }
+}

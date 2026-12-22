@@ -23,7 +23,9 @@ test("lint discovers the upstream explainer-video style catalog", () => {
   const root = requireExplainerRoot();
   const styles = listRepoStyles(root);
   assert.equal(styles.length, 132);
-  assert.equal(listArtStyles().length, 132);
+  assert.equal(listArtStyles().length, 244);
+  assert.equal(listArtStyles().filter(s => s.explainerExample).length, 132);
+  assert.equal(listArtStyles().filter(s => !s.explainerExample).length, 112);
 });
 
 test("lint accepts the upstream three importmap and rejects unresolved bare imports", () => {

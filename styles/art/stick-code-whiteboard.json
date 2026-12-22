@@ -1,0 +1,67 @@
+{
+  "id": "stick-code-whiteboard",
+  "label": "Code Whiteboard Stroke",
+  "blurb": "Zero-API procedural whiteboard animation where every stick stroke draws itself live.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Drawn entirely in code: Code Whiteboard Stroke visual language with SVG/Canvas/Three.js, animated cleanly.",
+  "theme": {
+    "ground": "#ffffff",
+    "ink": "#111827",
+    "accent": "#e11d48",
+    "accent2": "#2563eb",
+    "font": "Oswald",
+    "captionStyle": "bar-light"
+  },
+  "texture": "paper",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "line-blur",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#ffffff",
+    "#111827",
+    "#e11d48",
+    "#2563eb"
+  ],
+  "graphics": "code",
+  "direction": {
+    "mode": "light",
+    "palette": {
+      "dim": "#5c6670",
+      "grid": "#d8d3c8"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "Oswald",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "paper-card",
+    "motif": "stick-code-whiteboard",
+    "lock": true,
+    "drawingNotes": "Continuous SVG path-reveal drawing effect with crisp marker tips, clean whiteboard whitespace, and smooth flow."
+  },
+  "catalog": {
+    "category": "courses-books",
+    "tags": [
+      "stickman",
+      "whiteboard",
+      "stroke",
+      "hyperframes"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "doorlessai/stickman-video-director (B9)",
+      "method": "clean-room",
+      "licence": "MIT (code) · CC0-1.0 (SFX subset)",
+      "attribution": "Clean-room style inspired by doorlessai/stickman-video-director (MIT)"
+    }
+  }
+}

@@ -1,0 +1,67 @@
+{
+  "id": "factory-kanban-flow",
+  "label": "Kanban Flow Floor",
+  "blurb": "Work cells connected by pull-signal kanban cards sliding smoothly across lanes.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Drawn entirely in code: Kanban Flow Floor visual language with SVG/Canvas/Three.js, animated cleanly.",
+  "theme": {
+    "ground": "#f8fafc",
+    "ink": "#0f172a",
+    "accent": "#10b981",
+    "accent2": "#6366f1",
+    "font": "Oswald",
+    "captionStyle": "bar-light"
+  },
+  "texture": "paper",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "line-blur",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#f8fafc",
+    "#0f172a",
+    "#10b981",
+    "#6366f1"
+  ],
+  "graphics": "code",
+  "direction": {
+    "mode": "light",
+    "palette": {
+      "dim": "#5c6670",
+      "grid": "#d8d3c8"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "Oswald",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "paper-card",
+    "motif": "factory-kanban-flow",
+    "lock": true,
+    "drawingNotes": "Clean swimlane layout, physicalized pull tokens, WIP limit meters, and throughput sparkline footer."
+  },
+  "catalog": {
+    "category": "product-launch",
+    "tags": [
+      "factory",
+      "kanban",
+      "lean",
+      "hyperframes"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "AirsupHQ/factory-skill (kanban-flow)",
+      "method": "clean-room",
+      "licence": "MIT",
+      "attribution": "Clean-room style inspired by AirsupHQ/factory-skill (MIT)"
+    }
+  }
+}

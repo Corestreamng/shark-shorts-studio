@@ -1,0 +1,67 @@
+{
+  "id": "anima-immune-defense",
+  "label": "Immune Response Map",
+  "blurb": "Color-coded cell defenders intercepting targets with concise phase-by-phase labels.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Drawn entirely in code: Immune Response Map visual language with SVG/Canvas/Three.js, animated cleanly.",
+  "theme": {
+    "ground": "#f9f8f4",
+    "ink": "#1f2937",
+    "accent": "#0284c7",
+    "accent2": "#dc2626",
+    "font": "Oswald",
+    "captionStyle": "bar-light"
+  },
+  "texture": "paper",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "line-blur",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#f9f8f4",
+    "#1f2937",
+    "#0284c7",
+    "#dc2626"
+  ],
+  "graphics": "code",
+  "direction": {
+    "mode": "light",
+    "palette": {
+      "dim": "#5c6670",
+      "grid": "#d8d3c8"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "Oswald",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "paper-card",
+    "motif": "anima-immune-defense",
+    "lock": true,
+    "drawingNotes": "Clean flat scientific icons for antibodies and macrophages, clear directional arrows, subtle legend bar."
+  },
+  "catalog": {
+    "category": "science-3d",
+    "tags": [
+      "anima",
+      "immunology",
+      "defense",
+      "hyperframes"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "Garinmckayl/anima (immune-response)",
+      "method": "clean-room",
+      "licence": "MIT",
+      "attribution": "Clean-room style inspired by Garinmckayl/anima (MIT)"
+    }
+  }
+}

@@ -1,0 +1,67 @@
+{
+  "id": "factory-warehouse-grid",
+  "label": "Warehouse Routing Grid",
+  "blurb": "Top-down fulfillment center with autonomous carts navigating optimal pick paths.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Drawn entirely in code: Warehouse Routing Grid visual language with SVG/Canvas/Three.js, animated cleanly.",
+  "theme": {
+    "ground": "#f1f5f9",
+    "ink": "#0f172a",
+    "accent": "#2563eb",
+    "accent2": "#16a34a",
+    "font": "Oswald",
+    "captionStyle": "bar-light"
+  },
+  "texture": "paper",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "line-blur",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#f1f5f9",
+    "#0f172a",
+    "#2563eb",
+    "#16a34a"
+  ],
+  "graphics": "code",
+  "direction": {
+    "mode": "light",
+    "palette": {
+      "dim": "#5c6670",
+      "grid": "#d8d3c8"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "Oswald",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "paper-card",
+    "motif": "factory-warehouse-grid",
+    "lock": true,
+    "drawingNotes": "Top-down rack aisle grid, glowing optimal path lines, smooth moving cart dots, and order queue badge."
+  },
+  "catalog": {
+    "category": "finance-maps",
+    "tags": [
+      "factory",
+      "logistics",
+      "routing",
+      "hyperframes"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "AirsupHQ/factory-skill (warehouse-routing)",
+      "method": "clean-room",
+      "licence": "MIT",
+      "attribution": "Clean-room style inspired by AirsupHQ/factory-skill (MIT)"
+    }
+  }
+}

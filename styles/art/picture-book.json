@@ -1,0 +1,66 @@
+{
+  "id": "picture-book",
+  "label": "Picture Book",
+  "blurb": "Rounded storybook framing with soft pastel grounds and friendly narrative captions.",
+  "formats": [
+    "animated-story",
+    "mythic",
+    "explainer"
+  ],
+  "imagePrompt": "Picture Book editorial art direction, cohesive palette #fff9f0/#2d2a32/#f28482, clean composition.",
+  "theme": {
+    "ground": "#fff9f0",
+    "ink": "#2d2a32",
+    "accent": "#f28482",
+    "accent2": "#84a59d",
+    "font": "Nunito",
+    "captionStyle": "bar-light"
+  },
+  "texture": "paper",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "line-blur",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#fff9f0",
+    "#2d2a32",
+    "#f28482",
+    "#84a59d"
+  ],
+  "graphics": "images",
+  "direction": {
+    "mode": "light",
+    "palette": {
+      "dim": "#5c6670",
+      "grid": "#d8d3c8"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "Nunito",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "paper-card",
+    "motif": "picture-book",
+    "lock": true,
+    "drawingNotes": "Soft rounded panels, storybook margins, gentle page-turn cross-dissolves, and legible warm serif/rounded type."
+  },
+  "catalog": {
+    "category": "courses-books",
+    "tags": [
+      "storybook",
+      "friendly",
+      "illustration",
+      "hyperframes"
+    ],
+    "engine": "images",
+    "source": {
+      "origin": "hyperframes",
+      "method": "original",
+      "licence": "Apache-2.0 (HyperFrames engine); style definitions original to Shark Shorts Studio",
+      "attribution": "Shark Shorts Studio / HyperFrames (Apache-2.0)"
+    }
+  }
+}

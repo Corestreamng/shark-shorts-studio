@@ -1,0 +1,67 @@
+{
+  "id": "sc-cloud-infra",
+  "label": "Cloud Topology",
+  "blurb": "Region, VPC, and subnet boundaries with managed cloud service nodes.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Drawn entirely in code: Cloud Topology visual language with SVG/Canvas/Three.js, animated cleanly.",
+  "theme": {
+    "ground": "#0c111d",
+    "ink": "#f1f5f9",
+    "accent": "#34d399",
+    "accent2": "#f59e0b",
+    "font": "Inter",
+    "captionStyle": "bar"
+  },
+  "texture": "grain",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "line-blur",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#0c111d",
+    "#f1f5f9",
+    "#34d399",
+    "#f59e0b"
+  ],
+  "graphics": "code",
+  "direction": {
+    "mode": "dark",
+    "palette": {
+      "dim": "#8b98a8",
+      "grid": "#1d2734"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "Inter",
+      "label": "JetBrains Mono"
+    },
+    "captionStyle": "sans-fill",
+    "motif": "sc-cloud-infra",
+    "lock": true,
+    "drawingNotes": "Clean semantic JSON-driven Cloud Topology diagram: crisp rounded nodes, orthogonal routed arrows, subtle animated signal pulses, and balanced whitespace."
+  },
+  "catalog": {
+    "category": "ai-tech",
+    "tags": [
+      "seecode",
+      "diagram",
+      "architecture",
+      "hyperframes"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "Aryanutkarsh/SeeCode (sc-cloud-infra)",
+      "method": "clean-room",
+      "licence": "MIT",
+      "attribution": "Clean-room style inspired by Aryanutkarsh/SeeCode (MIT)"
+    }
+  }
+}

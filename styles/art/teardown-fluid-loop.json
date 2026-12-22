@@ -1,0 +1,67 @@
+{
+  "id": "teardown-fluid-loop",
+  "label": "Fluid Valve Loop",
+  "blurb": "Pressurized pipework, animated fluid particles, and valve state gates in dark blueprint.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Drawn entirely in code: Fluid Valve Loop visual language with SVG/Canvas/Three.js, animated cleanly.",
+  "theme": {
+    "ground": "#0a1622",
+    "ink": "#e0f2fe",
+    "accent": "#06b6d4",
+    "accent2": "#f97316",
+    "font": "Inter",
+    "captionStyle": "bar"
+  },
+  "texture": "grain",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "line-blur",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#0a1622",
+    "#e0f2fe",
+    "#06b6d4",
+    "#f97316"
+  ],
+  "graphics": "code",
+  "direction": {
+    "mode": "dark",
+    "palette": {
+      "dim": "#8b98a8",
+      "grid": "#1d2734"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "Oswald",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "sans-fill",
+    "motif": "teardown-fluid-loop",
+    "lock": true,
+    "drawingNotes": "Rounded isometric pipe conduits, moving flow beads scaled by velocity, pressure valve indicators."
+  },
+  "catalog": {
+    "category": "science-3d",
+    "tags": [
+      "teardown",
+      "fluid",
+      "pipes",
+      "hyperframes"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "elvarofficial/teardown (fluid-loop)",
+      "method": "clean-room",
+      "licence": "MIT (code) · CC0-1.0 (sfx/samples/)",
+      "attribution": "Clean-room style inspired by elvarofficial/teardown (MIT)"
+    }
+  }
+}

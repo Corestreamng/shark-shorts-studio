@@ -1,0 +1,67 @@
+{
+  "id": "anatomy-cache-layers",
+  "label": "Cache Tier Stack",
+  "blurb": "Layered isometric memory tiers showing fast L1/L2 hits vs slow cold-disk fetches.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Drawn entirely in code: Cache Tier Stack visual language with SVG/Canvas/Three.js, animated cleanly.",
+  "theme": {
+    "ground": "#0f141c",
+    "ink": "#e6edf3",
+    "accent": "#38bdf8",
+    "accent2": "#22c55e",
+    "font": "Inter",
+    "captionStyle": "bar"
+  },
+  "texture": "grain",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "line-blur",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#0f141c",
+    "#e6edf3",
+    "#38bdf8",
+    "#22c55e"
+  ],
+  "graphics": "code",
+  "direction": {
+    "mode": "dark",
+    "palette": {
+      "dim": "#8b98a8",
+      "grid": "#1d2734"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "Oswald",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "sans-fill",
+    "motif": "anatomy-cache-layers",
+    "lock": true,
+    "drawingNotes": "Floating stacked isometric plates spaced by latency, rapid bright hit arcs, and timing badge counters."
+  },
+  "catalog": {
+    "category": "ai-tech",
+    "tags": [
+      "anatomy",
+      "cache",
+      "layers",
+      "hyperframes"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "wheresryan22/anatomy (cache-hierarchy)",
+      "method": "clean-room",
+      "licence": "MIT",
+      "attribution": "Clean-room style inspired by wheresryan22/anatomy (MIT)"
+    }
+  }
+}

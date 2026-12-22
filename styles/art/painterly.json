@@ -1,0 +1,67 @@
+{
+  "id": "painterly",
+  "label": "Painterly Story",
+  "blurb": "Warm textured brush-and-wash visuals suited for mythic tales, fables, and essays.",
+  "formats": [
+    "mythic",
+    "animated-story",
+    "drama",
+    "explainer"
+  ],
+  "imagePrompt": "Painterly Story editorial art direction, cohesive palette #f3eadc/#2a2118/#b85d3b, clean composition.",
+  "theme": {
+    "ground": "#f3eadc",
+    "ink": "#2a2118",
+    "accent": "#b85d3b",
+    "accent2": "#3d6e70",
+    "font": "EB Garamond",
+    "captionStyle": "bar-light"
+  },
+  "texture": "paper",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "line-blur",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#f3eadc",
+    "#2a2118",
+    "#b85d3b",
+    "#3d6e70"
+  ],
+  "graphics": "images",
+  "direction": {
+    "mode": "light",
+    "palette": {
+      "dim": "#5c6670",
+      "grid": "#d8d3c8"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "EB Garamond",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "paper-card",
+    "motif": "painterly",
+    "lock": true,
+    "drawingNotes": "Gouache and watercolor washes, soft vignette edges, gentle cross-fades, and literary caption styling."
+  },
+  "catalog": {
+    "category": "creative-brand",
+    "tags": [
+      "painterly",
+      "warm",
+      "illustration",
+      "hyperframes"
+    ],
+    "engine": "images",
+    "source": {
+      "origin": "hyperframes",
+      "method": "original",
+      "licence": "Apache-2.0 (HyperFrames engine); style definitions original to Shark Shorts Studio",
+      "attribution": "Shark Shorts Studio / HyperFrames (Apache-2.0)"
+    }
+  }
+}

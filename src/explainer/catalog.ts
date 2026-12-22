@@ -3,7 +3,7 @@
  * Studio IDs and display names stay stable via style-map.json, while everything
  * else (palette, docs, demo paths, metadata) comes from the upstream repo.
  */
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 import { ROOT } from "../lib/util.ts";
@@ -346,6 +346,17 @@ export function loadRepoCatalog(force = false): { styles: ArtStyle[]; byId: Map<
     const oa = order.get(a.explainerExample!)!, ob = order.get(b.explainerExample!)!;
     return String(oa[0]).localeCompare(String(ob[0])) || oa[1] - ob[1] || oa[2] - ob[2];
   });
+  // Load first-class local HyperFrames & clean-room MIT styles from styles/art/*.json.
+  const localDir = join(ROOT, "styles", "art");
+  if (existsSync(localDir)) {
+    const localFiles = readdirSync(localDir).filter(f => f.endsWith(".json")).sort();
+    for (const f of localFiles) {
+      const st = JSON.parse(readFileSync(join(localDir, f), "utf8")) as ArtStyle;
+      if (byId.has(st.id)) throw new Error(`Duplicate style id "${st.id}" between explainer-video and styles/art/${f}`);
+      styles.push(st);
+      byId.set(st.id, st);
+    }
+  }
   cache = { root, styles, byId, byRepo, map };
   return cache;
 }
@@ -417,7 +428,7 @@ export function validateCatalog(styles: ArtStyle[] = listArtStyles(), cats: Styl
       const base = join(rootStatus.root, "styles", s.explainerExample);
       if (!existsSync(join(base, "STYLE.md")) || !existsSync(join(base, "demo", "index.html")) || !existsSync(join(base, "style.json")))
         problems.push(`${where}: missing upstream styles/${s.explainerExample}/{style.json,STYLE.md,demo/index.html}`);
-    } else if (!s.explainerExample) problems.push(`${where}: no upstream explainer style slug`);
+    }
     const c = s.catalog;
     if (!c) { problems.push(`${where}: no catalog block (category, tags, engine, source)`); continue; }
     if (!catIds.has(c.category)) problems.push(`${where}: unknown category "${c.category}"`);

@@ -1,0 +1,67 @@
+{
+  "id": "sc-ml-lifecycle",
+  "label": "ML Training Loop",
+  "blurb": "Dataset, train, evaluate, and deploy ring with metric callouts.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Drawn entirely in code: ML Training Loop visual language with SVG/Canvas/Three.js, animated cleanly.",
+  "theme": {
+    "ground": "#f8fafc",
+    "ink": "#0f172a",
+    "accent": "#38bdf8",
+    "accent2": "#818cf8",
+    "font": "Inter",
+    "captionStyle": "bar-light"
+  },
+  "texture": "paper",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "line-blur",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#f8fafc",
+    "#0f172a",
+    "#38bdf8",
+    "#818cf8"
+  ],
+  "graphics": "code",
+  "direction": {
+    "mode": "light",
+    "palette": {
+      "dim": "#5c6670",
+      "grid": "#d8d3c8"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "Inter",
+      "label": "JetBrains Mono"
+    },
+    "captionStyle": "paper-card",
+    "motif": "sc-ml-lifecycle",
+    "lock": true,
+    "drawingNotes": "Clean semantic JSON-driven ML Training Loop diagram: crisp rounded nodes, orthogonal routed arrows, subtle animated signal pulses, and balanced whitespace."
+  },
+  "catalog": {
+    "category": "ai-tech",
+    "tags": [
+      "seecode",
+      "diagram",
+      "architecture",
+      "hyperframes"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "Aryanutkarsh/SeeCode (sc-ml-lifecycle)",
+      "method": "clean-room",
+      "licence": "MIT",
+      "attribution": "Clean-room style inspired by Aryanutkarsh/SeeCode (MIT)"
+    }
+  }
+}

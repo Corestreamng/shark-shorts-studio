@@ -1,0 +1,67 @@
+{
+  "id": "state-fsm-board",
+  "label": "Finite Machine Board",
+  "blurb": "Clean hierarchical state diagram showing nested substates, entry guards, and actions.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Drawn entirely in code: Finite Machine Board visual language with SVG/Canvas/Three.js, animated cleanly.",
+  "theme": {
+    "ground": "#0f172a",
+    "ink": "#f1f5f9",
+    "accent": "#38bdf8",
+    "accent2": "#a78bfa",
+    "font": "Inter",
+    "captionStyle": "bar"
+  },
+  "texture": "grain",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "line-blur",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#0f172a",
+    "#f1f5f9",
+    "#38bdf8",
+    "#a78bfa"
+  ],
+  "graphics": "code",
+  "direction": {
+    "mode": "dark",
+    "palette": {
+      "dim": "#8b98a8",
+      "grid": "#1d2734"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "Oswald",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "sans-fill",
+    "motif": "state-fsm-board",
+    "lock": true,
+    "drawingNotes": "Nested compound state containers, mono guard labels in brackets, glowing active substate pill."
+  },
+  "catalog": {
+    "category": "product-launch",
+    "tags": [
+      "statechart",
+      "fsm",
+      "hierarchy",
+      "hyperframes"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "kevintngo/statechart-art & cursor/plugins/pstack (fsm-board)",
+      "method": "clean-room",
+      "licence": "MIT",
+      "attribution": "Clean-room style inspired by kevintngo/statechart-art & cursor/plugins/pstack (MIT)"
+    }
+  }
+}

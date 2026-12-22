@@ -1,0 +1,67 @@
+{
+  "id": "stick-code-blueprint",
+  "label": "Code Blueprint Stick",
+  "blurb": "Technical drafting stick operator pointing at labeled isometric machine schematics.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Drawn entirely in code: Code Blueprint Stick visual language with SVG/Canvas/Three.js, animated cleanly.",
+  "theme": {
+    "ground": "#0a2540",
+    "ink": "#e0f2fe",
+    "accent": "#fbbf24",
+    "accent2": "#38bdf8",
+    "font": "Inter",
+    "captionStyle": "bar"
+  },
+  "texture": "grain",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "line-blur",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#0a2540",
+    "#e0f2fe",
+    "#fbbf24",
+    "#38bdf8"
+  ],
+  "graphics": "code",
+  "direction": {
+    "mode": "dark",
+    "palette": {
+      "dim": "#8b98a8",
+      "grid": "#1d2734"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "Oswald",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "sans-fill",
+    "motif": "stick-code-blueprint",
+    "lock": true,
+    "drawingNotes": "Pure-code drafting grid, cyan stick pointer rig, live dimension lines, and monospace annotations."
+  },
+  "catalog": {
+    "category": "science-3d",
+    "tags": [
+      "stickman",
+      "blueprint",
+      "autopilot",
+      "hyperframes"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "doorlessai/stickman-video-director (B2)",
+      "method": "clean-room",
+      "licence": "MIT (code) · CC0-1.0 (SFX subset)",
+      "attribution": "Clean-room style inspired by doorlessai/stickman-video-director (MIT)"
+    }
+  }
+}

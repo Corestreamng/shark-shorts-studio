@@ -1,0 +1,67 @@
+{
+  "id": "factory-takt-pulse",
+  "label": "Takt-Time Pulse Board",
+  "blurb": "Synchronized heartbeat timeline comparing station cycle times against target takt rhythm.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Drawn entirely in code: Takt-Time Pulse Board visual language with SVG/Canvas/Three.js, animated cleanly.",
+  "theme": {
+    "ground": "#0c1219",
+    "ink": "#e6edf3",
+    "accent": "#22d3ee",
+    "accent2": "#f43f5e",
+    "font": "Inter",
+    "captionStyle": "bar"
+  },
+  "texture": "grain",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "line-blur",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#0c1219",
+    "#e6edf3",
+    "#22d3ee",
+    "#f43f5e"
+  ],
+  "graphics": "code",
+  "direction": {
+    "mode": "dark",
+    "palette": {
+      "dim": "#8b98a8",
+      "grid": "#1d2734"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "Oswald",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "sans-fill",
+    "motif": "factory-takt-pulse",
+    "lock": true,
+    "drawingNotes": "Clean horizontal bar/pulse board with a dashed takt-time threshold line and animated beat marker."
+  },
+  "catalog": {
+    "category": "finance-maps",
+    "tags": [
+      "factory",
+      "takt",
+      "metrics",
+      "hyperframes"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "AirsupHQ/factory-skill (takt-pulse)",
+      "method": "clean-room",
+      "licence": "MIT",
+      "attribution": "Clean-room style inspired by AirsupHQ/factory-skill (MIT)"
+    }
+  }
+}

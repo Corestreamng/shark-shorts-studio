@@ -1,0 +1,67 @@
+{
+  "id": "stick-ink-classic",
+  "label": "Classic Ink Stick",
+  "blurb": "Pure black-ink stickman storyteller on off-white card stock with expressive gesture timing.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Drawn entirely in code: Classic Ink Stick visual language with SVG/Canvas/Three.js, animated cleanly.",
+  "theme": {
+    "ground": "#f9f7f2",
+    "ink": "#151515",
+    "accent": "#e63946",
+    "accent2": "#457b9d",
+    "font": "Oswald",
+    "captionStyle": "bar-light"
+  },
+  "texture": "paper",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "line-blur",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#f9f7f2",
+    "#151515",
+    "#e63946",
+    "#457b9d"
+  ],
+  "graphics": "code",
+  "direction": {
+    "mode": "light",
+    "palette": {
+      "dim": "#5c6670",
+      "grid": "#d8d3c8"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "Oswald",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "paper-card",
+    "motif": "stick-ink-classic",
+    "lock": true,
+    "drawingNotes": "Clean vector stick figures with expressive shoulder/arm pivots, minimal props, and punchy red emphasis circles."
+  },
+  "catalog": {
+    "category": "courses-books",
+    "tags": [
+      "stickman",
+      "ink",
+      "minimal",
+      "hyperframes"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "doorlessai/stickman-video-director (A1)",
+      "method": "clean-room",
+      "licence": "MIT (code) · CC0-1.0 (SFX subset)",
+      "attribution": "Clean-room style inspired by doorlessai/stickman-video-director (MIT)"
+    }
+  }
+}

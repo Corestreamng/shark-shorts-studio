@@ -1,0 +1,67 @@
+{
+  "id": "sc-rag-pipeline",
+  "label": "RAG Retrieval Flow",
+  "blurb": "Chunk, embed, search, and synthesize stages linked left to right.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Drawn entirely in code: RAG Retrieval Flow visual language with SVG/Canvas/Three.js, animated cleanly.",
+  "theme": {
+    "ground": "#f8fafc",
+    "ink": "#0f172a",
+    "accent": "#fbbf24",
+    "accent2": "#4ade80",
+    "font": "Inter",
+    "captionStyle": "bar-light"
+  },
+  "texture": "paper",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "line-blur",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#f8fafc",
+    "#0f172a",
+    "#fbbf24",
+    "#4ade80"
+  ],
+  "graphics": "code",
+  "direction": {
+    "mode": "light",
+    "palette": {
+      "dim": "#5c6670",
+      "grid": "#d8d3c8"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "Inter",
+      "label": "JetBrains Mono"
+    },
+    "captionStyle": "paper-card",
+    "motif": "sc-rag-pipeline",
+    "lock": true,
+    "drawingNotes": "Clean semantic JSON-driven RAG Retrieval Flow diagram: crisp rounded nodes, orthogonal routed arrows, subtle animated signal pulses, and balanced whitespace."
+  },
+  "catalog": {
+    "category": "ai-tech",
+    "tags": [
+      "seecode",
+      "diagram",
+      "architecture",
+      "hyperframes"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "Aryanutkarsh/SeeCode (sc-rag-pipeline)",
+      "method": "clean-room",
+      "licence": "MIT",
+      "attribution": "Clean-room style inspired by Aryanutkarsh/SeeCode (MIT)"
+    }
+  }
+}

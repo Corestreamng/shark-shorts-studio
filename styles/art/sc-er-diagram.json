@@ -1,0 +1,67 @@
+{
+  "id": "sc-er-diagram",
+  "label": "Entity Relationship",
+  "blurb": "Relational table cards linked by crisp crow's-foot cardinality lines.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Drawn entirely in code: Entity Relationship visual language with SVG/Canvas/Three.js, animated cleanly.",
+  "theme": {
+    "ground": "#0c111d",
+    "ink": "#f1f5f9",
+    "accent": "#fbbf24",
+    "accent2": "#4ade80",
+    "font": "Inter",
+    "captionStyle": "bar"
+  },
+  "texture": "grain",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "line-blur",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#0c111d",
+    "#f1f5f9",
+    "#fbbf24",
+    "#4ade80"
+  ],
+  "graphics": "code",
+  "direction": {
+    "mode": "dark",
+    "palette": {
+      "dim": "#8b98a8",
+      "grid": "#1d2734"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "Inter",
+      "label": "JetBrains Mono"
+    },
+    "captionStyle": "sans-fill",
+    "motif": "sc-er-diagram",
+    "lock": true,
+    "drawingNotes": "Clean semantic JSON-driven Entity Relationship diagram: crisp rounded nodes, orthogonal routed arrows, subtle animated signal pulses, and balanced whitespace."
+  },
+  "catalog": {
+    "category": "ai-tech",
+    "tags": [
+      "seecode",
+      "diagram",
+      "architecture",
+      "hyperframes"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "Aryanutkarsh/SeeCode (sc-er-diagram)",
+      "method": "clean-room",
+      "licence": "MIT",
+      "attribution": "Clean-room style inspired by Aryanutkarsh/SeeCode (MIT)"
+    }
+  }
+}

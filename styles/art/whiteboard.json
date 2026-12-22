@@ -1,0 +1,66 @@
+{
+  "id": "whiteboard",
+  "label": "Whiteboard Marker",
+  "blurb": "Dry-erase marker strokes drawn live over a bright glossy whiteboard surface.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Drawn entirely in code: Whiteboard Marker visual language with SVG/Canvas/Three.js, animated cleanly.",
+  "theme": {
+    "ground": "#fcfdff",
+    "ink": "#1e293b",
+    "accent": "#ef4444",
+    "accent2": "#3b82f6",
+    "font": "Poppins",
+    "captionStyle": "bar-light"
+  },
+  "texture": "paper",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "line-blur",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#fcfdff",
+    "#1e293b",
+    "#ef4444",
+    "#3b82f6"
+  ],
+  "graphics": "code",
+  "direction": {
+    "mode": "light",
+    "palette": {
+      "dim": "#5c6670",
+      "grid": "#d8d3c8"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "Poppins",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "paper-card",
+    "motif": "whiteboard",
+    "lock": true,
+    "drawingNotes": "Live SVG stroke-dashoffset marker drawings in charcoal, red, and blue over a crisp clean whiteboard."
+  },
+  "catalog": {
+    "category": "courses-books",
+    "tags": [
+      "whiteboard",
+      "marker",
+      "explainer",
+      "hyperframes"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "hyperframes",
+      "method": "original",
+      "licence": "Apache-2.0 (HyperFrames engine); style definitions original to Shark Shorts Studio",
+      "attribution": "Shark Shorts Studio / HyperFrames (Apache-2.0)"
+    }
+  }
+}

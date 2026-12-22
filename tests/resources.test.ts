@@ -55,7 +55,7 @@ test("resourcesView reports expected groups and licenses", () => {
   const v = resourcesView();
   assert.equal(v.dataDir, data);
   const ids = v.items.map(i => i.id);
-  assert.deepEqual(ids, ["kokoro-model", "kokoro-voices", "piper", "piper-voices", "browser", "style-previews", "audio-pack", "tools"]);
+  assert.deepEqual(ids, ["kokoro-model", "kokoro-voices", "piper", "piper-voices", "browser", "audio-pack", "tools"]);
   assert.ok(KOKORO_PACKS.some(p => p.id === "es" && !p.base));
 });
 

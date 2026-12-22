@@ -3,8 +3,8 @@ import { log, readJson, writeJson } from "../lib/util.ts";
 import { isFresh, nodeInputs, record } from "../engine/graph.ts";
 import type { Project } from "../project.ts";
 import type { Script } from "../types.ts";
-import { loadLedger, ledgerPath } from "../engine/ledger.ts";
-import { loadEvidence, evidencePath } from "../engine/evidence.ts";
+import { loadLedger } from "../engine/ledger.ts";
+import { loadEvidence } from "../engine/evidence.ts";
 import { loadReview } from "../engine/review.ts";
 
 function deduplicateUrls(urls: string[]): string[] {
@@ -14,6 +14,12 @@ function deduplicateUrls(urls: string[]): string[] {
     seen.add(u);
     return true;
   });
+}
+
+function toHttpUrl(v: unknown): string | null {
+  if (typeof v !== "string") return null;
+  const trimmed = v.trim();
+  return /^https?:\/\/\S+$/i.test(trimmed) ? trimmed : null;
 }
 
 export function metaStage(pr: Project, force = false) {
@@ -27,13 +33,14 @@ export function metaStage(pr: Project, force = false) {
     ? "Created with AI-generated visuals. Story based on public-domain folklore / original fiction."
     : "";
 
-  // Collect source URLs from ledger, evidence, and review, deduplicated
+  // Collect source URLs from ledger (keyed map), evidence, and review claims, deduplicated
+  const ledgerEntries = Object.values(loadLedger(pr));
+  const review = loadReview(pr);
   const sourceUrls = deduplicateUrls([
-    ...(loadLedger(pr)?.items?.map((i: any) => i.basis ?? "") ?? []).filter(Boolean),
-    ...(loadEvidence(pr).map((e: any) => e.url).filter(Boolean)),
-    ...(loadReview(pr)?.claims?.map((c: any) => c.basis ?? "") ?? []).filter(Boolean),
-    ...(loadReview(pr)?.claims?.map((c: any) => c.sources ?? []).flat() ?? []),
-  ]);
+    ...ledgerEntries.flatMap(e => [...(e.sources ?? []), e.basis]),
+    ...loadEvidence(pr).map(e => e.url),
+    ...(review?.claims ?? []).flatMap(c => [...(c.sources ?? []), c.basis]),
+  ].map(toHttpUrl).filter((u): u is string => u !== null));
 
   const meta = {
     title: s.title.length <= 70 ? s.title : s.title.slice(0, 67) + "…",

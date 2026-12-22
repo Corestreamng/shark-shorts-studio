@@ -1,0 +1,67 @@
+{
+  "id": "stick-code-kraft",
+  "label": "Code Kraft Cardboard",
+  "blurb": "Tactile brown kraft-paper backdrop with bold black-marker stick characters and tape strips.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Drawn entirely in code: Code Kraft Cardboard visual language with SVG/Canvas/Three.js, animated cleanly.",
+  "theme": {
+    "ground": "#d6b892",
+    "ink": "#1f1914",
+    "accent": "#c1121f",
+    "accent2": "#1d3557",
+    "font": "Oswald",
+    "captionStyle": "bar-light"
+  },
+  "texture": "paper",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "line-blur",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#d6b892",
+    "#1f1914",
+    "#c1121f",
+    "#1d3557"
+  ],
+  "graphics": "code",
+  "direction": {
+    "mode": "light",
+    "palette": {
+      "dim": "#5c6670",
+      "grid": "#d8d3c8"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "Oswald",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "paper-card",
+    "motif": "stick-code-kraft",
+    "lock": true,
+    "drawingNotes": "Warm fibrous kraft paper, masking-tape corners, thick felt-tip marker lines, and playful jitter."
+  },
+  "catalog": {
+    "category": "creative-brand",
+    "tags": [
+      "stickman",
+      "kraft",
+      "handmade",
+      "hyperframes"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "doorlessai/stickman-video-director (B6)",
+      "method": "clean-room",
+      "licence": "MIT (code) · CC0-1.0 (SFX subset)",
+      "attribution": "Clean-room style inspired by doorlessai/stickman-video-director (MIT)"
+    }
+  }
+}

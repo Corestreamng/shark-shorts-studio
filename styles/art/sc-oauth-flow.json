@@ -1,0 +1,67 @@
+{
+  "id": "sc-oauth-flow",
+  "label": "OAuth Handshake",
+  "blurb": "Browser, app, and identity provider lanes stepping through token swap.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Drawn entirely in code: OAuth Handshake visual language with SVG/Canvas/Three.js, animated cleanly.",
+  "theme": {
+    "ground": "#0c111d",
+    "ink": "#f1f5f9",
+    "accent": "#38bdf8",
+    "accent2": "#818cf8",
+    "font": "Inter",
+    "captionStyle": "bar"
+  },
+  "texture": "grain",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "line-blur",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#0c111d",
+    "#f1f5f9",
+    "#38bdf8",
+    "#818cf8"
+  ],
+  "graphics": "code",
+  "direction": {
+    "mode": "dark",
+    "palette": {
+      "dim": "#8b98a8",
+      "grid": "#1d2734"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "Inter",
+      "label": "JetBrains Mono"
+    },
+    "captionStyle": "sans-fill",
+    "motif": "sc-oauth-flow",
+    "lock": true,
+    "drawingNotes": "Clean semantic JSON-driven OAuth Handshake diagram: crisp rounded nodes, orthogonal routed arrows, subtle animated signal pulses, and balanced whitespace."
+  },
+  "catalog": {
+    "category": "documentary",
+    "tags": [
+      "seecode",
+      "diagram",
+      "architecture",
+      "hyperframes"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "Aryanutkarsh/SeeCode (sc-oauth-flow)",
+      "method": "clean-room",
+      "licence": "MIT",
+      "attribution": "Clean-room style inspired by Aryanutkarsh/SeeCode (MIT)"
+    }
+  }
+}

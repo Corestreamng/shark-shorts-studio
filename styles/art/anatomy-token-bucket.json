@@ -1,0 +1,67 @@
+{
+  "id": "anatomy-token-bucket",
+  "label": "Token Bucket Rig",
+  "blurb": "Rate-limiting visualized as physical brass tokens dropping into a slotted glass cylinder.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Drawn entirely in code: Token Bucket Rig visual language with SVG/Canvas/Three.js, animated cleanly.",
+  "theme": {
+    "ground": "#f5f3ee",
+    "ink": "#1e242b",
+    "accent": "#d97706",
+    "accent2": "#2563eb",
+    "font": "Oswald",
+    "captionStyle": "bar-light"
+  },
+  "texture": "paper",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "line-blur",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#f5f3ee",
+    "#1e242b",
+    "#d97706",
+    "#2563eb"
+  ],
+  "graphics": "code",
+  "direction": {
+    "mode": "light",
+    "palette": {
+      "dim": "#5c6670",
+      "grid": "#d8d3c8"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "Oswald",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "paper-card",
+    "motif": "anatomy-token-bucket",
+    "lock": true,
+    "drawingNotes": "Warm technical isometric cutaway with crisp glass cylinder, animated falling token discs, and overflow valve."
+  },
+  "catalog": {
+    "category": "ai-tech",
+    "tags": [
+      "anatomy",
+      "rate-limit",
+      "isometric",
+      "hyperframes"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "wheresryan22/anatomy (token-bucket)",
+      "method": "clean-room",
+      "licence": "MIT",
+      "attribution": "Clean-room style inspired by wheresryan22/anatomy (MIT)"
+    }
+  }
+}

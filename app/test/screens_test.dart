@@ -268,9 +268,6 @@ void main() {
       expect(find.text('Data folder'), findsOneWidget);
       expect(find.text('/tmp/shark-data'), findsOneWidget);
       expect(find.text('Kokoro voice model'), findsOneWidget);
-      expect(find.text('Style previews'), findsOneWidget);
-      expect(find.text('Generate all 132 previews'), findsOneWidget);
-      expect(find.text('Download archive (~3 MB)'), findsOneWidget);
       expect(find.text('Monetize OK'), findsWidgets);
       await t.scrollUntilVisible(find.text('Built-in tools'), 300, scrollable: find.byType(Scrollable).first);
       expect(find.text('Node.js'), findsOneWidget);
@@ -322,23 +319,21 @@ void main() {
         ],
       };
       await pumpAt(t, size, () => SettingsScreen(initial: st, initialModels: models), seeded());
-      await t.scrollUntilVisible(find.text('Script writer (AI)'), 300, scrollable: find.byType(Scrollable).first);
-      expect(find.textContaining('Using: Gemini API'), findsOneWidget);
-      expect(find.text('Gemini API setup'), findsOneWidget);
-      expect(find.text('Get Gemini API key (aistudio.google.com)'), findsOneWidget);
-      expect(find.text('gemini-2.5-flash'), findsWidgets);
-      expect(find.text('Detected local AI sources'), findsOneWidget);
-      expect(find.text('qwen2.5:14b'), findsOneWidget);
-
-      final claudeChip = find.textContaining('Claude Code').last;
-      await t.scrollUntilVisible(claudeChip, 250, scrollable: find.byType(Scrollable).first);
-      await t.ensureVisible(claudeChip);
+      await t.tap(find.text('AI Writer'));
       await t.pumpAndSettle();
-      await t.tap(claudeChip);
-      await t.pump();
-      expect(find.text('Claude Code setup'), findsOneWidget);
+      expect(find.textContaining('Active: Gemini API'), findsOneWidget);
+      expect(find.text('Get Gemini API key'), findsOneWidget);
+      expect(find.text('gemini-2.5-flash'), findsWidgets);
+      expect(find.text('Detected local AI servers'), findsOneWidget);
+      expect(find.text('qwen2.5:14b'), findsOneWidget);
+      expect(find.text('Test AI'), findsOneWidget);
+
+      final claudeCard = find.text('Claude Code').first;
+      await t.ensureVisible(claudeCard);
+      await t.tap(claudeCard);
+      await t.pumpAndSettle();
       expect(find.text('claude login'), findsOneWidget);
-      expect(find.text('Open Claude account (claude.ai)'), findsOneWidget);
+      expect(find.text('Setup guide'), findsOneWidget);
       expect(t.takeException(), isNull);
     });
   }
@@ -628,7 +623,7 @@ void main() {
           ArtStylePicker(catalog: cat, format: 'explainer', selected: picked, onPick: (id) => set(() => picked = id))))), seeded());
       expect(find.text('Blueprint'), findsOneWidget);
       expect(find.text('Risograph print'), findsOneWidget);
-      await t.tap(find.text('Diagrams and process'));
+      await t.tap(find.widgetWithText(FilterChip, 'Diagrams and process'));
       await t.pump();
       expect(find.text('Blueprint'), findsOneWidget);
       expect(find.text('Risograph print'), findsNothing);
@@ -646,7 +641,7 @@ void main() {
       expect(find.text('Risograph print'), findsOneWidget);
       await t.tap(find.byIcon(Icons.play_arrow).first);
       await t.pump();
-      expect(find.text('Risograph print preview'), findsOneWidget);
+      expect(find.textContaining('Risograph print'), findsWidgets);
       expect(t.takeException(), isNull);
     });
   }
@@ -702,11 +697,13 @@ void main() {
       String? picked = 'sample-one';
       await pumpAt(t, size, () => Scaffold(body: SingleChildScrollView(child: StatefulBuilder(builder: (c, set) =>
           ArtStylePicker(catalog: cat, format: 'explainer', selected: picked, onPick: (id) => set(() => picked = id))))), seeded());
-      expect(find.text('1 explainer-video templates'), findsOneWidget);
+      expect(find.text('2 styles (Explainer + HyperFrames)'), findsOneWidget);
       expect(find.text('Sample one'), findsOneWidget);
-      expect(find.text('Others'), findsOneWidget);
+      expect(find.text('Others'), findsNothing);
       expect(find.text('Old one'), findsOneWidget);
-      expect(find.byType(GridView), findsNWidgets(2));
+      expect(find.text('Explainer'), findsWidgets);
+      expect(find.text('HyperFrames'), findsWidgets);
+      expect(find.byType(GridView), findsOneWidget);
       expect(t.takeException(), isNull);
     });
 

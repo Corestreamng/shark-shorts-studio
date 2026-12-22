@@ -1,0 +1,67 @@
+{
+  "id": "teardown-gauge-cluster",
+  "label": "Live Gauge Telemetry",
+  "blurb": "Analog dials, needle sweeps, and RPM readouts tied smoothly to simulated machine state.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Drawn entirely in code: Live Gauge Telemetry visual language with SVG/Canvas/Three.js, animated cleanly.",
+  "theme": {
+    "ground": "#0a0e12",
+    "ink": "#f1f5f9",
+    "accent": "#f59e0b",
+    "accent2": "#10b981",
+    "font": "Inter",
+    "captionStyle": "bar"
+  },
+  "texture": "grain",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "line-blur",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#0a0e12",
+    "#f1f5f9",
+    "#f59e0b",
+    "#10b981"
+  ],
+  "graphics": "code",
+  "direction": {
+    "mode": "dark",
+    "palette": {
+      "dim": "#8b98a8",
+      "grid": "#1d2734"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "Oswald",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "sans-fill",
+    "motif": "teardown-gauge-cluster",
+    "lock": true,
+    "drawingNotes": "Machined metallic dial bezels, crisp tick marks, smoothly damped needles, and monospace live readouts."
+  },
+  "catalog": {
+    "category": "science-3d",
+    "tags": [
+      "teardown",
+      "gauges",
+      "telemetry",
+      "hyperframes"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "elvarofficial/teardown (gauge-cluster)",
+      "method": "clean-room",
+      "licence": "MIT (code) · CC0-1.0 (sfx/samples/)",
+      "attribution": "Clean-room style inspired by elvarofficial/teardown (MIT)"
+    }
+  }
+}

@@ -1,0 +1,66 @@
+{
+  "id": "paper-stickman",
+  "label": "Paper Stickman",
+  "blurb": "Crisp black-ink stick figures on warm cream paper with playful sticky-note callouts.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Drawn entirely in code: Paper Stickman visual language with SVG/Canvas/Three.js, animated cleanly.",
+  "theme": {
+    "ground": "#faf6ee",
+    "ink": "#1b1b1e",
+    "accent": "#e76f51",
+    "accent2": "#2a9d8f",
+    "font": "Poppins",
+    "captionStyle": "bar-light"
+  },
+  "texture": "paper",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "line-blur",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#faf6ee",
+    "#1b1b1e",
+    "#e76f51",
+    "#2a9d8f"
+  ],
+  "graphics": "code",
+  "direction": {
+    "mode": "light",
+    "palette": {
+      "dim": "#5c6670",
+      "grid": "#d8d3c8"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "Poppins",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "paper-card",
+    "motif": "paper-stickman",
+    "lock": true,
+    "drawingNotes": "Minimalist ink stick figures on subtly textured cream paper with expressive poses and hand-drawn arrows."
+  },
+  "catalog": {
+    "category": "courses-books",
+    "tags": [
+      "stickman",
+      "paper",
+      "sketch",
+      "hyperframes"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "hyperframes",
+      "method": "original",
+      "licence": "Apache-2.0 (HyperFrames engine); style definitions original to Shark Shorts Studio",
+      "attribution": "Shark Shorts Studio / HyperFrames (Apache-2.0)"
+    }
+  }
+}

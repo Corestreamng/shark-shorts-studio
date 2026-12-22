@@ -1,0 +1,66 @@
+{
+  "id": "bold-poster",
+  "label": "Bold Poster",
+  "blurb": "High-impact graphic poster typography with thick framing rules and saturated spot accents.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Drawn entirely in code: Bold Poster visual language with SVG/Canvas/Three.js, animated cleanly.",
+  "theme": {
+    "ground": "#f7f1e3",
+    "ink": "#121212",
+    "accent": "#e63946",
+    "accent2": "#1d3557",
+    "font": "Archivo Black",
+    "captionStyle": "bar-light"
+  },
+  "texture": "paper",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "line-blur",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#f7f1e3",
+    "#121212",
+    "#e63946",
+    "#1d3557"
+  ],
+  "graphics": "code",
+  "direction": {
+    "mode": "light",
+    "palette": {
+      "dim": "#5c6670",
+      "grid": "#d8d3c8"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "Archivo Black",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "paper-card",
+    "motif": "bold-poster",
+    "lock": true,
+    "drawingNotes": "Chunky editorial poster blocks, oversized uppercase headlines, sharp black borders, and energetic wipes."
+  },
+  "catalog": {
+    "category": "viral-shorts",
+    "tags": [
+      "poster",
+      "typography",
+      "bold",
+      "hyperframes"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "hyperframes",
+      "method": "original",
+      "licence": "Apache-2.0 (HyperFrames engine); style definitions original to Shark Shorts Studio",
+      "attribution": "Shark Shorts Studio / HyperFrames (Apache-2.0)"
+    }
+  }
+}

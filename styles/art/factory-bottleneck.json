@@ -1,0 +1,67 @@
+{
+  "id": "factory-bottleneck",
+  "label": "Bottleneck Radar Floor",
+  "blurb": "Production line view highlighting constrained stations with pulsing amber queue stacks.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Drawn entirely in code: Bottleneck Radar Floor visual language with SVG/Canvas/Three.js, animated cleanly.",
+  "theme": {
+    "ground": "#0f151e",
+    "ink": "#e2e8f0",
+    "accent": "#f59e0b",
+    "accent2": "#ef4444",
+    "font": "Inter",
+    "captionStyle": "bar"
+  },
+  "texture": "grain",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "line-blur",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#0f151e",
+    "#e2e8f0",
+    "#f59e0b",
+    "#ef4444"
+  ],
+  "graphics": "code",
+  "direction": {
+    "mode": "dark",
+    "palette": {
+      "dim": "#8b98a8",
+      "grid": "#1d2734"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "Oswald",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "sans-fill",
+    "motif": "factory-bottleneck",
+    "lock": true,
+    "drawingNotes": "Clean dark floor layout with green flowing stations, pulsing red/amber bottleneck queues, and cycle HUD."
+  },
+  "catalog": {
+    "category": "finance-maps",
+    "tags": [
+      "factory",
+      "bottleneck",
+      "ops",
+      "hyperframes"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "AirsupHQ/factory-skill (bottleneck-radar)",
+      "method": "clean-room",
+      "licence": "MIT",
+      "attribution": "Clean-room style inspired by AirsupHQ/factory-skill (MIT)"
+    }
+  }
+}

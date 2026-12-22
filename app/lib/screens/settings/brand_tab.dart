@@ -1,0 +1,90 @@
+import 'package:flutter/material.dart';
+import '../../api.dart';
+import '../../widgets/common.dart';
+import '../presenter_picker.dart';
+
+/// Visuals, Presenters & Brand tab: creative defaults kept together in one place.
+class BrandTab extends StatelessWidget {
+  const BrandTab({
+    super.key,
+    required this.settings,
+    required this.image,
+    required this.openAiKeyCtrl,
+    required this.nameCtrl,
+    required this.handleCtrl,
+    required this.nicheCtrl,
+    required this.onImageChanged,
+    required this.onSaveImage,
+    required this.onRemoveOpenAiKey,
+    required this.onSaveChannel,
+    required this.onPresenterSaved,
+  });
+
+  final Json settings;
+  final String image;
+  final TextEditingController openAiKeyCtrl;
+  final TextEditingController nameCtrl;
+  final TextEditingController handleCtrl;
+  final TextEditingController nicheCtrl;
+  final ValueChanged<String> onImageChanged;
+  final VoidCallback onSaveImage;
+  final VoidCallback onRemoveOpenAiKey;
+  final VoidCallback onSaveChannel;
+  final ValueChanged<Json> onPresenterSaved;
+
+  @override
+  Widget build(BuildContext context) {
+    final keys = settings['keys'] as Json;
+    final hasKey = keys['OPENAI_API_KEY'] == true;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Section(
+        title: 'Pictures',
+        help: 'Placeholder art is free for drafts. Upload your own per scene, or connect an image generator.',
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          DropdownButtonFormField<String>(
+            initialValue: const ['placeholder', 'openai'].contains(image) ? image : 'placeholder',
+            isExpanded: true,
+            decoration: const InputDecoration(labelText: 'Image source'),
+            items: const [
+              DropdownMenuItem(value: 'placeholder', child: Text('Placeholder art / my uploads', overflow: TextOverflow.ellipsis)),
+              DropdownMenuItem(value: 'openai', child: Text('OpenAI image generation (paid)', overflow: TextOverflow.ellipsis)),
+            ],
+            onChanged: (v) => onImageChanged(v ?? 'placeholder'),
+          ),
+          if (image == 'openai') ...[
+            const SizedBox(height: 10),
+            TextField(
+              controller: openAiKeyCtrl,
+              obscureText: true,
+              decoration: InputDecoration(
+                labelText: 'OpenAI API key',
+                helperText: hasKey ? 'Saved ✓ — leave blank to keep' : null,
+                suffixIcon: hasKey ? IconButton(tooltip: 'Remove saved key', icon: const Icon(Icons.delete_outline), onPressed: onRemoveOpenAiKey) : null,
+              ),
+            ),
+          ],
+          const SizedBox(height: 10),
+          Align(alignment: Alignment.centerRight, child: FilledButton(onPressed: onSaveImage, child: const Text('Save'))),
+        ]),
+      ),
+      if (settings['presenters'] is Map) ...[
+        const SizedBox(height: 12),
+        PresenterSettingsCard(key: ValueKey(settings['presenters'].toString()), view: settings['presenters'] as Json, onSaved: onPresenterSaved),
+      ],
+      const SizedBox(height: 12),
+      Section(
+        title: 'Your channel',
+        help: 'Used for the watermark and hashtags.',
+        child: Column(children: [
+          TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Channel name')),
+          const SizedBox(height: 10),
+          TextField(controller: handleCtrl, decoration: const InputDecoration(labelText: 'Handle', hintText: '@yourchannel')),
+          const SizedBox(height: 10),
+          TextField(controller: nicheCtrl, decoration: const InputDecoration(labelText: 'Niche', hintText: 'productivity, mythology…')),
+          const SizedBox(height: 12),
+          Align(alignment: Alignment.centerRight, child: FilledButton(onPressed: onSaveChannel, child: const Text('Save channel'))),
+        ]),
+      ),
+    ]);
+  }
+}

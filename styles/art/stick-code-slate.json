@@ -1,0 +1,67 @@
+{
+  "id": "stick-code-slate",
+  "label": "Code Slate Briefing",
+  "blurb": "Modern cool-grey presenter board with crisp flat stick figures and numbered step cards.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Drawn entirely in code: Code Slate Briefing visual language with SVG/Canvas/Three.js, animated cleanly.",
+  "theme": {
+    "ground": "#111827",
+    "ink": "#f9fafb",
+    "accent": "#3b82f6",
+    "accent2": "#22d3ee",
+    "font": "Inter",
+    "captionStyle": "bar"
+  },
+  "texture": "grain",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "line-blur",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#111827",
+    "#f9fafb",
+    "#3b82f6",
+    "#22d3ee"
+  ],
+  "graphics": "code",
+  "direction": {
+    "mode": "dark",
+    "palette": {
+      "dim": "#8b98a8",
+      "grid": "#1d2734"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "Oswald",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "sans-fill",
+    "motif": "stick-code-slate",
+    "lock": true,
+    "drawingNotes": "Clean modern UI step cards, smooth stick-arm pointers, subtle progress timeline across the top."
+  },
+  "catalog": {
+    "category": "product-launch",
+    "tags": [
+      "stickman",
+      "slate",
+      "steps",
+      "hyperframes"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "doorlessai/stickman-video-director (B7)",
+      "method": "clean-room",
+      "licence": "MIT (code) · CC0-1.0 (SFX subset)",
+      "attribution": "Clean-room style inspired by doorlessai/stickman-video-director (MIT)"
+    }
+  }
+}

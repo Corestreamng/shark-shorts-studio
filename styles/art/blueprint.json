@@ -1,0 +1,66 @@
+{
+  "id": "blueprint",
+  "label": "Blueprint Draft",
+  "blurb": "Engineering-drawing look: pale linework on a blue grid, dimension lines and amber highlights.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Drawn entirely in code: Blueprint Draft visual language with SVG/Canvas/Three.js, animated cleanly.",
+  "theme": {
+    "ground": "#0b2a4a",
+    "ink": "#dff3ff",
+    "accent": "#ffd166",
+    "accent2": "#5fd0ff",
+    "font": "Oswald",
+    "captionStyle": "bar"
+  },
+  "texture": "grain",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "line-blur",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#0b2a4a",
+    "#dff3ff",
+    "#ffd166",
+    "#5fd0ff"
+  ],
+  "graphics": "code",
+  "direction": {
+    "mode": "dark",
+    "palette": {
+      "dim": "#8b98a8",
+      "grid": "#1d2734"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "Oswald",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "sans-fill",
+    "motif": "blueprint",
+    "lock": true,
+    "drawingNotes": "Draw crisp pale-cyan technical linework on a blue drafting grid with dimension arrows and one amber focal highlight."
+  },
+  "catalog": {
+    "category": "science-3d",
+    "tags": [
+      "blueprint",
+      "engineering",
+      "technical",
+      "hyperframes"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "hyperframes",
+      "method": "original",
+      "licence": "Apache-2.0 (HyperFrames engine); style definitions original to Shark Shorts Studio",
+      "attribution": "Shark Shorts Studio / HyperFrames (Apache-2.0)"
+    }
+  }
+}

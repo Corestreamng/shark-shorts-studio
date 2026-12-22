@@ -1,0 +1,67 @@
+{
+  "id": "stick-cyber-dossier",
+  "label": "Cyber Dossier Stick",
+  "blurb": "Classified dark-mode briefing with stick operatives, redaction bars, and laser pointers.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Drawn entirely in code: Cyber Dossier Stick visual language with SVG/Canvas/Three.js, animated cleanly.",
+  "theme": {
+    "ground": "#0b0f14",
+    "ink": "#dbeafe",
+    "accent": "#38bdf8",
+    "accent2": "#f43f5e",
+    "font": "Inter",
+    "captionStyle": "bar"
+  },
+  "texture": "grain",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "line-blur",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#0b0f14",
+    "#dbeafe",
+    "#38bdf8",
+    "#f43f5e"
+  ],
+  "graphics": "code",
+  "direction": {
+    "mode": "dark",
+    "palette": {
+      "dim": "#8b98a8",
+      "grid": "#1d2734"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "Oswald",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "sans-fill",
+    "motif": "stick-cyber-dossier",
+    "lock": true,
+    "drawingNotes": "Dark tactical HUD framing, clean white stick silhouettes, animated redaction strips, and dashed callouts."
+  },
+  "catalog": {
+    "category": "ai-tech",
+    "tags": [
+      "stickman",
+      "cyber",
+      "briefing",
+      "hyperframes"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "doorlessai/stickman-video-director (A9)",
+      "method": "clean-room",
+      "licence": "MIT (code) · CC0-1.0 (SFX subset)",
+      "attribution": "Clean-room style inspired by doorlessai/stickman-video-director (MIT)"
+    }
+  }
+}

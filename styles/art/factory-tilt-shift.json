@@ -1,0 +1,67 @@
+{
+  "id": "factory-tilt-shift",
+  "label": "Tilt-Shift Assembly",
+  "blurb": "Miniature isometric factory floor with moving workpieces and soft depth-of-field bands.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Drawn entirely in code: Tilt-Shift Assembly visual language with SVG/Canvas/Three.js, animated cleanly.",
+  "theme": {
+    "ground": "#e8edf2",
+    "ink": "#1e293b",
+    "accent": "#f97316",
+    "accent2": "#0ea5e9",
+    "font": "Oswald",
+    "captionStyle": "bar-light"
+  },
+  "texture": "paper",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "line-blur",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#e8edf2",
+    "#1e293b",
+    "#f97316",
+    "#0ea5e9"
+  ],
+  "graphics": "code",
+  "direction": {
+    "mode": "light",
+    "palette": {
+      "dim": "#5c6670",
+      "grid": "#d8d3c8"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "Oswald",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "paper-card",
+    "motif": "factory-tilt-shift",
+    "lock": true,
+    "drawingNotes": "Bright industrial miniature aesthetic, isometric conveyor stations, animated work-in-progress crates."
+  },
+  "catalog": {
+    "category": "science-3d",
+    "tags": [
+      "factory",
+      "isometric",
+      "simulation",
+      "hyperframes"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "AirsupHQ/factory-skill (tilt-shift-line)",
+      "method": "clean-room",
+      "licence": "MIT",
+      "attribution": "Clean-room style inspired by AirsupHQ/factory-skill (MIT)"
+    }
+  }
+}

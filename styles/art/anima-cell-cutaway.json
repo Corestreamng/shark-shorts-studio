@@ -1,0 +1,67 @@
+{
+  "id": "anima-cell-cutaway",
+  "label": "Isometric Cell Cutaway",
+  "blurb": "Layered membrane cross-section highlighting organelles with sourced scientific callouts.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Drawn entirely in code: Isometric Cell Cutaway visual language with SVG/Canvas/Three.js, animated cleanly.",
+  "theme": {
+    "ground": "#0b1720",
+    "ink": "#e6f6f9",
+    "accent": "#2dd4bf",
+    "accent2": "#f59e0b",
+    "font": "Inter",
+    "captionStyle": "bar"
+  },
+  "texture": "grain",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "line-blur",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#0b1720",
+    "#e6f6f9",
+    "#2dd4bf",
+    "#f59e0b"
+  ],
+  "graphics": "code",
+  "direction": {
+    "mode": "dark",
+    "palette": {
+      "dim": "#8b98a8",
+      "grid": "#1d2734"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "Oswald",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "sans-fill",
+    "motif": "anima-cell-cutaway",
+    "lock": true,
+    "drawingNotes": "Clean translucent bilayer cross-section, soft organic SVG shading, thin white leader lines, and citation chip."
+  },
+  "catalog": {
+    "category": "science-3d",
+    "tags": [
+      "anima",
+      "biology",
+      "cell",
+      "hyperframes"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "Garinmckayl/anima (cell-cutaway)",
+      "method": "clean-room",
+      "licence": "MIT",
+      "attribution": "Clean-room style inspired by Garinmckayl/anima (MIT)"
+    }
+  }
+}

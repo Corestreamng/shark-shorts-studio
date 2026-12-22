@@ -1,0 +1,66 @@
+{
+  "id": "kinetic-type",
+  "label": "Kinetic Type",
+  "blurb": "Fast rhythmic typography built for high-retention hooks and punchy spoken statements.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Drawn entirely in code: Kinetic Type visual language with SVG/Canvas/Three.js, animated cleanly.",
+  "theme": {
+    "ground": "#101012",
+    "ink": "#ffffff",
+    "accent": "#ff5a36",
+    "accent2": "#ffe66d",
+    "font": "Archivo Black",
+    "captionStyle": "bar"
+  },
+  "texture": "grain",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "line-blur",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#101012",
+    "#ffffff",
+    "#ff5a36",
+    "#ffe66d"
+  ],
+  "graphics": "code",
+  "direction": {
+    "mode": "dark",
+    "palette": {
+      "dim": "#8b98a8",
+      "grid": "#1d2734"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "Archivo Black",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "sans-fill",
+    "motif": "kinetic-type",
+    "lock": true,
+    "drawingNotes": "Oversized word-by-word punch reveals, crisp baseline shifts, high-contrast color flips on beat drops."
+  },
+  "catalog": {
+    "category": "viral-shorts",
+    "tags": [
+      "kinetic",
+      "typography",
+      "hook",
+      "hyperframes"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "hyperframes",
+      "method": "original",
+      "licence": "Apache-2.0 (HyperFrames engine); style definitions original to Shark Shorts Studio",
+      "attribution": "Shark Shorts Studio / HyperFrames (Apache-2.0)"
+    }
+  }
+}

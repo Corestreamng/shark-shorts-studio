@@ -1,0 +1,67 @@
+{
+  "id": "state-consensus-ring",
+  "label": "Consensus Quorum Graph",
+  "blurb": "Distributed leader election and quorum voting animated across replica nodes.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Drawn entirely in code: Consensus Quorum Graph visual language with SVG/Canvas/Three.js, animated cleanly.",
+  "theme": {
+    "ground": "#0a0f1a",
+    "ink": "#e2e8f0",
+    "accent": "#60a5fa",
+    "accent2": "#34d399",
+    "font": "Inter",
+    "captionStyle": "bar"
+  },
+  "texture": "grain",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "line-blur",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#0a0f1a",
+    "#e2e8f0",
+    "#60a5fa",
+    "#34d399"
+  ],
+  "graphics": "code",
+  "direction": {
+    "mode": "dark",
+    "palette": {
+      "dim": "#8b98a8",
+      "grid": "#1d2734"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "Oswald",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "sans-fill",
+    "motif": "state-consensus-ring",
+    "lock": true,
+    "drawingNotes": "Symmetric node ring, pulsing vote arcs, gold crown badge on elected leader, quorum threshold meter."
+  },
+  "catalog": {
+    "category": "ai-tech",
+    "tags": [
+      "statechart",
+      "consensus",
+      "distributed",
+      "hyperframes"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "kevintngo/statechart-art & cursor/plugins/pstack (consensus-quorum)",
+      "method": "clean-room",
+      "licence": "MIT",
+      "attribution": "Clean-room style inspired by kevintngo/statechart-art & cursor/plugins/pstack (MIT)"
+    }
+  }
+}

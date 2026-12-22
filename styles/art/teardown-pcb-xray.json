@@ -1,0 +1,67 @@
+{
+  "id": "teardown-pcb-xray",
+  "label": "Hardware PCB X-Ray",
+  "blurb": "Layered circuit-board teardown revealing copper traces, IC packages, and signal pulses.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Drawn entirely in code: Hardware PCB X-Ray visual language with SVG/Canvas/Three.js, animated cleanly.",
+  "theme": {
+    "ground": "#07140f",
+    "ink": "#d1fae5",
+    "accent": "#10b981",
+    "accent2": "#fbbf24",
+    "font": "Inter",
+    "captionStyle": "bar"
+  },
+  "texture": "grain",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "line-blur",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#07140f",
+    "#d1fae5",
+    "#10b981",
+    "#fbbf24"
+  ],
+  "graphics": "code",
+  "direction": {
+    "mode": "dark",
+    "palette": {
+      "dim": "#8b98a8",
+      "grid": "#1d2734"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "Oswald",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "sans-fill",
+    "motif": "teardown-pcb-xray",
+    "lock": true,
+    "drawingNotes": "Deep solder-mask green board, glowing gold pads, animated trace pulses, and callout tags for key chips."
+  },
+  "catalog": {
+    "category": "ai-tech",
+    "tags": [
+      "teardown",
+      "pcb",
+      "hardware",
+      "hyperframes"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "elvarofficial/teardown (pcb-xray)",
+      "method": "clean-room",
+      "licence": "MIT (code) · CC0-1.0 (sfx/samples/)",
+      "attribution": "Clean-room style inspired by elvarofficial/teardown (MIT)"
+    }
+  }
+}

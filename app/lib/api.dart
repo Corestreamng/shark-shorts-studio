@@ -103,6 +103,9 @@ class Api {
   }
   Future<Json> saveSettings(Json body) async => (await _send('PUT', '/settings', body: body)) as Json;
   Future<Json> saveKeys(Map<String, String> keys) async => (await _send('PUT', '/settings/keys', body: keys)) as Json;
+  /// Ping the selected AI provider to confirm its key/CLI login works immediately.
+  Future<Json> testLlm({String? provider}) async =>
+      (await _send('POST', '/settings/test-llm', body: {if (provider != null && provider.isNotEmpty) 'provider': provider})) as Json;
   /// Voice a sample sentence at [pace] (not saved). Returns words, duration, wordsPerSecond and an `audio` path.
   Future<Json> previewPace(Json pace, {String? text, String? voice, String? engine}) async =>
       (await _send('POST', '/settings/pace-preview', body: {'pace': pace, if (text != null && text.trim().isNotEmpty) 'text': text, 'voice': ?voice, 'engine': ?engine})) as Json;
@@ -148,6 +151,9 @@ class Api {
   String stylePosterUrl(String id) => mediaUrl('/styles/$id/poster');
   String stylePreviewUrl(String id) => mediaUrl('/styles/$id/preview');
   String videoUrl(String slug, int bust) => mediaUrl('/projects/$slug/video', bust);
+  String silentVideoUrl(String slug, int bust) => mediaUrl('/projects/$slug/silent', bust);
+  String audioOnlyUrl(String slug, int bust) => mediaUrl('/projects/$slug/audio', bust);
+  String srtUrl(String slug, int bust) => mediaUrl('/projects/$slug/srt', bust);
   String frameUrl(String slug, String scene, int bust) => mediaUrl('/projects/$slug/frame/$scene', bust);
   String assetUrl(String slug, String scene, int bust) => mediaUrl('/projects/$slug/assets/$scene', bust);
   Future<Json> outputs(String slug) async => (await _send('GET', '/projects/$slug/outputs')) as Json;

@@ -148,7 +148,6 @@ class _CreateShortPageState extends State<CreateShortPage> {
     }
     final styles = artStylesFor(catalog, format);
     final sel = styles.where((s) => s['id'] == style).firstOrNull;
-    final previewsInstalled = (catalog!['previews'] as Json?)?['installed'] == true;
     final summary = [if (sel != null) '${sel['label']}', '${fmt?['label'] ?? format}', '${durationSeconds}s'].join(' · ');
     return Scaffold(
       appBar: AppBar(
@@ -241,7 +240,7 @@ class _CreateShortPageState extends State<CreateShortPage> {
                 help: 'Pick the look for your short. Watch a 5-second sample clip to see how each style moves before you choose.',
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   if (sel != null) ...[
-                    _StylePreviewCard(style: sel, previewsInstalled: previewsInstalled),
+                    _StylePreviewCard(style: sel),
                     const SizedBox(height: 16),
                   ],
                   ArtStylePicker(
@@ -359,9 +358,8 @@ class _StageHeader extends StatelessWidget {
 
 /// Prominent preview of the chosen style: poster, name, blurb and its looping short sample clip.
 class _StylePreviewCard extends StatelessWidget {
-  const _StylePreviewCard({required this.style, required this.previewsInstalled});
+  const _StylePreviewCard({required this.style});
   final Json style;
-  final bool previewsInstalled;
 
   @override
   Widget build(BuildContext context) {
@@ -370,7 +368,7 @@ class _StylePreviewCard extends StatelessWidget {
     final api = Scope.maybeOf(context)?.api;
     final id = '${style['id']}';
     final clipAsset = sampleStyleClip(style);
-    final clipUrl = api != null && (style['hasPreview'] == true || previewsInstalled) ? api.stylePreviewUrl(id) : null;
+    final clipUrl = api != null && style['hasPreview'] == true ? api.stylePreviewUrl(id) : null;
     final hasClip = clipAsset != null || clipUrl != null;
     final poster = api != null && style['hasPoster'] == true
         ? Image.network(api.stylePosterUrl(id), fit: BoxFit.cover, errorBuilder: (_, _, _) => Image.asset('assets/styles/$id.webp', fit: BoxFit.cover))

@@ -28,8 +28,16 @@ export function ensureHyperframesEnv() {
 export async function renderStage(pr: Project, force = false, opts: { quality?: "draft" | "looks" | "delivery"; fps?: number } = {}): Promise<RenderOutputs> {
   if (!force && isFresh(pr, "render")) {
     const out = pr.p("out", `${pr.slug}.mp4`);
+    const silent = pr.p("out", `${pr.slug}.silent.mp4`);
+    const audio = pr.p("out", `${pr.slug}.audio.m4a`);
+    const srt = pr.p("out", `${pr.slug}.srt`);
     log.ok("video up to date");
-    return { video: out };
+    return {
+      video: out,
+      ...(existsSync(silent) ? { silent } : {}),
+      ...(existsSync(audio) ? { audio } : {}),
+      ...(existsSync(srt) ? { srt: { path: srt, mime: "application/x-subrip" } } : {}),
+    };
   }
   log.step("render");
   const inputsAtStart = nodeInputs(pr, "render");

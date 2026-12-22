@@ -1,0 +1,67 @@
+{
+  "id": "state-hand-chart",
+  "label": "Hand-Drawn Statechart",
+  "blurb": "Formal state machines rendered with dry-media pencil strokes and organic rounded states.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Drawn entirely in code: Hand-Drawn Statechart visual language with SVG/Canvas/Three.js, animated cleanly.",
+  "theme": {
+    "ground": "#faf6ee",
+    "ink": "#212121",
+    "accent": "#d9480f",
+    "accent2": "#1971c2",
+    "font": "Oswald",
+    "captionStyle": "bar-light"
+  },
+  "texture": "paper",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "line-blur",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#faf6ee",
+    "#212121",
+    "#d9480f",
+    "#1971c2"
+  ],
+  "graphics": "code",
+  "direction": {
+    "mode": "light",
+    "palette": {
+      "dim": "#5c6670",
+      "grid": "#d8d3c8"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "Oswald",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "paper-card",
+    "motif": "state-hand-chart",
+    "lock": true,
+    "drawingNotes": "Slightly hand-wobbled rounded state boxes, curved dry-media transition arrows, active state highlight ring."
+  },
+  "catalog": {
+    "category": "courses-books",
+    "tags": [
+      "statechart",
+      "hand-drawn",
+      "formal",
+      "hyperframes"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "kevintngo/statechart-art & cursor/plugins/pstack (hand-drawn-statechart)",
+      "method": "clean-room",
+      "licence": "MIT",
+      "attribution": "Clean-room style inspired by kevintngo/statechart-art & cursor/plugins/pstack (MIT)"
+    }
+  }
+}

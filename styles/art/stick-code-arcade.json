@@ -1,0 +1,67 @@
+{
+  "id": "stick-code-arcade",
+  "label": "Code Pixel Arcade",
+  "blurb": "Crisp 8-bit inspired stick hero jumping across retro HUD progress meters and scorecards.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Drawn entirely in code: Code Pixel Arcade visual language with SVG/Canvas/Three.js, animated cleanly.",
+  "theme": {
+    "ground": "#131326",
+    "ink": "#f8fafc",
+    "accent": "#facc15",
+    "accent2": "#f472b6",
+    "font": "Inter",
+    "captionStyle": "bar"
+  },
+  "texture": "grain",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "line-blur",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#131326",
+    "#f8fafc",
+    "#facc15",
+    "#f472b6"
+  ],
+  "graphics": "code",
+  "direction": {
+    "mode": "dark",
+    "palette": {
+      "dim": "#8b98a8",
+      "grid": "#1d2734"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "Oswald",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "sans-fill",
+    "motif": "stick-code-arcade",
+    "lock": true,
+    "drawingNotes": "Pixel-grid corners, crisp stepped motion timing, arcade HP/score meters, and bright retro palettes."
+  },
+  "catalog": {
+    "category": "viral-shorts",
+    "tags": [
+      "stickman",
+      "pixel",
+      "arcade",
+      "hyperframes"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "doorlessai/stickman-video-director (B5)",
+      "method": "clean-room",
+      "licence": "MIT (code) · CC0-1.0 (SFX subset)",
+      "attribution": "Clean-room style inspired by doorlessai/stickman-video-director (MIT)"
+    }
+  }
+}

@@ -1,0 +1,67 @@
+{
+  "id": "stick-code-coral",
+  "label": "Code Coral Explainer",
+  "blurb": "Energetic cream-and-coral pop explainer with snappy stickman transitions and bold badges.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Drawn entirely in code: Code Coral Explainer visual language with SVG/Canvas/Three.js, animated cleanly.",
+  "theme": {
+    "ground": "#fff5f0",
+    "ink": "#241917",
+    "accent": "#ff5c39",
+    "accent2": "#00b4d8",
+    "font": "Oswald",
+    "captionStyle": "bar-light"
+  },
+  "texture": "paper",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "line-blur",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#fff5f0",
+    "#241917",
+    "#ff5c39",
+    "#00b4d8"
+  ],
+  "graphics": "code",
+  "direction": {
+    "mode": "light",
+    "palette": {
+      "dim": "#5c6670",
+      "grid": "#d8d3c8"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "Oswald",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "paper-card",
+    "motif": "stick-code-coral",
+    "lock": true,
+    "drawingNotes": "Rounded pop badges, bouncy scale-in stick poses, vibrant coral accents, and tight punchy pacing."
+  },
+  "catalog": {
+    "category": "viral-shorts",
+    "tags": [
+      "stickman",
+      "coral",
+      "pop",
+      "hyperframes"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "doorlessai/stickman-video-director (B8)",
+      "method": "clean-room",
+      "licence": "MIT (code) · CC0-1.0 (SFX subset)",
+      "attribution": "Clean-room style inspired by doorlessai/stickman-video-director (MIT)"
+    }
+  }
+}

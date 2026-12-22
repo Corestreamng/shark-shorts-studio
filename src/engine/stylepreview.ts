@@ -13,7 +13,7 @@ import { explainerRoot, importRepoModule, repoStyle, requireExplainerRoot } from
 import { loadArtStyle, type ArtStyle } from "../styles.ts";
 
 /** Bump when sample capture or encoding parameters change. */
-export const PREVIEW_VERSION = 4;
+export const PREVIEW_VERSION = 5;
 export const PREVIEW = { width: 480, seconds: 5, fps: 24 } as const;
 
 export const samplePath = (id: string, file: "graphic.html" | "graphic.js") => join(ROOT, "styles", "samples", id, file);
@@ -135,6 +135,120 @@ async function renderExplainerExamplePreview(
   return { id: style.id, mp4, poster, contentHash: styleContentHash(style) };
 }
 
+function proceduralPreviewHtml(style: ArtStyle): string {
+  const th = style.theme;
+  const esc = (v: string) => v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  const cat = esc(String(style.catalog?.category ?? "style").replace(/-/g, " ").toUpperCase());
+  const label = esc(style.label);
+  const blurb = esc(style.blurb.slice(0, 120));
+  const sw = (style.swatch?.length ? style.swatch : [th.ground, th.ink, th.accent, th.accent2]).slice(0, 4);
+  return `<!doctype html>
+<html><head><meta charset="utf-8"><style>
+  html,body{margin:0;width:1080px;height:1920px;overflow:hidden;background:${th.ground};color:${th.ink};font-family:Inter,system-ui,sans-serif;}
+  canvas{position:absolute;inset:0;width:1080px;height:1920px;}
+  .hud{position:absolute;left:76px;right:76px;bottom:180px;display:flex;flex-direction:column;gap:22px;}
+  .pill{display:inline-block;align-self:flex-start;padding:12px 24px;border-radius:999px;background:${th.accent};color:${th.ground};font-weight:800;font-size:28px;letter-spacing:2px;}
+  h1{margin:0;font-size:84px;line-height:1.05;font-weight:900;letter-spacing:-1px;}
+  p{margin:0;font-size:36px;line-height:1.35;opacity:.85;}
+  .sw{display:flex;gap:18px;margin-top:8px;}
+  .dot{width:46px;height:46px;border-radius:50%;border:3px solid ${th.ink}44;}
+</style></head>
+<body>
+<canvas id="c" width="1080" height="1920"></canvas>
+<div class="hud">
+  <span class="pill">${cat}</span>
+  <h1>${label}</h1>
+  <p>${blurb}</p>
+  <div class="sw">${sw.map(c => `<div class="dot" style="background:${c}"></div>`).join("")}</div>
+</div>
+<script>
+const c = document.getElementById('c'), ctx = c.getContext('2d');
+const W = 1080, H = 1920;
+const ground = ${JSON.stringify(th.ground)}, ink = ${JSON.stringify(th.ink)}, accent = ${JSON.stringify(th.accent)}, accent2 = ${JSON.stringify(th.accent2)};
+function draw(t) {
+  ctx.fillStyle = ground; ctx.fillRect(0, 0, W, H);
+  // Subtle grid
+  ctx.strokeStyle = ink + '16'; ctx.lineWidth = 2;
+  const off = (t * 48) % 90;
+  for (let x = -90 + off; x < W + 90; x += 90) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+  for (let y = -90 + off; y < H + 90; y += 90) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+  // Animated focal diagram geometry
+  const cx = W / 2, cy = 760;
+  for (let i = 0; i < 6; i++) {
+    const ang = t * 0.9 + (i * Math.PI * 2) / 6;
+    const r = 210 + Math.sin(t * 2 + i) * 38;
+    const px = cx + Math.cos(ang) * r, py = cy + Math.sin(ang) * r;
+    ctx.strokeStyle = i % 2 ? accent : accent2; ctx.lineWidth = 6;
+    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(px, py); ctx.stroke();
+    ctx.fillStyle = i % 2 ? accent : accent2;
+    ctx.beginPath(); ctx.arc(px, py, 28 + Math.sin(t * 3 + i) * 8, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.strokeStyle = accent; ctx.lineWidth = 10;
+  ctx.beginPath(); ctx.arc(cx, cy, 120 + Math.sin(t * 2.2) * 14, t * 1.4, t * 1.4 + Math.PI * 1.45); ctx.stroke();
+  ctx.strokeStyle = accent2; ctx.lineWidth = 8;
+  ctx.beginPath(); ctx.arc(cx, cy, 310 + Math.cos(t * 1.5) * 16, -t * 0.8, -t * 0.8 + Math.PI * 1.2); ctx.stroke();
+  ctx.fillStyle = ink;
+  ctx.beginPath(); ctx.arc(cx, cy, 36, 0, Math.PI * 2); ctx.fill();
+  // Progress bar at top
+  ctx.fillStyle = ink + '28'; ctx.fillRect(76, 110, W - 152, 12);
+  ctx.fillStyle = accent; ctx.fillRect(76, 110, (W - 152) * Math.min(1, t / 5), 12);
+}
+window.seekTo = (s) => draw(s);
+window.DUR = 5;
+draw(0);
+window.READY = true;
+</script></body></html>`;
+}
+
+async function renderProceduralStylePreview(
+  style: ArtStyle,
+  outDir: string,
+  ctx: PreviewRenderContext,
+  log: (s: string) => void,
+): Promise<StylePreviewResult> {
+  mkdirSync(outDir, { recursive: true });
+  const mp4 = join(outDir, `${style.id}.mp4`);
+  const poster = join(outDir, `${style.id}.webp`);
+  const tmpPng = join(outDir, `_poster_${style.id}.png`);
+  const page = await ctx.browser.newPage({ viewport: { width: 1080, height: 1920 }, deviceScaleFactor: 0.5 });
+  const ffBin = resolveTool("ffmpeg");
+  try {
+    await page.setContent(proceduralPreviewHtml(style), { waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => (window as any).READY === true, null, { timeout: 30_000 });
+    const totalFrames = PREVIEW.seconds * PREVIEW.fps;
+    const ff = spawn(ffBin, [
+      "-y", "-v", "error", "-f", "image2pipe", "-vcodec", "mjpeg", "-framerate", String(PREVIEW.fps), "-i", "-",
+      "-vf", `scale=${PREVIEW.width}:-2:flags=lanczos`, "-an",
+      "-c:v", "libx264", "-preset", "fast", "-crf", "29", "-pix_fmt", "yuv420p", "-movflags", "+faststart", mp4,
+    ], { stdio: ["pipe", "ignore", "pipe"], env: toolEnv() });
+    let ffErr = "";
+    ff.stderr?.on("data", d => { ffErr += String(d); });
+    const ffDone = new Promise<void>((resolve, reject) => {
+      ff.on("error", reject);
+      ff.on("close", code => code === 0 ? resolve() : reject(new Error(`ffmpeg exit ${code}: ${ffErr.slice(-300)}`)));
+    });
+    const posterFrame = Math.min(totalFrames - 1, 38);
+    for (let i = 0; i < totalFrames; i++) {
+      const t = i / PREVIEW.fps;
+      await page.evaluate((sec: number) => (window as any).seekTo(sec), t);
+      const jpg = await page.screenshot({ type: "jpeg", quality: 88 }) as Buffer;
+      if (!ff.stdin!.write(jpg)) await new Promise<void>(r => ff.stdin!.once("drain", r));
+      if (i === posterFrame) {
+        const png = await page.screenshot({ type: "png" }) as Buffer;
+        writeFileSync(tmpPng, png);
+      }
+    }
+    ff.stdin!.end();
+    await ffDone;
+    run("ffmpeg", ["-y", "-v", "error", "-i", tmpPng, "-vf", `scale=${PREVIEW.width}:-2:flags=lanczos`, "-c:v", "libwebp", "-quality", "78", poster]);
+  } finally {
+    rmSync(tmpPng, { force: true });
+    await page.close().catch(() => {});
+  }
+  log(`  ✓ ${style.id}: ${(statSync(mp4).size / 1024).toFixed(0)} KB clip, ${(statSync(poster).size / 1024).toFixed(0)} KB screenshot`);
+  return { id: style.id, mp4, poster, contentHash: styleContentHash(style) };
+}
+
 export async function renderStylePreview(
   id: string,
   outDir: string,
@@ -142,12 +256,12 @@ export async function renderStylePreview(
   sharedCtx?: PreviewRenderContext,
 ): Promise<StylePreviewResult> {
   const style = loadArtStyle(id);
-  if (!style.explainerExample || !hasExample(style.explainerExample)) {
-    throw new Error(`style "${id}" has no explainer-video style demo at ${examplePath(style.explainerExample ?? id)}`);
-  }
   const ownCtx = sharedCtx ? null : await createPreviewRenderContext();
   try {
-    return await renderExplainerExamplePreview(style, outDir, sharedCtx ?? ownCtx!, log);
+    if (style.explainerExample && hasExample(style.explainerExample)) {
+      return await renderExplainerExamplePreview(style, outDir, sharedCtx ?? ownCtx!, log);
+    }
+    return await renderProceduralStylePreview(style, outDir, sharedCtx ?? ownCtx!, log);
   } finally {
     if (ownCtx) await ownCtx.close();
   }

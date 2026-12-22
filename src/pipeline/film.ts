@@ -9,7 +9,7 @@
  * - Rendering uses the upstream repo's runtime (ExplainerStage) with our long-timeout capture.
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { ensureDir, log, readJson, round, writeJson } from "../lib/util.ts";
+import { ensureDir, log, readJson, round, run, writeJson } from "../lib/util.ts";
 import { ensureExplainerRepo, requireExplainerRoot, stageSceneHtml } from "../explainer/repo.ts";
 import { generateExplainerScene, injectExplainerData, type ExplainerData } from "../explainer/generate.ts";
 import { lintExplainerHtml, renderExplainerScene, validateExplainerScene } from "../explainer/runtime.ts";
@@ -164,20 +164,21 @@ export function writeSrt(path: string, captions: FilmCaption[]): void {
   const content = lines.join("\n");
   const idx = path.lastIndexOf(".");
   const out = idx >= 0 ? path.slice(0, idx) + ".srt" : path + ".srt";
-  const fs = require("node:fs");
-  fs.writeFileSync(out, content, "utf8");
+  writeFileSync(out, content, "utf8");
 }
 
-function formatSrtTime(ms: number): string {
-  const h = Math.floor(ms / 3_600_000);
-  const m = Math.floor((ms % 3_600_000) / 60_000);
-  const s = Math.floor((ms % 60_000) / 1_000);
-  const msRem = ms % 1_000;
-  return `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")},${String(msRem).padStart(2, "0")}`;
+function formatSrtTime(seconds: number): string {
+  const totalMs = Math.max(0, Math.round(seconds * 1000));
+  const h = Math.floor(totalMs / 3_600_000);
+  const m = Math.floor((totalMs % 3_600_000) / 60_000);
+  const s = Math.floor((totalMs % 60_000) / 1_000);
+  const msRem = totalMs % 1_000;
+  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")},${String(msRem).padStart(3, "0")}`;
 }
 
 /** Generate an SRT file path from FilmData captions and write it, returning the output info. */
 export function srtFromFilmData(pr: Project, data: FilmData): SrtOutput {
+  ensureDir(pr.p("out"));
   const srtPath = pr.p("out", `${pr.slug}.srt`);
   writeSrt(srtPath, data.captions);
   return { path: srtPath, mime: "application/x-subrip" };

@@ -1,0 +1,67 @@
+{
+  "id": "stick-code-terminal",
+  "label": "Code Terminal Stick",
+  "blurb": "ASCII-friendly monospace stickman debugging live code traces and architecture flows.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Drawn entirely in code: Code Terminal Stick visual language with SVG/Canvas/Three.js, animated cleanly.",
+  "theme": {
+    "ground": "#090d0b",
+    "ink": "#86efac",
+    "accent": "#4ade80",
+    "accent2": "#60a5fa",
+    "font": "Inter",
+    "captionStyle": "bar"
+  },
+  "texture": "grain",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "line-blur",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#090d0b",
+    "#86efac",
+    "#4ade80",
+    "#60a5fa"
+  ],
+  "graphics": "code",
+  "direction": {
+    "mode": "dark",
+    "palette": {
+      "dim": "#8b98a8",
+      "grid": "#1d2734"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "Oswald",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "sans-fill",
+    "motif": "stick-code-terminal",
+    "lock": true,
+    "drawingNotes": "Dark terminal chrome, monospace callouts, blinking caret, and clean stick figure pointing at diff blocks."
+  },
+  "catalog": {
+    "category": "ai-tech",
+    "tags": [
+      "stickman",
+      "terminal",
+      "autopilot",
+      "hyperframes"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "doorlessai/stickman-video-director (B4)",
+      "method": "clean-room",
+      "licence": "MIT (code) · CC0-1.0 (SFX subset)",
+      "attribution": "Clean-room style inspired by doorlessai/stickman-video-director (MIT)"
+    }
+  }
+}

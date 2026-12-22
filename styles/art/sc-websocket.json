@@ -1,0 +1,67 @@
+{
+  "id": "sc-websocket",
+  "label": "Realtime Socket Loop",
+  "blurb": "Bidirectional persistent channel pulsing frames between client and host.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Drawn entirely in code: Realtime Socket Loop visual language with SVG/Canvas/Three.js, animated cleanly.",
+  "theme": {
+    "ground": "#0c111d",
+    "ink": "#f1f5f9",
+    "accent": "#fbbf24",
+    "accent2": "#4ade80",
+    "font": "Inter",
+    "captionStyle": "bar"
+  },
+  "texture": "grain",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "line-blur",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#0c111d",
+    "#f1f5f9",
+    "#fbbf24",
+    "#4ade80"
+  ],
+  "graphics": "code",
+  "direction": {
+    "mode": "dark",
+    "palette": {
+      "dim": "#8b98a8",
+      "grid": "#1d2734"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "Inter",
+      "label": "JetBrains Mono"
+    },
+    "captionStyle": "sans-fill",
+    "motif": "sc-websocket",
+    "lock": true,
+    "drawingNotes": "Clean semantic JSON-driven Realtime Socket Loop diagram: crisp rounded nodes, orthogonal routed arrows, subtle animated signal pulses, and balanced whitespace."
+  },
+  "catalog": {
+    "category": "ai-tech",
+    "tags": [
+      "seecode",
+      "diagram",
+      "architecture",
+      "hyperframes"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "Aryanutkarsh/SeeCode (sc-websocket)",
+      "method": "clean-room",
+      "licence": "MIT",
+      "attribution": "Clean-room style inspired by Aryanutkarsh/SeeCode (MIT)"
+    }
+  }
+}

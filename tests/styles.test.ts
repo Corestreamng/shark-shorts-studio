@@ -57,13 +57,13 @@ test("the generated licence ledger in docs is up to date", () => {
   assert.equal(onDisk, provenanceMarkdown(), "run: npm run styles:provenance");
 });
 
-test("every code-drawn style points at a real upstream explainer-video style, guide, demo and deterministic content hash", async () => {
+test("every explainer-video style points at a real upstream explainer-video style, guide, demo and deterministic content hash", async () => {
   const { styleContentHash } = await import("../src/engine/stylepreview.ts");
   const { requireExplainerRoot, repoStyle } = await import("../src/explainer/repo.ts");
   const root = requireExplainerRoot();
-  const codeStyles = listArtStyles().filter(s => s.graphics === "code");
-  assert.equal(codeStyles.length, 132);
-  for (const s of codeStyles) {
+  const expStyles = listArtStyles().filter(s => s.explainerExample);
+  assert.equal(expStyles.length, 132);
+  for (const s of expStyles) {
     assert.ok(s.explainerExample, `${s.id} is missing explainerExample`);
     const ref = repoStyle(root, s.explainerExample!);
     assert.ok(ref, `${s.id} points at unknown upstream style ${s.explainerExample}`);
@@ -76,10 +76,11 @@ test("every code-drawn style points at a real upstream explainer-video style, gu
 });
 
 test("upstream style slugs map one-to-one onto distinct studio ids and labels", () => {
-  const styles = listArtStyles();
-  assert.equal(new Set(styles.map(s => s.explainerExample)).size, 132);
-  assert.equal(new Set(styles.map(s => s.id)).size, 132);
-  assert.equal(new Set(styles.map(s => s.label.toLowerCase())).size, 132);
+  const expStyles = listArtStyles().filter(s => s.explainerExample);
+  const all = listArtStyles();
+  assert.equal(new Set(expStyles.map(s => s.explainerExample)).size, 132);
+  assert.equal(new Set(all.map(s => s.id)).size, 244);
+  assert.equal(new Set(all.map(s => s.label.toLowerCase())).size, 244);
 });
 
 test("styleOptions parse, validate, apply contrast repair and 16:9 dimensions", async () => {
@@ -139,15 +140,17 @@ test("every sample style ships its poster and 5-second clip inside the app", () 
   }
 });
 
-test("the upstream catalog has all 132 styles with unique ids, unique names and distinct personalities", () => {
+test("the unified catalog has all 244 styles with unique ids, unique names and clean-room specs", () => {
   const styles = listArtStyles();
-  assert.equal(styles.length, 132, `expected 132 styles, got ${styles.length}`);
-  assert.equal(new Set(styles.map(s => s.id)).size, 132, "duplicate style ids found");
-  assert.equal(new Set(styles.map(s => s.label.trim().toLowerCase())).size, 132, "duplicate style labels found");
+  assert.equal(styles.length, 244, `expected 244 styles, got ${styles.length}`);
+  assert.equal(new Set(styles.map(s => s.id)).size, 244, "duplicate style ids found");
+  assert.equal(new Set(styles.map(s => s.label.trim().toLowerCase())).size, 244, "duplicate style labels found");
   for (const s of styles) {
-    assert.ok(Array.isArray(s.personalities) && s.personalities.length >= 2, `${s.id} must define >= 2 personalities`);
-    const presetNames = new Set(s.personalities.map(p => p.label.toLowerCase()));
-    assert.equal(presetNames.size, s.personalities.length, `${s.id} has duplicate personality labels`);
+    if (s.explainerExample) {
+      assert.ok(Array.isArray(s.personalities) && s.personalities.length >= 2, `${s.id} must define >= 2 personalities`);
+      const presetNames = new Set(s.personalities.map(p => p.label.toLowerCase()));
+      assert.equal(presetNames.size, s.personalities.length, `${s.id} has duplicate personality labels`);
+    }
     if (s.catalog?.source?.method === "clean-room") {
       const spec = join(ROOT, "docs", "styles", "specs", `${s.id}.md`);
       assert.equal(existsSync(spec), true, `missing clean-room spec docs/styles/specs/${s.id}.md`);

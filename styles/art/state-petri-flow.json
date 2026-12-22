@@ -1,0 +1,67 @@
+{
+  "id": "state-petri-flow",
+  "label": "Petri Net Tokens",
+  "blurb": "Concurrent places and transitions animated with crisp moving resource tokens.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Drawn entirely in code: Petri Net Tokens visual language with SVG/Canvas/Three.js, animated cleanly.",
+  "theme": {
+    "ground": "#f5f7fa",
+    "ink": "#1e293b",
+    "accent": "#0ea5e9",
+    "accent2": "#10b981",
+    "font": "Oswald",
+    "captionStyle": "bar-light"
+  },
+  "texture": "paper",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "line-blur",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#f5f7fa",
+    "#1e293b",
+    "#0ea5e9",
+    "#10b981"
+  ],
+  "graphics": "code",
+  "direction": {
+    "mode": "light",
+    "palette": {
+      "dim": "#5c6670",
+      "grid": "#d8d3c8"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "Oswald",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "paper-card",
+    "motif": "state-petri-flow",
+    "lock": true,
+    "drawingNotes": "Circular place nodes, solid bar transitions, crisp black/cyan tokens hopping synchronously on firing."
+  },
+  "catalog": {
+    "category": "ai-tech",
+    "tags": [
+      "statechart",
+      "petri",
+      "concurrency",
+      "hyperframes"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "kevintngo/statechart-art & cursor/plugins/pstack (petri-net)",
+      "method": "clean-room",
+      "licence": "MIT",
+      "attribution": "Clean-room style inspired by kevintngo/statechart-art & cursor/plugins/pstack (MIT)"
+    }
+  }
+}

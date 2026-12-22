@@ -1,0 +1,67 @@
+{
+  "id": "stick-neon-synth",
+  "label": "Neon Synth Stick",
+  "blurb": "Glowing cyan-and-magenta wire stick figures moving across a synthwave grid floor.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Drawn entirely in code: Neon Synth Stick visual language with SVG/Canvas/Three.js, animated cleanly.",
+  "theme": {
+    "ground": "#0a0618",
+    "ink": "#f0f7ff",
+    "accent": "#ff2a85",
+    "accent2": "#00f5d4",
+    "font": "Inter",
+    "captionStyle": "bar"
+  },
+  "texture": "grain",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "line-blur",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#0a0618",
+    "#f0f7ff",
+    "#ff2a85",
+    "#00f5d4"
+  ],
+  "graphics": "code",
+  "direction": {
+    "mode": "dark",
+    "palette": {
+      "dim": "#8b98a8",
+      "grid": "#1d2734"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "Oswald",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "sans-fill",
+    "motif": "stick-neon-synth",
+    "lock": true,
+    "drawingNotes": "Perspective neon grid horizon, glowing articulated stick limbs, and rhythmic beat-synced pops."
+  },
+  "catalog": {
+    "category": "viral-shorts",
+    "tags": [
+      "stickman",
+      "neon",
+      "synthwave",
+      "hyperframes"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "doorlessai/stickman-video-director (A5)",
+      "method": "clean-room",
+      "licence": "MIT (code) · CC0-1.0 (SFX subset)",
+      "attribution": "Clean-room style inspired by doorlessai/stickman-video-director (MIT)"
+    }
+  }
+}

@@ -1,0 +1,66 @@
+{
+  "id": "data-dashboard",
+  "label": "Data Dashboard",
+  "blurb": "Executive dark analytics layout with KPI tiles, animated sparklines, and status badges.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Drawn entirely in code: Data Dashboard visual language with SVG/Canvas/Three.js, animated cleanly.",
+  "theme": {
+    "ground": "#0b1120",
+    "ink": "#e2e8f0",
+    "accent": "#22d3ee",
+    "accent2": "#34d399",
+    "font": "Inter",
+    "captionStyle": "bar"
+  },
+  "texture": "grain",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "line-blur",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#0b1120",
+    "#e2e8f0",
+    "#22d3ee",
+    "#34d399"
+  ],
+  "graphics": "code",
+  "direction": {
+    "mode": "dark",
+    "palette": {
+      "dim": "#8b98a8",
+      "grid": "#1d2734"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "Inter",
+      "label": "JetBrains Mono"
+    },
+    "captionStyle": "sans-fill",
+    "motif": "data-dashboard",
+    "lock": true,
+    "drawingNotes": "Grid of metric cards, monospace tick labels, animated bar/line reveals, and delta callout pills."
+  },
+  "catalog": {
+    "category": "finance-maps",
+    "tags": [
+      "dashboard",
+      "analytics",
+      "kpi",
+      "hyperframes"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "hyperframes",
+      "method": "original",
+      "licence": "Apache-2.0 (HyperFrames engine); style definitions original to Shark Shorts Studio",
+      "attribution": "Shark Shorts Studio / HyperFrames (Apache-2.0)"
+    }
+  }
+}

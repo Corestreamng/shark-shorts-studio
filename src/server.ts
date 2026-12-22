@@ -27,7 +27,7 @@ import { runDoctor } from "./lib/doctor.ts";
 import { assetFile, assetMetaPath, assetSource, backtrace, plan, readScript } from "./engine/graph.ts";
 import { commitScript, getRevision, listHistory, restoreRevision } from "./engine/history.ts";
 import { reviseScript } from "./engine/revise.ts";
-import { discoverProviderModels, listProviders } from "./providers/llm.ts";
+import { completeText, discoverProviderModels, listProviders } from "./providers/llm.ts";
 import { PaidConfirmRequired, guardPaid, proposeFixes } from "./engine/stages.ts";
 import { loadReview, fixPlan } from "./engine/review.ts";
 import { applyVariant, listVariants } from "./engine/variants.ts";
@@ -235,19 +235,19 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL) {
     return send(res, 200, { ok: true, doctor: runDoctor(), job: jobView(), workspace: WORK, lan: LAN ? { port, urls: ips.map(ip => `http://${ip}:${port}`), web: existsSync(WEB) } : null });
   }
   if (seg[0] === "catalog" && m === "GET") {
-    const prev = installedStylePreviews();
+    const styles = listArtStyles().map(s => ({
+      ...s,
+      hasPoster: !!stylePreviewPosterPath(s.id) || existsSync(join(ROOT, "app", "assets", "styles", `${s.id}.webp`)),
+      hasPreview: !!bundledStylePreviewVideoPath(s.id) || !!stylePreviewVideoPath(s.id),
+    }));
+    const previewCount = styles.filter(s => s.hasPreview).length;
     return send(res, 200, {
       formats: FORMAT_IDS.map(loadFormat),
-      artStyles: listArtStyles().map(s => ({
-        ...s,
-        hasPoster: !!stylePreviewPosterPath(s.id) || existsSync(join(ROOT, "app", "assets", "styles", `${s.id}.webp`)),
-        hasPreview: !!stylePreviewVideoPath(s.id) || !!bundledStylePreviewVideoPath(s.id),
-      })),
+      artStyles: styles,
       styleCategories: listCategories(),
       styleOptionsMeta: STYLE_OPTIONS_META,
       dramaStyles: listDramaStyles(),
-      previews: { installed: prev.installed, count: prev.count },
-      previewJob: jobView("_resources"),
+      previews: { installed: previewCount > 0, bundled: true, count: previewCount },
     });
   }
   if (seg[0] === "styles" && seg[1] && m === "GET") {
@@ -277,6 +277,21 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL) {
   if (seg[0] === "settings" && seg[1] === "install-voice") {
     if (m === "POST") { const b = await readJsonBody(req); return send(res, 202, startJob("_setup", "setup-voice", { force: false, confirm: true, small: !!b?.small } as any)); }
     return send(res, 200, { job: jobView("_setup"), installed: !!kokoroFiles() });
+  }
+  if (seg[0] === "settings" && seg[1] === "test-llm" && m === "POST") {
+    const b = await readJsonBody(req);
+    const cfg = loadConfig();
+    const setting = typeof b?.provider === "string" && b.provider.trim() ? b.provider.trim() : cfg.providers.llm;
+    const t0 = Date.now();
+    try {
+      const r = await completeText(setting, {
+        system: "Reply with exactly one word: OK",
+        user: "Ping",
+      });
+      return send(res, 200, { ok: true, provider: r.provider, reply: r.text.trim().slice(0, 80), latencyMs: Date.now() - t0 });
+    } catch (e: any) {
+      return send(res, 200, { ok: false, provider: setting, error: String(e?.message ?? e).slice(0, 300), latencyMs: Date.now() - t0 });
+    }
   }
   if (seg[0] === "settings" && seg[1] === "models" && m === "GET") {
     const cfg = loadConfig();
@@ -574,6 +589,8 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL) {
     }
     case "frame": { if (!SCENE.test(seg[3] ?? "")) throw new HttpError(400, "Bad scene"); return sendFile(req, res, pr.p("out", "frames", `${seg[3]}.jpg`)); }
     case "video": return sendFile(req, res, pr.p("out", `${slug}.mp4`));
+    case "silent": return sendFile(req, res, pr.p("out", `${slug}.silent.mp4`));
+    case "audio": return sendFile(req, res, pr.p("out", `${slug}.audio.m4a`));
   }
   throw new HttpError(404, "Unknown route");
 }

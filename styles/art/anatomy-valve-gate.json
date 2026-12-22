@@ -1,0 +1,67 @@
+{
+  "id": "anatomy-valve-gate",
+  "label": "Control Valve Schematic",
+  "blurb": "Backend circuit breakers and retries drawn as tactile spring-loaded pressure valves.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Drawn entirely in code: Control Valve Schematic visual language with SVG/Canvas/Three.js, animated cleanly.",
+  "theme": {
+    "ground": "#f7f5f0",
+    "ink": "#222222",
+    "accent": "#dc2626",
+    "accent2": "#16a34a",
+    "font": "Oswald",
+    "captionStyle": "bar-light"
+  },
+  "texture": "paper",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "line-blur",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#f7f5f0",
+    "#222222",
+    "#dc2626",
+    "#16a34a"
+  ],
+  "graphics": "code",
+  "direction": {
+    "mode": "light",
+    "palette": {
+      "dim": "#5c6670",
+      "grid": "#d8d3c8"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "Oswald",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "paper-card",
+    "motif": "anatomy-valve-gate",
+    "lock": true,
+    "drawingNotes": "Mechanical cross-section valve with clear open/half-open/closed states and pressure gauge indicator."
+  },
+  "catalog": {
+    "category": "science-3d",
+    "tags": [
+      "anatomy",
+      "valve",
+      "schematic",
+      "hyperframes"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "wheresryan22/anatomy (control-valve)",
+      "method": "clean-room",
+      "licence": "MIT",
+      "attribution": "Clean-room style inspired by wheresryan22/anatomy (MIT)"
+    }
+  }
+}

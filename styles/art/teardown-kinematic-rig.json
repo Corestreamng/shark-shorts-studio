@@ -1,0 +1,67 @@
+{
+  "id": "teardown-kinematic-rig",
+  "label": "Kinematic Linkage Rig",
+  "blurb": "Precision mechanical linkages, pistons, and rotating cams animated with exact motion arcs.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Drawn entirely in code: Kinematic Linkage Rig visual language with SVG/Canvas/Three.js, animated cleanly.",
+  "theme": {
+    "ground": "#eef1f4",
+    "ink": "#17202a",
+    "accent": "#d97706",
+    "accent2": "#0284c7",
+    "font": "Oswald",
+    "captionStyle": "bar-light"
+  },
+  "texture": "paper",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "line-blur",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#eef1f4",
+    "#17202a",
+    "#d97706",
+    "#0284c7"
+  ],
+  "graphics": "code",
+  "direction": {
+    "mode": "light",
+    "palette": {
+      "dim": "#5c6670",
+      "grid": "#d8d3c8"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "Oswald",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "paper-card",
+    "motif": "teardown-kinematic-rig",
+    "lock": true,
+    "drawingNotes": "Drafting-studio background, metallic linkage arms, pivot pin joints, dashed motion loci, and angle arcs."
+  },
+  "catalog": {
+    "category": "science-3d",
+    "tags": [
+      "teardown",
+      "kinematics",
+      "mechanics",
+      "hyperframes"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "elvarofficial/teardown (kinematic-rig)",
+      "method": "clean-room",
+      "licence": "MIT (code) · CC0-1.0 (sfx/samples/)",
+      "attribution": "Clean-room style inspired by elvarofficial/teardown (MIT)"
+    }
+  }
+}

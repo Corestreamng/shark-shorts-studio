@@ -1,0 +1,67 @@
+{
+  "id": "stick-myth-woodcut",
+  "label": "Mythic Woodcut Stick",
+  "blurb": "Carved linocut-style silhouettes telling ancient legends with gold-leaf accents.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Mythic Woodcut Stick editorial art direction, cohesive palette #181412/#f3ead8/#d4af37, clean composition.",
+  "theme": {
+    "ground": "#181412",
+    "ink": "#f3ead8",
+    "accent": "#d4af37",
+    "accent2": "#b55239",
+    "font": "Inter",
+    "captionStyle": "bar"
+  },
+  "texture": "grain",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "line-blur",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#181412",
+    "#f3ead8",
+    "#d4af37",
+    "#b55239"
+  ],
+  "graphics": "images",
+  "direction": {
+    "mode": "dark",
+    "palette": {
+      "dim": "#8b98a8",
+      "grid": "#1d2734"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "Oswald",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "sans-fill",
+    "motif": "stick-myth-woodcut",
+    "lock": true,
+    "drawingNotes": "Block-print texture, dramatic woodcut borders, antique gold accent rays, and measured storytelling pace."
+  },
+  "catalog": {
+    "category": "creative-brand",
+    "tags": [
+      "stickman",
+      "woodcut",
+      "myth",
+      "hyperframes"
+    ],
+    "engine": "images",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "doorlessai/stickman-video-director (A10)",
+      "method": "clean-room",
+      "licence": "MIT (code) · CC0-1.0 (SFX subset)",
+      "attribution": "Clean-room style inspired by doorlessai/stickman-video-director (MIT)"
+    }
+  }
+}

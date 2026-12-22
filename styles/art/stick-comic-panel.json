@@ -1,0 +1,67 @@
+{
+  "id": "stick-comic-panel",
+  "label": "Graphic Novel Stick",
+  "blurb": "Dynamic comic-strip gutters, halftone shading, and energetic action speech bubbles.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Graphic Novel Stick editorial art direction, cohesive palette #fffdf5/#111111/#ff595e, clean composition.",
+  "theme": {
+    "ground": "#fffdf5",
+    "ink": "#111111",
+    "accent": "#ff595e",
+    "accent2": "#1982c4",
+    "font": "Oswald",
+    "captionStyle": "bar-light"
+  },
+  "texture": "paper",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "line-blur",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#fffdf5",
+    "#111111",
+    "#ff595e",
+    "#1982c4"
+  ],
+  "graphics": "images",
+  "direction": {
+    "mode": "light",
+    "palette": {
+      "dim": "#5c6670",
+      "grid": "#d8d3c8"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "Oswald",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "paper-card",
+    "motif": "stick-comic-panel",
+    "lock": true,
+    "drawingNotes": "Bold black panel gutters, speed lines, halftone dot corners, and crisp comic speech callouts."
+  },
+  "catalog": {
+    "category": "viral-shorts",
+    "tags": [
+      "stickman",
+      "comic",
+      "panels",
+      "hyperframes"
+    ],
+    "engine": "images",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "doorlessai/stickman-video-director (A4)",
+      "method": "clean-room",
+      "licence": "MIT (code) · CC0-1.0 (SFX subset)",
+      "attribution": "Clean-room style inspired by doorlessai/stickman-video-director (MIT)"
+    }
+  }
+}

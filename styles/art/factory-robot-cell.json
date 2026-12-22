@@ -1,0 +1,67 @@
+{
+  "id": "factory-robot-cell",
+  "label": "Robotic Cell Diorama",
+  "blurb": "Precision articulated robot arms transferring parts cleanly between CNC stations.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Drawn entirely in code: Robotic Cell Diorama visual language with SVG/Canvas/Three.js, animated cleanly.",
+  "theme": {
+    "ground": "#10141a",
+    "ink": "#f3f4f6",
+    "accent": "#38bdf8",
+    "accent2": "#f97316",
+    "font": "Inter",
+    "captionStyle": "bar"
+  },
+  "texture": "grain",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "line-blur",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#10141a",
+    "#f3f4f6",
+    "#38bdf8",
+    "#f97316"
+  ],
+  "graphics": "code",
+  "direction": {
+    "mode": "dark",
+    "palette": {
+      "dim": "#8b98a8",
+      "grid": "#1d2734"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "Oswald",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "sans-fill",
+    "motif": "factory-robot-cell",
+    "lock": true,
+    "drawingNotes": "Two-tone safety yellow/orange articulated arm segments, radial swing zone arcs, and station status LEDs."
+  },
+  "catalog": {
+    "category": "science-3d",
+    "tags": [
+      "factory",
+      "robotics",
+      "diorama",
+      "hyperframes"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "AirsupHQ/factory-skill (robot-cell)",
+      "method": "clean-room",
+      "licence": "MIT",
+      "attribution": "Clean-room style inspired by AirsupHQ/factory-skill (MIT)"
+    }
+  }
+}

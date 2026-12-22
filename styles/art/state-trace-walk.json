@@ -1,0 +1,67 @@
+{
+  "id": "state-trace-walk",
+  "label": "Formal Trace Walk",
+  "blurb": "Step-by-step counterexample trace highlighting exact state transitions and invariants.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Drawn entirely in code: Formal Trace Walk visual language with SVG/Canvas/Three.js, animated cleanly.",
+  "theme": {
+    "ground": "#101218",
+    "ink": "#e5e7eb",
+    "accent": "#f59e0b",
+    "accent2": "#ef4444",
+    "font": "Inter",
+    "captionStyle": "bar"
+  },
+  "texture": "grain",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "line-blur",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#101218",
+    "#e5e7eb",
+    "#f59e0b",
+    "#ef4444"
+  ],
+  "graphics": "code",
+  "direction": {
+    "mode": "dark",
+    "palette": {
+      "dim": "#8b98a8",
+      "grid": "#1d2734"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "Oswald",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "sans-fill",
+    "motif": "state-trace-walk",
+    "lock": true,
+    "drawingNotes": "Crisp state-step ribbon across the top, highlighted invariant check badge, animated edge traversal."
+  },
+  "catalog": {
+    "category": "ai-tech",
+    "tags": [
+      "statechart",
+      "tla",
+      "trace",
+      "hyperframes"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "kevintngo/statechart-art & cursor/plugins/pstack (formal-trace-walk)",
+      "method": "clean-room",
+      "licence": "MIT",
+      "attribution": "Clean-room style inspired by kevintngo/statechart-art & cursor/plugins/pstack (MIT)"
+    }
+  }
+}

@@ -1,0 +1,66 @@
+{
+  "id": "terminal-crt",
+  "label": "Terminal CRT",
+  "blurb": "Retro phosphor command-line aesthetic with crisp monospace logs and subtle scanlines.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Drawn entirely in code: Terminal CRT visual language with SVG/Canvas/Three.js, animated cleanly.",
+  "theme": {
+    "ground": "#050d08",
+    "ink": "#9ef0b0",
+    "accent": "#22c55e",
+    "accent2": "#facc15",
+    "font": "Space Mono",
+    "captionStyle": "bar"
+  },
+  "texture": "grain",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "line-blur",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#050d08",
+    "#9ef0b0",
+    "#22c55e",
+    "#facc15"
+  ],
+  "graphics": "code",
+  "direction": {
+    "mode": "dark",
+    "palette": {
+      "dim": "#8b98a8",
+      "grid": "#1d2734"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "Space Mono",
+      "label": "JetBrains Mono"
+    },
+    "captionStyle": "sans-fill",
+    "motif": "terminal-crt",
+    "lock": true,
+    "drawingNotes": "Phosphor green monospace output, subtle CRT scanline overlay, blinking cursor reveals, and window chrome."
+  },
+  "catalog": {
+    "category": "ai-tech",
+    "tags": [
+      "terminal",
+      "cli",
+      "retro",
+      "hyperframes"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "hyperframes",
+      "method": "original",
+      "licence": "Apache-2.0 (HyperFrames engine); style definitions original to Shark Shorts Studio",
+      "attribution": "Shark Shorts Studio / HyperFrames (Apache-2.0)"
+    }
+  }
+}

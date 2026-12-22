@@ -1,0 +1,67 @@
+{
+  "id": "stick-code-finance",
+  "label": "Code Finance Stick",
+  "blurb": "Stick narrator reacting live beside rising compound curves, ledgers, and balance scales.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Drawn entirely in code: Code Finance Stick visual language with SVG/Canvas/Three.js, animated cleanly.",
+  "theme": {
+    "ground": "#f7f9f7",
+    "ink": "#122620",
+    "accent": "#16a34a",
+    "accent2": "#dc2626",
+    "font": "Oswald",
+    "captionStyle": "bar-light"
+  },
+  "texture": "paper",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "line-blur",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#f7f9f7",
+    "#122620",
+    "#16a34a",
+    "#dc2626"
+  ],
+  "graphics": "code",
+  "direction": {
+    "mode": "light",
+    "palette": {
+      "dim": "#5c6670",
+      "grid": "#d8d3c8"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "Oswald",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "paper-card",
+    "motif": "stick-code-finance",
+    "lock": true,
+    "drawingNotes": "Clean ledger paper aesthetic, animated green/red chart bars, expressive stick presenter gestures."
+  },
+  "catalog": {
+    "category": "finance-maps",
+    "tags": [
+      "stickman",
+      "finance",
+      "autopilot",
+      "hyperframes"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "doorlessai/stickman-video-director (B3)",
+      "method": "clean-room",
+      "licence": "MIT (code) · CC0-1.0 (SFX subset)",
+      "attribution": "Clean-room style inspired by doorlessai/stickman-video-director (MIT)"
+    }
+  }
+}

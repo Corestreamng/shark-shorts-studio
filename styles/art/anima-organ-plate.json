@@ -1,0 +1,67 @@
+{
+  "id": "anima-organ-plate",
+  "label": "Clinical Anatomy Plate",
+  "blurb": "Sourced editorial medical plate combining muted tissue tones with crisp index labels.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Drawn entirely in code: Clinical Anatomy Plate visual language with SVG/Canvas/Three.js, animated cleanly.",
+  "theme": {
+    "ground": "#faf7f2",
+    "ink": "#24211e",
+    "accent": "#b91c1c",
+    "accent2": "#0f766e",
+    "font": "Oswald",
+    "captionStyle": "bar-light"
+  },
+  "texture": "paper",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "line-blur",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#faf7f2",
+    "#24211e",
+    "#b91c1c",
+    "#0f766e"
+  ],
+  "graphics": "code",
+  "direction": {
+    "mode": "light",
+    "palette": {
+      "dim": "#5c6670",
+      "grid": "#d8d3c8"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "Oswald",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "paper-card",
+    "motif": "anima-organ-plate",
+    "lock": true,
+    "drawingNotes": "Textbook-grade warm ivory plate, muted anatomical linework, crisp numbered leader pins, and reference tag."
+  },
+  "catalog": {
+    "category": "science-3d",
+    "tags": [
+      "anima",
+      "medical",
+      "plate",
+      "hyperframes"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "Garinmckayl/anima (organ-plate)",
+      "method": "clean-room",
+      "licence": "MIT",
+      "attribution": "Clean-room style inspired by Garinmckayl/anima (MIT)"
+    }
+  }
+}

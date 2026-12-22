@@ -13,20 +13,23 @@ Color _hex(String h) => Color(int.parse('ff${h.replaceAll('#', '')}', radix: 16)
 
 bool _isCodeStyle(Json s) => (s['catalog'] as Json?)?['engine'] == 'code' || s['graphics'] == 'code';
 
-/// A style wrapped from the 132 doorlessai/explainer-video styles. Those are the main catalog;
-/// older or one-off looks live in the "Others" section below it.
+/// A style wrapped from the 132 doorlessai/explainer-video styles.
 bool _isSampleStyle(Json s) {
   if ('${s['explainerExample'] ?? ''}'.isNotEmpty) return true;
   final source = (s['catalog'] as Json?)?['source'] as Json?;
   return '${source?['inspiredBy'] ?? ''}'.toLowerCase().contains('doorlessai/explainer-video');
 }
 
-/// The 5-second moving sample that ships in the app for a sample style.
-String? sampleStyleClip(Json s) => _isSampleStyle(s) ? 'assets/previews/${s['id']}.mp4' : null;
+/// The bundled 5-second moving sample clip that ships in the app for a style.
+String? sampleStyleClip(Json s) => 'assets/previews/${s['id']}.mp4';
 bool isSampleStyle(Json s) => _isSampleStyle(s);
 String? _bundledClip(Json s) => sampleStyleClip(s);
 
-/// Organized catalog browser for art styles: categories, search, offline poster thumbnails, and one-at-a-time loop previews.
+/// Human-readable engine badge for a style card.
+String _engineLabel(Json s) => _isSampleStyle(s) ? 'Explainer' : 'HyperFrames';
+
+/// Organized catalog browser for art styles: mixed explainer + HyperFrames styles divided by category,
+/// with engine badges, search, offline poster thumbnails, and one-at-a-time bundled loop previews.
 class ArtStylePicker extends StatefulWidget {
   const ArtStylePicker({super.key, required this.catalog, required this.format, required this.selected, required this.onPick, this.recommended, this.onCatalogRefresh});
   final Json catalog;
@@ -41,15 +44,11 @@ class ArtStylePicker extends StatefulWidget {
 
 class _ArtStylePickerState extends State<ArtStylePicker> {
   String? categoryId;
+  String? engineFilter; // null = all, 'explainer', 'hyperframes'
   bool codeOnly = false;
   String? playingId;
   final searchCtrl = TextEditingController();
   final gridCtrl = ScrollController();
-
-  @override
-  void initState() {
-    super.initState();
-  }
 
   @override
   void dispose() {
@@ -59,6 +58,7 @@ class _ArtStylePickerState extends State<ArtStylePicker> {
   }
 
   void _resetGridScroll() {
+    if (!gridCtrl.hasClients) return;
     gridCtrl.animateTo(0, duration: const Duration(milliseconds: 300), curve: Curves.fastOutSlowIn);
   }
 
@@ -72,88 +72,86 @@ class _ArtStylePickerState extends State<ArtStylePicker> {
     final usedCatIds = {for (final s in all) ((s['catalog'] as Json?)?['category'] as String?)}.whereType<String>().toSet();
     final visibleCats = [for (final c in cats) if (usedCatIds.contains(c['id'])) c];
     final hasCode = all.any(_isCodeStyle), hasImg = all.any((s) => !_isCodeStyle(s));
+    final hasExplainer = all.any(_isSampleStyle), hasHyperframes = all.any((s) => !_isSampleStyle(s));
     final q = searchCtrl.text.trim().toLowerCase();
 
     bool matches(Json s) {
       final cat = (s['catalog'] as Json?)?['category'];
       if (categoryId != null && cat != categoryId) return false;
+      if (engineFilter == 'explainer' && !_isSampleStyle(s)) return false;
+      if (engineFilter == 'hyperframes' && _isSampleStyle(s)) return false;
       if (codeOnly && !_isCodeStyle(s)) return false;
       if (q.isNotEmpty) {
         final tags = (((s['catalog'] as Json?)?['tags'] as List?) ?? const []).join(' ');
-        final hay = '${s['label']} ${s['blurb']} ${s['id']} $tags'.toLowerCase();
+        final hay = '${s['label']} ${s['blurb']} ${s['id']} ${_engineLabel(s)} $tags'.toLowerCase();
         if (!hay.contains(q)) return false;
       }
       return true;
     }
 
-    final samples = all.where(_isSampleStyle).toList();
-    final others = all.where((s) => !_isSampleStyle(s)).toList();
-    final grouped = samples.isNotEmpty;
-    final styles = (grouped ? samples : all).where(matches).toList();
-    final otherStyles = grouped ? others.where(matches).toList() : const <Json>[];
-
+    final filtered = all.where(matches).toList();
     final sel = all.where((s) => s['id'] == widget.selected).firstOrNull;
     final playing = playingId == null ? null : all.where((s) => s['id'] == playingId).firstOrNull;
 
     final api = Scope.maybeOf(context)?.api;
-    final previewsInstalled = (widget.catalog['previews'] as Json?)?['installed'] == true;
     final showFilters = visibleCats.length > 1 || all.length > 5;
-    bool canPlay(Json s) => _isSampleStyle(s) || s['hasPreview'] == true || previewsInstalled;
-    String? clipUrl(Json s) => api != null && (s['hasPreview'] == true || previewsInstalled) ? api.stylePreviewUrl('${s['id']}') : null;
+    bool canPlay(Json s) => true;
+    String? clipUrl(Json s) => api != null && s['hasPreview'] == true ? api.stylePreviewUrl('${s['id']}') : null;
 
-    Widget gridFor(List<Json> list) => LayoutBuilder(builder: (c, box) {
+    Widget gridFor(List<Json> list, {bool scrollable = false}) => LayoutBuilder(builder: (c, box) {
       final cols = box.maxWidth > 700 ? 4 : box.maxWidth > 420 ? 3 : 2;
       const spacing = 10.0;
       final w = (box.maxWidth - (cols - 1) * spacing) / cols;
       final tileH = w + 42.0;
+      final grid = GridView.builder(
+        controller: scrollable ? gridCtrl : null,
+        shrinkWrap: !scrollable,
+        physics: scrollable ? null : const NeverScrollableScrollPhysics(),
+        primary: false,
+        itemCount: list.length,
+        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: cols,
+          crossAxisSpacing: spacing,
+          mainAxisSpacing: spacing,
+          mainAxisExtent: tileH,
+        ),
+        itemBuilder: (_, i) {
+          final s = list[i];
+          return _ArtTile(
+            s: s,
+            selected: s['id'] == widget.selected,
+            recommended: s['id'] == widget.recommended,
+            posterUrl: api != null && s['hasPoster'] == true ? api.stylePosterUrl('${s['id']}') : null,
+            clipAsset: _bundledClip(s),
+            clipUrl: clipUrl(s),
+            canPlay: canPlay(s),
+            playing: playingId == s['id'],
+            onTap: () => widget.onPick(s['id'] as String),
+            onPlay: () => setState(() => playingId = playingId == s['id'] ? null : s['id'] as String),
+          );
+        },
+      );
+      if (!scrollable) return grid;
       final rows = (list.length / cols).ceil();
       final fullH = rows * tileH + (rows - 1) * spacing;
       final viewH = fullH > 460.0 ? 460.0 : fullH;
-      return SizedBox(
-        height: viewH,
-        child: GridView.builder(
-          controller: identical(list, styles) ? gridCtrl : null,
-          primary: false,
-          itemCount: list.length,
-          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: cols,
-            crossAxisSpacing: spacing,
-            mainAxisSpacing: spacing,
-            mainAxisExtent: tileH,
-          ),
-          itemBuilder: (_, i) {
-            final s = list[i];
-            return _ArtTile(
-              s: s,
-              selected: s['id'] == widget.selected,
-              recommended: s['id'] == widget.recommended,
-              posterUrl: api != null && s['hasPoster'] == true ? api.stylePosterUrl('${s['id']}') : null,
-              clipAsset: _bundledClip(s),
-              clipUrl: clipUrl(s),
-              canPlay: canPlay(s),
-              playing: playingId == s['id'],
-              onTap: () => widget.onPick(s['id'] as String),
-              onPlay: () => setState(() => playingId = playingId == s['id'] ? null : s['id'] as String),
-            );
-          },
-        ),
-      );
+      return SizedBox(height: viewH, child: grid);
     });
 
     final List<Widget> children = [];
-    
+
     if (showFilters) {
       children.add(TextField(
         controller: searchCtrl,
         onChanged: (_) => setState(_resetGridScroll),
         decoration: InputDecoration(
-          hintText: 'Search looks or tags…',
+          hintText: 'Search looks, engines or tags…',
           prefixIcon: const Icon(Icons.search, size: 18),
           isDense: true,
           suffixIcon: q.isEmpty ? null : IconButton(tooltip: 'Clear', icon: const Icon(Icons.close, size: 18), onPressed: () => setState(() { searchCtrl.clear(); _resetGridScroll(); })),
         ),
       ));
-      if (visibleCats.length > 1 || (hasCode && hasImg)) {
+      if (visibleCats.length > 1 || (hasCode && hasImg) || (hasExplainer && hasHyperframes)) {
         children.add(const SizedBox(height: 8));
         children.add(Wrap(spacing: 6, runSpacing: 6, children: [
           if (visibleCats.length > 1) ...[
@@ -164,6 +162,20 @@ class _ArtStylePickerState extends State<ArtStylePicker> {
                 selected: categoryId == c['id'],
                 onSelected: (_) => setState(() { categoryId = categoryId == c['id'] ? null : c['id'] as String; _resetGridScroll(); }),
               ),
+          ],
+          if (hasExplainer && hasHyperframes) ...[
+            FilterChip(
+              avatar: const Icon(Icons.movie_filter_outlined, size: 16),
+              label: const Text('Explainer'),
+              selected: engineFilter == 'explainer',
+              onSelected: (v) => setState(() { engineFilter = v ? 'explainer' : null; _resetGridScroll(); }),
+            ),
+            FilterChip(
+              avatar: const Icon(Icons.layers_outlined, size: 16),
+              label: const Text('HyperFrames'),
+              selected: engineFilter == 'hyperframes',
+              onSelected: (v) => setState(() { engineFilter = v ? 'hyperframes' : null; _resetGridScroll(); }),
+            ),
           ],
           if (hasCode && hasImg)
             FilterChip(
@@ -176,8 +188,8 @@ class _ArtStylePickerState extends State<ArtStylePicker> {
         children.add(const SizedBox(height: 10));
       }
     }
-    
-    if (playing != null && api != null) {
+
+    if (playing != null) {
       children.add(Container(
         margin: const EdgeInsets.only(bottom: 12),
         padding: const EdgeInsets.all(12),
@@ -188,7 +200,7 @@ class _ArtStylePickerState extends State<ArtStylePicker> {
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
-            Expanded(child: Text('${playing['label']} preview', style: const TextStyle(fontWeight: FontWeight.w700))),
+            Expanded(child: Text('${playing['label']} · ${_engineLabel(playing)}', style: const TextStyle(fontWeight: FontWeight.w700))),
             FilledButton.tonal(
               onPressed: () => widget.onPick(playing['id'] as String),
               child: Text(widget.selected == playing['id'] ? 'Selected' : 'Use this look'),
@@ -212,35 +224,53 @@ class _ArtStylePickerState extends State<ArtStylePicker> {
         ]),
       ));
     }
-    
-    if (grouped) {
-      children.add(Padding(
-        padding: const EdgeInsets.only(bottom: 8),
-        child: Row(children: [
-          const Icon(Icons.movie_filter_outlined, size: 18, color: Palette.seafoam),
-          const SizedBox(width: 8),
-          Expanded(child: Text('${samples.length} explainer-video templates', style: const TextStyle(fontWeight: FontWeight.w800))),
-          Text('5s samples', style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant)),
-        ]),
-      ));
-    }
-    
-    if (styles.isEmpty && otherStyles.isEmpty) {
+
+    children.add(Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(children: [
+        const Icon(Icons.movie_filter_outlined, size: 18, color: Palette.seafoam),
+        const SizedBox(width: 8),
+        Expanded(child: Text(
+          '${filtered.length} style${filtered.length == 1 ? '' : 's'}'
+          '${hasHyperframes ? ' (Explainer + HyperFrames)' : ''}',
+          style: const TextStyle(fontWeight: FontWeight.w800),
+        )),
+        Text('bundled 5s samples', style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant)),
+      ]),
+    ));
+
+    if (filtered.isEmpty) {
       children.add(Padding(
         padding: const EdgeInsets.symmetric(vertical: 14),
         child: Text('No looks match that filter.', style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant)),
       ));
-    } else if (styles.isNotEmpty) {
-      children.add(gridFor(styles));
+    } else if (categoryId == null && q.isEmpty && visibleCats.length > 1) {
+      // Real divider is category: show Explainer + HyperFrames mixed together inside each category section.
+      for (final c in visibleCats) {
+        final inCat = filtered.where((s) => (s['catalog'] as Json?)?['category'] == c['id']).toList();
+        if (inCat.isEmpty) continue;
+        children.add(Padding(
+          padding: const EdgeInsets.only(top: 10, bottom: 6),
+          child: Row(children: [
+            Expanded(child: Text('${c['label']}', style: t.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800))),
+            Text('${inCat.length}', style: t.textTheme.labelSmall?.copyWith(color: t.colorScheme.onSurfaceVariant)),
+          ]),
+        ));
+        children.add(gridFor(inCat));
+      }
+      final uncat = filtered.where((s) => !usedCatIds.contains((s['catalog'] as Json?)?['category'])).toList();
+      if (uncat.isNotEmpty) children.add(gridFor(uncat));
+    } else {
+      children.add(gridFor(filtered, scrollable: true));
     }
-    
+
     if (sel != null) {
       children.add(Padding(
         padding: const EdgeInsets.only(top: 8),
         child: Text('${sel['blurb']}', style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant)),
       ));
     }
-    
+
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: children);
   }
 }
@@ -333,6 +363,17 @@ class _ArtTileState extends State<_ArtTile> {
                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                       decoration: BoxDecoration(color: Colors.black.withValues(alpha: .68), borderRadius: BorderRadius.circular(6)),
                       child: Text(isCode ? 'Code' : 'Needs pictures', style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700)),
+                    ),
+                  ),
+                  Positioned(
+                    right: 6, top: 6,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: (_isSampleStyle(s) ? Palette.seafoam : const Color(0xFF7C4DFF)).withValues(alpha: .88),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(_engineLabel(s), style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w800)),
                     ),
                   ),
                   if (widget.canPlay)

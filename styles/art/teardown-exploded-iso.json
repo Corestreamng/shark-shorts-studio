@@ -1,0 +1,67 @@
+{
+  "id": "teardown-exploded-iso",
+  "label": "Exploded Machine View",
+  "blurb": "3D-inspired exploded mechanical layers separating cleanly to reveal internal assemblies.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Drawn entirely in code: Exploded Machine View visual language with SVG/Canvas/Three.js, animated cleanly.",
+  "theme": {
+    "ground": "#0d131a",
+    "ink": "#e6edf3",
+    "accent": "#ff7b00",
+    "accent2": "#38bdf8",
+    "font": "Inter",
+    "captionStyle": "bar"
+  },
+  "texture": "grain",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "line-blur",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#0d131a",
+    "#e6edf3",
+    "#ff7b00",
+    "#38bdf8"
+  ],
+  "graphics": "code",
+  "direction": {
+    "mode": "dark",
+    "palette": {
+      "dim": "#8b98a8",
+      "grid": "#1d2734"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "Oswald",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "sans-fill",
+    "motif": "teardown-exploded-iso",
+    "lock": true,
+    "drawingNotes": "Isometric stacked assembly layers drifting apart along vertical axis with thin leader lines and part numbers."
+  },
+  "catalog": {
+    "category": "science-3d",
+    "tags": [
+      "teardown",
+      "exploded",
+      "3d",
+      "hyperframes"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "elvarofficial/teardown (exploded-assembly)",
+      "method": "clean-room",
+      "licence": "MIT (code) · CC0-1.0 (sfx/samples/)",
+      "attribution": "Clean-room style inspired by elvarofficial/teardown (MIT)"
+    }
+  }
+}

@@ -1,0 +1,67 @@
+{
+  "id": "stick-cozy-pastel",
+  "label": "Cozy Pastel Stick",
+  "blurb": "Soft illustrated pastel backgrounds paired with friendly rounded stick characters.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Cozy Pastel Stick editorial art direction, cohesive palette #fdf6ec/#332e3c/#e07a5f, clean composition.",
+  "theme": {
+    "ground": "#fdf6ec",
+    "ink": "#332e3c",
+    "accent": "#e07a5f",
+    "accent2": "#81b29a",
+    "font": "Oswald",
+    "captionStyle": "bar-light"
+  },
+  "texture": "paper",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "line-blur",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#fdf6ec",
+    "#332e3c",
+    "#e07a5f",
+    "#81b29a"
+  ],
+  "graphics": "images",
+  "direction": {
+    "mode": "light",
+    "palette": {
+      "dim": "#5c6670",
+      "grid": "#d8d3c8"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "Oswald",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "paper-card",
+    "motif": "stick-cozy-pastel",
+    "lock": true,
+    "drawingNotes": "Warm storybook pastel backdrops, soft vignette lighting, and gentle bouncy character entrances."
+  },
+  "catalog": {
+    "category": "courses-books",
+    "tags": [
+      "stickman",
+      "pastel",
+      "cozy",
+      "hyperframes"
+    ],
+    "engine": "images",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "doorlessai/stickman-video-director (A2)",
+      "method": "clean-room",
+      "licence": "MIT (code) · CC0-1.0 (SFX subset)",
+      "attribution": "Clean-room style inspired by doorlessai/stickman-video-director (MIT)"
+    }
+  }
+}

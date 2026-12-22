@@ -1,0 +1,67 @@
+{
+  "id": "anima-metabolic-loop",
+  "label": "Metabolic Pathway",
+  "blurb": "Circular enzyme-catalyzed biochemical reaction map with molecule badges and ATP counters.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Drawn entirely in code: Metabolic Pathway visual language with SVG/Canvas/Three.js, animated cleanly.",
+  "theme": {
+    "ground": "#f8faf5",
+    "ink": "#1e2a1b",
+    "accent": "#16a34a",
+    "accent2": "#f59e0b",
+    "font": "Oswald",
+    "captionStyle": "bar-light"
+  },
+  "texture": "paper",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "line-blur",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#f8faf5",
+    "#1e2a1b",
+    "#16a34a",
+    "#f59e0b"
+  ],
+  "graphics": "code",
+  "direction": {
+    "mode": "light",
+    "palette": {
+      "dim": "#5c6670",
+      "grid": "#d8d3c8"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "Oswald",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "paper-card",
+    "motif": "anima-metabolic-loop",
+    "lock": true,
+    "drawingNotes": "Clean cyclic reaction ring, enzyme pills on arc midpoints, subtle substrate dots traveling clockwise."
+  },
+  "catalog": {
+    "category": "science-3d",
+    "tags": [
+      "anima",
+      "biochemistry",
+      "pathway",
+      "hyperframes"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "Garinmckayl/anima (metabolic-pathway)",
+      "method": "clean-room",
+      "licence": "MIT",
+      "attribution": "Clean-room style inspired by Garinmckayl/anima (MIT)"
+    }
+  }
+}

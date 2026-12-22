@@ -1,0 +1,66 @@
+{
+  "id": "risograph",
+  "label": "Risograph Print",
+  "blurb": "Two-tone halftone print texture with slightly offset ink layers and bold indie energy.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Drawn entirely in code: Risograph Print visual language with SVG/Canvas/Three.js, animated cleanly.",
+  "theme": {
+    "ground": "#f5f0e6",
+    "ink": "#1f2b5e",
+    "accent": "#ff48b0",
+    "accent2": "#00a95c",
+    "font": "Oswald",
+    "captionStyle": "bar-light"
+  },
+  "texture": "paper",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "line-blur",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#f5f0e6",
+    "#1f2b5e",
+    "#ff48b0",
+    "#00a95c"
+  ],
+  "graphics": "code",
+  "direction": {
+    "mode": "light",
+    "palette": {
+      "dim": "#5c6670",
+      "grid": "#d8d3c8"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "Oswald",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "paper-card",
+    "motif": "risograph",
+    "lock": true,
+    "drawingNotes": "Simulated duotone misregistration, halftone dot patterns, bold indie zine grids, and playful stamp reveals."
+  },
+  "catalog": {
+    "category": "creative-brand",
+    "tags": [
+      "risograph",
+      "halftone",
+      "print",
+      "hyperframes"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "hyperframes",
+      "method": "original",
+      "licence": "Apache-2.0 (HyperFrames engine); style definitions original to Shark Shorts Studio",
+      "attribution": "Shark Shorts Studio / HyperFrames (Apache-2.0)"
+    }
+  }
+}

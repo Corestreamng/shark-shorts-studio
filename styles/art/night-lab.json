@@ -1,0 +1,66 @@
+{
+  "id": "night-lab",
+  "label": "Night Lab",
+  "blurb": "Deep charcoal laboratory aesthetic with luminous cyan/emerald diagram lines and readouts.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Drawn entirely in code: Night Lab visual language with SVG/Canvas/Three.js, animated cleanly.",
+  "theme": {
+    "ground": "#070b12",
+    "ink": "#e6f4f1",
+    "accent": "#3ddc97",
+    "accent2": "#4cc9ff",
+    "font": "Montserrat",
+    "captionStyle": "bar"
+  },
+  "texture": "grain",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "line-blur",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#070b12",
+    "#e6f4f1",
+    "#3ddc97",
+    "#4cc9ff"
+  ],
+  "graphics": "code",
+  "direction": {
+    "mode": "dark",
+    "palette": {
+      "dim": "#8b98a8",
+      "grid": "#1d2734"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "Montserrat",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "sans-fill",
+    "motif": "night-lab",
+    "lock": true,
+    "drawingNotes": "Obsidian grid background with glowing vector curves, crisp telemetry labels, and restrained optical bloom."
+  },
+  "catalog": {
+    "category": "ai-tech",
+    "tags": [
+      "lab",
+      "science",
+      "glow",
+      "hyperframes"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "hyperframes",
+      "method": "original",
+      "licence": "Apache-2.0 (HyperFrames engine); style definitions original to Shark Shorts Studio",
+      "attribution": "Shark Shorts Studio / HyperFrames (Apache-2.0)"
+    }
+  }
+}

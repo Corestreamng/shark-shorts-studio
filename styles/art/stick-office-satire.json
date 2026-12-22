@@ -1,0 +1,67 @@
+{
+  "id": "stick-office-satire",
+  "label": "Office Satire Stick",
+  "blurb": "Deadpan corporate whiteboard comedy with sticky notes, mugs, and awkward chart drops.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Drawn entirely in code: Office Satire Stick visual language with SVG/Canvas/Three.js, animated cleanly.",
+  "theme": {
+    "ground": "#f4f6f8",
+    "ink": "#1e242b",
+    "accent": "#f97316",
+    "accent2": "#2563eb",
+    "font": "Oswald",
+    "captionStyle": "bar-light"
+  },
+  "texture": "paper",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "line-blur",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#f4f6f8",
+    "#1e242b",
+    "#f97316",
+    "#2563eb"
+  ],
+  "graphics": "code",
+  "direction": {
+    "mode": "light",
+    "palette": {
+      "dim": "#5c6670",
+      "grid": "#d8d3c8"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "Oswald",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "paper-card",
+    "motif": "stick-office-satire",
+    "lock": true,
+    "drawingNotes": "Minimal cubicle props, exaggerated eyebrow expressions, sarcastic sticky-note pop-ins, and snappy cuts."
+  },
+  "catalog": {
+    "category": "viral-shorts",
+    "tags": [
+      "stickman",
+      "satire",
+      "workplace",
+      "hyperframes"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "doorlessai/stickman-video-director (A8)",
+      "method": "clean-room",
+      "licence": "MIT (code) · CC0-1.0 (SFX subset)",
+      "attribution": "Clean-room style inspired by doorlessai/stickman-video-director (MIT)"
+    }
+  }
+}

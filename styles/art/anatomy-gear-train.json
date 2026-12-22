@@ -1,0 +1,67 @@
+{
+  "id": "anatomy-gear-train",
+  "label": "Synchronized Gear Train",
+  "blurb": "Interlocking gears mapping algorithmic ratios, schedulers, and event-loop cadence.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Drawn entirely in code: Synchronized Gear Train visual language with SVG/Canvas/Three.js, animated cleanly.",
+  "theme": {
+    "ground": "#11161d",
+    "ink": "#f1f5f9",
+    "accent": "#fbbf24",
+    "accent2": "#60a5fa",
+    "font": "Inter",
+    "captionStyle": "bar"
+  },
+  "texture": "grain",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "line-blur",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#11161d",
+    "#f1f5f9",
+    "#fbbf24",
+    "#60a5fa"
+  ],
+  "graphics": "code",
+  "direction": {
+    "mode": "dark",
+    "palette": {
+      "dim": "#8b98a8",
+      "grid": "#1d2734"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "Oswald",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "sans-fill",
+    "motif": "anatomy-gear-train",
+    "lock": true,
+    "drawingNotes": "Mathematically meshed SVG gears rotating at true tooth ratios with crisp pitch-circle guides."
+  },
+  "catalog": {
+    "category": "science-3d",
+    "tags": [
+      "anatomy",
+      "gears",
+      "ratios",
+      "hyperframes"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "wheresryan22/anatomy (gear-train)",
+      "method": "clean-room",
+      "licence": "MIT",
+      "attribution": "Clean-room style inspired by wheresryan22/anatomy (MIT)"
+    }
+  }
+}

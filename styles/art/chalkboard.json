@@ -1,0 +1,66 @@
+{
+  "id": "chalkboard",
+  "label": "Chalkboard Lecture",
+  "blurb": "Hand-lettered white and yellow chalk diagrams sketched over a dusty slate board.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Drawn entirely in code: Chalkboard Lecture visual language with SVG/Canvas/Three.js, animated cleanly.",
+  "theme": {
+    "ground": "#1f3028",
+    "ink": "#f2f0e6",
+    "accent": "#f4d35e",
+    "accent2": "#9fd8cb",
+    "font": "EB Garamond",
+    "captionStyle": "bar"
+  },
+  "texture": "grain",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "line-blur",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#1f3028",
+    "#f2f0e6",
+    "#f4d35e",
+    "#9fd8cb"
+  ],
+  "graphics": "code",
+  "direction": {
+    "mode": "dark",
+    "palette": {
+      "dim": "#8b98a8",
+      "grid": "#1d2734"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "EB Garamond",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "sans-fill",
+    "motif": "chalkboard",
+    "lock": true,
+    "drawingNotes": "Dusty slate green ground with chalk-stroke arrows, circled callouts, hand-drawn underlines, and slow sketch reveals."
+  },
+  "catalog": {
+    "category": "courses-books",
+    "tags": [
+      "chalk",
+      "education",
+      "lecture",
+      "hyperframes"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "hyperframes",
+      "method": "original",
+      "licence": "Apache-2.0 (HyperFrames engine); style definitions original to Shark Shorts Studio",
+      "attribution": "Shark Shorts Studio / HyperFrames (Apache-2.0)"
+    }
+  }
+}

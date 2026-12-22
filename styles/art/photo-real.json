@@ -1,0 +1,67 @@
+{
+  "id": "photo-real",
+  "label": "Photo Documentary",
+  "blurb": "Editorial photographic look with restrained lower-thirds and clean documentary pacing.",
+  "formats": [
+    "explainer",
+    "documentary",
+    "howto",
+    "drama"
+  ],
+  "imagePrompt": "Photo Documentary editorial art direction, cohesive palette #0f1012/#f5f5f4/#e3a857, clean composition.",
+  "theme": {
+    "ground": "#0f1012",
+    "ink": "#f5f5f4",
+    "accent": "#e3a857",
+    "accent2": "#9ca3af",
+    "font": "Inter",
+    "captionStyle": "bar"
+  },
+  "texture": "grain",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "line-blur",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#0f1012",
+    "#f5f5f4",
+    "#e3a857",
+    "#9ca3af"
+  ],
+  "graphics": "images",
+  "direction": {
+    "mode": "dark",
+    "palette": {
+      "dim": "#8b98a8",
+      "grid": "#1d2734"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "Inter",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "sans-fill",
+    "motif": "photo-real",
+    "lock": true,
+    "drawingNotes": "Full-bleed photographic frames with subtle parallax zoom, thin amber accent bars, and crisp lower-third labels."
+  },
+  "catalog": {
+    "category": "documentary",
+    "tags": [
+      "photo",
+      "editorial",
+      "documentary",
+      "hyperframes"
+    ],
+    "engine": "images",
+    "source": {
+      "origin": "hyperframes",
+      "method": "original",
+      "licence": "Apache-2.0 (HyperFrames engine); style definitions original to Shark Shorts Studio",
+      "attribution": "Shark Shorts Studio / HyperFrames (Apache-2.0)"
+    }
+  }
+}

@@ -1,0 +1,67 @@
+{
+  "id": "anatomy-conn-pool",
+  "label": "Connection Pool Manifold",
+  "blurb": "Database pools depicted as machined manifolds routing glowing request balls cleanly.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Drawn entirely in code: Connection Pool Manifold visual language with SVG/Canvas/Three.js, animated cleanly.",
+  "theme": {
+    "ground": "#f2f4f7",
+    "ink": "#101828",
+    "accent": "#0d9488",
+    "accent2": "#ea580c",
+    "font": "Oswald",
+    "captionStyle": "bar-light"
+  },
+  "texture": "paper",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "line-blur",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#f2f4f7",
+    "#101828",
+    "#0d9488",
+    "#ea580c"
+  ],
+  "graphics": "code",
+  "direction": {
+    "mode": "light",
+    "palette": {
+      "dim": "#5c6670",
+      "grid": "#d8d3c8"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "Oswald",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "paper-card",
+    "motif": "anatomy-conn-pool",
+    "lock": true,
+    "drawingNotes": "Isometric brass/slate manifold slots showing active, idle, and queued connections with clean slot meters."
+  },
+  "catalog": {
+    "category": "ai-tech",
+    "tags": [
+      "anatomy",
+      "database",
+      "pool",
+      "hyperframes"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "wheresryan22/anatomy (connection-pool)",
+      "method": "clean-room",
+      "licence": "MIT",
+      "attribution": "Clean-room style inspired by wheresryan22/anatomy (MIT)"
+    }
+  }
+}

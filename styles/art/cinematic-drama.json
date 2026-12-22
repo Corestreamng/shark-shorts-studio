@@ -1,0 +1,67 @@
+{
+  "id": "cinematic-drama",
+  "label": "Cinematic Drama",
+  "blurb": "Moody widescreen-inspired contrast, subtle film grain, and serif storytelling subtitles.",
+  "formats": [
+    "drama",
+    "mythic",
+    "animated-story",
+    "explainer"
+  ],
+  "imagePrompt": "Cinematic Drama editorial art direction, cohesive palette #0c0d10/#f1ede4/#d49b4b, clean composition.",
+  "theme": {
+    "ground": "#0c0d10",
+    "ink": "#f1ede4",
+    "accent": "#d49b4b",
+    "accent2": "#4d7ea8",
+    "font": "Playfair Display",
+    "captionStyle": "bar"
+  },
+  "texture": "grain",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "line-blur",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#0c0d10",
+    "#f1ede4",
+    "#d49b4b",
+    "#4d7ea8"
+  ],
+  "graphics": "images",
+  "direction": {
+    "mode": "dark",
+    "palette": {
+      "dim": "#8b98a8",
+      "grid": "#1d2734"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "Playfair Display",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "sans-fill",
+    "motif": "cinematic-drama",
+    "lock": true,
+    "drawingNotes": "Rich theatrical chiaroscuro lighting, gentle Ken Burns drift, amber key highlights, and restrained serif captions."
+  },
+  "catalog": {
+    "category": "creative-brand",
+    "tags": [
+      "cinema",
+      "drama",
+      "moody",
+      "hyperframes"
+    ],
+    "engine": "images",
+    "source": {
+      "origin": "hyperframes",
+      "method": "original",
+      "licence": "Apache-2.0 (HyperFrames engine); style definitions original to Shark Shorts Studio",
+      "attribution": "Shark Shorts Studio / HyperFrames (Apache-2.0)"
+    }
+  }
+}

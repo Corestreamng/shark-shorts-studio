@@ -1,0 +1,67 @@
+{
+  "id": "stick-code-map",
+  "label": "Code Atlas Stick",
+  "blurb": "Stick explorer tracing animated trade routes, borders, and pin drops across clean vector maps.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Drawn entirely in code: Code Atlas Stick visual language with SVG/Canvas/Three.js, animated cleanly.",
+  "theme": {
+    "ground": "#eef3f7",
+    "ink": "#1e293b",
+    "accent": "#0284c7",
+    "accent2": "#f59e0b",
+    "font": "Oswald",
+    "captionStyle": "bar-light"
+  },
+  "texture": "paper",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "line-blur",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#eef3f7",
+    "#1e293b",
+    "#0284c7",
+    "#f59e0b"
+  ],
+  "graphics": "code",
+  "direction": {
+    "mode": "light",
+    "palette": {
+      "dim": "#5c6670",
+      "grid": "#d8d3c8"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "Oswald",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "paper-card",
+    "motif": "stick-code-map",
+    "lock": true,
+    "drawingNotes": "Minimal vector map contours, dashed curved travel arcs, animated location pins, and stick explorer marker."
+  },
+  "catalog": {
+    "category": "finance-maps",
+    "tags": [
+      "stickman",
+      "map",
+      "atlas",
+      "hyperframes"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "doorlessai/stickman-video-director (B10)",
+      "method": "clean-room",
+      "licence": "MIT (code) · CC0-1.0 (SFX subset)",
+      "attribution": "Clean-room style inspired by doorlessai/stickman-video-director (MIT)"
+    }
+  }
+}

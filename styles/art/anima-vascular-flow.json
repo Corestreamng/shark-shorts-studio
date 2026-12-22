@@ -1,0 +1,67 @@
+{
+  "id": "anima-vascular-flow",
+  "label": "Vascular Circulation",
+  "blurb": "Dual-tone oxygenated vs deoxygenated vessel schematics with rhythmic pulse flow.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Drawn entirely in code: Vascular Circulation visual language with SVG/Canvas/Three.js, animated cleanly.",
+  "theme": {
+    "ground": "#101218",
+    "ink": "#f3f4f6",
+    "accent": "#ef4444",
+    "accent2": "#3b82f6",
+    "font": "Inter",
+    "captionStyle": "bar"
+  },
+  "texture": "grain",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "line-blur",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#101218",
+    "#f3f4f6",
+    "#ef4444",
+    "#3b82f6"
+  ],
+  "graphics": "code",
+  "direction": {
+    "mode": "dark",
+    "palette": {
+      "dim": "#8b98a8",
+      "grid": "#1d2734"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "Oswald",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "sans-fill",
+    "motif": "anima-vascular-flow",
+    "lock": true,
+    "drawingNotes": "Crisp red/blue vessel conduits, synchronized pulsing flow markers, and sourced numerical rate pills."
+  },
+  "catalog": {
+    "category": "science-3d",
+    "tags": [
+      "anima",
+      "anatomy",
+      "bloodflow",
+      "hyperframes"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "Garinmckayl/anima (vascular-flow)",
+      "method": "clean-room",
+      "licence": "MIT",
+      "attribution": "Clean-room style inspired by Garinmckayl/anima (MIT)"
+    }
+  }
+}

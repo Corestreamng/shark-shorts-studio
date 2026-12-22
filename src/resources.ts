@@ -648,8 +648,6 @@ export function resourcesView() {
       status: installedPiperKeys().length ? "installed" : "missing", installed: installedPiperKeys(), needsEngine: !piperBin && !hasBin("piper") },
     { id: "browser", group: "Rendering", title: "Renderer browser", description: "Chrome draws every frame of the video. A system Chrome, Chromium or Edge is used when there is one; otherwise this downloads a private copy.", license: "Chrome for Testing (Google terms)", commercial: "yes",
       status: br.source === "missing" ? "missing" : "installed", detail: br.source === "system" ? `using system browser: ${br.path}` : br.source === "downloaded" ? "private copy downloaded" : undefined, sizeMB: 150, source: br.source },
-    { id: "style-previews", group: "Catalog", title: "Style previews", description: "Short 5-second video loops and WebP screenshots showing every art style in motion. Still posters ship built in.", license: "Generated locally from this repository's MIT styles", commercial: "yes",
-      status: prev.installed ? "installed" : "missing", detail: prev.installed ? `${prev.count} / ${listArtStyles().length} video loops installed (${mb(dirSize(stylePreviewsDir()))} MB)` : "posters built in; generate all 132 moving previews locally or download the archive", sizeMB: prev.installed ? mb(dirSize(stylePreviewsDir())) : 60, count: prev.count, total: listArtStyles().length },
     { id: "audio-pack", group: "Audio", title: "Sound effects pack (CC0)", description: "Curated public-domain (CC0-1.0) swishes, transitions, UI clicks and room tones for code-drawn videos.", license: "CC0-1.0 (doorlessai/stickman-video-director & elvarofficial/teardown)", commercial: "yes",
       status: aud.installed ? "installed" : "missing", detail: aud.installed ? `${aud.count} sound files installed` : "optional; zero attribution required", sizeMB: aud.installed ? mb(dirSize(audioPackDir())) : 6, count: aud.count },
     { id: "tools", group: "Tools", title: "Built-in tools", description: "What the engine runs with. The installed app carries its own copies, isolated from anything else on this computer.", license: "Node MIT · Python PSF · FFmpeg GPL-3.0", commercial: "yes", status: "info", tools: toolsView() },
@@ -666,27 +664,14 @@ export async function runResource(action: "install" | "remove", id: string, para
     case "install:piper": return installPiper(log);
     case "install:piper-voices": return installPiperVoice(String(params.key ?? ""), log);
     case "install:browser": return installBrowser(log);
-    case "install:style-previews": {
-      if (params?.mode === "local" || params?.local === true) {
-        return generateStylePreviews({
-          only: Array.isArray(params.only) ? params.only.map(String) : undefined,
-          missingOnly: !!params.missingOnly,
-          syncPosters: params.syncPosters !== false,
-          budgetKb: Number(params.budgetKb ?? 1200),
-          workers: Number(params.workers ?? 3),
-        }, log);
-      }
-      return installStylePreviews(log);
-    }
     case "install:audio-pack": return installAudioPack(log);
     case "remove:kokoro-model": return removeKokoroModel(params.variant ?? "full");
     case "remove:kokoro-voices": return removeKokoroPack(String(params.pack ?? ""));
     case "remove:piper": return removePiper();
     case "remove:piper-voices": return removePiperVoice(String(params.key ?? ""));
     case "remove:browser": return removeBrowser();
-    case "remove:style-previews": return removeStylePreviews();
     case "remove:audio-pack": return removeAudioPack();
     default: throw new Error(`can't ${action} "${id}"`);
   }
 }
-export const RESOURCE_IDS = ["kokoro", "kokoro-model", "kokoro-voices", "piper", "piper-voices", "browser", "style-previews", "audio-pack"];
+export const RESOURCE_IDS = ["kokoro", "kokoro-model", "kokoro-voices", "piper", "piper-voices", "browser", "audio-pack"];

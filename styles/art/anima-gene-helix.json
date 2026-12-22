@@ -1,0 +1,67 @@
+{
+  "id": "anima-gene-helix",
+  "label": "Transcription Helix",
+  "blurb": "Unzipping DNA strand diagram translating base pairs into messenger RNA step by step.",
+  "formats": [
+    "explainer",
+    "howto",
+    "stickman-doc"
+  ],
+  "imagePrompt": "Drawn entirely in code: Transcription Helix visual language with SVG/Canvas/Three.js, animated cleanly.",
+  "theme": {
+    "ground": "#08141e",
+    "ink": "#ecfeff",
+    "accent": "#22d3ee",
+    "accent2": "#a78bfa",
+    "font": "Inter",
+    "captionStyle": "bar"
+  },
+  "texture": "grain",
+  "motion": {
+    "camera": "power2.inOut",
+    "arrive": "expo.out",
+    "title": "line-blur",
+    "transition": "fade",
+    "pace": "steady"
+  },
+  "swatch": [
+    "#08141e",
+    "#ecfeff",
+    "#22d3ee",
+    "#a78bfa"
+  ],
+  "graphics": "code",
+  "direction": {
+    "mode": "dark",
+    "palette": {
+      "dim": "#8b98a8",
+      "grid": "#1d2734"
+    },
+    "fonts": {
+      "caption": "Inter",
+      "value": "Oswald",
+      "label": "IBM Plex Mono"
+    },
+    "captionStyle": "sans-fill",
+    "motif": "anima-gene-helix",
+    "lock": true,
+    "drawingNotes": "Crisp ladder base-pair geometry, smooth sliding polymerase highlight, and emerging mRNA ribbon."
+  },
+  "catalog": {
+    "category": "science-3d",
+    "tags": [
+      "anima",
+      "genetics",
+      "dna",
+      "hyperframes"
+    ],
+    "engine": "code",
+    "source": {
+      "origin": "inspired-by",
+      "inspiredBy": "Garinmckayl/anima (gene-transcription)",
+      "method": "clean-room",
+      "licence": "MIT",
+      "attribution": "Clean-room style inspired by Garinmckayl/anima (MIT)"
+    }
+  }
+}
