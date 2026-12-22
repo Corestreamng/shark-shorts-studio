@@ -156,7 +156,12 @@ function projectDetail(slug: string) {
   const pub = existsSync(pr.p("out", "publish.json")) ? readJson<any>(pr.p("out", "publish.json")) : null;
   const checklistState = existsSync(pr.p("out", "publish-checklist.json")) ? readJson<any>(pr.p("out", "publish-checklist.json")) : null;
   const assets: Record<string, { source: string; ext: string } | null> = {};
-  for (const sc of script?.scenes ?? []) { const f = assetFile(pr, sc.id); assets[sc.id] = f ? { source: assetSource(pr, sc.id)!, ext: extname(f).slice(1) } : null; }
+  for (const sc of script?.scenes ?? []) {
+    const f = assetFile(pr, sc.id);
+    if (f) assets[sc.id] = { source: assetSource(pr, sc.id)!, ext: extname(f).slice(1) };
+    else if (existsSync(pr.p("video", "graphics", `${sc.id}.html`))) assets[sc.id] = { source: "graphic", ext: "html" };
+    else assets[sc.id] = null;
+  }
   const pl = script ? plan(pr) : null;
   return {
     ...projectSummary(slug), brief: readJson(pr.p("brief.json")), script, timing: existsSync(tj) ? readJson(tj) : null,
@@ -170,7 +175,7 @@ function projectDetail(slug: string) {
     polish: existsSync(pr.p("polish.json")) ? readJson(pr.p("polish.json")) : null,
     compare: existsSync(pr.p("compare.json")) ? readJson(pr.p("compare.json")) : null,
     facts: (() => { const s = readScript(pr); if (!s) return null; const d = factDebt(s, loadLedger(pr)); return { debt: d.total, false: d.false, unverified: d.unverified, unchecked: d.unchecked, items: d.items.map(i => ({ scene: i.scene, text: i.text, status: i.status, basis: i.basis, sources: loadLedger(pr)[i.key]?.sources ?? [] })) }; })(),
-    frames: qa ? (qa.frames as { scene: string }[]).filter(f => existsSync(pr.p("out", "frames", `${f.scene}.jpg`))).map(f => f.scene) : [],
+    frames: (script?.scenes ?? []).map(sc => sc.id).filter(id => existsSync(pr.p("out", "frames", `${id}.jpg`))),
     format: pr.format,
     artStyle: pr.style, styleOptions: pr.styleOptions, dramaStyleInfo: pr.dramaStyle,
     direction: loadDirection(pr),

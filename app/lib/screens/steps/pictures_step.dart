@@ -204,7 +204,11 @@ class _Tile extends StatelessWidget {
     final isVideo = ext != null && {'mp4', 'webm', 'mov'}.contains(ext);
     final idea = '${(sc['visual'] as Json)['prompt']}';
     final clipGuideText = guide?['prompt'] as String?;
-    final generated = asset == null && frameUrl != null;
+    final source = asset?['source'] as String?;
+    final pinned = source == 'upload' || source == 'folder';
+    final isGraphic = source == 'graphic';
+    final isGeneratedImage = source == 'generated';
+    final generated = isGeneratedImage || isGraphic || (asset == null && frameUrl != null);
     final placeholder = Container(
       decoration: BoxDecoration(
         gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [const Color(0xFF0A1626), const Color(0xFF0E5B66).withValues(alpha: .85)]),
@@ -212,7 +216,12 @@ class _Tile extends StatelessWidget {
       padding: const EdgeInsets.all(10),
       child: Center(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          if (clipGuideText != null) ...[
+          if (isGraphic) ...[
+            const Icon(Icons.auto_awesome, color: Palette.seafoam, size: 28),
+            const SizedBox(height: 6),
+            Text('Animated diagram drawn', style: t.textTheme.labelSmall?.copyWith(color: Palette.seafoam, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 4),
+          ] else if (clipGuideText != null) ...[
             const Icon(Icons.videocam_outlined, color: Color(0xFFFFD166), size: 28),
             const SizedBox(height: 6),
             Text('Needs a ${guide?['durationSeconds'] ?? 4}s clip', style: t.textTheme.labelSmall?.copyWith(color: const Color(0xFFFFD166), fontWeight: FontWeight.w700)),
@@ -223,16 +232,19 @@ class _Tile extends StatelessWidget {
       ),
     );
     Widget pic;
-    if (asset == null && frameUrl != null) {
+    if (isGraphic && frameUrl != null) {
+      pic = Image.network(frameUrl!, fit: BoxFit.cover, errorBuilder: (_, _, _) => placeholder);
+    } else if (isGraphic) {
+      pic = placeholder;
+    } else if (asset == null && frameUrl != null) {
       pic = Image.network(frameUrl!, fit: BoxFit.cover, errorBuilder: (_, _, _) => placeholder);
     } else if (asset == null) {
       pic = placeholder;
     } else if (isVideo) {
       pic = Container(color: cs.surfaceContainerHighest, child: const Center(child: Icon(Icons.videocam, size: 36)));
     } else {
-      pic = Image.network(url, fit: BoxFit.cover, errorBuilder: (_, _, _) => const Center(child: Icon(Icons.broken_image_outlined)));
+      pic = Image.network(url, fit: BoxFit.cover, errorBuilder: (_, _, _) => frameUrl != null ? Image.network(frameUrl!, fit: BoxFit.cover, errorBuilder: (_, _, _) => placeholder) : const Center(child: Icon(Icons.broken_image_outlined)));
     }
-    final pinned = asset?['source'] == 'upload' || asset?['source'] == 'folder';
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Container(
         decoration: BoxDecoration(
@@ -243,19 +255,19 @@ class _Tile extends StatelessWidget {
           pic,
           Positioned(left: 8, top: 8, child: Pill('Scene ${sc['id']}', color: const Color(0xFFBFEEE8))),
           if (pinned) const Positioned(right: 8, top: 8, child: Pill('Pinned', color: Palette.ok, icon: Icons.push_pin)),
-          if (generated) const Positioned(right: 8, top: 8, child: Pill('Generated', color: Palette.seafoam, icon: Icons.auto_awesome)),
+          if (!pinned && generated) Positioned(right: 8, top: 8, child: Pill(isGraphic && frameUrl == null ? 'Diagram' : 'Generated', color: Palette.seafoam, icon: Icons.auto_awesome)),
           if (ext == 'gif') const Positioned(left: 8, bottom: 8, child: Pill('GIF', color: Colors.white)),
         ]))),
       ),
       const SizedBox(height: 8),
       Row(children: [
-        Expanded(child: OutlinedButton(onPressed: onUpload, child: Text(asset == null ? (clipGuideText != null ? 'Upload clip' : 'Upload') : 'Replace'))),
+        Expanded(child: OutlinedButton(onPressed: onUpload, child: Text(pinned ? 'Replace' : (clipGuideText != null ? 'Upload clip' : (generated ? 'Replace' : 'Upload'))))),
         PopupMenuButton<String>(
           tooltip: 'More',
           onSelected: (v) { if (v == 'copy') { copyText(context, clipGuideText ?? idea, clipGuideText != null ? 'Clip guide copied' : 'Picture idea copied'); } else { onRemove(); } },
           itemBuilder: (_) => [
             PopupMenuItem(value: 'copy', child: Text(clipGuideText != null ? 'Copy clip guide' : 'Copy the picture idea')),
-            if (asset != null) const PopupMenuItem(value: 'remove', child: Text('Remove my file')),
+            if (pinned) const PopupMenuItem(value: 'remove', child: Text('Remove my file')),
           ],
         ),
       ]),

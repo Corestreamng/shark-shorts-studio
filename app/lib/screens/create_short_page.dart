@@ -442,7 +442,9 @@ class _CreateBar extends StatelessWidget {
       elevation: 3,
       child: SafeArea(
         top: false,
-        child: Center(
+        child: Align(
+          alignment: Alignment.center,
+          heightFactor: 1.0,
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 980),
             child: Padding(
