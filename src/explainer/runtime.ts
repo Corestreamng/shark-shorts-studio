@@ -202,7 +202,7 @@ export async function validateExplainerScene(o: {
   const browserMod = await importRepoModule<any>(o.root, "core/render/browser.mjs");
   const srv = await serverMod.startStaticServer({ rootDir: o.root });
   const browser = await browserMod.launchHeadlessBrowser();
-  const rel = normalize(o.targetAbs).slice(normalize(o.root).length).replace(/^\/+/, "").replace(/\\/g, "/");
+  const rel = normalize(o.targetAbs).slice(normalize(o.root).length).replace(/\\/g, "/").replace(/^\/+/, "");
   const report: ValidationReport = { passed: true, issues: [], errors: [], durations: {}, aspects: {} };
   try {
     for (const aspect of aspects) {
@@ -402,7 +402,7 @@ export async function renderExplainerScene(o: {
   const browserMod = await importRepoModule<any>(root, "core/render/browser.mjs");
   const srv = await serverMod.startStaticServer({ rootDir: root });
   const browser = await browserMod.launchHeadlessBrowser();
-  const rel = normalize(o.targetAbs).slice(normalize(root).length).replace(/^\/+/, "").replace(/\\/g, "/");
+  const rel = normalize(o.targetAbs).slice(normalize(root).length).replace(/\\/g, "/").replace(/^\/+/, "");
   const totalFrames = Math.max(1, Math.round(duration * fps));
   const ffBin = resolveTool("ffmpeg");
   const errors: string[] = [];
@@ -470,7 +470,7 @@ export async function capturePoster(o: { root: string; targetAbs: string; aspect
   const aspect = o.aspect ?? "16:9";
   const baseW = aspect === "9:16" ? 1080 : 1920;
   const baseH = aspect === "9:16" ? 1920 : 1080;
-  const rel = normalize(o.targetAbs).slice(normalize(o.root).length).replace(/^\/+/, "").replace(/\\/g, "/");
+  const rel = normalize(o.targetAbs).slice(normalize(o.root).length).replace(/\\/g, "/").replace(/^\/+/, "");
   try {
     const context = await browser.newContext({ viewport: { width: baseW, height: baseH }, deviceScaleFactor: o.scale ?? 0.5 });
     const page = await context.newPage();
