@@ -5,7 +5,7 @@ import type { Project } from "../project.ts";
 import type { Script } from "../types.ts";
 import { loadLedger, ledgerPath } from "../engine/ledger.ts";
 import { loadEvidence, evidencePath } from "../engine/evidence.ts";
-import { loadReview, reviewPath } from "../engine/review.ts";
+import { loadReview } from "../engine/review.ts";
 
 function deduplicateUrls(urls: string[]): string[] {
   const seen = new Set<string>();

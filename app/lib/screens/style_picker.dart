@@ -276,7 +276,7 @@ class _ArtTileState extends State<_ArtTile> {
     final s = widget.s;
     final id = '${s['id']}';
     final th = s['theme'] as Json;
-    final sw = ((s['swatch'] as List) ?? []).cast<String>();
+    final sw = (s['swatch'] as List).cast<String>();
     final ground = _hex('${th['ground']}'), ink = _hex('${th['ink']}'), accent = _hex('${th['accent']}');
     final isCode = _isCodeStyle(s);
     final canPlayInline = !desktopVideoUnsupported && (widget.clipAsset != null || widget.clipUrl != null);

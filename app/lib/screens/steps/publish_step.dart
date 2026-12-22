@@ -18,7 +18,6 @@ class PublishStep extends StatefulWidget {
 
 class _PublishStepState extends State<PublishStep> {
   Set<String> _checked = {};
-  bool _loading = false;
 
   @override
   void initState() {
@@ -47,7 +46,7 @@ class _PublishStepState extends State<PublishStep> {
     if (p == null) return;
     final title = (p['publish'] as Json?)?['title'] as String?;
     if (title == null) return;
-    final resp = await s.api!.setChecklist(p['slug']!, title, _checked.toList());
+    await s.api!.setChecklist(p['slug']!, title, _checked.toList());
     if (!mounted) return;
     await s.api!.project(p['slug']).then((j) { if (mounted) setState(() {}); });
   }
