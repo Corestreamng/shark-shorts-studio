@@ -81,11 +81,11 @@ async function renderExplainerExamplePreview(
     const scored: { start: number; score: number }[] = [];
     for (const c of candidates) {
       await page.evaluate((sec: number) => (window as any).seekTo(sec), c);
-      const b0 = await page.screenshot({ type: "png" }) as Buffer;
+      const b0 = await page.screenshot({ type: "png", timeout: 120_000 }) as Buffer;
       await page.evaluate((sec: number) => (window as any).seekTo(sec), Math.min(dur - 0.05, c + 0.65));
-      const b1 = await page.screenshot({ type: "png" }) as Buffer;
+      const b1 = await page.screenshot({ type: "png", timeout: 120_000 }) as Buffer;
       await page.evaluate((sec: number) => (window as any).seekTo(sec), Math.min(dur - 0.05, c + 1.55));
-      const b2 = await page.screenshot({ type: "png" }) as Buffer;
+      const b2 = await page.screenshot({ type: "png", timeout: 120_000 }) as Buffer;
       if (b0.equals(b1) && b1.equals(b2)) { scored.push({ start: c, score: 0 }); continue; }
       const d1 = b0.equals(b1) ? 0 : Math.max(0.002, Math.abs(b0.length - b1.length) / Math.max(1, b0.length));
       const d2 = b1.equals(b2) ? 0 : Math.max(0.002, Math.abs(b1.length - b2.length) / Math.max(1, b1.length));
@@ -115,10 +115,10 @@ async function renderExplainerExamplePreview(
     for (let i = 0; i < totalFrames; i++) {
       const t = i < half ? a1 + i / PREVIEW.fps : a2 + (i - half) / PREVIEW.fps;
       await page.evaluate((sec: number) => (window as any).seekTo(sec), Math.max(0, Math.min(dur - 0.05, t)));
-      const jpg = await page.screenshot({ type: "jpeg", quality: 88 }) as Buffer;
+      const jpg = await page.screenshot({ type: "jpeg", quality: 88, timeout: 120_000 }) as Buffer;
       if (!ff.stdin!.write(jpg)) await new Promise<void>(r => ff.stdin!.once("drain", r));
       if (i === posterFrame) {
-        const png = await page.screenshot({ type: "png" }) as Buffer;
+        const png = await page.screenshot({ type: "png", timeout: 120_000 }) as Buffer;
         writeFileSync(tmpPng, png);
       }
     }
@@ -231,10 +231,10 @@ async function renderProceduralStylePreview(
     for (let i = 0; i < totalFrames; i++) {
       const t = i / PREVIEW.fps;
       await page.evaluate((sec: number) => (window as any).seekTo(sec), t);
-      const jpg = await page.screenshot({ type: "jpeg", quality: 88 }) as Buffer;
+      const jpg = await page.screenshot({ type: "jpeg", quality: 88, timeout: 120_000 }) as Buffer;
       if (!ff.stdin!.write(jpg)) await new Promise<void>(r => ff.stdin!.once("drain", r));
       if (i === posterFrame) {
-        const png = await page.screenshot({ type: "png" }) as Buffer;
+        const png = await page.screenshot({ type: "png", timeout: 120_000 }) as Buffer;
         writeFileSync(tmpPng, png);
       }
     }

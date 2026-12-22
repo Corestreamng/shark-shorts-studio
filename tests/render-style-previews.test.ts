@@ -18,15 +18,15 @@ test("selectShardStyles partitions all 244 catalog styles disjointly", () => {
   const all = listArtStyles();
   const seen = new Set<string>();
   const counts: number[] = [];
-  for (let i = 1; i <= 6; i++) {
-    const part = selectShardStyles(all, { shard: { index: i, total: 6 } });
+  for (let i = 1; i <= 10; i++) {
+    const part = selectShardStyles(all, { shard: { index: i, total: 10 } });
     counts.push(part.length);
     for (const s of part) {
       assert.equal(seen.has(s.id), false, `duplicate ${s.id} in shard ${i}`);
       seen.add(s.id);
     }
   }
-  assert.deepEqual(counts, [41, 41, 41, 41, 40, 40]);
+  assert.deepEqual(counts, [25, 25, 25, 25, 24, 24, 24, 24, 24, 24]);
   assert.equal(seen.size, 244);
 });
 
