@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:file_picker/file_picker.dart';
 import '../../main.dart';
 import '../../widgets/common.dart';
 import '../../api.dart';
@@ -26,7 +27,6 @@ class _PublishStepState extends State<PublishStep> {
     final p = s.project;
     if (p == null) return;
     final kit = p['publish'] as Json?;
-    // Load persisted checklist state from project out dir
     if (kit != null && kit['checklistState'] != null) {
       setState(() {
         _checked = Set<String>.from(kit['checklistState'] ?? []);
@@ -42,16 +42,14 @@ class _PublishStepState extends State<PublishStep> {
         _checked.add(item);
       }
     });
-    // Persist to server
     final s = Scope.of(context);
     final p = s.project;
     if (p == null) return;
     final title = (p['publish'] as Json?)?['title'] as String?;
     if (title == null) return;
-    final resp = await s.api!.setChecklist(p.slug!, title, _checked.toList());
+    final resp = await s.api!.setChecklist(p['slug']!, title, _checked.toList());
     if (!mounted) return;
-    // Refresh project to get updated state
-    await s.api!.project(p.slug!).then((j) { if (mounted) setState(() {}); });
+    await s.api!.project(p['slug']).then((j) { if (mounted) setState(() {}); });
   }
 
   @override
@@ -63,83 +61,111 @@ class _PublishStepState extends State<PublishStep> {
     final qa = p['qa'] as Json?;
     final kit = p['publish'] as Json?;
     final checks = ((qa?['checks'] as List?) ?? []).cast<Json>();
-    final issues = checks.where((c) => c['level'] != 'pass').toList()..sort((a, b) => (a['level'] == 'fail' ? 0 : 1).compareTo(b['level'] == 'fail' ? 0 : 1));
+    final issues = checks.where((c) => c['level'] != 'pass').toList()
+      ..sort((a, b) => (a['level'] == 'fail' ? 0 : 1).compareTo(b['level'] == 'fail' ? 0 : 1));
     final passed = checks.where((c) => c['level'] == 'pass').toList();
     final upToDate = ((s.plan['stale'] as List?) ?? []).isEmpty;
 
-    return ListView(padding: const EdgeInsets.only(bottom: 40), children: [
-      Constrained(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        StepGuide(step: StepId.publish, go: go),
-        const SizedBox(height: 14),
-        if (p['hasVideo'] == true) ...[
-          Section(
-            title: 'Your finished short',
-            help: 'Watch it once before you post, then copy the title, description and pinned comment below.',
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 280),
-                child: ClipPlayer(key: ValueKey('publish-${s.slug}-${s.mediaVersion}'), url: s.api!.videoUrl(s.slug!, s.mediaVersion)),
-              ),
+    final List<Widget> columnChildren = [];
+
+    columnChildren.add(StepGuide(step: StepId.publish, go: widget.go));
+    columnChildren.add(const SizedBox(height: 14));
+
+    if (p['hasVideo'] == true) {
+      columnChildren.add(Section(
+        title: 'Your finished short',
+        help: 'Watch it once before you post, then copy the title, description and pinned comment below.',
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 280),
+            child: ClipPlayer(key: ValueKey('publish-${s.slug}-${s.mediaVersion}'), url: s.api!.videoUrl(s.slug!, s.mediaVersion)),
+          ),
+        ),
+      ));
+      columnChildren.add(const SizedBox(height: 12));
+    }
+
+    if (qa == null) {
+      columnChildren.add(const Section(
+        title: 'Quality check',
+        help: 'Make the video first. Then the studio checks the opening line, pacing, loudness and every scene.',
+        child: SizedBox.shrink(),
+      ));
+    } else {
+      columnChildren.add(Section(
+        title: 'Quality check',
+        help: !upToDate ? 'This check is for an older version of the video. Make the video again to refresh it.' : 'Each issue points at the exact line to change. "Fix with AI" proposes an edit you review first.',
+        trailing: issues.isEmpty ? const Pill('all clear', color: Palette.ok, icon: Icons.check) : Pill('${issues.length} to look at', color: issues.any((c) => c['level'] == 'fail') ? Palette.bad : Palette.warn),
+        child: Column(children: [
+          for (final c in issues) _Issue(c: c, go: widget.go),
+          if (passed.isNotEmpty) Theme(
+            data: t.copyWith(dividerColor: Colors.transparent),
+            child: ExpansionTile(
+              tilePadding: EdgeInsets.zero,
+              title: Text('${passed.length} checks passed', style: t.textTheme.bodyMedium),
+              children: [for (final c in passed) ListTile(dense: true, contentPadding: EdgeInsets.zero, leading: const Icon(Icons.check_circle, color: Palette.ok, size: 18), title: Text('${c['detail']}'))],
             ),
           ),
-          const SizedBox(height: 12),
-        ],
-        if (qa == null)
-          const Section(title: 'Quality check', help: 'Make the video first. Then the studio checks the opening line, pacing, loudness and every scene.', child: SizedBox.shrink())
-        else
-          Section(
-            title: 'Quality check',
-            help: !upToDate ? 'This check is for an older version of the video. Make the video again to refresh it.' : 'Each issue points at the exact line to change. “Fix with AI” proposes an edit you review first.',
-            trailing: issues.isEmpty ? const Pill('all clear', color: Palette.ok, icon: Icons.check) : Pill('${issues.length} to look at', color: issues.any((c) => c['level'] == 'fail') ? Palette.bad : Palette.warn),
-            child: Column(children: [
-              for (final c in issues) _Issue(c: c, go: go),
-              if (passed.isNotEmpty) Theme(
-                data: t.copyWith(dividerColor: Colors.transparent),
-                child: ExpansionTile(
-                  tilePadding: EdgeInsets.zero,
-                  title: Text('${passed.length} checks passed', style: t.textTheme.bodyMedium),
-                  children: [for (final c in passed) ListTile(dense: true, contentPadding: EdgeInsets.zero, leading: const Icon(Icons.check_circle, color: Palette.ok, size: 18), title: Text('${c['detail']}'))],
-                ),
-              ),
-            ]),
+        ]),
+      ));
+    }
+
+    if (qa != null) {
+      columnChildren.add(const SizedBox(height: 12));
+      columnChildren.add(const _BenchmarkCard());
+    }
+
+    if (kit != null) {
+      columnChildren.add(const SizedBox(height: 12));
+      
+      // Build checklist items
+      final List<Widget> checklistItems = [];
+      for (final c in (kit['checklist'] as List).cast<String>()) {
+        checklistItems.add(Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Icon(
+              _checked.contains(c) ? Icons.check_box : Icons.check_box_outline_blank,
+              size: 18,
+              color: _checked.contains(c) ? Palette.ok : null,
+            ),
+            const SizedBox(width: 8),
+            Expanded(child: Tooltip(message: c, child: Text(c))),
+            IconButton(
+              icon: Icon(_checked.contains(c) ? Icons.check_circle : Icons.remove),
+              tooltip: _checked.contains(c) ? 'Uncheck' : 'Check',
+              onPressed: () => _toggleChecklistItem(c),
+              constraints: const BoxConstraints(),
+            ),
+          ]),
+        ));
+      }
+
+      columnChildren.add(Section(
+        title: 'Publish kit',
+        help: 'Copy these into YouTube Shorts, TikTok or Reels.',
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          _Copy('Title', '${kit['title']}'),
+          _Copy('Description', '${kit['description']}'),
+          _Copy('Pinned comment', '${kit['pinnedComment']}'),
+          if (kit['altOrSyntheticDisclosureRequired'] == true) Container(
+            margin: const EdgeInsets.only(top: 4, bottom: 8),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(color: Palette.warn.withValues(alpha: .12), borderRadius: BorderRadius.circular(12)),
+            child: const Row(children: [Icon(Icons.info_outline, color: Palette.warn), SizedBox(width: 10), Expanded(child: Text('This video uses realistic AI visuals. Turn ON the "altered or synthetic content" label when you upload.'))]),
           ),
-        if (qa != null) ...[const SizedBox(height: 12), const _BenchmarkCard()],
-        if (kit != null) ...[
-          const SizedBox(height: 12),
-          Section(
-            title: 'Publish kit',
-            help: 'Copy these into YouTube Shorts, TikTok or Reels.',
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              _Copy('Title', '${kit['title']}'),
-              _Copy('Description', '${kit['description']}'),
-              _Copy('Pinned comment', '${kit['pinnedComment']}'),
-              if (kit['altOrSyntheticDisclosureRequired'] == true) Container(
-                margin: const EdgeInsets.only(top: 4, bottom: 8),
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(color: Palette.warn.withValues(alpha: .12), borderRadius: BorderRadius.circular(12)),
-                child: const Row(children: [Icon(Icons.info_outline, color: Palette.warn), SizedBox(width: 10), Expanded(child: Text('This video uses realistic AI visuals. Turn ON the “altered or synthetic content” label when you upload.'))]),
-              ),
-              Text('Before you post', style: t.textTheme.titleSmall),
-              for (final c in (kit['checklist'] as List).cast<String>()) Padding(padding: const EdgeInsets.only(top: 6), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Icon(
-                  _checked.contains(c) ? Icons.check_box : Icons.check_box_outline_blank,
-                  size: 18,
-                  color: _checked.contains(c) ? Palette.ok : null,
-                ),
-                const SizedBox(width: 8),
-                Expanded(child: Tooltip(message: c, child: Text(c))),
-                IconButton(
-                  icon: Icon(_checked.contains(c) ? Icons.check_circle : Icons.remove),
-                  tooltip: _checked.contains(c) ? 'Uncheck' : 'Check',
-                  onPressed: () => _toggleChecklistItem(c),
-                  constraints: const BoxConstraints(),
-                ),
-              ])),
-            ],
-          ),
-        ],
-      ])),
-    ]);
+          Text('Before you post', style: t.textTheme.titleSmall),
+          ...checklistItems,
+        ]),
+      ));
+    }
+
+    return ListView(
+      padding: const EdgeInsets.only(bottom: 40),
+      children: [
+        Constrained(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: columnChildren)),
+      ],
+    );
   }
 }
 
@@ -234,7 +260,7 @@ class _Copy extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(14, 10, 6, 10),
         decoration: BoxDecoration(border: Border.all(color: t.colorScheme.outlineVariant), borderRadius: BorderRadius.circular(12)),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Expanded(child: Column(crossAxisAlignment: CrossAlignment.start, children: [
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(label, style: t.textTheme.labelMedium?.copyWith(color: t.colorScheme.onSurfaceVariant)),
             const SizedBox(height: 2),
             SelectableText(text),
@@ -246,7 +272,6 @@ class _Copy extends StatelessWidget {
   }
 }
 
-/// Compare pacing with a video the user admires. Rhythm only; nothing is copied.
 class _BenchmarkCard extends StatelessWidget {
   const _BenchmarkCard();
 
@@ -271,12 +296,12 @@ class _BenchmarkCard extends StatelessWidget {
     final b = s.project?['benchmark'] as Json?;
     final has = s.project?['hasReference'] == true;
     Widget row(String label, Json m) => Padding(
-          padding: const EdgeInsets.only(bottom: 6),
-          child: Row(children: [
-            SizedBox(width: 90, child: Text(label, style: t.textTheme.labelLarge)),
-            Expanded(child: Text('${m['shots']} shots · ${m['avgShot']}s each · ${m['duration']}s total${m['lufs'] != null ? ' · ${m['lufs']} LUFS' : ''}', style: t.textTheme.bodySmall)),
-          ]),
-        );
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Row(children: [
+        SizedBox(width: 90, child: Text(label, style: t.textTheme.labelLarge)),
+        Expanded(child: Text('${m['shots']} shots · ${m['avgShot']}s each · ${m['duration']}s total${m['lufs'] != null ? ' · ${m['lufs']} LUFS' : ''}', style: t.textTheme.bodySmall)),
+      ]),
+    );
     return Section(
       title: 'Pacing benchmark',
       help: 'Optional. Add a short you admire and see how your cut rate and length compare. Only the rhythm is measured; none of its content is used.',

@@ -58,6 +58,10 @@ class _ArtStylePickerState extends State<ArtStylePicker> {
     super.dispose();
   }
 
+  void _resetGridScroll() {
+    gridCtrl.animateTo(0, duration: const Duration(milliseconds: 300), curve: Curves.fastOutSlowIn);
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context);
@@ -136,77 +140,81 @@ class _ArtStylePickerState extends State<ArtStylePicker> {
       );
     });
 
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      if (showFilters) ...[
-        TextField(
-          controller: searchCtrl,
-          onChanged: (_) => setState(_resetGridScroll),
-          decoration: InputDecoration(
-            hintText: 'Search looks or tags…',
-            prefixIcon: const Icon(Icons.search, size: 18),
-            isDense: true,
-            suffixIcon: q.isEmpty ? null : IconButton(tooltip: 'Clear', icon: const Icon(Icons.close, size: 18), onPressed: () => setState(() { searchCtrl.clear(); _resetGridScroll(); })),
-          ),
+    final List<Widget> children = [];
+    
+    if (showFilters) {
+      children.add(TextField(
+        controller: searchCtrl,
+        onChanged: (_) => setState(_resetGridScroll),
+        decoration: InputDecoration(
+          hintText: 'Search looks or tags…',
+          prefixIcon: const Icon(Icons.search, size: 18),
+          isDense: true,
+          suffixIcon: q.isEmpty ? null : IconButton(tooltip: 'Clear', icon: const Icon(Icons.close, size: 18), onPressed: () => setState(() { searchCtrl.clear(); _resetGridScroll(); })),
         ),
-        if (visibleCats.length > 1 || (hasCode && hasImg)) ...[
-          const SizedBox(height: 8),
-          Wrap(spacing: 6, runSpacing: 6, children: [
-            if (visibleCats.length > 1) ...[
-              FilterChip(label: const Text('All'), selected: categoryId == null, onSelected: (_) => setState(() { categoryId = null; _resetGridScroll(); })),
-              for (final c in visibleCats)
-                FilterChip(
-                  label: Text('${c['label']}'),
-                  selected: categoryId == c['id'],
-                  onSelected: (_) => setState(() { categoryId = categoryId == c['id'] ? null : c['id'] as String; _resetGridScroll(); }),
-                ),
-            ],
-            if (hasCode && hasImg)
+      ));
+      if (visibleCats.length > 1 || (hasCode && hasImg)) {
+        children.add(const SizedBox(height: 8));
+        children.add(Wrap(spacing: 6, runSpacing: 6, children: [
+          if (visibleCats.length > 1) ...[
+            FilterChip(label: const Text('All'), selected: categoryId == null, onSelected: (_) => setState(() { categoryId = null; _resetGridScroll(); })),
+            for (final c in visibleCats)
               FilterChip(
-                avatar: const Icon(Icons.auto_awesome, size: 16),
-                label: const Text('Drawn by code'),
-                selected: codeOnly,
-                onSelected: (v) => setState(() { codeOnly = v; _resetGridScroll(); }),
+                label: Text('${c['label']}'),
+                selected: categoryId == c['id'],
+                onSelected: (_) => setState(() { categoryId = categoryId == c['id'] ? null : c['id'] as String; _resetGridScroll(); }),
               ),
           ],
+          if (hasCode && hasImg)
+            FilterChip(
+              avatar: const Icon(Icons.auto_awesome, size: 16),
+              label: const Text('Drawn by code'),
+              selected: codeOnly,
+              onSelected: (v) => setState(() { codeOnly = v; _resetGridScroll(); }),
+            ),
+        ]));
+        children.add(const SizedBox(height: 10));
+      }
+    }
+    
+    if (playing != null && api != null) {
+      children.add(Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: t.colorScheme.surfaceContainerHighest.withValues(alpha: .5),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: t.colorScheme.outlineVariant),
         ),
-        const SizedBox(height: 10),
-      ],
-      if (playing != null && api != null) ...[
-        Container(
-          margin: const EdgeInsets.only(bottom: 12),
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: t.colorScheme.surfaceContainerHighest.withValues(alpha: .5),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: t.colorScheme.outlineVariant),
-          ),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              Expanded(child: Text('${playing['label']} preview', style: const TextStyle(fontWeight: FontWeight.w700))),
-              FilledButton.tonal(
-                onPressed: () => widget.onPick(playing['id'] as String),
-                child: Text(widget.selected == playing['id'] ? 'Selected' : 'Use this look'),
-              ),
-              const SizedBox(width: 4),
-              IconButton(tooltip: 'Close preview', icon: const Icon(Icons.close), onPressed: () => setState(() => playingId = null)),
-            ]),
-            const SizedBox(height: 8),
-            Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 240),
-                child: ClipPlayer(
-                  key: ValueKey('style-prev-${playing['id']}'),
-                  asset: _bundledClip(playing),
-                  url: clipUrl(playing),
-                  autoPlay: true,
-                  muted: true,
-                ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Expanded(child: Text('${playing['label']} preview', style: const TextStyle(fontWeight: FontWeight.w700))),
+            FilledButton.tonal(
+              onPressed: () => widget.onPick(playing['id'] as String),
+              child: Text(widget.selected == playing['id'] ? 'Selected' : 'Use this look'),
+            ),
+            const SizedBox(width: 4),
+            IconButton(tooltip: 'Close preview', icon: const Icon(Icons.close), onPressed: () => setState(() => playingId = null)),
+          ]),
+          const SizedBox(height: 8),
+          Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 240),
+              child: ClipPlayer(
+                key: ValueKey('style-prev-${playing['id']}'),
+                asset: _bundledClip(playing),
+                url: clipUrl(playing),
+                autoPlay: true,
+                muted: true,
               ),
             ),
-          ]),
-        ),
-      ],
-      if (grouped) Padding(
+          ),
+        ]),
+      ));
+    }
+    
+    if (grouped) {
+      children.add(Padding(
         padding: const EdgeInsets.only(bottom: 8),
         child: Row(children: [
           const Icon(Icons.movie_filter_outlined, size: 18, color: Palette.seafoam),
@@ -214,31 +222,26 @@ class _ArtStylePickerState extends State<ArtStylePicker> {
           Expanded(child: Text('${samples.length} explainer-video templates', style: const TextStyle(fontWeight: FontWeight.w800))),
           Text('5s samples', style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant)),
         ]),
-      ),
-      if (styles.isEmpty && otherStyles.isEmpty)
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 14),
-          child: Text('No looks match that filter.', style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant)),
-        )
-      else if (styles.isNotEmpty)
-        gridFor(styles),
-      if (sel != null) Padding(
+      ));
+    }
+    
+    if (styles.isEmpty && otherStyles.isEmpty) {
+      children.add(Padding(
+        padding: const EdgeInsets.symmetric(vertical: 14),
+        child: Text('No looks match that filter.', style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant)),
+      ));
+    } else if (styles.isNotEmpty) {
+      children.add(gridFor(styles));
+    }
+    
+    if (sel != null) {
+      children.add(Padding(
         padding: const EdgeInsets.only(top: 8),
         child: Text('${sel['blurb']}', style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant)),
-      ),
-      if (otherStyles.isNotEmpty) ...[
-        const SizedBox(height: 18),
-        Row(children: [
-          Text('Others', style: t.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
-          const SizedBox(width: 8),
-          Pill('${otherStyles.length}', color: Palette.warn),
-        ]),
-        const SizedBox(height: 2),
-        Text('Older or one-off looks that are not part of the explainer-video samples.', style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant)),
-        const SizedBox(height: 8),
-        gridFor(otherStyles),
-      ],
-    ]);
+      ));
+    }
+    
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: children);
   }
 }
 
@@ -273,7 +276,7 @@ class _ArtTileState extends State<_ArtTile> {
     final s = widget.s;
     final id = '${s['id']}';
     final th = s['theme'] as Json;
-    final sw = ((s['swatch'] as List[]) ?? []).cast<String>();
+    final sw = ((s['swatch'] as List) ?? []).cast<String>();
     final ground = _hex('${th['ground']}'), ink = _hex('${th['ink']}'), accent = _hex('${th['accent']}');
     final isCode = _isCodeStyle(s);
     final canPlayInline = !desktopVideoUnsupported && (widget.clipAsset != null || widget.clipUrl != null);
