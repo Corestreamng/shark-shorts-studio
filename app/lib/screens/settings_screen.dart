@@ -359,10 +359,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
       };
 
   Widget _overview(ThemeData t) {
+    final s = Scope.of(context);
     final d = st!['doctor'] as Json;
     final checks = (d['checks'] as List).cast<Json>();
     final resolved = (d['resolved'] as Json?) ?? const {};
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Section(
+        title: 'Interface mode',
+        help: 'Simple mode hides raw prompts, continuity locks, and technical logs. Errors, warnings, and live progress are always visible.',
+        child: SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(s.proMode ? 'Pro mode (all controls visible)' : 'Simple mode (streamlined)'),
+          subtitle: Text(s.proMode ? 'Shows prompts, locks, raw logs, and engine badges.' : 'Best for fast, everyday video creation.'),
+          value: s.proMode,
+          onChanged: s.setProMode,
+        ),
+      ),
+      const SizedBox(height: 12),
       Section(
         title: 'Studio readiness',
         help: d['ready'] == true

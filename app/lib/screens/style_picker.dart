@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../api.dart';
 import '../main.dart';
 import '../widgets/common.dart';
@@ -46,9 +47,33 @@ class _ArtStylePickerState extends State<ArtStylePicker> {
   String? categoryId;
   String? engineFilter; // null = all, 'explainer', 'hyperframes'
   bool codeOnly = false;
+  bool favoritesOnly = false;
+  Set<String> favorites = {};
   String? playingId;
   final searchCtrl = TextEditingController();
   final gridCtrl = ScrollController();
+
+  @override
+  void initState() {
+    super.initState();
+    SharedPreferences.getInstance().then((p) {
+      if (!mounted) return;
+      final saved = p.getStringList('favoriteStyles') ?? const [];
+      if (saved.isNotEmpty) setState(() => favorites = saved.toSet());
+    });
+  }
+
+  Future<void> _toggleFav(String id) async {
+    setState(() {
+      if (favorites.contains(id)) {
+        favorites.remove(id);
+      } else {
+        favorites.add(id);
+      }
+    });
+    final p = await SharedPreferences.getInstance();
+    await p.setStringList('favoriteStyles', favorites.toList());
+  }
 
   @override
   void dispose() {
@@ -77,6 +102,7 @@ class _ArtStylePickerState extends State<ArtStylePicker> {
 
     bool matches(Json s) {
       final cat = (s['catalog'] as Json?)?['category'];
+      if (favoritesOnly && !favorites.contains(s['id'])) return false;
       if (categoryId != null && cat != categoryId) return false;
       if (engineFilter == 'explainer' && !_isSampleStyle(s)) return false;
       if (engineFilter == 'hyperframes' && _isSampleStyle(s)) return false;
@@ -121,6 +147,7 @@ class _ArtStylePickerState extends State<ArtStylePicker> {
             s: s,
             selected: s['id'] == widget.selected,
             recommended: s['id'] == widget.recommended,
+            favorite: favorites.contains(s['id']),
             posterUrl: api != null && s['hasPoster'] == true ? api.stylePosterUrl('${s['id']}') : null,
             clipAsset: _bundledClip(s),
             clipUrl: clipUrl(s),
@@ -128,6 +155,7 @@ class _ArtStylePickerState extends State<ArtStylePicker> {
             playing: playingId == s['id'],
             onTap: () => widget.onPick(s['id'] as String),
             onPlay: () => setState(() => playingId = playingId == s['id'] ? null : s['id'] as String),
+            onToggleFav: () => _toggleFav('${s['id']}'),
           );
         },
       );
@@ -155,7 +183,14 @@ class _ArtStylePickerState extends State<ArtStylePicker> {
         children.add(const SizedBox(height: 8));
         children.add(Wrap(spacing: 6, runSpacing: 6, children: [
           if (visibleCats.length > 1) ...[
-            FilterChip(label: const Text('All'), selected: categoryId == null, onSelected: (_) => setState(() { categoryId = null; _resetGridScroll(); })),
+            FilterChip(label: const Text('All'), selected: categoryId == null && !favoritesOnly, onSelected: (_) => setState(() { categoryId = null; favoritesOnly = false; _resetGridScroll(); })),
+            if (favorites.isNotEmpty || favoritesOnly)
+              FilterChip(
+                avatar: const Icon(Icons.star_rounded, size: 16, color: Palette.warn),
+                label: Text('Favorites (${favorites.length})'),
+                selected: favoritesOnly,
+                onSelected: (v) => setState(() { favoritesOnly = v; _resetGridScroll(); }),
+              ),
             for (final c in visibleCats)
               FilterChip(
                 label: Text('${c['label']}'),
@@ -244,7 +279,7 @@ class _ArtStylePickerState extends State<ArtStylePicker> {
         padding: const EdgeInsets.symmetric(vertical: 14),
         child: Text('No looks match that filter.', style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant)),
       ));
-    } else if (categoryId == null && q.isEmpty && visibleCats.length > 1) {
+    } else if (categoryId == null && !favoritesOnly && q.isEmpty && visibleCats.length > 1) {
       // Real divider is category: show Explainer + HyperFrames mixed together inside each category section.
       for (final c in visibleCats) {
         final inCat = filtered.where((s) => (s['catalog'] as Json?)?['category'] == c['id']).toList();
@@ -280,6 +315,7 @@ class _ArtTile extends StatefulWidget {
     required this.s,
     required this.selected,
     required this.recommended,
+    this.favorite = false,
     this.posterUrl,
     this.clipAsset,
     this.clipUrl,
@@ -287,11 +323,13 @@ class _ArtTile extends StatefulWidget {
     required this.playing,
     required this.onTap,
     required this.onPlay,
+    this.onToggleFav,
   });
   final Json s;
   final String? posterUrl, clipAsset, clipUrl;
-  final bool selected, recommended, canPlay, playing;
+  final bool selected, recommended, favorite, canPlay, playing;
   final VoidCallback onTap, onPlay;
+  final VoidCallback? onToggleFav;
 
   @override
   State<_ArtTile> createState() => _ArtTileState();
@@ -376,6 +414,22 @@ class _ArtTileState extends State<_ArtTile> {
                       child: Text(_engineLabel(s), style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w800)),
                     ),
                   ),
+                  if (widget.onToggleFav != null)
+                    Positioned(
+                      left: 6, bottom: 6,
+                      child: Material(
+                        color: Colors.black.withValues(alpha: .55),
+                        shape: const CircleBorder(),
+                        child: InkWell(
+                          customBorder: const CircleBorder(),
+                          onTap: widget.onToggleFav,
+                          child: Padding(
+                            padding: const EdgeInsets.all(5),
+                            child: Icon(widget.favorite ? Icons.star_rounded : Icons.star_outline_rounded, size: 16, color: widget.favorite ? Palette.warn : Colors.white),
+                          ),
+                        ),
+                      ),
+                    ),
                   if (widget.canPlay)
                     Positioned(
                       right: 6, bottom: 6,

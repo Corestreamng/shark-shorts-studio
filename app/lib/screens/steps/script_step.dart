@@ -31,6 +31,7 @@ class ScriptStep extends StatefulWidget {
 }
 
 class _ScriptStepState extends State<ScriptStep> {
+  String _view = 'all'; // all | storyboard | cast | review
   final Map<String, TextEditingController> c = {};
   final Map<String, String> motion = {};
   String sig = '';
@@ -372,76 +373,107 @@ class _ScriptStepState extends State<ScriptStep> {
     final scenes = (server?['scenes'] as List?)?.cast<Json>() ?? const [];
     if (server == null) return const [Center(child: CircularProgressIndicator())];
     final hist = ((s.project!['history'] as List?) ?? []).length;
+    final showReview = _view == 'all' || _view == 'review';
+    final showBoard = _view == 'all' || _view == 'storyboard';
+    final showCast = _view == 'all' || _view == 'cast';
+    final showLocks = _view == 'cast' || (_view == 'all' && s.proMode);
     return [
       Row(children: [
         Expanded(child: FilledButton.tonalIcon(onPressed: () => aiEdit(allowGlobal: true), icon: const Icon(Icons.auto_fix_high), label: const Text('Edit with AI'))),
         const SizedBox(width: 8),
         OutlinedButton.icon(onPressed: () => showSheet(context, (_) => const HistorySheet()), icon: const Icon(Icons.history), label: Text(hist > 1 ? 'History ($hist)' : 'History')),
       ]),
-      const SizedBox(height: 12),
-      const Align(alignment: Alignment.centerLeft, child: StyleChip()),
-      const SizedBox(height: 12),
-      ReviewCard(onFix: (scenes, instruction, allowGlobal, title) => aiEdit(scenes: scenes, initial: instruction, allowGlobal: allowGlobal, title: title)),
-      const PolishCard(),
-      if (s.variants.isNotEmpty) ...[const SizedBox(height: 12), const VersionsCard()],
-      const SizedBox(height: 12),
-      Section(
-        title: 'Hook & title',
-        help: 'The first 3 seconds decide whether people stay. State the payoff or a surprise — never "hey guys".',
-        trailing: Pill('${_words(c['hook']!.text)} words', color: _words(c['hook']!.text) <= 10 ? Palette.ok : Palette.warn),
-        child: Column(children: [
-          TextField(controller: c['hook'], maxLines: null, decoration: const InputDecoration(labelText: 'Hook (spoken first)')),
-          const SizedBox(height: 12),
-          TextField(controller: c['title'], decoration: const InputDecoration(labelText: 'Video title')),
+      const SizedBox(height: 10),
+      SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(children: [
+          for (final v in const [('all', 'All'), ('storyboard', 'Storyboard'), ('cast', 'Cast & Locks'), ('review', 'Review & Facts')])
+            Padding(
+              padding: const EdgeInsets.only(right: 6),
+              child: ChoiceChip(
+                label: Text(v.$2),
+                selected: _view == v.$1,
+                onSelected: (_) => setState(() => _view = v.$1),
+              ),
+            ),
         ]),
       ),
+      const SizedBox(height: 10),
+      const Align(alignment: Alignment.centerLeft, child: StyleChip()),
       const SizedBox(height: 12),
-      _LocksSection(
-        ids: lockIds, c: c,
-        needed: (server?['format'] ?? '') != 'howto',
-        onAdd: addLock, onRemove: removeLock,
-      ),
-      const SizedBox(height: 12),
-      _CastSection(
-        castIds: castIds, c: c, roles: castRole, kokoro: castKokoro,
-        voices: kokoroVoices, auditioningId: auditioningId,
-        onAdd: addCastMember, onRemove: removeCastMember, onHear: auditionSpeaker,
-        onRole: (id, r) => setState(() => castRole[id] = r),
-        onKokoro: (id, v) => setState(() => castKokoro[id] = v),
-      ),
-      const SizedBox(height: 12),
-      for (final sc in scenes) ...[
-        _SceneCard(
-          sc: sc, c: c, motion: motion, node: node, lockIds: lockIds, uses: uses['${sc['id']}'] ?? <String>{},
-          castIds: castIds, lines: sceneLines['${sc['id']}'] ?? const [],
-          onToggleLock: (l, on) => setState(() { final u = uses.putIfAbsent('${sc['id']}', () => <String>{}); on ? u.add(l) : u.remove(l); }),
-          onMotion: (v) => setState(() => motion['${sc['id']}'] = v),
-          onAddLine: () => addDialogueLine('${sc['id']}'),
-          onRemoveLine: (idx) => removeDialogueLine('${sc['id']}', idx),
-          onLineSpeaker: (idx, sp) => setState(() { sceneLines['${sc['id']}']![idx].speaker = sp; }),
-          onTagAll: (sp) => tagSceneWithSpeaker('${sc['id']}', sp),
-          onClearLines: () => clearDialogueLines('${sc['id']}'),
-          onAi: () => aiEdit(scenes: ['${sc['id']}'], title: 'Edit scene ${sc['id']}'),
+      if (showReview || !s.proMode) ...[
+        ReviewCard(onFix: (scenes, instruction, allowGlobal, title) => aiEdit(scenes: scenes, initial: instruction, allowGlobal: allowGlobal, title: title)),
+        const PolishCard(),
+        if (s.variants.isNotEmpty) ...[const SizedBox(height: 12), const VersionsCard()],
+        const SizedBox(height: 12),
+      ],
+      if (showBoard) ...[
+        Section(
+          title: 'Hook & title',
+          help: 'The first 3 seconds decide whether people stay. State the payoff or a surprise — never "hey guys".',
+          trailing: Pill('${_words(c['hook']!.text)} words', color: _words(c['hook']!.text) <= 10 ? Palette.ok : Palette.warn),
+          child: Column(children: [
+            TextField(controller: c['hook'], maxLines: null, decoration: const InputDecoration(labelText: 'Hook (spoken first)')),
+            const SizedBox(height: 12),
+            TextField(controller: c['title'], decoration: const InputDecoration(labelText: 'Video title')),
+          ]),
         ),
         const SizedBox(height: 12),
       ],
-      Section(
-        title: 'Ending',
-        help: 'End with one question, or a line that loops back to the hook. Avoid "like and subscribe".',
-        child: TextField(controller: c['cta'], maxLines: null, decoration: const InputDecoration(labelText: 'Call to action')),
-      ),
-      const SizedBox(height: 12),
-      ConversationOptionsCard(
-        value: ((s.project?['brief'] as Json?)?['conversation'] as Json?) ?? const {'addressByName': true, 'characterDepth': true},
-        artStyle: s.project?['artStyle'] as Json?,
-        kokoroVoices: kokoroVoices,
-        initiallyExpanded: false,
-        onChanged: (conv) async {
-          await s.api?.setConversation(s.slug!, conv);
-          await s.reload();
-        },
-      ),
-      const SizedBox(height: 12),
+      if (showLocks) ...[
+        _LocksSection(
+          ids: lockIds, c: c,
+          needed: (server?['format'] ?? '') != 'howto',
+          onAdd: addLock, onRemove: removeLock,
+        ),
+        const SizedBox(height: 12),
+      ],
+      if (showCast) ...[
+        _CastSection(
+          castIds: castIds, c: c, roles: castRole, kokoro: castKokoro,
+          voices: kokoroVoices, auditioningId: auditioningId,
+          onAdd: addCastMember, onRemove: removeCastMember, onHear: auditionSpeaker,
+          onRole: (id, r) => setState(() => castRole[id] = r),
+          onKokoro: (id, v) => setState(() => castKokoro[id] = v),
+        ),
+        const SizedBox(height: 12),
+      ],
+      if (showBoard) ...[
+        for (final sc in scenes) ...[
+          _SceneCard(
+            sc: sc, c: c, motion: motion, node: node, lockIds: lockIds, uses: uses['${sc['id']}'] ?? <String>{},
+            castIds: castIds, lines: sceneLines['${sc['id']}'] ?? const [],
+            onToggleLock: (l, on) => setState(() { final u = uses.putIfAbsent('${sc['id']}', () => <String>{}); on ? u.add(l) : u.remove(l); }),
+            onMotion: (v) => setState(() => motion['${sc['id']}'] = v),
+            onAddLine: () => addDialogueLine('${sc['id']}'),
+            onRemoveLine: (idx) => removeDialogueLine('${sc['id']}', idx),
+            onLineSpeaker: (idx, sp) => setState(() { sceneLines['${sc['id']}']![idx].speaker = sp; }),
+            onTagAll: (sp) => tagSceneWithSpeaker('${sc['id']}', sp),
+            onClearLines: () => clearDialogueLines('${sc['id']}'),
+            onAi: () => aiEdit(scenes: ['${sc['id']}'], title: 'Edit scene ${sc['id']}'),
+          ),
+          const SizedBox(height: 12),
+        ],
+        Section(
+          title: 'Ending',
+          help: 'End with one question, or a line that loops back to the hook. Avoid "like and subscribe".',
+          child: TextField(controller: c['cta'], maxLines: null, decoration: const InputDecoration(labelText: 'Call to action')),
+        ),
+        const SizedBox(height: 12),
+      ],
+      if (showCast || _view == 'all') ...[
+        ConversationOptionsCard(
+          value: ((s.project?['brief'] as Json?)?['conversation'] as Json?) ?? const {'addressByName': true, 'characterDepth': true},
+          artStyle: s.project?['artStyle'] as Json?,
+          kokoroVoices: kokoroVoices,
+          initiallyExpanded: false,
+          onChanged: (conv) async {
+            await s.api?.setConversation(s.slug!, conv);
+            await s.reload();
+          },
+        ),
+        const SizedBox(height: 12),
+      ],
       Center(child: TextButton.icon(
         onPressed: () async {
           final ok = await showDialog<bool>(context: context, builder: (d) => AlertDialog(

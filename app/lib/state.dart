@@ -12,6 +12,8 @@ class AppState extends ChangeNotifier {
   Json? health;
   Json? catalog;
   bool loading = false;
+  /// When false (Simple mode), hides technical prompts/locks/raw logs; errors and progress stay visible.
+  bool proMode = false;
 
   // open project
   Json? project;
@@ -38,6 +40,7 @@ class AppState extends ChangeNotifier {
       return;
     }
     final p = await SharedPreferences.getInstance();
+    proMode = p.getBool('proMode') ?? false;
     var url = p.getString('url');
     var token = p.getString('token');
     // Served by the studio server itself (phone opens http://ip:8787/?token=…): same origin, token in the URL.
@@ -91,6 +94,13 @@ class AppState extends ChangeNotifier {
     if (local != null) return connect(local.url, local.token, quiet: false, persist: false);
     notifyListeners();
     return false;
+  }
+
+  Future<void> setProMode(bool value) async {
+    proMode = value;
+    notifyListeners();
+    final p = await SharedPreferences.getInstance();
+    await p.setBool('proMode', value);
   }
 
   Future<void> stopEngine() => _engine.stop();
