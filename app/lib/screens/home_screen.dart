@@ -15,14 +15,46 @@ import 'style_picker.dart';
 void _openCreate(BuildContext context) =>
     Navigator.push(context, MaterialPageRoute(builder: (_) => const CreateShortPage()));
 
-class HomeScreen extends StatelessWidget {
+class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  final _search = TextEditingController();
+  String _filter = 'all'; // all | ready | fix | draft
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  bool _matches(Json p) {
+    final q = _search.text.trim().toLowerCase();
+    if (q.isNotEmpty) {
+      final hay = '${p['title'] ?? ''} ${p['topic'] ?? ''} ${p['slug'] ?? ''} ${p['style'] ?? ''}'.toLowerCase();
+      if (!hay.contains(q)) return false;
+    }
+    final hasVideo = p['hasVideo'] == true;
+    final qaOk = p['qaPassed'] == true;
+    final qaFail = p['qaPassed'] == false;
+    return switch (_filter) {
+      'ready' => hasVideo && qaOk,
+      'fix' => qaFail || ((p['staleCount'] as num?)?.toInt() ?? 0) > 0,
+      'draft' => !hasVideo,
+      _ => true,
+    };
+  }
 
   @override
   Widget build(BuildContext context) {
     final s = Scope.of(context);
     final doctor = (s.health?['doctor'] as Json?) ?? {};
     final problems = ((doctor['checks'] as List?) ?? []).cast<Json>().where((c) => c['ok'] != true && c['required'] == true).toList();
+    final filtered = s.projects.where(_matches).toList();
     return Scaffold(
       appBar: AppBar(
         titleSpacing: 16,
@@ -57,32 +89,58 @@ class HomeScreen extends StatelessWidget {
                     _SetupBanner(problems: problems),
                     const SizedBox(height: 16),
                   ],
-                  if (s.catalog != null) ...[
-                    _StyleSpotlight(catalog: s.catalog!),
-                    const SizedBox(height: 22),
-                  ],
-                  if (s.projects.isEmpty && !s.loading)
-                    const _Empty()
-                  else ...[
+                  if (s.projects.isEmpty && !s.loading) ...[
+                    const _Empty(),
+                    if (s.catalog != null) ...[
+                      const SizedBox(height: 22),
+                      _StyleSpotlight(catalog: s.catalog!),
+                    ],
+                  ] else ...[
                     Row(
                       children: [
                         Expanded(child: Text('Your shorts', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800))),
                         Pill(
-                          '${s.projects.length} project${s.projects.length == 1 ? '' : 's'}',
+                          '${filtered.length} / ${s.projects.length}',
                           color: AbyssalTokens.of(context).seafoam,
                         ),
                       ],
                     ),
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: _search,
+                      onChanged: (_) => setState(() {}),
+                      decoration: InputDecoration(
+                        hintText: 'Search shorts…',
+                        prefixIcon: const Icon(Icons.search, size: 18),
+                        isDense: true,
+                        suffixIcon: _search.text.isEmpty ? null : IconButton(tooltip: 'Clear', icon: const Icon(Icons.close, size: 18), onPressed: () => setState(() => _search.clear())),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(spacing: 6, runSpacing: 6, children: [
+                      for (final f in const [('all', 'All'), ('ready', 'Ready'), ('fix', 'Needs fix'), ('draft', 'Draft')])
+                        ChoiceChip(label: Text(f.$2), selected: _filter == f.$1, onSelected: (_) => setState(() => _filter = f.$1)),
+                    ]),
                     const SizedBox(height: 12),
-                    LayoutBuilder(builder: (c, box) {
-                      final cols = box.maxWidth > 700 ? 2 : 1;
-                      final w = (box.maxWidth - (cols - 1) * 12) / cols;
-                      return Wrap(
-                        spacing: 12,
-                        runSpacing: 12,
-                        children: [for (final p in s.projects) SizedBox(width: w, child: _ProjectCard(p))],
-                      );
-                    }),
+                    if (filtered.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                        child: Text('No shorts match that filter.', style: Theme.of(context).textTheme.bodySmall),
+                      )
+                    else
+                      LayoutBuilder(builder: (c, box) {
+                        final cols = box.maxWidth > 700 ? 2 : 1;
+                        final w = (box.maxWidth - (cols - 1) * 12) / cols;
+                        return Wrap(
+                          spacing: 12,
+                          runSpacing: 12,
+                          children: [for (final p in filtered) SizedBox(width: w, child: _ProjectCard(p))],
+                        );
+                      }),
+                    if (s.catalog != null) ...[
+                      const SizedBox(height: 24),
+                      _StyleSpotlight(catalog: s.catalog!),
+                    ],
                   ],
                 ],
               ),

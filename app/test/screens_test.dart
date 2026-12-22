@@ -82,6 +82,10 @@ void main() {
       expect(find.textContaining('Version 2 vs 5'), findsOneWidget);
       await t.scrollUntilVisible(find.text('Other versions'), 300, scrollable: find.byType(Scrollable).first);
       expect(find.text('Use'), findsWidgets);
+      await t.ensureVisible(find.text('Cast & Locks'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Cast & Locks'));
+      await t.pumpAndSettle();
       await t.scrollUntilVisible(find.text('Keep the look consistent'), 300, scrollable: find.byType(Scrollable).first);
       expect(t.takeException(), isNull);
     });

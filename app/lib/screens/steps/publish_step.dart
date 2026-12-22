@@ -155,11 +155,30 @@ class _PublishStepState extends State<PublishStep> {
       final doneCount = items.where(_checked.contains).length;
       final sources = ((kit['sources'] as List?) ?? const []).map((e) => '$e').where((e) => e.isNotEmpty).toList();
 
+      final fullPost = [
+        '${kit['title'] ?? ''}',
+        '',
+        '${kit['description'] ?? ''}',
+        if (sources.isNotEmpty) ...[
+          '',
+          'Sources:',
+          for (final src in sources) '- $src',
+        ],
+      ].join('\n').trim();
+
       columnChildren.add(Section(
         title: 'Publish kit',
         help: 'Copy these into YouTube Shorts, TikTok or Reels.',
         trailing: Pill('$doneCount / ${items.length} done', color: items.isNotEmpty && doneCount == items.length ? Palette.ok : t.colorScheme.secondary),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: FilledButton.tonalIcon(
+              onPressed: () => copyText(context, fullPost, 'Full post copied'),
+              icon: const Icon(Icons.content_copy, size: 18),
+              label: const Text('Copy full post (title + description + sources)'),
+            ),
+          ),
           _Copy('Title', '${kit['title']}'),
           _Copy('Description', '${kit['description']}'),
           _Copy('Pinned comment', '${kit['pinnedComment']}'),
