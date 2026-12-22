@@ -103,12 +103,13 @@ jobs:
         with: { ref: "${{ needs.check.outputs.tag }}" }
       - uses: actions/setup-node@v4
         with: { node-version: 24, cache: npm }
-      - uses: subosito/flutter-action@v2
-        with: { flutter-version: 3.41.6, channel: stable, cache: true }
-      - name: Linux ARM64 desktop build & packaging deps
+      - name: Install Flutter SDK (Linux ARM64)
         run: |
           sudo apt-get update -o Acquire::Retries=3
-          sudo apt-get install -yq libgtk-3-dev ninja-build clang cmake pkg-config rpm
+          sudo apt-get install -yq curl git unzip xz-utils zip libglu1-mesa clang cmake ninja-build pkg-config libgtk-3-dev rpm
+          git clone --depth 1 --branch 3.41.6 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/flutter/bin/flutter" precache --linux --web
       - run: npm ci
       - working-directory: app
         run: |
