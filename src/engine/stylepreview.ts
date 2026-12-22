@@ -4,7 +4,7 @@
  * wrapper's long-timeout browser/runtime plumbing.
  */
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { resolveTool, toolEnv } from "../lib/runtime.ts";
 import { ROOT, run } from "../lib/util.ts";

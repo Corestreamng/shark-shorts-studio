@@ -61,7 +61,7 @@ export async function ensureExplainerRepo(o: { root?: string; bootstrap?: boolea
   }
   if (!existsSync(join(root, "node_modules", "three", "build", "three.module.js"))) {
     if (o.logSteps !== false) log.step("installing explainer-video dependencies");
-    const r = await runAsync("npm", ["--prefix", root, "install"], { timeout: 600_000 });
+    const r = await runAsync(process.platform === "win32" ? "npm.cmd" : "npm", ["--prefix", root, "install"], { timeout: 600_000 });
     if (r.status !== 0) throw new Error(`npm install failed in ${root}: ${(r.stderr || r.stdout).slice(-500)}`);
   }
   const next = explainerRepoStatus(root);
