@@ -77,6 +77,10 @@ void main() {
       expect(find.text('Quality review'), findsOneWidget);
       expect(find.text('62'), findsOneWidget);
       expect(find.textContaining('Fix 1 main issue'), findsOneWidget);
+      await t.ensureVisible(find.text('Review & Facts'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Review & Facts'));
+      await t.pumpAndSettle();
       await t.scrollUntilVisible(find.text('Did it get better?'), 300, scrollable: find.byType(Scrollable).first);
       expect(find.textContaining('beat the original in both orders'), findsOneWidget);
       expect(find.textContaining('Version 2 vs 5'), findsOneWidget);
@@ -336,6 +340,12 @@ void main() {
       expect(find.text('qwen2.5:14b'), findsOneWidget);
       expect(find.text('Test AI'), findsOneWidget);
 
+      final moreCli = find.textContaining('More CLI & custom connectors');
+      if (moreCli.evaluate().isNotEmpty) {
+        await t.ensureVisible(moreCli.first);
+        await t.tap(moreCli.first);
+        await t.pumpAndSettle();
+      }
       final claudeCard = find.text('Claude Code').first;
       await t.ensureVisible(claudeCard);
       await t.tap(claudeCard);
@@ -628,7 +638,7 @@ void main() {
       };
       String? picked = 'blueprint';
       await pumpAt(t, size, () => Scaffold(body: SingleChildScrollView(child: StatefulBuilder(builder: (c, set) =>
-          ArtStylePicker(catalog: cat, format: 'explainer', selected: picked, onPick: (id) => set(() => picked = id))))), seeded());
+          ArtStylePicker(catalog: cat, format: 'explainer', selected: picked, onPick: (id) => set(() => picked = id))))), seeded()..proMode = true);
       expect(find.text('Blueprint'), findsOneWidget);
       expect(find.text('Risograph print'), findsOneWidget);
       await t.tap(find.widgetWithText(FilterChip, 'Diagrams and process'));
@@ -656,7 +666,7 @@ void main() {
 
   for (final size in const [Size(390, 844), Size(1280, 800)]) {
     testWidgets('pictures step shows media folder card, style mode badge and guided video clip card at $size', (t) async {
-      final s = seeded();
+      final s = seeded()..proMode = true;
       s.project = {
         ...s.project!,
         'artStyle': {'id': 'clean-tech', 'label': 'Clean tech explainer'},
@@ -706,7 +716,7 @@ void main() {
       };
       String? picked = 'sample-one';
       await pumpAt(t, size, () => Scaffold(body: SingleChildScrollView(child: StatefulBuilder(builder: (c, set) =>
-          ArtStylePicker(catalog: cat, format: 'explainer', selected: picked, onPick: (id) => set(() => picked = id))))), seeded());
+          ArtStylePicker(catalog: cat, format: 'explainer', selected: picked, onPick: (id) => set(() => picked = id))))), seeded()..proMode = true);
       expect(find.text('2 styles (Explainer + HyperFrames)'), findsOneWidget);
       expect(find.text('Sample one'), findsOneWidget);
       expect(find.text('Others'), findsNothing);
@@ -730,7 +740,7 @@ void main() {
       };
       String? picked = 'style-0';
       await pumpAt(t, size, () => Scaffold(body: SingleChildScrollView(child: StatefulBuilder(builder: (c, set) =>
-          ArtStylePicker(catalog: cat, format: 'explainer', selected: picked, onPick: (id) => set(() => picked = id))))), seeded());
+          ArtStylePicker(catalog: cat, format: 'explainer', selected: picked, onPick: (id) => set(() => picked = id))))), seeded()..proMode = true);
       expect(find.byType(GridView), findsOneWidget);
       expect(find.text('Style 0'), findsOneWidget);
       expect(find.text('Style 99'), findsNothing);
@@ -771,7 +781,7 @@ void main() {
           ],
         },
       };
-      await pumpAt(t, size, () => const ProjectScreen(), s);
+      await pumpAt(t, size, () => const ProjectScreen(), s..proMode = true);
       final scriptTab = find.textContaining('Script').evaluate().isNotEmpty ? find.textContaining('Script') : find.text('Script');
       if (scriptTab.evaluate().isNotEmpty) await t.tap(scriptTab.last);
       await t.pump(const Duration(milliseconds: 300));

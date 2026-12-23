@@ -21,6 +21,13 @@ class _PublishStepState extends State<PublishStep> {
   Set<String> _checked = {};
   String? _loadedSlug;
 
+  Future<void> _download(BuildContext context, String url) async {
+    final opened = await openExternalUrl(url);
+    if (!opened && context.mounted) {
+      await copyText(context, url, 'Link copied — open in your browser to download');
+    }
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -92,29 +99,37 @@ class _PublishStepState extends State<PublishStep> {
           const SizedBox(height: 12),
           Wrap(spacing: 8, runSpacing: 8, children: [
             FilledButton.tonalIcon(
-              onPressed: () => openExternalUrl(s.api!.videoUrl(s.slug!, s.mediaVersion)),
+              onPressed: () => _download(context, s.api!.videoUrl(s.slug!, s.mediaVersion)),
               icon: const Icon(Icons.download_outlined, size: 18),
               label: const Text('Video (.mp4)'),
             ),
             if (hasSilent)
               OutlinedButton.icon(
-                onPressed: () => openExternalUrl(s.api!.silentVideoUrl(s.slug!, s.mediaVersion)),
+                onPressed: () => _download(context, s.api!.silentVideoUrl(s.slug!, s.mediaVersion)),
                 icon: const Icon(Icons.volume_off_outlined, size: 18),
                 label: const Text('Silent (.mp4)'),
               ),
             if (hasAudio)
               OutlinedButton.icon(
-                onPressed: () => openExternalUrl(s.api!.audioOnlyUrl(s.slug!, s.mediaVersion)),
+                onPressed: () => _download(context, s.api!.audioOnlyUrl(s.slug!, s.mediaVersion)),
                 icon: const Icon(Icons.audiotrack_outlined, size: 18),
                 label: const Text('Audio only (.m4a)'),
               ),
             if (hasSrt)
               OutlinedButton.icon(
-                onPressed: () => openExternalUrl(s.api!.srtUrl(s.slug!, s.mediaVersion)),
+                onPressed: () => _download(context, s.api!.srtUrl(s.slug!, s.mediaVersion)),
                 icon: const Icon(Icons.closed_caption_outlined, size: 18),
                 label: const Text('Captions (.srt)'),
               ),
           ]),
+          if (!hasSilent || !hasAudio || !hasSrt)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                'Make the video again to create missing silent, audio-only, or captions (.srt) files.',
+                style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant),
+              ),
+            ),
         ]),
       ));
       columnChildren.add(const SizedBox(height: 12));
@@ -132,7 +147,7 @@ class _PublishStepState extends State<PublishStep> {
         help: !upToDate ? 'This check is for an older version of the video. Make the video again to refresh it.' : 'Each issue points at the exact line to change. "Fix with AI" proposes an edit you review first.',
         trailing: issues.isEmpty ? const Pill('all clear', color: Palette.ok, icon: Icons.check) : Pill('${issues.length} to look at', color: issues.any((c) => c['level'] == 'fail') ? Palette.bad : Palette.warn),
         child: Column(children: [
-          for (final c in issues) _Issue(c: c, go: widget.go),
+          for (final c in issues) _Issue(c: c, go: widget.go, stale: !upToDate),
           if (passed.isNotEmpty) Theme(
             data: t.copyWith(dividerColor: Colors.transparent),
             child: ExpansionTile(
@@ -145,7 +160,7 @@ class _PublishStepState extends State<PublishStep> {
       ));
     }
 
-    if (qa != null) {
+    if (qa != null && s.proMode) {
       columnChildren.add(const SizedBox(height: 12));
       columnChildren.add(const _BenchmarkCard());
     }
@@ -188,7 +203,11 @@ class _PublishStepState extends State<PublishStep> {
             Text('Sources (${sources.length})', style: t.textTheme.titleSmall),
             const SizedBox(height: 6),
             for (final src in sources) _Copy('Source', src),
-          ],
+          ] else
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text('No verified source URLs recorded for this short.', style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant)),
+            ),
           if (kit['altOrSyntheticDisclosureRequired'] == true) Container(
             margin: const EdgeInsets.only(top: 4, bottom: 8),
             padding: const EdgeInsets.all(12),
@@ -220,9 +239,10 @@ class _PublishStepState extends State<PublishStep> {
 }
 
 class _Issue extends StatelessWidget {
-  const _Issue({required this.c, required this.go});
+  const _Issue({required this.c, required this.go, this.stale = false});
   final Json c;
   final void Function(StepId) go;
+  final bool stale;
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context);
@@ -239,12 +259,12 @@ class _Issue extends StatelessWidget {
     if (name == 'mock-script') {
       actions.add(FilledButton.tonal(onPressed: () => runStage(context, 'script'), child: const Text('Write a real script')));
     } else if (field == 'pipeline') {
-      actions.add(FilledButton.tonal(onPressed: s.busy ? null : () => runStage(context, 'build'), child: const Text('Rebuild')));
+      actions.add(FilledButton.tonal(onPressed: s.busy ? null : () => runStage(context, 'build'), child: const Text('Make it again')));
     } else {
       if (fix != null) {
         actions.add(FilledButton.tonal(
-          onPressed: () => showSheet(context, (_) => ReviseSheet(scenes: scenes, initial: fix, allowGlobal: true, title: 'Fix: $name')),
-          child: const Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.auto_fix_high, size: 16), SizedBox(width: 6), Text('Fix with AI')]),
+          onPressed: stale ? null : () => showSheet(context, (_) => ReviseSheet(scenes: scenes, initial: fix, allowGlobal: true, title: 'Fix: $name')),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.auto_fix_high, size: 16), const SizedBox(width: 6), Text(stale ? 'Make it again first' : 'Fix with AI')]),
         ));
       }
       actions.add(TextButton(
@@ -366,7 +386,30 @@ class _BenchmarkCard extends StatelessWidget {
         Wrap(spacing: 10, runSpacing: 10, children: [
           OutlinedButton.icon(onPressed: s.busy ? null : () => pick(context), icon: const Icon(Icons.upload_file), label: Text(has ? 'Replace reference video' : 'Add reference video')),
           if (has) FilledButton.tonalIcon(onPressed: s.busy ? null : () => runStage(context, 'benchmark'), icon: const Icon(Icons.speed), label: const Text('Compare')),
-          if (has) TextButton(onPressed: s.busy ? null : () async { await s.api!.removeReference(s.slug!); await s.reload(); }, child: const Text('Remove')),
+          if (has)
+            TextButton(
+              onPressed: s.busy ? null : () async {
+                final ok = await showDialog<bool>(
+                  context: context,
+                  builder: (d) => AlertDialog(
+                    title: const Text('Remove reference video?'),
+                    content: const Text('This deletes the pacing benchmark video and comparison result for this short.'),
+                    actions: [
+                      TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Cancel')),
+                      FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Remove')),
+                    ],
+                  ),
+                );
+                if (ok != true) return;
+                try {
+                  await s.api!.removeReference(s.slug!);
+                  await s.reload();
+                } on ApiException catch (e) {
+                  if (context.mounted) toast(context, e.message, error: true);
+                }
+              },
+              child: const Text('Remove'),
+            ),
         ]),
       ]),
     );

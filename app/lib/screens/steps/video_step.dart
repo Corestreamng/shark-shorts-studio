@@ -10,9 +10,42 @@ import '../step_guide.dart';
 import '../../widgets/try_preview.dart';
 import '../sheets.dart';
 
-class VideoStep extends StatelessWidget {
+class VideoStep extends StatefulWidget {
   const VideoStep({super.key, required this.go});
   final void Function(StepId) go;
+  @override
+  State<VideoStep> createState() => _VideoStepState();
+}
+
+class _VideoStepState extends State<VideoStep> {
+  String _quality = 'looks'; // draft | looks | delivery
+  String? _loadedSlug;
+
+  void Function(StepId) get go => widget.go;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final s = Scope.of(context);
+    final briefQ = (s.project?['brief'] as Json?)?['renderQuality'] as String?;
+    if (s.slug != _loadedSlug) {
+      _loadedSlug = s.slug;
+      _quality = const ['draft', 'looks', 'delivery'].contains(briefQ) ? briefQ! : 'looks';
+    }
+  }
+
+  Future<void> _setQuality(String q) async {
+    setState(() => _quality = q);
+    final s = Scope.read(context);
+    if (s.slug == null || s.api == null) return;
+    try {
+      await s.api!.updateBrief(s.slug!, renderQuality: q);
+      await s.reload();
+    } on ApiException catch (e) {
+      if (mounted) toast(context, e.message, error: true);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = Scope.of(context);
@@ -36,7 +69,7 @@ class VideoStep extends StatelessWidget {
             help: 'The first few seconds with your voice, made quickly at low quality. Good for checking the feel before the full video.',
             buttonLabel: 'Make a draft',
             busyLabel: 'Making your draft…',
-            optionKey: '${p['slug']}-draft',
+            optionKey: '${p['slug']}-draft-${(p['history'] as List?)?.length ?? 0}-${(s.plan['stale'] as List?)?.length ?? 0}',
             request: (peek) => s.api!.previewRequest(s.slug!, kind: 'draft', scenes: 3, peek: peek),
             poll: () => s.api!.job(s.slug!),
             show: (key, type) => ClipPlayer(key: ValueKey(key), url: s.api!.previewUrl(s.slug!, key, 'draft')),
@@ -48,22 +81,36 @@ class VideoStep extends StatelessWidget {
           help: 'Only what you changed is made again: new voices, layout and captions, then the video and the final check.',
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             if (p['hasScript'] != true) const Text('Write the script first.') else ...[
-              Wrap(spacing: 8, runSpacing: 8, children: [
-                for (final n in nodes.where((n) => n['kind'] != 'script' && n['kind'] != 'visual' && n['kind'] != 'voice' || n['id'] == 'mix' || n['kind'] != 'script' && false))
-                  _NodeChip(n),
-              ]),
-              const SizedBox(height: 12),
+              if (s.proMode) ...[
+                Wrap(spacing: 8, runSpacing: 8, children: [
+                  for (final n in nodes.where((n) => n['kind'] != 'script' && n['kind'] != 'visual' && n['kind'] != 'voice' || n['id'] == 'mix'))
+                    _NodeChip(n),
+                ]),
+                const SizedBox(height: 12),
+              ],
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Wrap(spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                  Text('Quality:', style: t.textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w700)),
+                  for (final (qId, qLabel) in const [('draft', 'Draft (fast)'), ('looks', 'Standard'), ('delivery', 'Delivery (best)')])
+                    ChoiceChip(
+                      label: Text(qLabel),
+                      selected: _quality == qId,
+                      onSelected: s.busy ? null : (_) => _setQuality(qId),
+                    ),
+                ]),
+              ),
               Row(children: [
                 Expanded(child: FilledButton.icon(
-                  onPressed: s.busy ? null : () => runStage(context, 'build'),
+                  onPressed: s.busy ? null : () => runStage(context, 'build', quality: _quality),
                   icon: const Icon(Icons.movie_creation_outlined),
                   label: Text(s.busy ? 'Making your video…' : todo.isEmpty ? (hasVideo ? 'Everything is up to date' : 'Make my video') : 'Make the video (${todo.length} part${todo.length == 1 ? '' : 's'} to update)'),
                 )),
                 if (todo.isNotEmpty && hasVideo) ...[const SizedBox(width: 8), OutlinedButton(onPressed: () => showSheet(context, (_) => const WhySheet()), child: const Text('Why?'))],
               ]),
-              if (hasVideo && todo.isEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: TextButton(onPressed: s.busy ? null : () => runStage(context, 'build', force: true), child: const Text('Start over and make everything again'))),
+              if (hasVideo && todo.isEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: TextButton(onPressed: s.busy ? null : () => runStage(context, 'build', force: true, quality: _quality), child: const Text('Start over and make everything again'))),
             ],
-            if (log.isNotEmpty) ...[
+            if (log.isNotEmpty && (failed || s.proMode)) ...[
               const SizedBox(height: 14),
               if (failed) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text('Making the video stopped: ${s.job?['error']}', style: const TextStyle(color: Palette.bad, fontWeight: FontWeight.w600))),
               LogPanel(log, height: 160),

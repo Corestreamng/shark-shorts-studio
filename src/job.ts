@@ -32,7 +32,8 @@ try {
     console.log(`PREVIEW ${r.key} ${r.type}`);   // the server and app read this line
     process.exit(0);
   }
-  const r = await runStage(openProject(String(a.slug)), String(a.stage ?? "build"), { force: !!a.force, n: a.n, a: a.a, b: a.b });
+  const quality = a.quality === "draft" || a.quality === "looks" || a.quality === "delivery" ? a.quality : undefined;
+  const r = await runStage(openProject(String(a.slug)), String(a.stage ?? "build"), { force: !!a.force, n: a.n, a: a.a, b: a.b, quality });
   process.exit(r.ok === false ? 2 : 0);
 } catch (e: any) {
   console.error(`✗ ${String(e?.message ?? e)}`);

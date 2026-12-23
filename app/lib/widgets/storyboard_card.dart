@@ -40,27 +40,55 @@ class StoryboardCard extends StatelessWidget {
           label: 'Length bar: about ${_time(total)}',
           child: LayoutBuilder(builder: (context, box) {
             final w = box.maxWidth;
-            return SizedBox(height: 30, child: Stack(children: [
-              // the best range, as a band behind the bar
-              Positioned(left: w * target[0] / scale, width: w * (target[1] - target[0]) / scale, top: 0, bottom: 0,
-                  child: Container(decoration: BoxDecoration(color: Palette.ok.withValues(alpha: .16), borderRadius: BorderRadius.circular(6), border: Border.all(color: Palette.ok.withValues(alpha: .5))))),
-              Positioned(left: 0, top: 7, height: 16, child: Row(children: [
-                for (var i = 0; i < per.length; i++)
-                  Tooltip(
-                    message: 'Part ${i + 1}: ${_time((per[i]['seconds'] as num))}',
-                    child: Container(
-                      width: (w * ((per[i]['seconds'] as num).toDouble() / scale) - 1.5).clamp(2.0, w),
-                      margin: const EdgeInsets.only(right: 1.5),
-                      decoration: BoxDecoration(color: (i.isEven ? Palette.seafoam : Palette.teal).withValues(alpha: i == 0 ? 1 : .85), borderRadius: BorderRadius.circular(3)),
+            final loX = (w * target[0] / scale).clamp(0.0, w);
+            final hiW = (w * (target[1] - target[0]) / scale).clamp(2.0, w - loX);
+            return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              SizedBox(
+                height: 16,
+                child: Row(children: [
+                  for (var i = 0; i < per.length; i++)
+                    Tooltip(
+                      message: 'Part ${i + 1}: ${_time((per[i]['seconds'] as num))}',
+                      child: Container(
+                        width: (w * ((per[i]['seconds'] as num).toDouble() / scale) - 1.5).clamp(2.0, w),
+                        margin: const EdgeInsets.only(right: 1.5),
+                        decoration: BoxDecoration(color: (i.isEven ? Palette.seafoam : Palette.teal).withValues(alpha: i == 0 ? 1 : .85), borderRadius: BorderRadius.circular(3)),
+                      ),
+                    ),
+                ]),
+              ),
+              const SizedBox(height: 5),
+              // Separate target-range track below the bar so it never overlaps the filled segments.
+              SizedBox(
+                height: 12,
+                child: Stack(children: [
+                  Positioned.fill(
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Container(height: 2, color: t.colorScheme.outlineVariant.withValues(alpha: .55)),
                     ),
                   ),
-              ])),
-            ]));
+                  Positioned(
+                    left: loX,
+                    width: hiW,
+                    top: 1,
+                    bottom: 1,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: Palette.ok.withValues(alpha: .22),
+                        borderRadius: BorderRadius.circular(4),
+                        border: Border.all(color: Palette.ok.withValues(alpha: .7)),
+                      ),
+                    ),
+                  ),
+                ]),
+              ),
+            ]);
           }),
         ),
         const SizedBox(height: 12),
         SizedBox(
-          height: 112,
+          height: 120,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             itemCount: scenes.length,
@@ -84,7 +112,15 @@ class StoryboardCard extends StatelessWidget {
                     Text(_time(secs), style: t.textTheme.labelSmall, maxLines: 1),
                   ]),
                   const SizedBox(height: 4),
-                  Expanded(child: Text(_short('${sc['narration']}', 90), style: t.textTheme.bodySmall, overflow: TextOverflow.fade)),
+                  Expanded(
+                    child: Text(
+                      _short('${sc['narration']}', 90),
+                      style: t.textTheme.bodySmall,
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
                   Text(_short('${(sc['visual'] as Json?)?['prompt'] ?? ''}', 40), style: t.textTheme.labelSmall?.copyWith(color: t.colorScheme.outline), maxLines: 1, overflow: TextOverflow.ellipsis),
                 ]),
               );

@@ -24,6 +24,7 @@ class VoiceStep extends StatefulWidget {
 class _VoiceStepState extends State<VoiceStep> {
   final player = SampleAudioPlayer();
   Json? settings;
+  String? settingsError;
   int plays = 0;
   String? hearingSpeaker;
   bool savingCast = false;
@@ -45,9 +46,9 @@ class _VoiceStepState extends State<VoiceStep> {
   Future<void> _loadSettings() async {
     try {
       final r = await Scope.read(context).api!.settings();
-      if (mounted) setState(() => settings = r);
-    } on ApiException {
-      // the card simply stays hidden
+      if (mounted) setState(() { settings = r; settingsError = null; });
+    } on ApiException catch (e) {
+      if (mounted) setState(() => settingsError = e.message);
     }
   }
 
@@ -111,6 +112,18 @@ class _VoiceStepState extends State<VoiceStep> {
       Constrained(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         StepGuide(step: StepId.voice, go: go, checklist: false),
         const SizedBox(height: 10),
+        if (settingsError != null) ...[
+          Section(
+            title: 'Voice preview unavailable',
+            trailing: const Pill('error', color: Palette.bad),
+            child: Row(children: [
+              Expanded(child: Text(settingsError!, style: t.textTheme.bodySmall)),
+              const SizedBox(width: 8),
+              OutlinedButton.icon(onPressed: _loadSettings, icon: const Icon(Icons.refresh, size: 16), label: const Text('Retry')),
+            ]),
+          ),
+          const SizedBox(height: 10),
+        ],
         if (script != null && ((script['cast'] as List?) ?? const []).isNotEmpty) ...[
           _CastVoicesCard(
             script: script,
@@ -153,11 +166,11 @@ class _VoiceStepState extends State<VoiceStep> {
           Section(
             title: 'Narration',
             help: 'Each part is recorded on its own. Change one line and only that part is recorded again.',
-            trailing: total == null ? null : Pill('${total.toStringAsFixed(1)}s', color: total >= range[0] && total <= range[1] ? Palette.ok : Palette.warn),
+            trailing: total == null ? null : Pill('${total.toStringAsFixed(1)}s', color: total >= range[0] * 0.9 && total <= range[1] * 1.1 ? Palette.ok : Palette.warn),
             child: Column(children: [
               if (tts == 'silent')
                 _Warn('No voice is selected, so the video would be silent.', action: 'Choose voice', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsScreen()))),
-              if (total != null && (total < range[0] || total > range[1]))
+              if (total != null && (total < range[0] * 0.9 || total > range[1] * 1.1))
                 _Warn('Length ${total.toStringAsFixed(0)}s is outside the ${range[0]}–${range[1]}s best range for this kind of video.'),
               for (final sc in (script['scenes'] as List).cast<Json>())
                 _SceneRow(
@@ -244,6 +257,10 @@ class _CastVoicesCard extends StatelessWidget {
                   Container(width: 10, height: 10, decoration: BoxDecoration(color: col, shape: BoxShape.circle)),
                   const SizedBox(width: 8),
                   Expanded(child: Text('${c['name'] ?? id}  ($id · $lines line${lines == 1 ? '' : 's'})', style: t.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800))),
+                  if (cur.isNotEmpty && voices.isNotEmpty && !voices.contains(cur)) ...[
+                    const Pill('not installed', color: Palette.warn, icon: Icons.warning_amber),
+                    const SizedBox(width: 6),
+                  ],
                   OutlinedButton.icon(
                     onPressed: hearingId == id ? null : () => onHear(c),
                     icon: hearingId == id ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.play_arrow, size: 16),
@@ -251,16 +268,22 @@ class _CastVoicesCard extends StatelessWidget {
                   ),
                 ]),
                 const SizedBox(height: 8),
-                DropdownButtonFormField<String>(
-                  initialValue: cur,
-                  isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'Voice for this character', isDense: true),
-                  items: [
-                    const DropdownMenuItem(value: '', child: Text('Role default', overflow: TextOverflow.ellipsis)),
-                    for (final v in list) DropdownMenuItem(value: v, child: Text(kokoroLabel(v), overflow: TextOverflow.ellipsis)),
-                  ],
-                  onChanged: busy ? null : (v) => onVoice(id, v),
-                ),
+                if (list.isEmpty)
+                  Text(
+                    'Install the free Kokoro voice (or switch voices in Settings) to pick a custom voice for this character.',
+                    style: t.textTheme.bodySmall?.copyWith(color: Palette.warn),
+                  )
+                else
+                  DropdownButtonFormField<String>(
+                    initialValue: cur,
+                    isExpanded: true,
+                    decoration: const InputDecoration(labelText: 'Voice for this character', isDense: true),
+                    items: [
+                      const DropdownMenuItem(value: '', child: Text('Role default', overflow: TextOverflow.ellipsis)),
+                      for (final v in list) DropdownMenuItem(value: v, child: Text(kokoroLabel(v), overflow: TextOverflow.ellipsis)),
+                    ],
+                    onChanged: busy ? null : (v) => onVoice(id, v),
+                  ),
               ]),
             );
           }(),

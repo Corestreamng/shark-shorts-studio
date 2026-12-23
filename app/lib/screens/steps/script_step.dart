@@ -4,6 +4,7 @@ import '../../api.dart';
 import '../../main.dart';
 import '../../state.dart';
 import '../../widgets/common.dart';
+import '../create_short_page.dart';
 import '../project_screen.dart';
 import '../step_guide.dart';
 import '../../widgets/storyboard_card.dart';
@@ -31,7 +32,8 @@ class ScriptStep extends StatefulWidget {
 }
 
 class _ScriptStepState extends State<ScriptStep> {
-  String _view = 'all'; // all | storyboard | cast | review
+  String _view = 'storyboard'; // all | storyboard | cast | review
+  bool _viewInitialized = false;
   final Map<String, TextEditingController> c = {};
   final Map<String, String> motion = {};
   String sig = '';
@@ -45,8 +47,19 @@ class _ScriptStepState extends State<ScriptStep> {
   List<String> kokoroVoices = const [];
   String? auditioningId;
   int _auditionSeq = 0;
+  String? kokoroVoicesError;
+  String _serverStrippedSig = '';
   Json? server;
   bool saving = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_viewInitialized) {
+      _viewInitialized = true;
+      _view = Scope.of(context).proMode ? 'all' : 'storyboard';
+    }
+  }
 
   @override
   void initState() {
@@ -66,9 +79,9 @@ class _ScriptStepState extends State<ScriptStep> {
     try {
       final st = await Scope.read(context).api!.settings();
       final list = (((st['kokoro'] as Json?)?['voices'] as List?) ?? const []).cast<String>();
-      if (mounted) setState(() => kokoroVoices = list);
-    } on ApiException {
-      // keep fallback dropdown empty if offline/test
+      if (mounted) setState(() { kokoroVoices = list; kokoroVoicesError = null; });
+    } on ApiException catch (e) {
+      if (mounted) setState(() => kokoroVoicesError = e.message);
     }
   }
 
@@ -88,6 +101,7 @@ class _ScriptStepState extends State<ScriptStep> {
     sceneLines.clear();
     server = jsonDecode(jsonEncode(script)) as Json;
     sig = jsonEncode(script);
+    _serverStrippedSig = jsonEncode(_stripNulls(server!));
     final cast = ((script['cast'] as List?) ?? []).cast<Json>();
     for (final ch in cast) {
       final cid = '${ch['id']}';
@@ -190,7 +204,7 @@ class _ScriptStepState extends State<ScriptStep> {
     return d;
   }
 
-  bool get dirty => server != null && jsonEncode(_stripNulls(_draft())) != jsonEncode(_stripNulls(server!));
+  bool get dirty => server != null && jsonEncode(_stripNulls(_draft())) != _serverStrippedSig;
   dynamic _stripNulls(dynamic v) => v is Map ? {for (final e in v.entries.where((e) => e.value != null)) e.key: _stripNulls(e.value)} : v is List ? v.map(_stripNulls).toList() : v;
 
   Future<bool> save({String reason = 'edited in app'}) async {
@@ -364,7 +378,19 @@ class _ScriptStepState extends State<ScriptStep> {
           else ..._editor(context, script, s),
         ])),
       ]),
-      if (dirty) Positioned(left: 0, right: 0, bottom: 0, child: _SaveBar(saving: saving, onSave: save, onDiscard: () => setState(() => _load(server!)))),
+      if (dirty)
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: 0,
+          child: _SaveBar(
+            saving: saving,
+            words: _totalWords(script),
+            target: ((p['checklist']?['estimate'] as Json?)?['target'] as List?)?.cast<num>(),
+            onSave: save,
+            onDiscard: () => setState(() => _load(server!)),
+          ),
+        ),
     ]);
   }
 
@@ -373,7 +399,7 @@ class _ScriptStepState extends State<ScriptStep> {
     final scenes = (server?['scenes'] as List?)?.cast<Json>() ?? const [];
     if (server == null) return const [Center(child: CircularProgressIndicator())];
     final hist = ((s.project!['history'] as List?) ?? []).length;
-    final showReview = _view == 'all' || _view == 'review';
+    final showReview = _view == 'all' || _view == 'review' || (!s.proMode && _view == 'storyboard');
     final showBoard = _view == 'all' || _view == 'storyboard';
     final showCast = _view == 'all' || _view == 'cast';
     final showLocks = _view == 'cast' || (_view == 'all' && s.proMode);
@@ -399,12 +425,35 @@ class _ScriptStepState extends State<ScriptStep> {
         ]),
       ),
       const SizedBox(height: 10),
-      const Align(alignment: Alignment.centerLeft, child: StyleChip()),
+      Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+        const StyleChip(),
+        ActionChip(
+          avatar: const Icon(Icons.tune, size: 16),
+          label: const Text('Edit brief'),
+          onPressed: () {
+            final app = Scope.read(context);
+            final proj = app.project;
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => CreateShortPage(
+                  editSlug: app.slug,
+                  initialBrief: proj?['brief'] as Json?,
+                  initialStyle: proj?['style'] as String?,
+                  initialFormat: proj?['format'] as String?,
+                ),
+              ),
+            );
+          },
+        ),
+      ]),
       const SizedBox(height: 12),
-      if (showReview || !s.proMode) ...[
+      if (showReview) ...[
         ReviewCard(onFix: (scenes, instruction, allowGlobal, title) => aiEdit(scenes: scenes, initial: instruction, allowGlobal: allowGlobal, title: title)),
-        const PolishCard(),
-        if (s.variants.isNotEmpty) ...[const SizedBox(height: 12), const VersionsCard()],
+        if (_view == 'all' || _view == 'review') ...[
+          const PolishCard(),
+          if (s.variants.isNotEmpty) ...[const SizedBox(height: 12), const VersionsCard()],
+        ],
         const SizedBox(height: 12),
       ],
       if (showBoard) ...[
@@ -427,6 +476,17 @@ class _ScriptStepState extends State<ScriptStep> {
           onAdd: addLock, onRemove: removeLock,
         ),
         const SizedBox(height: 12),
+      ],
+      if (showCast && kokoroVoicesError != null) ...[
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Row(children: [
+            const Icon(Icons.warning_amber_rounded, color: Palette.warn, size: 18),
+            const SizedBox(width: 8),
+            Expanded(child: Text('Could not load voice list: $kokoroVoicesError', style: t.textTheme.bodySmall)),
+            TextButton(onPressed: _loadVoices, child: const Text('Retry')),
+          ]),
+        ),
       ],
       if (showCast) ...[
         _CastSection(
@@ -461,7 +521,7 @@ class _ScriptStepState extends State<ScriptStep> {
         ),
         const SizedBox(height: 12),
       ],
-      if (showCast || _view == 'all') ...[
+      if (showCast || (_view == 'all' && s.proMode)) ...[
         ConversationOptionsCard(
           value: ((s.project?['brief'] as Json?)?['conversation'] as Json?) ?? const {'addressByName': true, 'characterDepth': true},
           artStyle: s.project?['artStyle'] as Json?,
@@ -485,11 +545,25 @@ class _ScriptStepState extends State<ScriptStep> {
         },
         icon: const Icon(Icons.refresh), label: const Text('Rewrite whole script'),
       )),
-      Text('', style: t.textTheme.bodySmall),
     ];
   }
 
   int _words(String x) => x.trim().isEmpty ? 0 : x.trim().split(RegExp(r'\s+')).length;
+
+  int _totalWords(Json? script) {
+    final scenes = (script?['scenes'] as List?)?.cast<Json>() ?? const [];
+    var total = 0;
+    for (final sc in scenes) {
+      final id = '${sc['id']}';
+      final lines = sceneLines[id] ?? const [];
+      if (lines.isNotEmpty) {
+        for (final l in lines) { total += _words(l.text.text); }
+      } else {
+        total += _words(c['$id.narration']?.text ?? '${sc['narration'] ?? ''}');
+      }
+    }
+    return total;
+  }
 }
 
 class _Write extends StatefulWidget {
@@ -531,17 +605,40 @@ class _WriteState extends State<_Write> {
       help: 'The writer follows the proven structure for this format: strong hook, one idea per scene, a loopable ending.',
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(widget.topic, style: t.textTheme.titleMedium),
-        const SizedBox(height: 14),
-        ConversationOptionsCard(
-          value: _conv,
-          artStyle: widget.artStyle,
-          kokoroVoices: widget.kokoroVoices,
-          initiallyExpanded: false,
-          onChanged: (next) {
-            setState(() => _conv = next);
-            widget.onSaveConversation(next);
-          },
-        ),
+        const SizedBox(height: 10),
+        Wrap(spacing: 8, runSpacing: 6, children: [
+          ActionChip(
+            avatar: const Icon(Icons.tune, size: 16),
+            label: const Text('Edit brief'),
+            onPressed: () {
+              final proj = s.project;
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => CreateShortPage(
+                    editSlug: s.slug,
+                    initialBrief: proj?['brief'] as Json?,
+                    initialStyle: proj?['style'] as String?,
+                    initialFormat: proj?['format'] as String?,
+                  ),
+                ),
+              );
+            },
+          ),
+        ]),
+        if (s.proMode) ...[
+          const SizedBox(height: 14),
+          ConversationOptionsCard(
+            value: _conv,
+            artStyle: widget.artStyle,
+            kokoroVoices: widget.kokoroVoices,
+            initiallyExpanded: false,
+            onChanged: (next) {
+              setState(() => _conv = next);
+              widget.onSaveConversation(next);
+            },
+          ),
+        ],
         const SizedBox(height: 14),
         if (s.busy) ...[
           const Text('Writing…'),
@@ -714,13 +811,17 @@ class _SceneCard extends StatelessWidget {
 }
 
 class _SaveBar extends StatelessWidget {
-  const _SaveBar({required this.saving, required this.onSave, required this.onDiscard});
+  const _SaveBar({required this.saving, required this.words, this.target, required this.onSave, required this.onDiscard});
   final bool saving;
+  final int words;
+  final List<num>? target;
   final Future<bool> Function({String reason}) onSave;
   final VoidCallback onDiscard;
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final secs = (words / 2.7).round();
+    final targetText = target != null && target!.length == 2 ? ' / target ${target![0]}–${target![1]}s' : '';
     return Material(
       elevation: 8,
       color: cs.surfaceContainerHigh,
@@ -729,7 +830,13 @@ class _SaveBar extends StatelessWidget {
         child: Row(children: [
           const Icon(Icons.edit, size: 18),
           const SizedBox(width: 8),
-          const Expanded(child: Text('Unsaved edits', style: TextStyle(fontWeight: FontWeight.w600))),
+          Expanded(
+            child: Text(
+              'Unsaved edits · $words words (~${secs}s$targetText)',
+              style: const TextStyle(fontWeight: FontWeight.w600),
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
           TextButton(onPressed: saving ? null : onDiscard, child: const Text('Discard')),
           const SizedBox(width: 6),
           FilledButton(onPressed: saving ? null : () => onSave(), child: saving ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('Save')),

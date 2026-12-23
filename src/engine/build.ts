@@ -17,7 +17,7 @@ import type { Project } from "../project.ts";
  * Bring the project up to date, doing only the work the graph says is needed.
  * Edit a single scene's narration and only that scene is re-voiced; edit nothing and nothing runs.
  */
-export async function build(pr: Project, o: { force?: boolean; noRender?: boolean } = {}): Promise<{ ok: boolean; ran: string[] }> {
+export async function build(pr: Project, o: { force?: boolean; noRender?: boolean; quality?: "draft" | "looks" | "delivery" } = {}): Promise<{ ok: boolean; ran: string[] }> {
   const before = plan(pr);
   await scriptStage(pr, false);
   await voiceStage(pr, o.force);
@@ -38,7 +38,7 @@ export async function build(pr: Project, o: { force?: boolean; noRender?: boolea
   }
   let ok = true;
   if (!o.noRender) {
-    await renderStage(pr, o.force);
+    await renderStage(pr, o.force, { quality: o.quality });
     ok = qaStage(pr, o.force);
     metaStage(pr, o.force);
   }

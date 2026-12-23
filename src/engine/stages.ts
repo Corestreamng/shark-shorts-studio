@@ -38,10 +38,10 @@ export function guardPaid(pr: Project, stage: string, o: { force?: boolean; conf
   if (e.paid) throw new PaidConfirmRequired(e);
 }
 
-export async function runStage(pr: Project, stage: string, o: { force?: boolean; n?: number; a?: number; b?: number } = {}): Promise<{ ok?: boolean }> {
+export async function runStage(pr: Project, stage: string, o: { force?: boolean; n?: number; a?: number; b?: number; quality?: "draft" | "looks" | "delivery" } = {}): Promise<{ ok?: boolean }> {
   const force = !!o.force;
   switch (stage as Stage) {
-    case "build": return { ok: (await build(pr, { force })).ok };
+    case "build": return { ok: (await build(pr, { force, quality: o.quality })).ok };
     case "draft": return { ok: (await build(pr, { force, noRender: true })).ok };
     case "script": await scriptStage(pr, true); return {};
     case "review": await reviewStage(pr); return {};

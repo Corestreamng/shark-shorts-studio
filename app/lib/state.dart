@@ -34,13 +34,13 @@ class AppState extends ChangeNotifier {
   bool get busy => job != null && job!['state'] == 'running';
 
   Future<void> restore() async {
+    final p = await SharedPreferences.getInstance();
+    proMode = p.getBool('proMode') ?? false;
     final local = await _engine.start();
     if (local != null && await connect(local.url, local.token, quiet: false, persist: false)) {
       notifyListeners();
       return;
     }
-    final p = await SharedPreferences.getInstance();
-    proMode = p.getBool('proMode') ?? false;
     var url = p.getString('url');
     var token = p.getString('token');
     // Served by the studio server itself (phone opens http://ip:8787/?token=…): same origin, token in the URL.
@@ -142,10 +142,20 @@ class AppState extends ChangeNotifier {
   }
 
   /// Start a pipeline job and follow it until it ends.
-  Future<void> run(String stage, {bool force = false, bool confirm = false, int? n, int? a, int? b}) async {
-    job = await api!.run(slug!, stage, force: force, confirm: confirm, n: n, a: a, b: b);
+  Future<void> run(String stage, {bool force = false, bool confirm = false, int? n, int? a, int? b, String? quality}) async {
+    job = await api!.run(slug!, stage, force: force, confirm: confirm, n: n, a: a, b: b, quality: quality);
     notifyListeners();
     _startPolling();
+  }
+
+  /// Cancel the currently running job for the open project.
+  Future<void> cancelJob() async {
+    if (slug == null || api == null) return;
+    final j = await api!.cancelJob(slug!);
+    job = j;
+    _poll?.cancel();
+    notifyListeners();
+    await reload();
   }
 
   bool _polling = false;

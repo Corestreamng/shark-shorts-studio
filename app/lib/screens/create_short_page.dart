@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -6,31 +7,38 @@ import '../main.dart';
 import '../widgets/common.dart';
 import '../widgets/conversation_options.dart';
 import 'project_screen.dart';
+import 'sheets.dart';
 import 'steps/video_step.dart';
 import 'style_picker.dart';
 
 /// Step 0 of making a short: a page (not a modal) with room for the title, the format,
 /// the style picker and a live preview of each style's short sample clip.
+/// When [editSlug] is provided, it edits the existing project's brief in place instead of creating a new one.
 class CreateShortPage extends StatefulWidget {
-  const CreateShortPage({super.key, this.initialStyle, this.initialFormat});
+  const CreateShortPage({super.key, this.initialStyle, this.initialFormat, this.editSlug, this.initialBrief});
   final String? initialStyle;
   final String? initialFormat;
+  final String? editSlug;
+  final Json? initialBrief;
   @override
   State<CreateShortPage> createState() => _CreateShortPageState();
 }
 
 class _CreateShortPageState extends State<CreateShortPage> {
+  bool get _isEditing => widget.editSlug != null;
   Json? catalog;
   String? loadError;
-  late String format = widget.initialFormat ?? 'explainer';
-  late String? style = widget.initialStyle;
-  String? dramaStyle;
-  int durationSeconds = 60;
+  late String format = widget.initialBrief?['format'] as String? ?? widget.initialFormat ?? 'explainer';
+  late String? style = widget.initialBrief?['style'] as String? ?? widget.initialStyle;
+  late String? dramaStyle = widget.initialBrief?['dramaStyle'] as String?;
+  late int durationSeconds = (widget.initialBrief?['durationSeconds'] as num?)?.round() ?? 60;
   final customSec = TextEditingController();
   final topic = TextEditingController();
   final notes = TextEditingController();
   final assetsDir = TextEditingController();
-  Json conversation = {'addressByName': true, 'characterDepth': true};
+  late Json conversation = widget.initialBrief?['conversation'] is Map
+      ? Map<String, dynamic>.from(widget.initialBrief!['conversation'] as Map)
+      : {'addressByName': true, 'characterDepth': true};
   List<String> kokoroVoices = const [];
   bool busy = false;
 
@@ -54,6 +62,16 @@ class _CreateShortPageState extends State<CreateShortPage> {
   @override
   void initState() {
     super.initState();
+    final b = widget.initialBrief;
+    if (b != null) {
+      topic.text = '${b['topic'] ?? ''}';
+      notes.text = '${b['notes'] ?? ''}';
+      assetsDir.text = '${b['assetsDir'] ?? ''}';
+      final sec = (b['durationSeconds'] as num?)?.round();
+      if (sec != null && !_lengthPresets.any((p) => p.$1 == sec)) {
+        customSec.text = '$sec';
+      }
+    }
     _load();
   }
 
@@ -100,19 +118,100 @@ class _CreateShortPageState extends State<CreateShortPage> {
   bool get needsDrama => const ['drama', 'mythic', 'animated-story'].contains(format);
 
   void _pickFormat(String f) {
+    final prevStyle = style;
     format = f;
     final def = formats.where((x) => x['id'] == f).firstOrNull?['defaultStyle'] as String?;
     final ok = artStylesFor(catalog, f).map((s) => s['id']).toSet();
-    if (style == null || !ok.contains(style)) style = def ?? (ok.isNotEmpty ? ok.first as String : null);
+    if (style == null || !ok.contains(style)) {
+      style = def ?? (ok.isNotEmpty ? ok.first as String : null);
+      if (prevStyle != null && style != prevStyle && mounted) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) toast(context, 'Style switched to match the new format.');
+        });
+      }
+    }
     if (!needsDrama) dramaStyle = null;
     if (f == 'drama' && dramaStyle == null) dramaStyle = 'revenge-reversal';
   }
 
-  Future<void> create() async {
+  Future<void> _submit() async {
     final s = Scope.read(context);
     if (topic.text.trim().isEmpty) return toast(context, 'Give your video a title or topic first.', error: true);
     setState(() => busy = true);
     try {
+      if (_isEditing) {
+        final prev = widget.initialBrief ?? const {};
+        final nextTopic = topic.text.trim();
+        final nextNotes = notes.text.trim();
+        final prevTopic = '${prev['topic'] ?? ''}'.trim();
+        final prevNotes = '${prev['notes'] ?? ''}'.trim();
+        final prevFormat = '${prev['format'] ?? format}';
+        final prevDuration = (prev['durationSeconds'] as num?)?.round();
+        final prevStyle = prev['style'] as String?;
+        final prevDrama = prev['dramaStyle'] as String?;
+
+        final prevConv = prev['conversation'] ?? const {'addressByName': true, 'characterDepth': true};
+        final storyChanged = nextTopic != prevTopic ||
+            nextNotes != prevNotes ||
+            format != prevFormat ||
+            durationSeconds != prevDuration ||
+            jsonEncode(conversation) != jsonEncode(prevConv);
+        final styleChanged = style != prevStyle || dramaStyle != prevDrama;
+
+        await s.api!.updateBrief(
+          widget.editSlug!,
+          topic: nextTopic,
+          notes: nextNotes.isEmpty ? null : nextNotes,
+          format: format,
+          style: style,
+          dramaStyle: dramaStyle,
+          durationSeconds: durationSeconds,
+          assetsDir: assetsDir.text.trim().isEmpty ? null : assetsDir.text.trim(),
+          conversation: conversation,
+        );
+        await s.reload();
+        await s.refreshProjects();
+        if (!mounted) return;
+        final hasScript = s.project?['hasScript'] == true;
+        if (storyChanged && hasScript) {
+          final rewrite = await showDialog<bool>(
+            context: context,
+            builder: (d) => AlertDialog(
+              title: const Text('Brief updated'),
+              content: Text(
+                'You changed details that shape the script (topic, notes, format, or length). '
+                'Would you like to rewrite the script now to match? Your current script stays in History.'
+                '${styleChanged ? '\n\nYour new style will also update pictures and video on the next build.' : ''}',
+              ),
+              actions: [
+                TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Keep current script')),
+                FilledButton.icon(
+                  onPressed: () => Navigator.pop(d, true),
+                  icon: const Icon(Icons.auto_awesome, size: 18),
+                  label: const Text('Rewrite script now'),
+                ),
+              ],
+            ),
+          );
+          if (!mounted) return;
+          if (rewrite == true) {
+            await runStage(context, 'script');
+          } else {
+            toast(context, styleChanged ? 'Brief updated — style changes will rebuild next' : 'Brief updated');
+          }
+          if (!mounted) return;
+          Navigator.of(context).pop(true);
+          return;
+        }
+        toast(
+          context,
+          styleChanged
+              ? 'Brief updated — pictures and video marked to update'
+              : 'Brief updated',
+        );
+        Navigator.of(context).pop(true);
+        return;
+      }
       final p = await s.api!.createProject(
         format, topic.text.trim(),
         notes.text.trim().isEmpty ? null : notes.text.trim(),
@@ -138,7 +237,7 @@ class _CreateShortPageState extends State<CreateShortPage> {
     final t = Theme.of(context);
     if (catalog == null) {
       return Scaffold(
-        appBar: AppBar(title: const StudioBrandTitle(subtitle: 'Step 0 · Create a short')),
+        appBar: AppBar(title: StudioBrandTitle(subtitle: _isEditing ? 'Step 0 · Edit brief' : 'Step 0 · Create a short')),
         body: Center(
           child: loadError != null
               ? Padding(padding: const EdgeInsets.all(32), child: Text(loadError!, textAlign: TextAlign.center))
@@ -148,20 +247,21 @@ class _CreateShortPageState extends State<CreateShortPage> {
     }
     final styles = artStylesFor(catalog, format);
     final sel = styles.where((s) => s['id'] == style).firstOrNull;
+    final proMode = Scope.of(context).proMode;
     final summary = [if (sel != null) '${sel['label']}', '${fmt?['label'] ?? format}', '${durationSeconds}s'].join(' · ');
     return Scaffold(
       appBar: AppBar(
         titleSpacing: 0,
-        title: const StudioBrandTitle(subtitle: 'Step 0 · Create a short'),
+        title: StudioBrandTitle(subtitle: _isEditing ? 'Step 0 · Edit brief' : 'Step 0 · Create a short'),
       ),
-      bottomNavigationBar: _CreateBar(busy: busy, summary: summary, onPressed: create),
+      bottomNavigationBar: _CreateBar(busy: busy, isEditing: _isEditing, summary: summary, onPressed: _submit),
       body: SingleChildScrollView(
         padding: EdgeInsets.fromLTRB(16, 12, 16, 28 + MediaQuery.of(context).viewInsets.bottom),
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 980),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const _StageHeader(),
+              _StageHeader(isEditing: _isEditing),
               const SizedBox(height: 16),
               Section(
                 title: 'Title & idea',
@@ -195,18 +295,19 @@ class _CreateShortPageState extends State<CreateShortPage> {
                         selected: durationSeconds == sec && customSec.text.isEmpty,
                         onSelected: (_) => setState(() { durationSeconds = sec; customSec.clear(); }),
                       ),
-                    SizedBox(
-                      width: 112,
-                      child: TextField(
-                        controller: customSec,
-                        keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(isDense: true, hintText: 'Custom (s)', contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8)),
-                        onChanged: (v) {
-                          final parsed = int.tryParse(v.trim());
-                          if (parsed != null && parsed >= 10 && parsed <= 300) setState(() => durationSeconds = parsed);
-                        },
+                    if (proMode)
+                      SizedBox(
+                        width: 112,
+                        child: TextField(
+                          controller: customSec,
+                          keyboardType: TextInputType.number,
+                          decoration: const InputDecoration(isDense: true, hintText: 'Custom (s)', contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8)),
+                          onChanged: (v) {
+                            final parsed = int.tryParse(v.trim());
+                            if (parsed != null && parsed >= 10 && parsed <= 300) setState(() => durationSeconds = parsed);
+                          },
+                        ),
                       ),
-                    ),
                   ]),
                 ]),
               ),
@@ -253,44 +354,46 @@ class _CreateShortPageState extends State<CreateShortPage> {
                   ),
                 ]),
               ),
-              const SizedBox(height: 16),
-              Section(
-                title: 'Script & voices',
-                trailing: const Pill('optional'),
-                help: 'Extra direction for the writer, characters and voices, or your own pictures and clips.',
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  TextField(controller: notes, maxLines: 2, decoration: InputDecoration(labelText: 'Notes for the writer (optional)', hintText: fmt?['factual'] == true ? 'audience, device/platform, sources to use, things to avoid' : 'tone, characters, things to avoid')),
-                  const SizedBox(height: 12),
-                  ConversationOptionsCard(
-                    value: conversation,
-                    artStyle: sel,
-                    kokoroVoices: kokoroVoices,
-                    initiallyExpanded: false,
-                    onChanged: (v) => setState(() => conversation = v),
-                  ),
-                  const SizedBox(height: 12),
-                  Row(children: [
-                    Expanded(child: TextField(controller: assetsDir, decoration: const InputDecoration(labelText: 'Pictures & clips folder (optional)', hintText: 'Folder of screenshots, GIFs, video clips or .md guides'))),
-                    if (!kIsWeb) ...[
-                      const SizedBox(width: 8),
-                      IconButton(
-                        tooltip: 'Browse folder…',
-                        icon: const Icon(Icons.folder_open),
-                        onPressed: () async {
-                          final picked = await FilePicker.pickDirectory();
-                          if (picked != null && picked.scheme != 'content') {
-                            setState(() => assetsDir.text = picked.scheme == 'file' ? picked.toFilePath() : picked.toString());
-                          }
-                        },
-                      ),
-                    ],
+              if (proMode || (_isEditing && (notes.text.isNotEmpty || assetsDir.text.isNotEmpty))) ...[
+                const SizedBox(height: 16),
+                Section(
+                  title: 'Script & voices',
+                  trailing: const Pill('optional'),
+                  help: 'Extra direction for the writer, characters and voices, or your own pictures and clips.',
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    TextField(controller: notes, maxLines: 2, decoration: InputDecoration(labelText: 'Notes for the writer (optional)', hintText: fmt?['factual'] == true ? 'audience, device/platform, sources to use, things to avoid' : 'tone, characters, things to avoid')),
+                    const SizedBox(height: 12),
+                    ConversationOptionsCard(
+                      value: conversation,
+                      artStyle: sel,
+                      kokoroVoices: kokoroVoices,
+                      initiallyExpanded: false,
+                      onChanged: (v) => setState(() => conversation = v),
+                    ),
+                    const SizedBox(height: 12),
+                    Row(children: [
+                      Expanded(child: TextField(controller: assetsDir, decoration: const InputDecoration(labelText: 'Pictures & clips folder (optional)', hintText: 'Folder of screenshots, GIFs, video clips or .md guides'))),
+                      if (!kIsWeb) ...[
+                        const SizedBox(width: 8),
+                        IconButton(
+                          tooltip: 'Browse folder…',
+                          icon: const Icon(Icons.folder_open),
+                          onPressed: () async {
+                            final picked = await FilePicker.pickDirectory();
+                            if (picked != null && picked.scheme != 'content') {
+                              setState(() => assetsDir.text = picked.scheme == 'file' ? picked.toFilePath() : picked.toString());
+                            }
+                          },
+                        ),
+                      ],
+                    ]),
+                    if (fmt?['factual'] == true) Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Row(children: [const Icon(Icons.verified_outlined, size: 16, color: Palette.ok), const SizedBox(width: 6), Expanded(child: Text('Facts are researched and checked against sources before anything is written.', style: t.textTheme.bodySmall))]),
+                    ),
                   ]),
-                  if (fmt?['factual'] == true) Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: Row(children: [const Icon(Icons.verified_outlined, size: 16, color: Palette.ok), const SizedBox(width: 6), Expanded(child: Text('Facts are researched and checked against sources before anything is written.', style: t.textTheme.bodySmall))]),
-                  ),
-                ]),
-              ),
+                ),
+              ],
             ]),
           ),
         ),
@@ -299,12 +402,13 @@ class _CreateShortPageState extends State<CreateShortPage> {
   }
 }
 
-/// Step 0 headline and the six-stage flow so the person sees where creating sits.
+/// Step 0 headline and the six-stage flow so the person sees where creating/editing sits.
 class _StageHeader extends StatelessWidget {
-  const _StageHeader();
+  const _StageHeader({required this.isEditing});
+  final bool isEditing;
 
   static const _stages = [
-    ('0', 'Create'),
+    ('0', 'Brief'),
     ('1', 'Script'),
     ('2', 'Voice'),
     ('3', 'Pictures'),
@@ -322,15 +426,17 @@ class _StageHeader extends StatelessWidget {
         padding: const EdgeInsets.all(18),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
-            const Icon(Icons.add_circle_outline, color: Palette.seafoam),
+            Icon(isEditing ? Icons.tune : Icons.add_circle_outline, color: Palette.seafoam),
             const SizedBox(width: 8),
-            Text('Step 0 · Create a short', style: t.textTheme.labelLarge?.copyWith(color: Palette.seafoam, fontWeight: FontWeight.w800)),
+            Text(isEditing ? 'Step 0 · Project brief' : 'Step 0 · Create a short', style: t.textTheme.labelLarge?.copyWith(color: Palette.seafoam, fontWeight: FontWeight.w800)),
           ]),
           const SizedBox(height: 6),
-          Text('Start with a title and a style', style: t.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
+          Text(isEditing ? 'Update your short\'s brief' : 'Start with a title and a style', style: t.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
           const SizedBox(height: 4),
           Text(
-            'Give your short a title, pick the look you like and watch its sample clip. Then the studio walks you through Script, Voice, Pictures, Video and Publish.',
+            isEditing
+                ? 'Changes here update this project directly — no duplicate project is created, and your existing script is kept until you rewrite it.'
+                : 'Give your short a title, pick the look you like and watch its sample clip. Then the studio walks you through Script, Voice, Pictures, Video and Publish.',
             style: t.textTheme.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
           ),
           const SizedBox(height: 14),
@@ -367,12 +473,45 @@ class _StylePreviewCard extends StatelessWidget {
     final cs = t.colorScheme;
     final api = Scope.maybeOf(context)?.api;
     final id = '${style['id']}';
-    final clipAsset = sampleStyleClip(style);
+    final th = (style['theme'] as Json?) ?? const {};
+    Color parseHex(String? h, Color fallback) {
+      if (h == null || h.isEmpty) return fallback;
+      final clean = h.replaceAll('#', '');
+      final v = int.tryParse('ff$clean', radix: 16);
+      return v == null ? fallback : Color(v);
+    }
+    final sw = ((style['swatch'] as List?) ?? const []).cast<String>();
+    final ground = parseHex('${th['ground'] ?? ''}', cs.surfaceContainerHighest);
+    final ink = parseHex('${th['ink'] ?? ''}', cs.onSurface);
+    final accent = parseHex('${th['accent'] ?? ''}', Palette.seafoam);
+    final swatchFallback = Container(
+      color: ground,
+      padding: const EdgeInsets.all(12),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          for (final c in sw.take(4))
+            Container(
+              width: 14, height: 14,
+              margin: const EdgeInsets.only(right: 4),
+              decoration: BoxDecoration(color: parseHex(c, accent), shape: BoxShape.circle, border: Border.all(color: ink.withValues(alpha: .3))),
+            ),
+        ]),
+        const Spacer(),
+        Text('Aa', style: TextStyle(color: ink, fontSize: 30, fontWeight: FontWeight.w900, height: 1)),
+        const SizedBox(height: 6),
+        Container(height: 6, width: 56, decoration: BoxDecoration(color: accent, borderRadius: BorderRadius.circular(3))),
+      ]),
+    );
+    final clipAsset = style['hasPreview'] == true ? sampleStyleClip(style) : null;
     final clipUrl = api != null && style['hasPreview'] == true ? api.stylePreviewUrl(id) : null;
     final hasClip = clipAsset != null || clipUrl != null;
     final poster = api != null && style['hasPoster'] == true
-        ? Image.network(api.stylePosterUrl(id), fit: BoxFit.cover, errorBuilder: (_, _, _) => Image.asset('assets/styles/$id.webp', fit: BoxFit.cover))
-        : Image.asset('assets/styles/$id.webp', fit: BoxFit.cover);
+        ? Image.network(
+            api.stylePosterUrl(id),
+            fit: BoxFit.cover,
+            errorBuilder: (_, _, _) => Image.asset('assets/styles/$id.webp', fit: BoxFit.cover, errorBuilder: (_, _, _) => swatchFallback),
+          )
+        : Image.asset('assets/styles/$id.webp', fit: BoxFit.cover, errorBuilder: (_, _, _) => swatchFallback);
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -427,10 +566,11 @@ class _StylePreviewCard extends StatelessWidget {
   }
 }
 
-/// Sticky bottom bar with the Create action so it stays in reach while choosing a style.
+/// Sticky bottom bar with the Create / Save action so it stays in reach while choosing a style.
 class _CreateBar extends StatelessWidget {
-  const _CreateBar({required this.busy, required this.summary, required this.onPressed});
+  const _CreateBar({required this.busy, required this.isEditing, required this.summary, required this.onPressed});
   final bool busy;
+  final bool isEditing;
   final String summary;
   final VoidCallback onPressed;
 
@@ -452,10 +592,16 @@ class _CreateBar extends StatelessWidget {
               child: Row(children: [
                 Expanded(child: Text(summary, maxLines: 1, overflow: TextOverflow.ellipsis, style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant))),
                 const SizedBox(width: 12),
+                if (isEditing) ...[
+                  TextButton(onPressed: busy ? null : () => Navigator.of(context).pop(false), child: const Text('Cancel')),
+                  const SizedBox(width: 6),
+                ],
                 FilledButton.icon(
                   onPressed: busy ? null : onPressed,
-                  icon: busy ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.arrow_forward, size: 18),
-                  label: Text(busy ? 'Creating…' : 'Create short'),
+                  icon: busy
+                      ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                      : Icon(isEditing ? Icons.check : Icons.arrow_forward, size: 18),
+                  label: Text(busy ? (isEditing ? 'Saving…' : 'Creating…') : (isEditing ? 'Save brief' : 'Create short')),
                 ),
               ]),
             ),

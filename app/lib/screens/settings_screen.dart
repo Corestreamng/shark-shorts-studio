@@ -25,6 +25,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Json? modelCatalog;
   bool loadingModels = false;
   bool testingLlm = false;
+  bool savingAi = false;
   Json? testResult;
   String? error;
 
@@ -32,9 +33,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
     for (final n in [
       'ANTHROPIC_API_KEY', 'GEMINI_API_KEY', 'OPENAI_API_KEY', 'OPENAI_BASE_URL',
       'OPENAI_MODEL', 'CLAUDE_CLI_MODEL', 'SCRIPT_MODEL', 'GEMINI_MODEL',
-      'GEMINI_CLI_MODEL', 'AGY_MODEL', 'ELEVENLABS_API_KEY', 'LLM_COMMAND',
+      'GEMINI_CLI_MODEL', 'AGY_MODEL', 'OPENCODE_MODEL', 'GROK_MODEL', 'CODEX_MODEL', 'AIDER_MODEL', 'ELEVENLABS_API_KEY', 'LLM_COMMAND',
     ]) n: TextEditingController(),
   };
+  final brandOpenAiKey = TextEditingController();
   final name = TextEditingController(), handle = TextEditingController(), niche = TextEditingController();
   String llm = 'auto', selectedCardId = '', tts = 'silent', image = 'placeholder', piperModel = '', kokoroVoice = 'af_heart';
 
@@ -54,6 +56,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     for (final c in k.values) {
       c.dispose();
     }
+    brandOpenAiKey.dispose();
     name.dispose();
     handle.dispose();
     niche.dispose();
@@ -67,8 +70,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final resolvedId = '${(r['doctor'] as Json?)?['resolved']?['llm'] ?? 'none'}';
     st = r;
     if (!keepChoices) {
-      final rawLlm = '${pv['llm']}';
-      llm = (rawLlm == 'auto' && resolvedId != 'none') ? resolvedId : rawLlm;
+      llm = '${pv['llm']}';
       if (selectedCardId.isEmpty) selectedCardId = resolvedId != 'none' ? resolvedId : 'agy';
       tts = '${pv['tts']}';
       image = '${pv['image']}';
@@ -78,7 +80,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       handle.text = '${ch['handle']}';
       niche.text = '${ch['niche']}';
     }
-    for (final n in ['OPENAI_BASE_URL', 'OPENAI_MODEL', 'CLAUDE_CLI_MODEL', 'SCRIPT_MODEL', 'GEMINI_MODEL', 'GEMINI_CLI_MODEL', 'AGY_MODEL', 'LLM_COMMAND']) {
+    for (final n in ['OPENAI_BASE_URL', 'OPENAI_MODEL', 'CLAUDE_CLI_MODEL', 'SCRIPT_MODEL', 'GEMINI_MODEL', 'GEMINI_CLI_MODEL', 'AGY_MODEL', 'OPENCODE_MODEL', 'GROK_MODEL', 'CODEX_MODEL', 'AIDER_MODEL', 'LLM_COMMAND']) {
       k[n]!.text = '${keys[n] ?? ''}';
     }
   }
@@ -126,6 +128,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _saveAndActivateAi(String targetId, List<String> saveKeys, String chosenLlm) async {
+    if (savingAi) return;
+    setState(() => savingAi = true);
     try {
       final state = Scope.read(context);
       final keyBody = <String, String>{};
@@ -152,16 +156,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
       if (mounted) toast(context, chosenLlm == 'auto' ? 'AI settings saved (Auto fallback)' : 'Active AI set to $targetId');
     } on ApiException catch (e) {
       if (mounted) toast(context, e.message, error: true);
+    } finally {
+      if (mounted) setState(() => savingAi = false);
     }
   }
 
   Future<void> _testAi(String targetId) async {
+    if (testingLlm) return;
     setState(() {
       testingLlm = true;
       testResult = null;
     });
+    final overrides = <String, String>{};
+    for (final entry in k.entries) {
+      final v = entry.value.text.trim();
+      if (v.isNotEmpty) overrides[entry.key] = v;
+    }
     try {
-      final r = await Scope.read(context).api!.testLlm(provider: targetId);
+      final r = await Scope.read(context).api!.testLlm(provider: targetId, overrides: overrides);
       if (mounted) setState(() => testResult = {...r, 'target': targetId});
     } on ApiException catch (e) {
       if (mounted) setState(() => testResult = {'ok': false, 'error': e.message, 'target': targetId});
@@ -184,12 +196,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (mounted) _load();
   }
 
-  static const _navItems = <({_SettingsSection id, String label, IconData icon})>[
-    (id: _SettingsSection.overview, label: 'Overview', icon: Icons.dashboard_outlined),
-    (id: _SettingsSection.ai, label: 'AI Writer', icon: Icons.smart_toy_outlined),
-    (id: _SettingsSection.voice, label: 'Voice & Pacing', icon: Icons.record_voice_over_outlined),
-    (id: _SettingsSection.brand, label: 'Visuals & Brand', icon: Icons.palette_outlined),
-    (id: _SettingsSection.system, label: 'System', icon: Icons.settings_outlined),
+  static const _navItems = <({_SettingsSection id, String label, String subtitle, IconData icon})>[
+    (id: _SettingsSection.overview, label: 'Overview', subtitle: 'Readiness & mode', icon: Icons.dashboard_outlined),
+    (id: _SettingsSection.ai, label: 'AI Writer', subtitle: 'Providers & models', icon: Icons.smart_toy_outlined),
+    (id: _SettingsSection.voice, label: 'Voice & Pacing', subtitle: 'Narrators & speed', icon: Icons.record_voice_over_outlined),
+    (id: _SettingsSection.brand, label: 'Visuals & Brand', subtitle: 'Images & channel', icon: Icons.palette_outlined),
+    (id: _SettingsSection.system, label: 'System', subtitle: 'Models, CLI & server', icon: Icons.settings_outlined),
   ];
 
   @override
@@ -204,9 +216,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 40),
                 children: [
                   Align(
-                    alignment: Alignment.topLeft,
+                    alignment: Alignment.topCenter,
                     child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 720),
+                      constraints: const BoxConstraints(maxWidth: 760),
                       child: _buildSectionBody(context),
                     ),
                   ),
@@ -217,7 +229,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     SizedBox(
-                      width: 220,
+                      width: 248,
                       child: Material(
                         color: Theme.of(context).colorScheme.surfaceContainerLow,
                         child: ListView(
@@ -231,7 +243,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                                   selected: section == item.id,
                                   leading: Icon(item.icon, size: 20),
-                                  title: Text(item.label, style: const TextStyle(fontWeight: FontWeight.w600)),
+                                  title: Text(item.label, style: const TextStyle(fontWeight: FontWeight.w700)),
+                                  subtitle: Text(item.subtitle, style: const TextStyle(fontSize: 11)),
                                   onTap: () => setState(() => section = item.id),
                                 ),
                               ),
@@ -279,6 +292,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             modelCatalog: modelCatalog,
             loadingModels: loadingModels,
             testingLlm: testingLlm,
+            savingAi: savingAi,
             testResult: testResult,
             llm: llm,
             selectedCardId: selectedCardId,
@@ -336,15 +350,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
         _SettingsSection.brand => BrandTab(
             settings: st!,
             image: image,
-            openAiKeyCtrl: k['OPENAI_API_KEY']!,
+            openAiKeyCtrl: brandOpenAiKey,
             nameCtrl: name,
             handleCtrl: handle,
             nicheCtrl: niche,
             onImageChanged: (v) => setState(() => image = v),
             onSaveImage: () async {
-              if (image == 'openai' && k['OPENAI_API_KEY']!.text.trim().isNotEmpty) {
-                await Scope.read(context).api!.saveKeys({'OPENAI_API_KEY': k['OPENAI_API_KEY']!.text.trim()});
-                k['OPENAI_API_KEY']!.clear();
+              if (image == 'openai' && brandOpenAiKey.text.trim().isNotEmpty) {
+                await Scope.read(context).api!.saveKeys({'OPENAI_API_KEY': brandOpenAiKey.text.trim()});
+                brandOpenAiKey.clear();
               }
               await _save((a) => a.saveSettings({'providers': {'image': image}}), 'Image settings saved');
             },
@@ -363,6 +377,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final d = st!['doctor'] as Json;
     final checks = (d['checks'] as List).cast<Json>();
     final resolved = (d['resolved'] as Json?) ?? const {};
+    final provs = ((st!['llmProviders'] as List?) ?? const []).cast<Json>();
+    final llmId = '${resolved['llm'] ?? 'none'}';
+    final llmLabel = provs.cast<Json?>().firstWhere((p) => p?['id'] == llmId, orElse: () => null)?['label'] ?? (llmId == 'none' ? 'Not connected' : llmId);
+    final ttsId = '${resolved['tts'] ?? 'silent'}';
+    final ttsLabel = switch (ttsId) { 'kokoro' => 'Kokoro', 'piper' => 'Piper', 'elevenlabs' => 'ElevenLabs', 'espeak' => 'eSpeak', _ => 'Silent' };
+    final imgId = '${resolved['image'] ?? 'placeholder'}';
+    final imgLabel = imgId == 'openai' ? 'OpenAI Images' : 'Placeholders / uploads';
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Section(
         title: 'Interface mode',
@@ -401,17 +422,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
       Wrap(spacing: 8, runSpacing: 8, children: [
         ActionChip(
           avatar: const Icon(Icons.smart_toy_outlined, size: 16),
-          label: Text('AI: ${resolved['llm'] ?? 'none'}'),
+          label: Text('AI: $llmLabel'),
           onPressed: () => setState(() => section = _SettingsSection.ai),
         ),
         ActionChip(
           avatar: const Icon(Icons.record_voice_over_outlined, size: 16),
-          label: Text('Voice: ${resolved['tts'] ?? 'silent'}'),
+          label: Text('Voice: $ttsLabel'),
           onPressed: () => setState(() => section = _SettingsSection.voice),
         ),
         ActionChip(
           avatar: const Icon(Icons.palette_outlined, size: 16),
-          label: Text('Images: ${resolved['image'] ?? 'placeholder'}'),
+          label: Text('Images: $imgLabel'),
           onPressed: () => setState(() => section = _SettingsSection.brand),
         ),
       ]),

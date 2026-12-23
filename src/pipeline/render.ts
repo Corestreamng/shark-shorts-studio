@@ -56,7 +56,8 @@ export async function renderStage(pr: Project, force = false, opts: { quality?: 
   const lintOut = (lint.stdout + lint.stderr).trim();
   if (lint.status !== 0) log.warn(`hyperframes lint reported issues:\n${lintOut.split("\n").map(l => "      " + l).join("\n")}`);
   const fps = opts.fps ?? (Number(process.env.STUDIO_RENDER_FPS) || undefined);
-  const quality = opts.quality ?? (process.env.STUDIO_RENDER_QUALITY as "draft" | "looks" | "delivery" | undefined);
+  const bq = existsSync(pr.p("brief.json")) ? readJson<{ renderQuality?: "draft" | "looks" | "delivery" }>(pr.p("brief.json")).renderQuality : undefined;
+  const quality = opts.quality ?? bq ?? (process.env.STUDIO_RENDER_QUALITY as "draft" | "looks" | "delivery" | undefined);
   const workers = Number(process.env.STUDIO_RENDER_WORKERS) || undefined;
   run(bin, [
     ...pre, "render", "--output", out,

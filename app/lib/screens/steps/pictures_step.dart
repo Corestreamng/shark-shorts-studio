@@ -4,8 +4,10 @@ import 'package:flutter/material.dart';
 import '../../api.dart';
 import '../../main.dart';
 import '../../widgets/common.dart';
+import '../../widgets/video_opener.dart';
 import '../presenter_picker.dart';
 import '../project_screen.dart';
+import '../sheets.dart';
 import '../step_guide.dart';
 import '../../widgets/style_customize_card.dart';
 
@@ -50,14 +52,22 @@ class PicturesStep extends StatelessWidget {
         Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
           const PresenterChip(),
           Pill(needsPictures ? 'Needs pictures' : 'Drawn by code', color: needsPictures ? Palette.warn : Palette.ok, icon: needsPictures ? Icons.image_outlined : Icons.auto_awesome),
+          if (script != null)
+            FilledButton.tonalIcon(
+              onPressed: s.busy ? null : () => runStage(context, 'visuals'),
+              icon: const Icon(Icons.auto_awesome, size: 16),
+              label: Text(needsPictures ? 'Make the pictures' : 'Draw the pictures'),
+            ),
         ]),
         const SizedBox(height: 14),
         const _MediaFolderCard(),
         const SizedBox(height: 14),
-        const StyleCustomizeCard(),
-        const SizedBox(height: 14),
-        const DirectionCard(),
-        const SizedBox(height: 14),
+        if (s.proMode) ...[
+          const StyleCustomizeCard(),
+          const SizedBox(height: 14),
+          const DirectionCard(),
+          const SizedBox(height: 14),
+        ],
         if (script == null)
           const Section(title: 'Pictures', help: 'Write the script first — each scene gets a picture.', child: SizedBox.shrink())
         else
@@ -99,9 +109,14 @@ class PicturesStep extends StatelessWidget {
                       url: s.api!.assetUrl(s.slug!, '${sc['id']}', s.mediaVersion),
                       onUpload: () => upload(context, '${sc['id']}'),
                       onRemove: () async {
-                        await s.api!.removeAsset(s.slug!, '${sc['id']}');
-                        s.mediaVersion++;
-                        await s.reload();
+                        try {
+                          await s.api!.removeAsset(s.slug!, '${sc['id']}');
+                          s.mediaVersion++;
+                          await s.reload();
+                          if (context.mounted) toast(context, 'Removed your file from scene ${sc['id']}');
+                        } on ApiException catch (e) {
+                          if (context.mounted) toast(context, e.message, error: true);
+                        }
                       },
                     )),
                 ]),
@@ -153,7 +168,9 @@ class _MediaFolderCardState extends State<_MediaFolderCard> {
     if (dir.isEmpty) return toast(context, 'Choose or enter a folder path first.', error: true);
     setState(() => busy = true);
     try {
-      await s.api!.setMediaFolders(s.slug!, assetsDir: dir);
+      if (importAll) {
+        await s.api!.setMediaFolders(s.slug!, assetsDir: dir);
+      }
       final res = await s.api!.scanAssetsFolder(s.slug!, dir: dir);
       if (importAll) {
         final r = await s.api!.importProjectAssets(s.slug!, assetsDir: dir);
@@ -279,7 +296,24 @@ class _Tile extends StatelessWidget {
     } else if (asset == null) {
       pic = placeholder;
     } else if (isVideo) {
-      pic = Container(color: cs.surfaceContainerHighest, child: const Center(child: Icon(Icons.videocam, size: 36)));
+      pic = InkWell(
+        onTap: () async {
+          final opened = await openExternalUrl(url);
+          if (!opened && context.mounted) {
+            await copyText(context, url, 'Clip link copied — open in your browser to preview');
+          }
+        },
+        child: Container(
+          color: cs.surfaceContainerHighest,
+          child: Center(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              const Icon(Icons.play_circle_outline, size: 40, color: Palette.seafoam),
+              const SizedBox(height: 6),
+              Text('Tap to preview clip', style: t.textTheme.labelSmall?.copyWith(color: t.colorScheme.onSurfaceVariant)),
+            ]),
+          ),
+        ),
+      );
     } else {
       pic = Image.network(url, fit: BoxFit.cover, errorBuilder: (_, _, _) => frameUrl != null ? Image.network(frameUrl!, fit: BoxFit.cover, errorBuilder: (_, _, _) => placeholder) : const Center(child: Icon(Icons.broken_image_outlined)));
     }
@@ -291,23 +325,68 @@ class _Tile extends StatelessWidget {
         ),
         child: ClipRRect(borderRadius: BorderRadius.circular(13), child: AspectRatio(aspectRatio: 9 / 14, child: Stack(fit: StackFit.expand, children: [
           pic,
-          Positioned(left: 8, top: 8, child: Pill('Scene ${sc['id']}', color: const Color(0xFFBFEEE8))),
-          if (pinned) const Positioned(right: 8, top: 8, child: Pill('Pinned', color: Palette.ok, icon: Icons.push_pin)),
-          if (!pinned && generated) Positioned(right: 8, top: 8, child: Pill(isGraphic && frameUrl == null ? 'Diagram' : 'Generated', color: Palette.seafoam, icon: Icons.auto_awesome)),
-          if (ext == 'gif') const Positioned(left: 8, bottom: 8, child: Pill('GIF', color: Colors.white)),
+          Positioned(
+            left: 8, bottom: 8,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(color: Colors.black.withValues(alpha: .76), borderRadius: BorderRadius.circular(99)),
+              child: Text('Scene ${sc['id']}', style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
+            ),
+          ),
+          if (pinned)
+            Positioned(
+              right: 8, top: 8,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(color: Colors.black.withValues(alpha: .76), borderRadius: BorderRadius.circular(99)),
+                child: const Row(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(Icons.push_pin, size: 12, color: Palette.ok),
+                  SizedBox(width: 4),
+                  Text('Pinned', style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
+                ]),
+              ),
+            ),
+          if (!pinned && generated)
+            Positioned(
+              right: 8, top: 8,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(color: Colors.black.withValues(alpha: .76), borderRadius: BorderRadius.circular(99)),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  const Icon(Icons.auto_awesome, size: 12, color: Palette.seafoam),
+                  const SizedBox(width: 4),
+                  Text(isGraphic && frameUrl == null ? 'Diagram' : 'Generated', style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
+                ]),
+              ),
+            ),
+          if (ext == 'gif')
+            Positioned(
+              right: 8, bottom: 8,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(color: Colors.black.withValues(alpha: .76), borderRadius: BorderRadius.circular(99)),
+                child: const Text('GIF', style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
+              ),
+            ),
         ]))),
       ),
       const SizedBox(height: 8),
       Row(children: [
         Expanded(child: OutlinedButton(onPressed: onUpload, child: Text(pinned ? 'Replace' : (clipGuideText != null ? 'Upload clip' : (generated ? 'Replace' : 'Upload'))))),
-        PopupMenuButton<String>(
-          tooltip: 'More',
-          onSelected: (v) { if (v == 'copy') { copyText(context, clipGuideText ?? idea, clipGuideText != null ? 'Clip guide copied' : 'Picture idea copied'); } else { onRemove(); } },
-          itemBuilder: (_) => [
-            PopupMenuItem(value: 'copy', child: Text(clipGuideText != null ? 'Copy clip guide' : 'Copy the picture idea')),
-            if (pinned) const PopupMenuItem(value: 'remove', child: Text('Remove my file')),
-          ],
+        IconButton(
+          tooltip: clipGuideText != null ? 'Copy clip guide' : 'Copy the picture idea',
+          icon: const Icon(Icons.copy_outlined, size: 18),
+          visualDensity: VisualDensity.compact,
+          onPressed: () => copyText(context, clipGuideText ?? idea, clipGuideText != null ? 'Clip guide copied' : 'Picture idea copied'),
         ),
+        if (pinned)
+          PopupMenuButton<String>(
+            tooltip: 'More',
+            onSelected: (_) => onRemove(),
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: 'remove', child: Text('Remove my file')),
+            ],
+          ),
       ]),
     ]);
   }

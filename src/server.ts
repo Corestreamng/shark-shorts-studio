@@ -34,7 +34,7 @@ import { applyVariant, listVariants } from "./engine/variants.ts";
 import { estimate } from "./engine/estimate.ts";
 import { referencePath } from "./engine/benchmark.ts";
 import { factDebt, loadLedger } from "./engine/ledger.ts";
-import { createProject, setConversation, setDuration, setMediaFolders, setStyles } from "./engine/brief.ts";
+import { createProject, setBriefDetails, setConversation, setDuration, setMediaFolders, setRenderQuality, setStyles } from "./engine/brief.ts";
 import { importProjectAssets, loadVideoGuides, scanAssetsFolder } from "./engine/assets.ts";
 import { bundledStylePreviewVideoPath, installedStylePreviews, listPiperVoices, resourcesView, runResource, stylePreviewPosterPath, stylePreviewVideoPath } from "./resources.ts";
 import { STYLE_OPTIONS_META, cleanStyleOptions, listArtStyles, listCategories, listDramaStyles, loadArtStyle } from "./styles.ts";
@@ -57,8 +57,8 @@ const TOKEN = (() => {
 })();
 const WEB = existsSync(join(ROOT, "app", "build", "web")) ? join(ROOT, "app", "build", "web") : join(ROOT, "web");
 const SLUG = /^[a-z0-9][a-z0-9-]{0,80}$/, SCENE = /^[A-Za-z0-9_-]{1,32}$/;
-const KEYS = ["ANTHROPIC_API_KEY", "GEMINI_API_KEY", "OPENAI_API_KEY", "OPENAI_BASE_URL", "OPENAI_MODEL", "CLAUDE_CLI_MODEL", "SCRIPT_MODEL", "GEMINI_MODEL", "GEMINI_CLI_MODEL", "AGY_MODEL", "ELEVENLABS_API_KEY", "LLM_COMMAND"];
-const PLAIN_KEYS = new Set(["OPENAI_BASE_URL", "OPENAI_MODEL", "CLAUDE_CLI_MODEL", "SCRIPT_MODEL", "GEMINI_MODEL", "GEMINI_CLI_MODEL", "AGY_MODEL", "LLM_COMMAND"]);
+const KEYS = ["ANTHROPIC_API_KEY", "GEMINI_API_KEY", "OPENAI_API_KEY", "OPENAI_BASE_URL", "OPENAI_MODEL", "CLAUDE_CLI_MODEL", "SCRIPT_MODEL", "GEMINI_MODEL", "GEMINI_CLI_MODEL", "AGY_MODEL", "OPENCODE_MODEL", "GROK_MODEL", "CODEX_MODEL", "AIDER_MODEL", "ELEVENLABS_API_KEY", "LLM_COMMAND"];
+const PLAIN_KEYS = new Set(["OPENAI_BASE_URL", "OPENAI_MODEL", "CLAUDE_CLI_MODEL", "SCRIPT_MODEL", "GEMINI_MODEL", "GEMINI_CLI_MODEL", "AGY_MODEL", "OPENCODE_MODEL", "GROK_MODEL", "CODEX_MODEL", "AIDER_MODEL", "LLM_COMMAND"]);
 
 class HttpError extends Error { status: number; data?: unknown; constructor(status: number, msg: string, data?: unknown) { super(msg); this.status = status; this.data = data; } }
 const MIME: Record<string, string> = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".json": "application/json", ".css": "text/css", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".gif": "image/gif", ".mp4": "video/mp4", ".wav": "audio/wav", ".m4a": "audio/mp4", ".mp3": "audio/mpeg", ".mov": "video/quicktime", ".webm": "video/webm", ".svg": "image/svg+xml", ".wasm": "application/wasm", ".ico": "image/x-icon", ".otf": "font/otf", ".ttf": "font/ttf", ".srt": "application/x-subrip" };
@@ -78,7 +78,7 @@ function startJob(slug: string, stage: string, o: { force: boolean; confirm: boo
   const j: Job = { id: randomBytes(4).toString("hex"), slug, stage, state: "running", log: [], startedAt: new Date().toISOString() };
   job = j;
   // The job runs in its own process: render/voice/ffmpeg steps are synchronous and would freeze this API (and the phone app) for minutes.
-  const payload = { slug, stage, force: o.force, n: o.n, a: o.a, b: o.b, small: !!o.small, action: o.action, id: o.id, params: o.params, to: o.to, move: !!o.move, preview: o.preview };
+  const payload = { slug, stage, force: o.force, n: o.n, a: o.a, b: o.b, quality: o.quality, small: !!o.small, action: o.action, id: o.id, params: o.params, to: o.to, move: !!o.move, preview: o.preview };
   const child = spawn(process.execPath, [join(ROOT, "src", "job.ts"), JSON.stringify(payload)], { cwd: ROOT, env: toolEnv(), stdio: ["ignore", "pipe", "pipe"] });
   jobChild = child;
   const feed = (buf: Buffer) => { for (const l of String(buf).split(/\r?\n/)) { const t = l.trim(); if (t) { j.log.push(t); if (j.log.length > 400) j.log.shift(); } } };
@@ -141,6 +141,7 @@ function projectSummary(slug: string) {
     hasScript: !!script, upToDate: p?.upToDate ?? false, staleCount: p?.stale.length ?? 0,
     hasVideo: existsSync(join(dir, "out", `${slug}.mp4`)),
     qaPassed: existsSync(join(dir, "qa.json")) ? !(readJson<{ checks: { level: string }[] }>(join(dir, "qa.json")).checks.some(c => c.level === "fail")) : null,
+    qaWarnings: existsSync(join(dir, "qa.json")) ? readJson<{ checks: { level: string }[] }>(join(dir, "qa.json")).checks.filter(c => c.level === "warn").length : 0,
   };
 }
 
@@ -287,6 +288,15 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL) {
     const b = await readJsonBody(req);
     const cfg = loadConfig();
     const setting = typeof b?.provider === "string" && b.provider.trim() ? b.provider.trim() : cfg.providers.llm;
+    const savedEnv: Record<string, string | undefined> = {};
+    if (b?.overrides && typeof b.overrides === "object") {
+      for (const [key, val] of Object.entries(b.overrides as Record<string, unknown>)) {
+        if (!KEYS.includes(key) || typeof val !== "string" || /[\r\n]/.test(val)) continue;
+        if (!val.trim()) continue;
+        savedEnv[key] = process.env[key];
+        process.env[key] = val.trim();
+      }
+    }
     const t0 = Date.now();
     try {
       const r = await completeText(setting, {
@@ -296,6 +306,11 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL) {
       return send(res, 200, { ok: true, provider: r.provider, reply: r.text.trim().slice(0, 80), latencyMs: Date.now() - t0 });
     } catch (e: any) {
       return send(res, 200, { ok: false, provider: setting, error: String(e?.message ?? e).slice(0, 300), latencyMs: Date.now() - t0 });
+    } finally {
+      for (const [key, prev] of Object.entries(savedEnv)) {
+        if (prev === undefined) delete process.env[key];
+        else process.env[key] = prev;
+      }
     }
   }
   if (seg[0] === "settings" && seg[1] === "models" && m === "GET") {
@@ -464,18 +479,46 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL) {
     case "run": {
       if (m !== "POST") break;
       const b = await readJsonBody(req);
-      return send(res, 202, startJob(slug, String(b.stage ?? "build"), { force: !!b.force, confirm: !!b.confirm, n: Number(b.n) || undefined, a: Number(b.a) || undefined, b: Number(b.b) || undefined }));
+      const quality = b.quality === "draft" || b.quality === "looks" || b.quality === "delivery" ? b.quality : undefined;
+      if (quality && (String(b.stage ?? "build") === "build" || String(b.stage ?? "") === "render")) {
+        setRenderQuality(slug, quality);
+      }
+      return send(res, 202, startJob(slug, String(b.stage ?? "build"), { force: !!b.force, confirm: !!b.confirm, n: Number(b.n) || undefined, a: Number(b.a) || undefined, b: Number(b.b) || undefined, quality }));
     }
-    case "job": return send(res, 200, jobView(slug));
+    case "job": {
+      if (m === "DELETE") {
+        if (job && job.slug === slug && job.state === "running") {
+          job.state = "error";
+          job.error = "Cancelled by user";
+          job.log.push("✗ Cancelled by user");
+          job.endedAt = new Date().toISOString();
+          try { jobChild?.kill("SIGTERM"); } catch { /* already exited */ }
+          jobChild = null;
+        }
+        return send(res, 200, jobView(slug));
+      }
+      return send(res, 200, jobView(slug));
+    }
     case "brief": {
       if (m !== "PUT") break;
       const b = await readJsonBody(req);
       try {
+        if ("topic" in b || "notes" in b || "format" in b) {
+          setBriefDetails(slug, {
+            topic: "topic" in b ? String(b.topic ?? "") : undefined,
+            notes: "notes" in b ? (b.notes == null ? null : String(b.notes)) : undefined,
+            format: "format" in b ? String(b.format ?? "") : undefined,
+          });
+        }
         if (b.style !== undefined || b.dramaStyle !== undefined || "styleOptions" in b) {
           setStyles(slug, { style: b.style, dramaStyle: b.dramaStyle, styleOptions: b.styleOptions });
         }
         if ("assetsDir" in b || "docsDir" in b) setMediaFolders(slug, { assetsDir: b.assetsDir, docsDir: b.docsDir });
         if ("durationSeconds" in b) setDuration(slug, b.durationSeconds == null ? null : Number(b.durationSeconds));
+        if ("renderQuality" in b) {
+          const rq = b.renderQuality === "draft" || b.renderQuality === "looks" || b.renderQuality === "delivery" ? b.renderQuality : null;
+          setRenderQuality(slug, rq);
+        }
         if ("conversation" in b) setConversation(slug, b.conversation);
       } catch (e: any) { throw new HttpError(400, e.message); }
       return send(res, 200, { brief: readJson(join(WORK, "projects", slug, "brief.json")), plan: plan(openProject(slug)) });
@@ -614,7 +657,13 @@ const server = createServer(async (req, res) => {
     if (!existsSync(WEB)) { res.writeHead(200, { "content-type": "text/plain" }); return res.end("shark-shorts-studio API is running. Build the app: cd app && flutter build web\n"); }
     let p = normalize(join(WEB, decodeURIComponent(url.pathname)));
     if (!p.startsWith(WEB)) throw new HttpError(403, "Forbidden");
-    if (!existsSync(p) || statSync(p).isDirectory()) p = join(WEB, "index.html");
+    if (!existsSync(p) || statSync(p).isDirectory()) {
+      // Return 404 for missing static assets instead of SPA index.html so Flutter's errorBuilder triggers cleanly.
+      if (url.pathname.startsWith("/assets/") || /\.(webp|png|jpe?g|gif|mp4|webm|mov|m4a|mp3|wav|wasm|js|mjs|css|json|otf|ttf|svg|ico)$/i.test(url.pathname)) {
+        throw new HttpError(404, "Not found");
+      }
+      p = join(WEB, "index.html");
+    }
     sendFile(req, res, p);
   } catch (e: any) {
     if (res.headersSent) return res.end();

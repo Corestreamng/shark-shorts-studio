@@ -14,6 +14,7 @@ class AiWriterTab extends StatelessWidget {
     required this.modelCatalog,
     required this.loadingModels,
     required this.testingLlm,
+    this.savingAi = false,
     required this.testResult,
     required this.llm,
     required this.selectedCardId,
@@ -33,6 +34,7 @@ class AiWriterTab extends StatelessWidget {
   final Json? modelCatalog;
   final bool loadingModels;
   final bool testingLlm;
+  final bool savingAi;
   final Json? testResult;
   final String llm;
   final String selectedCardId;
@@ -48,7 +50,7 @@ class AiWriterTab extends StatelessWidget {
   final VoidCallback onRecheckCli;
 
   static const _groups = <({String title, List<String> ids})>[
-    (title: 'Sign in with CLI (no API key needed)', ids: ['agy', 'claude-cli', 'gemini-cli']),
+    (title: 'Sign in with CLI (no API key needed)', ids: ['agy', 'claude-cli', 'gemini-cli', 'opencode', 'grok', 'codex', 'aider']),
     (title: 'Cloud API keys', ids: ['gemini', 'anthropic', 'openai']),
     (title: 'Local / Custom', ids: ['command']),
   ];
@@ -59,6 +61,10 @@ class AiWriterTab extends StatelessWidget {
         'gemini' => 'GEMINI_MODEL',
         'gemini-cli' => 'GEMINI_CLI_MODEL',
         'agy' => 'AGY_MODEL',
+        'opencode' => 'OPENCODE_MODEL',
+        'grok' => 'GROK_MODEL',
+        'codex' => 'CODEX_MODEL',
+        'aider' => 'AIDER_MODEL',
         'openai' => 'OPENAI_MODEL',
         _ => null,
       };
@@ -67,6 +73,10 @@ class AiWriterTab extends StatelessWidget {
         'agy' => (tag: 'Free · CLI', icon: Icons.terminal),
         'claude-cli' => (tag: 'Subscription · CLI', icon: Icons.terminal),
         'gemini-cli' => (tag: 'Free tier · CLI', icon: Icons.terminal),
+        'opencode' => (tag: 'Open-source · CLI', icon: Icons.terminal),
+        'grok' => (tag: 'Grok / Cursor · CLI', icon: Icons.terminal),
+        'codex' => (tag: 'OpenAI · CLI', icon: Icons.terminal),
+        'aider' => (tag: 'BYO key · CLI', icon: Icons.terminal),
         'gemini' => (tag: 'API key · Free tier', icon: Icons.auto_awesome),
         'anthropic' => (tag: 'API key · Paid', icon: Icons.smart_toy_outlined),
         'openai' => (tag: 'API key or Local', icon: Icons.hub_outlined),
@@ -144,7 +154,7 @@ class AiWriterTab extends StatelessWidget {
       ),
       const SizedBox(height: 16),
 
-      // Step 1: Grouped provider cards
+      // Step 1: Clean grouped provider cards — Ready first, uninstalled CLIs neatly tucked away
       Row(children: [
         Expanded(child: Text('1. Choose your AI', style: t.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800))),
         IconButton(
@@ -156,37 +166,73 @@ class AiWriterTab extends StatelessWidget {
         ),
       ]),
       const SizedBox(height: 6),
-      for (final g in _groups) ...[
-        if (g.ids.any(byId.containsKey)) ...[
-          Padding(
-            padding: const EdgeInsets.only(top: 8, bottom: 6),
-            child: Text(g.title, style: t.textTheme.labelLarge?.copyWith(color: t.colorScheme.onSurfaceVariant)),
-          ),
-          LayoutBuilder(builder: (c, box) {
-            final cols = box.maxWidth > 540 ? 2 : 1;
-            const gap = 8.0;
-            final w = (box.maxWidth - (cols - 1) * gap) / cols;
-            return Wrap(
-              spacing: gap,
-              runSpacing: gap,
-              children: [
-                for (final id in g.ids)
-                  if (byId[id] case final p?)
-                    SizedBox(
-                      width: w,
-                      child: _ProviderCard(
-                        info: p,
-                        meta: _metaFor(id),
-                        selected: focusId == id,
-                        active: activeId == id && resolvedId != 'none',
-                        onTap: () => onPickCard(id),
+      ...() {
+        final readyIds = provs.where((p) => p['available'] == true).map((p) => '${p['id']}').toList();
+        final readySet = readyIds.toSet();
+        final cliUninstalled = _groups[0].ids.where((id) => byId.containsKey(id) && !readySet.contains(id)).toList();
+        final cloudUninstalled = _groups[1].ids.where((id) => byId.containsKey(id) && !readySet.contains(id)).toList();
+        final customUninstalled = _groups[2].ids.where((id) => byId.containsKey(id) && !readySet.contains(id)).toList();
+
+        Widget gridFor(List<String> ids) => LayoutBuilder(builder: (c, box) {
+              final cols = box.maxWidth > 540 ? 2 : 1;
+              const gap = 8.0;
+              final w = (box.maxWidth - (cols - 1) * gap) / cols;
+              return Wrap(
+                spacing: gap,
+                runSpacing: gap,
+                children: [
+                  for (final id in ids)
+                    if (byId[id] case final p?)
+                      SizedBox(
+                        width: w,
+                        child: _ProviderCard(
+                          info: p,
+                          meta: _metaFor(id),
+                          selected: focusId == id,
+                          active: activeId == id && resolvedId != 'none',
+                          onTap: () => onPickCard(id),
+                        ),
                       ),
-                    ),
-              ],
-            );
-          }),
-        ],
-      ],
+                ],
+              );
+            });
+
+        return <Widget>[
+          if (readyIds.isNotEmpty) ...[
+            Padding(
+              padding: const EdgeInsets.only(top: 4, bottom: 6),
+              child: Text('Ready on this computer', style: t.textTheme.labelLarge?.copyWith(color: tk.ok, fontWeight: FontWeight.w700)),
+            ),
+            gridFor(readyIds),
+          ],
+          if (cloudUninstalled.isNotEmpty) ...[
+            Padding(
+              padding: const EdgeInsets.only(top: 12, bottom: 6),
+              child: Text('Add a cloud API key', style: t.textTheme.labelLarge?.copyWith(color: t.colorScheme.onSurfaceVariant)),
+            ),
+            gridFor(cloudUninstalled),
+          ],
+          if (cliUninstalled.isNotEmpty || customUninstalled.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Theme(
+              data: t.copyWith(dividerColor: Colors.transparent),
+              child: ExpansionTile(
+                tilePadding: EdgeInsets.zero,
+                initiallyExpanded: readyIds.isEmpty || cliUninstalled.contains(focusId) || customUninstalled.contains(focusId),
+                title: Text(
+                  'More CLI & custom connectors (${cliUninstalled.length + customUninstalled.length})',
+                  style: t.textTheme.labelLarge?.copyWith(color: t.colorScheme.onSurfaceVariant),
+                ),
+                subtitle: const Text('OpenCode, Grok Build / Cursor, Codex, Aider, custom command.'),
+                children: [
+                  gridFor([...cliUninstalled, ...customUninstalled]),
+                  const SizedBox(height: 6),
+                ],
+              ),
+            ),
+          ],
+        ];
+      }(),
 
       if (localSources.isNotEmpty) ...[
         const SizedBox(height: 12),
@@ -222,7 +268,7 @@ class AiWriterTab extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
               child: Text(
-                'Order: Claude Code CLI → Anthropic API → Gemini API → OpenAI / Local server → Gemini CLI → Antigravity CLI (agy) → Custom command. '
+                'Order: Claude Code CLI → Anthropic API → Gemini API → OpenAI / Local server → Gemini CLI → Antigravity CLI (agy) → OpenCode → Grok Build / Cursor → Codex → Aider → Custom command. '
                 'Turn Auto fallback OFF to always lock script writing to your chosen provider.',
                 style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant),
               ),
@@ -259,6 +305,10 @@ class AiWriterTab extends StatelessWidget {
       if (targetId == 'claude-cli') 'CLAUDE_CLI_MODEL',
       if (targetId == 'gemini-cli') 'GEMINI_CLI_MODEL',
       if (targetId == 'agy') 'AGY_MODEL',
+      if (targetId == 'opencode') 'OPENCODE_MODEL',
+      if (targetId == 'grok') 'GROK_MODEL',
+      if (targetId == 'codex') 'CODEX_MODEL',
+      if (targetId == 'aider') 'AIDER_MODEL',
       if (targetId == 'openai') ...['OPENAI_API_KEY', 'OPENAI_BASE_URL', 'OPENAI_MODEL'],
       if (targetId == 'command') 'LLM_COMMAND',
     ];
@@ -303,6 +353,18 @@ class AiWriterTab extends StatelessWidget {
           const SizedBox(height: 10),
         ] else if (targetId == 'agy') ...[
           _cliCard(context, t, tk, available, 'Antigravity CLI (agy)', 'agy install', 'agy', 'https://antigravity.google'),
+          const SizedBox(height: 10),
+        ] else if (targetId == 'opencode') ...[
+          _cliCard(context, t, tk, available, 'OpenCode CLI', 'curl -fsSL https://opencode.ai/install | bash', 'opencode auth login', 'https://opencode.ai'),
+          const SizedBox(height: 10),
+        ] else if (targetId == 'grok') ...[
+          _cliCard(context, t, tk, available, 'Grok Build / Cursor CLI', 'npm install -g @xai/grok-cli', 'grok login', 'https://cursor.com'),
+          const SizedBox(height: 10),
+        ] else if (targetId == 'codex') ...[
+          _cliCard(context, t, tk, available, 'Codex CLI', 'npm install -g @openai/codex', 'codex login', 'https://github.com/openai/codex'),
+          const SizedBox(height: 10),
+        ] else if (targetId == 'aider') ...[
+          _cliCard(context, t, tk, available, 'Aider CLI', 'pip install aider-chat', 'aider --model openrouter/auto', 'https://aider.chat'),
           const SizedBox(height: 10),
         ] else if (targetId == 'openai') ...[
           TextField(controller: controllers['OPENAI_BASE_URL'], decoration: const InputDecoration(labelText: 'Server URL (blank for OpenAI cloud)', hintText: 'http://127.0.0.1:11434/v1')),
@@ -349,9 +411,11 @@ class AiWriterTab extends StatelessWidget {
 
         Wrap(spacing: 8, runSpacing: 8, children: [
           FilledButton.icon(
-            onPressed: () => onSaveAndActivate(targetId, saveKeys, chosenLlm),
-            icon: const Icon(Icons.check, size: 18),
-            label: Text(isAuto ? 'Save settings' : 'Save & Activate'),
+            onPressed: savingAi ? null : () => onSaveAndActivate(targetId, saveKeys, chosenLlm),
+            icon: savingAi
+                ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.check, size: 18),
+            label: Text(savingAi ? 'Saving…' : (isAuto ? 'Save settings' : 'Save & Activate')),
           ),
           OutlinedButton.icon(
             onPressed: testingLlm ? null : () => onTestAi(targetId),

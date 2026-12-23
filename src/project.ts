@@ -18,7 +18,7 @@ export interface Project {
   conversation?: ConversationOptions;
 }
 
-export interface Brief { format: FormatId; topic: string; notes?: string; style?: string; styleOptions?: StyleOptions; dramaStyle?: string; durationSeconds?: number; assetsDir?: string; docsDir?: string; conversation?: ConversationOptions; createdAt?: string }
+export interface Brief { format: FormatId; topic: string; notes?: string; style?: string; styleOptions?: StyleOptions; dramaStyle?: string; durationSeconds?: number; renderQuality?: "draft" | "looks" | "delivery"; assetsDir?: string; docsDir?: string; conversation?: ConversationOptions; createdAt?: string }
 
 export function loadConfig(): StudioConfig {
   const base = readJson<StudioConfig>(join(ROOT, "config", "studio.json"));

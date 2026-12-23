@@ -18,7 +18,19 @@ Future<void> _openFile(String path) async {
   }
 }
 
-String _tempPath() => '${Directory.systemTemp.path}${Platform.pathSeparator}shark_preview_${DateTime.now().millisecondsSinceEpoch}.mp4';
+String _tempPath() {
+  // Keep temp directory clean by removing older shark preview copies.
+  try {
+    final now = DateTime.now();
+    for (final e in Directory.systemTemp.listSync()) {
+      if (e is File && e.uri.pathSegments.last.startsWith('shark_preview_')) {
+        final age = now.difference(e.statSync().modified);
+        if (age.inMinutes > 10) e.deleteSync();
+      }
+    }
+  } catch (_) {}
+  return '${Directory.systemTemp.path}${Platform.pathSeparator}shark_preview_${DateTime.now().millisecondsSinceEpoch}.mp4';
+}
 
 Future<void> openDesktopVideo(String url) async {
   final resp = await http.get(Uri.parse(url)).timeout(const Duration(seconds: 60));

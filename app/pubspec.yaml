@@ -1,7 +1,7 @@
 name: shark_shorts_studio
 description: "Shark Shorts Studio: script-to-video studio app, by walshak and Corestreamng."
 publish_to: 'none'
-version: 0.3.2+302
+version: 0.3.3+303
 
 environment:
   sdk: ^3.11.4

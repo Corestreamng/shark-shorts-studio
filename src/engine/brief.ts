@@ -85,6 +85,29 @@ export function createProject(b: { format: FormatId; topic: string; notes?: stri
   return slug;
 }
 
+/** Update a project's topic, notes, and/or format on its brief without creating a new project. */
+export function setBriefDetails(slug: string, o: { topic?: string; notes?: string | null; format?: string }) {
+  const p = join(WORK, "projects", slug, "brief.json");
+  const b = readJson<Brief>(p);
+  const next = { ...b };
+  if (o.topic !== undefined) {
+    const t = String(o.topic).trim();
+    if (!t) throw new Error("Title or topic cannot be empty.");
+    next.topic = t.slice(0, 200);
+  }
+  if (o.notes !== undefined) {
+    const n = o.notes == null ? "" : String(o.notes).trim();
+    if (n) next.notes = n.slice(0, 1000);
+    else delete next.notes;
+  }
+  if (o.format !== undefined && o.format !== b.format) {
+    next.format = String(o.format);
+    checkStyles(next.format, next.style, next.dramaStyle);
+  }
+  writeJson(p, next);
+  return next;
+}
+
 /** Update target video length (in seconds) stored on the project brief. */
 export function setDuration(slug: string, durationSeconds: number | null) {
   const p = join(WORK, "projects", slug, "brief.json");
@@ -92,6 +115,17 @@ export function setDuration(slug: string, durationSeconds: number | null) {
   const next = { ...b };
   if (durationSeconds == null || !Number.isFinite(durationSeconds)) delete next.durationSeconds;
   else next.durationSeconds = Math.max(10, Math.min(300, Math.round(durationSeconds)));
+  writeJson(p, next);
+  return next;
+}
+
+/** Update preferred render quality stored on the project brief (invalidates the render node when changed). */
+export function setRenderQuality(slug: string, quality: "draft" | "looks" | "delivery" | null) {
+  const p = join(WORK, "projects", slug, "brief.json");
+  const b = readJson<Brief>(p);
+  const next = { ...b };
+  if (!quality || quality === "looks") delete next.renderQuality;
+  else next.renderQuality = quality;
   writeJson(p, next);
   return next;
 }

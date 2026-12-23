@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'create_short_page.dart';
 import 'guide_screen.dart';
 import '../api.dart';
 import '../main.dart';
@@ -39,8 +40,10 @@ String stepStatus(List<Json> nodes, Json? qa, StepId s) {
     case StepId.video:
       return agg(of({'compose', 'render'}));
     case StepId.publish:
-      final qaOk = qa != null && !((qa['checks'] as List).cast<Json>().any((c) => c['level'] == 'fail'));
-      return agg(of({'qa', 'meta'})) == 'done' && qaOk ? 'done' : (agg(of({'qa', 'meta'})) == 'done' ? 'stale' : 'todo');
+      final checks = ((qa?['checks'] as List?) ?? const []).cast<Json>();
+      final qaOk = qa != null && !checks.any((c) => c['level'] == 'fail');
+      final hasWarn = checks.any((c) => c['level'] == 'warn');
+      return agg(of({'qa', 'meta'})) == 'done' && qaOk ? (hasWarn ? 'warn' : 'done') : (agg(of({'qa', 'meta'})) == 'done' ? 'stale' : 'todo');
   }
 }
 
@@ -103,7 +106,7 @@ class _ProjectScreenState extends State<ProjectScreen> {
         if (v == 'delete') {
           final ok = await showDialog<bool>(context: context, builder: (c) => AlertDialog(
             title: const Text('Delete this short?'),
-            content: const Text('The script, voice, pictures and video files for this project will be removed from the server.'),
+            content: const Text('The script, voice, pictures and video files for this project will be permanently removed from this workspace.'),
             actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')), FilledButton(style: FilledButton.styleFrom(backgroundColor: Palette.bad), onPressed: () => Navigator.pop(c, true), child: const Text('Delete'))],
           ));
           if (ok == true && context.mounted) {
@@ -190,6 +193,45 @@ class _Sidebar extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(8, 0, 8, 12),
           child: Text('WORKBENCH', style: Theme.of(context).textTheme.labelSmall?.copyWith(letterSpacing: 1.4, fontWeight: FontWeight.w700, color: tk.seafoam)),
         ),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Material(
+            color: Colors.transparent,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+              side: BorderSide(color: cs.outlineVariant.withValues(alpha: .6)),
+            ),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: () {
+                final s = Scope.read(context);
+                final p = s.project;
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => CreateShortPage(
+                      editSlug: s.slug,
+                      initialBrief: p?['brief'] as Json?,
+                      initialStyle: p?['style'] as String?,
+                      initialFormat: p?['format'] as String?,
+                    ),
+                  ),
+                );
+              },
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+                child: Row(children: [
+                  Icon(Icons.tune, size: 18, color: cs.onSurfaceVariant),
+                  const SizedBox(width: 10),
+                  Text('00', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: cs.onSurfaceVariant, fontFeatures: const [FontFeature.tabularFigures()])),
+                  const SizedBox(width: 6),
+                  const Expanded(child: Text('Brief', style: TextStyle(fontWeight: FontWeight.w600))),
+                  Icon(Icons.edit_outlined, size: 15, color: cs.outline),
+                ]),
+              ),
+            ),
+          ),
+        ),
         for (final id in StepId.values) ...[
           Builder(builder: (context) {
             final selected = step == id;
@@ -226,6 +268,7 @@ class _Sidebar extends StatelessWidget {
                         Expanded(child: Text(id.label, style: TextStyle(fontWeight: selected ? FontWeight.w800 : FontWeight.w600, color: selected ? (tk.isDark ? Colors.white : tk.fin) : cs.onSurface))),
                         switch (st) {
                           'done' => Icon(Icons.check_circle, color: tk.ok, size: 18),
+                          'warn' => Icon(Icons.warning_amber_rounded, color: tk.warn, size: 18),
                           'stale' => Icon(Icons.sync_problem, color: tk.warn, size: 18),
                           _ => Icon(Icons.radio_button_unchecked, color: cs.outline, size: 18),
                         },
@@ -330,6 +373,19 @@ class _JobBarState extends State<_JobBar> {
                     style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: isError ? Palette.bad : (hasLogIssue ? Palette.warn : null)),
                   ),
                 ),
+                if (isRunning)
+                  TextButton.icon(
+                    style: TextButton.styleFrom(visualDensity: VisualDensity.compact, foregroundColor: Palette.bad),
+                    onPressed: () async {
+                      try {
+                        await Scope.read(context).cancelJob();
+                      } on ApiException catch (e) {
+                        if (context.mounted) toast(context, e.message, error: true);
+                      }
+                    },
+                    icon: const Icon(Icons.stop_circle_outlined, size: 16),
+                    label: const Text('Cancel'),
+                  ),
                 TextButton.icon(
                   style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
                   onPressed: () => setState(() => _expanded = !_expanded),

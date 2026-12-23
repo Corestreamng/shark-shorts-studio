@@ -15,7 +15,7 @@ export interface LlmProvider { id: string; label: string; /** can search and rea
 
 const registry = new Map<string, LlmProvider>();
 export const registerProvider = (p: LlmProvider) => registry.set(p.id, p);
-export const DEFAULT_CHAIN = ["claude-cli", "anthropic", "gemini", "openai", "gemini-cli", "agy", "command"];
+export const DEFAULT_CHAIN = ["claude-cli", "anthropic", "gemini", "openai", "gemini-cli", "agy", "opencode", "grok", "codex", "aider", "command"];
 
 export function agyBin(): string | null {
   if (hasBin("agy")) return "agy";
@@ -160,11 +160,66 @@ registerProvider({
       if (!/-(low|medium|high|xhigh)$/i.test(m) && process.env.AGY_EFFORT?.trim()) {
         args.push("--effort", process.env.AGY_EFFORT.trim());
       }
-    } else {
-      args.push("--effort", process.env.AGY_EFFORT?.trim() || "low");
+    } else if (process.env.AGY_EFFORT?.trim()) {
+      args.push("--effort", process.env.AGY_EFFORT.trim());
     }
     const r = await runAsync(bin, args, { cwd: tmpdir(), timeout: TIMEOUT });
     return parseAgyCli(r);
+  },
+});
+
+registerProvider({
+  id: "opencode", label: "OpenCode CLI", available: () => hasBin("opencode"),
+  async complete({ system, user }) {
+    const prompt = `${system}\n\nRespond directly in one turn with no tool calls or file writes.\n\n---\n${user}`;
+    const args = ["run"];
+    const m = process.env.OPENCODE_MODEL?.trim();
+    if (m && m !== "default") args.push("-m", m);
+    args.push(prompt);
+    const r = await runAsync("opencode", args, { cwd: tmpdir(), timeout: TIMEOUT });
+    if (r.status !== 0) throw fail("opencode CLI", r);
+    return r.stdout;
+  },
+});
+
+registerProvider({
+  id: "grok", label: "Grok Build (Cursor CLI)", available: () => hasBin("grok") || hasBin("cursor-agent"),
+  async complete({ system, user }) {
+    const bin = hasBin("grok") ? "grok" : "cursor-agent";
+    const prompt = `${system}\n\nRespond directly in one turn with no tool calls or file writes.\n\n---\n${user}`;
+    const args = bin === "grok" ? ["-p", prompt] : ["-p", prompt, "--print"];
+    const m = process.env.GROK_MODEL?.trim();
+    if (m && m !== "default") args.push("-m", m);
+    const r = await runAsync(bin, args, { cwd: tmpdir(), timeout: TIMEOUT });
+    if (r.status !== 0) throw fail(`${bin} CLI`, r);
+    return r.stdout;
+  },
+});
+
+registerProvider({
+  id: "codex", label: "Codex CLI", available: () => hasBin("codex"),
+  async complete({ system, user }) {
+    const prompt = `${system}\n\nRespond directly in one turn with no tool calls or file writes.\n\n---\n${user}`;
+    const args = ["exec"];
+    const m = process.env.CODEX_MODEL?.trim();
+    if (m && m !== "default") args.push("-m", m);
+    args.push(prompt);
+    const r = await runAsync("codex", args, { cwd: tmpdir(), timeout: TIMEOUT });
+    if (r.status !== 0) throw fail("codex CLI", r);
+    return r.stdout;
+  },
+});
+
+registerProvider({
+  id: "aider", label: "Aider CLI", available: () => hasBin("aider"),
+  async complete({ system, user }) {
+    const prompt = `${system}\n\nRespond directly with no file edits.\n\n---\n${user}`;
+    const args = ["--no-auto-commits", "--yes", "--no-git", "--message", prompt];
+    const m = process.env.AIDER_MODEL?.trim();
+    if (m && m !== "default") args.push("--model", m);
+    const r = await runAsync("aider", args, { cwd: tmpdir(), timeout: TIMEOUT });
+    if (r.status !== 0) throw fail("aider CLI", r);
+    return r.stdout;
   },
 });
 

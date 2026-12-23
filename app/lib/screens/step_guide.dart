@@ -98,14 +98,23 @@ class StepChecklist extends StatelessWidget {
     final t = Theme.of(context);
     final items = ((s['items'] as List?) ?? const []).cast<Json>();
     final ready = s['ready'] == true;
+    final qaChecks = ((Scope.of(context).project?['qa'] as Json?)?['checks'] as List?)?.cast<Json>() ?? const [];
+    final warnCount = step == StepId.publish ? qaChecks.where((c) => c['level'] != 'pass').length : 0;
+    final hasPublishWarnings = ready && warnCount > 0;
     return Card(child: Theme(
         data: t.copyWith(dividerColor: Colors.transparent),
         child: ExpansionTile(
-          key: ValueKey('${step.name}-$ready'),
+          key: ValueKey('${step.name}-$ready-$warnCount'),
           initiallyExpanded: !ready,
-          title: Text(ready ? 'All set' : 'Ready to move on?', style: t.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
-          subtitle: Text('${s['readyCount']} of ${s['total']} ready'),
-          leading: Icon(ready ? Icons.check_circle : Icons.checklist, color: ready ? Palette.ok : t.colorScheme.primary),
+          title: Text(
+            hasPublishWarnings ? 'Ready with $warnCount to look at' : (ready ? 'All set' : 'Ready to move on?'),
+            style: t.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
+          ),
+          subtitle: Text(hasPublishWarnings ? '${s['readyCount']} of ${s['total']} ready · check warnings above' : '${s['readyCount']} of ${s['total']} ready'),
+          leading: Icon(
+            hasPublishWarnings ? Icons.warning_amber_rounded : (ready ? Icons.check_circle : Icons.checklist),
+            color: hasPublishWarnings ? Palette.warn : (ready ? Palette.ok : t.colorScheme.primary),
+          ),
           childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
           children: [for (final i in items) _ItemRow(item: i, go: go)],
         ),
@@ -162,7 +171,15 @@ class StepFooter extends StatelessWidget {
     final kind = '${next['kind']}';
     final ready = s['ready'] == true;
     final last = step == StepId.publish;
-    final label = app.busy ? 'Working…' : '${next['label']}';
+    final qaChecks = ((app.project?['qa'] as Json?)?['checks'] as List?)?.cast<Json>() ?? const [];
+    final warnCount = last ? qaChecks.where((c) => c['level'] != 'pass').length : 0;
+    final hasPublishWarnings = last && ready && warnCount > 0;
+    final rawLabel = '${next['label']}';
+    final label = app.busy
+        ? 'Working…'
+        : (hasPublishWarnings && rawLabel.toLowerCase().contains('all done')
+            ? 'Ready ($warnCount warning${warnCount == 1 ? '' : 's'})'
+            : rawLabel);
     VoidCallback? onNext;
     if (!app.busy) {
       if (kind == 'go') {
@@ -186,10 +203,18 @@ class StepFooter extends StatelessWidget {
             final back = step.index > 0
                 ? TextButton.icon(onPressed: () => go(StepId.values[step.index - 1]), icon: const Icon(Icons.arrow_back, size: 18), label: const Text('Back'))
                 : null;
-            final count = Text('${s['readyCount']} of ${s['total']} ready', style: t.textTheme.bodySmall);
+            final count = Text(
+              hasPublishWarnings
+                  ? '${s['readyCount']} of ${s['total']} ready · $warnCount to look at'
+                  : '${s['readyCount']} of ${s['total']} ready',
+              style: t.textTheme.bodySmall?.copyWith(color: hasPublishWarnings ? Palette.warn : null),
+            );
             final nextButton = FilledButton.icon(
               onPressed: onNext,
-              icon: Icon(last && ready ? Icons.check : kind == 'run' ? Icons.play_arrow : Icons.arrow_forward, size: 18),
+              icon: Icon(
+                hasPublishWarnings ? Icons.warning_amber_rounded : (last && ready ? Icons.check : kind == 'run' ? Icons.play_arrow : Icons.arrow_forward),
+                size: 18,
+              ),
               label: Text(label, overflow: TextOverflow.ellipsis, maxLines: 1),
             );
             if (narrow) {

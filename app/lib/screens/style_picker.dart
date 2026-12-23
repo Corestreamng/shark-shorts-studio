@@ -134,8 +134,13 @@ class _ArtStylePickerState extends State<ArtStylePicker> {
     final playing = playingId == null ? null : all.where((s) => s['id'] == playingId).firstOrNull;
 
     final api = Scope.maybeOf(context)?.api;
+    final proMode = Scope.maybeOf(context)?.proMode ?? false;
     final showFilters = visibleCats.length > 1 || all.length > 5;
-    bool canPlay(Json s) => true;
+    final recentItems = [
+      for (final id in recents)
+        if (all.any((s) => s['id'] == id)) all.firstWhere((s) => s['id'] == id),
+    ];
+    bool canPlay(Json s) => s['hasPreview'] == true;
     String? clipUrl(Json s) => api != null && s['hasPreview'] == true ? api.stylePreviewUrl('${s['id']}') : null;
 
     Widget gridFor(List<Json> list, {bool scrollable = false}) => LayoutBuilder(builder: (c, box) {
@@ -229,7 +234,7 @@ class _ArtStylePickerState extends State<ArtStylePicker> {
               onSelected: (v) => setState(() { engineFilter = v ? 'hyperframes' : null; _resetGridScroll(); }),
             ),
           ],
-          if (hasCode && hasImg)
+          if (hasCode && hasImg && proMode)
             FilterChip(
               avatar: const Icon(Icons.auto_awesome, size: 16),
               label: const Text('Drawn by code'),
@@ -237,6 +242,30 @@ class _ArtStylePickerState extends State<ArtStylePicker> {
               onSelected: (v) => setState(() { codeOnly = v; _resetGridScroll(); }),
             ),
         ]));
+        if (recentItems.isNotEmpty) {
+          children.add(const SizedBox(height: 8));
+          children.add(SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(children: [
+              Padding(
+                padding: const EdgeInsets.only(right: 6),
+                child: Text('Recent:', style: t.textTheme.labelSmall?.copyWith(color: t.colorScheme.onSurfaceVariant, fontWeight: FontWeight.w700)),
+              ),
+              for (final r in recentItems)
+                Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: ActionChip(
+                    label: Text('${r['label']}', style: const TextStyle(fontSize: 12)),
+                    backgroundColor: r['id'] == widget.selected ? t.colorScheme.primaryContainer : null,
+                    onPressed: () {
+                      _recordRecent(r['id'] as String);
+                      widget.onPick(r['id'] as String);
+                    },
+                  ),
+                ),
+            ]),
+          ));
+        }
         children.add(const SizedBox(height: 10));
       }
     }
@@ -287,7 +316,13 @@ class _ArtStylePickerState extends State<ArtStylePicker> {
           '${hasHyperframes ? ' (Explainer + HyperFrames)' : ''}',
           style: const TextStyle(fontWeight: FontWeight.w800),
         )),
-        Text('bundled 5s samples', style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant)),
+        Builder(builder: (_) {
+          final withClips = filtered.where((s) => s['hasPreview'] == true).length;
+          return Text(
+            withClips == filtered.length ? 'bundled 5s samples' : '$withClips/${filtered.length} with 5s sample',
+            style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant),
+          );
+        }),
       ]),
     ));
 
@@ -370,7 +405,7 @@ class _ArtTileState extends State<_ArtTile> {
 
     final fallback = Container(
       color: ground,
-      padding: const EdgeInsets.all(10),
+      padding: const EdgeInsets.fromLTRB(10, 10, 10, 34),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [for (final c in sw.take(4)) Container(width: 14, height: 14, margin: const EdgeInsets.only(right: 4), decoration: BoxDecoration(color: _hex(c), shape: BoxShape.circle, border: Border.all(color: ink.withValues(alpha: .3))))]),
         const Spacer(),
@@ -573,30 +608,41 @@ class _StyleSheetState extends State<StyleSheet> {
     final p = Scope.of(context).project!;
     final format = '${p['format']}';
     final dramaOk = const ['drama', 'mythic', 'animated-story'].contains(format);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
-      child: catalog == null ? const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())) : SingleChildScrollView(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Look & style', style: t.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
-          const SizedBox(height: 4),
-          Text('Changing the art style redraws the pictures and the layout. Your script and voice are kept.', style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant)),
-          const SizedBox(height: 12),
-          ArtStylePicker(catalog: catalog!, format: format, selected: style, onPick: (id) => setState(() => style = id)),
-          if (dramaOk) ...[
-            const SizedBox(height: 16),
-            Text('Story style', style: t.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
-            const SizedBox(height: 4),
-            Text('Applies the next time the script is written or improved.', style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant)),
-            const SizedBox(height: 8),
-            DramaStylePicker(catalog: catalog!, selected: dramaStyle, allowNone: format != 'drama', onPick: (id) => setState(() => dramaStyle = id)),
-          ],
-          const SizedBox(height: 14),
-          Row(children: [
-            Expanded(child: OutlinedButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel'))),
-            const SizedBox(width: 10),
-            Expanded(child: FilledButton(onPressed: busy ? null : save, child: const Text('Save style'))),
-          ]),
-        ]),
+    final maxH = MediaQuery.sizeOf(context).height * 0.85;
+    return SizedBox(
+      height: maxH,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+        child: catalog == null
+            ? const Center(child: CircularProgressIndicator())
+            : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Look & style', style: t.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+                const SizedBox(height: 4),
+                Text('Changing the art style redraws the pictures and the layout. Your script and voice are kept.', style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant)),
+                const SizedBox(height: 12),
+                Expanded(
+                  child: SingleChildScrollView(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      ArtStylePicker(catalog: catalog!, format: format, selected: style, onPick: (id) => setState(() => style = id)),
+                      if (dramaOk) ...[
+                        const SizedBox(height: 16),
+                        Text('Story style', style: t.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+                        const SizedBox(height: 4),
+                        Text('Applies the next time the script is written or improved.', style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant)),
+                        const SizedBox(height: 8),
+                        DramaStylePicker(catalog: catalog!, selected: dramaStyle, allowNone: format != 'drama', onPick: (id) => setState(() => dramaStyle = id)),
+                      ],
+                      const SizedBox(height: 12),
+                    ]),
+                  ),
+                ),
+                const Divider(height: 16),
+                Row(children: [
+                  Expanded(child: OutlinedButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel'))),
+                  const SizedBox(width: 10),
+                  Expanded(child: FilledButton(onPressed: busy ? null : save, child: const Text('Save style'))),
+                ]),
+              ]),
       ),
     );
   }

@@ -176,7 +176,8 @@ export function buildChecklist(i: ChecklistInput): Checklist {
     const fails = qaNow?.filter(c => c.level === "fail") ?? [];
     const warns = qaNow?.filter(c => c.level === "warn") ?? [];
     items.push({ id: "checked", label: "Final check passed", status: !qaNow ? "todo" : fails.length ? "blocked" : "ready", required: true,
-      detail: !qaNow ? "Checked after the video is made." : fails.length ? `${plural(fails.length, "thing")} to fix before posting` : warns.length ? `Passed, with ${plural(warns.length, "tip")}` : "All clear" });
+      detail: !qaNow ? "Checked after the video is made." : fails.length ? `${plural(fails.length, "thing")} to fix before posting` : warns.length ? `Passed, with ${plural(warns.length, "tip")}` : "All clear",
+      fix: !qaNow && hasScript ? { label: pv.done > 0 || pv.anyStale ? "Make it again" : "Make my video", action: "run", stage: "build" } : undefined });
     items.push({ id: "kit", label: "Title and description are ready", status: i.hasPublishKit && videoMade ? "ready" : "todo", required: true, detail: i.hasPublishKit ? undefined : "Made together with the final check." });
     if (i.script?.realisticAI) items.push({ id: "disclosure", label: "Say it uses AI pictures", status: "attention", required: false, detail: "Platforms ask you to tick the 'AI-generated' box when you post." });
     steps.push(mk("publish", 5, "Publish", "Take a last look, then copy the title and description.",

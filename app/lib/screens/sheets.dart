@@ -257,16 +257,16 @@ class _HistorySheetState extends State<HistorySheet> {
 }
 
 /// Run a pipeline stage. If it would spend money, show exactly what and ask first.
-Future<void> runStage(BuildContext context, String stage, {bool force = false, int? n, int? a, int? b}) async {
+Future<void> runStage(BuildContext context, String stage, {bool force = false, int? n, int? a, int? b, String? quality}) async {
   final s = Scope.read(context);
   try {
-    await s.run(stage, force: force, n: n, a: a, b: b);
+    await s.run(stage, force: force, n: n, a: a, b: b, quality: quality);
   } on ApiException catch (e) {
     if (e.status == 402 && e.data?['estimate'] != null && context.mounted) {
       final ok = await showSheet<bool>(context, (_) => EstimateSheet(estimate: e.data!['estimate'] as Json));
       if (ok == true) {
         try {
-          await s.run(stage, force: force, confirm: true, n: n, a: a, b: b);
+          await s.run(stage, force: force, confirm: true, n: n, a: a, b: b, quality: quality);
         } on ApiException catch (e2) {
           if (context.mounted) toast(context, e2.message, error: true);
         }

@@ -58,6 +58,29 @@ class Api {
       (await _send('POST', '/projects', body: {'format': format, 'topic': topic, 'notes': ?notes, 'style': ?style, 'dramaStyle': ?dramaStyle, 'durationSeconds': ?durationSeconds, 'assetsDir': ?assetsDir, 'docsDir': ?docsDir, 'conversation': ?conversation})) as Json;
   Future<Json> setDuration(String slug, int? durationSeconds) async =>
       (await _send('PUT', '/projects/$slug/brief', body: {'durationSeconds': durationSeconds})) as Json;
+  Future<Json> updateBrief(
+    String slug, {
+    String? topic,
+    Object? notes = _unset,
+    String? format,
+    String? style,
+    String? dramaStyle,
+    int? durationSeconds,
+    String? renderQuality,
+    Object? assetsDir = _unset,
+    Object? conversation = _unset,
+  }) async =>
+      (await _send('PUT', '/projects/$slug/brief', body: {
+        'topic': ?topic,
+        if (notes != _unset) 'notes': notes,
+        'format': ?format,
+        'style': ?style,
+        'dramaStyle': ?dramaStyle,
+        'durationSeconds': ?durationSeconds,
+        'renderQuality': ?renderQuality,
+        if (assetsDir != _unset) 'assetsDir': assetsDir,
+        if (conversation != _unset) 'conversation': conversation,
+      })) as Json;
   Future<Json> setConversation(String slug, Json? conversation) async =>
       (await _send('PUT', '/projects/$slug/brief', body: {'conversation': conversation})) as Json;
   Future<Json> setStyles(String slug, {String? style, String? dramaStyle, Object? styleOptions = _unset}) async =>
@@ -85,13 +108,14 @@ class Api {
   Future<Json> history(String slug, int rev) async => (await _send('GET', '/projects/$slug/history/$rev')) as Json;
   Future<Json> plan(String slug, {String? trace}) async =>
       (await _send('GET', '/projects/$slug/plan${trace != null ? '/${Uri.encodeComponent(trace)}' : ''}')) as Json;
-  Future<Json> run(String slug, String stage, {bool force = false, bool confirm = false, int? n, int? a, int? b}) async =>
-      (await _send('POST', '/projects/$slug/run', body: {'stage': stage, 'force': force, 'confirm': confirm, 'n': ?n, 'a': ?a, 'b': ?b})) as Json;
+  Future<Json> run(String slug, String stage, {bool force = false, bool confirm = false, int? n, int? a, int? b, String? quality}) async =>
+      (await _send('POST', '/projects/$slug/run', body: {'stage': stage, 'force': force, 'confirm': confirm, 'n': ?n, 'a': ?a, 'b': ?b, 'quality': ?quality})) as Json;
   Future<Json> applyVariant(String slug, String id) async => (await _send('POST', '/projects/$slug/variants/$id/apply', body: {})) as Json;
   Future<void> uploadReference(String slug, Uint8List bytes, String mime) =>
       _send('PUT', '/projects/$slug/reference', bytes: bytes, headers: {'Content-Type': mime});
   Future<void> removeReference(String slug) => _send('DELETE', '/projects/$slug/reference');
   Future<Json?> job(String slug) async => (await _send('GET', '/projects/$slug/job')) as Json?;
+  Future<Json?> cancelJob(String slug) async => (await _send('DELETE', '/projects/$slug/job')) as Json?;
   Future<void> uploadAsset(String slug, String scene, Uint8List bytes, String mime) =>
       _send('PUT', '/projects/$slug/assets/$scene', bytes: bytes, headers: {'Content-Type': mime});
   Future<void> removeAsset(String slug, String scene) => _send('DELETE', '/projects/$slug/assets/$scene');
@@ -103,9 +127,12 @@ class Api {
   }
   Future<Json> saveSettings(Json body) async => (await _send('PUT', '/settings', body: body)) as Json;
   Future<Json> saveKeys(Map<String, String> keys) async => (await _send('PUT', '/settings/keys', body: keys)) as Json;
-  /// Ping the selected AI provider to confirm its key/CLI login works immediately.
-  Future<Json> testLlm({String? provider}) async =>
-      (await _send('POST', '/settings/test-llm', body: {if (provider != null && provider.isNotEmpty) 'provider': provider})) as Json;
+  /// Ping the selected AI provider (with optional unsaved form overrides) to confirm it works immediately.
+  Future<Json> testLlm({String? provider, Map<String, String>? overrides}) async =>
+      (await _send('POST', '/settings/test-llm', body: {
+        if (provider != null && provider.isNotEmpty) 'provider': provider,
+        if (overrides != null && overrides.isNotEmpty) 'overrides': overrides,
+      })) as Json;
   /// Voice a sample sentence at [pace] (not saved). Returns words, duration, wordsPerSecond and an `audio` path.
   Future<Json> previewPace(Json pace, {String? text, String? voice, String? engine}) async =>
       (await _send('POST', '/settings/pace-preview', body: {'pace': pace, if (text != null && text.trim().isNotEmpty) 'text': text, 'voice': ?voice, 'engine': ?engine})) as Json;

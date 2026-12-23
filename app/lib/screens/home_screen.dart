@@ -285,7 +285,7 @@ class _StudioStatusBar extends StatelessWidget {
             _StatusChip(
               icon: Icons.terminal,
               color: tk.fin,
-              label: 'CLI · shark-shorts-studio-cli',
+              label: s.hasLocalEngine ? 'CLI · shark-shorts-studio-cli' : 'CLI · on host computer',
               onTap: () => _showAccessSheet(context, s),
             ),
             _StatusChip(
@@ -463,7 +463,7 @@ class _StyleSpotlightState extends State<_StyleSpotlight> {
     final t = Theme.of(context);
     final tk = AbyssalTokens.of(context);
     final api = Scope.maybeOf(context)?.api;
-    final all = ((widget.catalog['artStyles'] as List?) ?? const []).cast<Json>().where(isSampleStyle).toList();
+    final all = ((widget.catalog['artStyles'] as List?) ?? const []).cast<Json>();
     if (all.isEmpty) return const SizedBox.shrink();
     final cats = ((widget.catalog['styleCategories'] as List?) ?? const []).cast<Json>();
     final used = {for (final s in all) '${(s['catalog'] as Json?)?['category'] ?? ''}'};
@@ -491,12 +491,12 @@ class _StyleSpotlightState extends State<_StyleSpotlight> {
         const SizedBox(width: 8),
         Expanded(child: Text('${all.length} Style Templates', style: t.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800))),
         SizedBox(
-          width: 220,
+          width: 260,
           child: TextField(
             controller: searchCtrl,
             onChanged: (_) => setState(() {}),
             decoration: InputDecoration(
-              hintText: 'Search 132 templates…',
+              hintText: 'Search ${all.length} templates…',
               prefixIcon: const Icon(Icons.search, size: 18),
               isDense: true,
               contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
@@ -536,8 +536,8 @@ class _StyleSpotlightState extends State<_StyleSpotlight> {
                 width: 150,
                 child: ClipPlayer(
                   key: ValueKey('spot-clip-${previewing['id']}'),
-                  asset: sampleStyleClip(previewing),
-                  url: api?.stylePreviewUrl('${previewing['id']}'),
+                  asset: previewing['hasPreview'] == true ? sampleStyleClip(previewing) : null,
+                  url: previewing['hasPreview'] == true ? api?.stylePreviewUrl('${previewing['id']}') : null,
                   autoPlay: true,
                   muted: true,
                 ),
@@ -589,9 +589,34 @@ class _StyleSpotlightState extends State<_StyleSpotlight> {
                 final id = '${s['id']}';
                 final catLabel = catNames['${(s['catalog'] as Json?)?['category'] ?? ''}'] ?? '';
                 final isPrev = previewId == id;
+                final isExplainer = isSampleStyle(s);
+                final th = (s['theme'] as Json?) ?? const {};
+                Color hex(String? v, Color fb) {
+                  if (v == null || v.isEmpty) return fb;
+                  final n = int.tryParse('ff${v.replaceAll('#', '')}', radix: 16);
+                  return n == null ? fb : Color(n);
+                }
+                final sw = ((s['swatch'] as List?) ?? const []).cast<String>();
+                final ground = hex('${th['ground'] ?? ''}', Theme.of(context).colorScheme.surfaceContainerHighest);
+                final ink = hex('${th['ink'] ?? ''}', Theme.of(context).colorScheme.onSurface);
+                final accent = hex('${th['accent'] ?? ''}', Palette.seafoam);
+                final fallback = Container(
+                  color: ground,
+                  padding: const EdgeInsets.fromLTRB(10, 28, 10, 10),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Row(children: [
+                      for (final c in sw.take(4))
+                        Container(width: 12, height: 12, margin: const EdgeInsets.only(right: 4), decoration: BoxDecoration(color: hex(c, accent), shape: BoxShape.circle, border: Border.all(color: ink.withValues(alpha: .3)))),
+                    ]),
+                    const Spacer(),
+                    Text('Aa', style: TextStyle(color: ink, fontSize: 24, fontWeight: FontWeight.w900, height: 1)),
+                    const SizedBox(height: 4),
+                    Container(height: 5, width: 46, decoration: BoxDecoration(color: accent, borderRadius: BorderRadius.circular(3))),
+                  ]),
+                );
                 final poster = api != null && s['hasPoster'] == true
-                    ? Image.network(api.stylePosterUrl(id), fit: BoxFit.cover, errorBuilder: (_, _, _) => Image.asset('assets/styles/$id.webp', fit: BoxFit.cover))
-                    : Image.asset('assets/styles/$id.webp', fit: BoxFit.cover);
+                    ? Image.network(api.stylePosterUrl(id), fit: BoxFit.cover, errorBuilder: (_, _, _) => Image.asset('assets/styles/$id.webp', fit: BoxFit.cover, errorBuilder: (_, _, _) => fallback))
+                    : Image.asset('assets/styles/$id.webp', fit: BoxFit.cover, errorBuilder: (_, _, _) => fallback);
                 return Semantics(
                   button: true,
                   label: '${s['label']} template',
@@ -614,20 +639,32 @@ class _StyleSpotlightState extends State<_StyleSpotlight> {
                                 ),
                               ),
                             Positioned(
-                              right: 6, bottom: 6,
-                              child: Material(
-                                color: Colors.black.withValues(alpha: .72),
-                                shape: const CircleBorder(),
-                                child: InkWell(
-                                  customBorder: const CircleBorder(),
-                                  onTap: () => setState(() => previewId = isPrev ? null : id),
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(5),
-                                    child: Icon(isPrev ? Icons.stop : Icons.play_arrow, size: 17, color: Colors.white),
+                              right: 6, top: 6,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: (isExplainer ? Palette.seafoam : const Color(0xFF7C4DFF)).withValues(alpha: .88),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Text(isExplainer ? 'Explainer' : 'HyperFrames', style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w800)),
+                              ),
+                            ),
+                            if (s['hasPreview'] == true)
+                              Positioned(
+                                right: 6, bottom: 6,
+                                child: Material(
+                                  color: Colors.black.withValues(alpha: .72),
+                                  shape: const CircleBorder(),
+                                  child: InkWell(
+                                    customBorder: const CircleBorder(),
+                                    onTap: () => setState(() => previewId = isPrev ? null : id),
+                                    child: Padding(
+                                      padding: const EdgeInsets.all(5),
+                                      child: Icon(isPrev ? Icons.stop : Icons.play_arrow, size: 17, color: Colors.white),
+                                    ),
                                   ),
                                 ),
                               ),
-                            ),
                           ]),
                         ),
                         Padding(
@@ -700,6 +737,7 @@ class _ProjectCard extends StatelessWidget {
     final hasVideo = p['hasVideo'] == true;
     final upToDate = p['upToDate'] == true;
     final qa = p['qaPassed'];
+    final qaWarns = (p['qaWarnings'] as num?)?.toInt() ?? 0;
     Widget status;
     if (!hasScript) {
       status = Pill('Needs script', color: tk.warn, icon: Icons.edit_note);
@@ -709,6 +747,8 @@ class _ProjectCard extends StatelessWidget {
       status = Pill('${p['staleCount']} to rebuild', color: tk.warn, icon: Icons.sync_problem);
     } else if (qa == false) {
       status = Pill('Fix issues', color: tk.bad, icon: Icons.flag_outlined);
+    } else if (qaWarns > 0) {
+      status = Pill('$qaWarns warning${qaWarns == 1 ? '' : 's'}', color: tk.warn, icon: Icons.warning_amber_rounded);
     } else {
       status = Pill('Ready', color: tk.ok, icon: Icons.check_circle_outline);
     }
