@@ -67,23 +67,44 @@ class PicturesStep extends StatelessWidget {
                 ? 'This look expects pictures or short clips. Attach a folder above, upload images, GIFs or clips per scene, or let the studio make still pictures.'
                 : 'This look draws itself in code, and you can still upload or match your own image, GIF or clip on any scene to show it there instead.',
             child: LayoutBuilder(builder: (c, box) {
+              final scenes = (script['scenes'] as List).cast<Json>();
+              final pinnedCount = scenes.where((sc) {
+                final src = (assets['${sc['id']}'] as Json?)?['source'];
+                return src == 'upload' || src == 'folder';
+              }).length;
+              final genCount = scenes.where((sc) {
+                final id = '${sc['id']}';
+                final src = (assets[id] as Json?)?['source'];
+                return (src != 'upload' && src != 'folder') && (src == 'generated' || src == 'graphic' || frames.contains(id));
+              }).length;
+              final emptyCount = scenes.length - pinnedCount - genCount;
               final cols = box.maxWidth > 640 ? 3 : 2;
               final w = (box.maxWidth - (cols - 1) * 12) / cols;
-              return Wrap(spacing: 12, runSpacing: 12, children: [
-                for (final sc in (script['scenes'] as List).cast<Json>())
-                  SizedBox(width: w, child: _Tile(
-                    sc: sc,
-                    asset: assets['${sc['id']}'] as Json?,
-                    frameUrl: frames.contains('${sc['id']}') ? s.api!.frameUrl(s.slug!, '${sc['id']}', s.mediaVersion) : null,
-                    guide: videoGuides['${sc['id']}'] as Json?,
-                    url: s.api!.assetUrl(s.slug!, '${sc['id']}', s.mediaVersion),
-                    onUpload: () => upload(context, '${sc['id']}'),
-                    onRemove: () async {
-                      await s.api!.removeAsset(s.slug!, '${sc['id']}');
-                      s.mediaVersion++;
-                      await s.reload();
-                    },
-                  )),
+              return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Wrap(spacing: 8, runSpacing: 6, children: [
+                    Pill('$pinnedCount pinned (yours)', color: Palette.ok, icon: Icons.push_pin),
+                    Pill('$genCount generated', color: Palette.seafoam, icon: Icons.auto_awesome),
+                    if (emptyCount > 0) Pill('$emptyCount empty', color: Palette.warn, icon: Icons.image_outlined),
+                  ]),
+                ),
+                Wrap(spacing: 12, runSpacing: 12, children: [
+                  for (final sc in scenes)
+                    SizedBox(width: w, child: _Tile(
+                      sc: sc,
+                      asset: assets['${sc['id']}'] as Json?,
+                      frameUrl: frames.contains('${sc['id']}') ? s.api!.frameUrl(s.slug!, '${sc['id']}', s.mediaVersion) : null,
+                      guide: videoGuides['${sc['id']}'] as Json?,
+                      url: s.api!.assetUrl(s.slug!, '${sc['id']}', s.mediaVersion),
+                      onUpload: () => upload(context, '${sc['id']}'),
+                      onRemove: () async {
+                        await s.api!.removeAsset(s.slug!, '${sc['id']}');
+                        s.mediaVersion++;
+                        await s.reload();
+                      },
+                    )),
+                ]),
               ]);
             }),
           ),
@@ -155,8 +176,25 @@ class _MediaFolderCardState extends State<_MediaFolderCard> {
     final matches = ((scan?['matches'] as List?) ?? const []).cast<Json>();
     return Section(
       title: 'Project media folder',
-      help: 'Point to a folder of screenshots, images, GIFs, video clips or .md guides. Matching files are pinned to scenes for any look.',
+      help: 'Point to a folder of screenshots, images, GIFs, video clips or .md guides. Your files always win over generated art.',
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Container(
+          width: double.infinity,
+          margin: const EdgeInsets.only(bottom: 12),
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: .45),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+          ),
+          child: const Text(
+            'How folders & uploads work:\n'
+            '1. Name files like s1.png, s2.mp4 (or describe them in the filename) and click Match and pin files.\n'
+            '2. Matched or uploaded scenes are Pinned — the studio skips them and never overwrites them.\n'
+            '3. Any empty scene slots are filled automatically with generated pictures or animated diagrams.',
+            style: TextStyle(fontSize: 12, height: 1.45),
+          ),
+        ),
         Row(children: [
           Expanded(child: TextField(controller: dirCtrl, decoration: const InputDecoration(labelText: 'Folder path', hintText: '/path/to/images-or-clips'))),
           if (!kIsWeb) ...[

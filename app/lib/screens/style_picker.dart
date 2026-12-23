@@ -49,6 +49,7 @@ class _ArtStylePickerState extends State<ArtStylePicker> {
   bool codeOnly = false;
   bool favoritesOnly = false;
   Set<String> favorites = {};
+  List<String> recents = [];
   String? playingId;
   final searchCtrl = TextEditingController();
   final gridCtrl = ScrollController();
@@ -59,8 +60,21 @@ class _ArtStylePickerState extends State<ArtStylePicker> {
     SharedPreferences.getInstance().then((p) {
       if (!mounted) return;
       final saved = p.getStringList('favoriteStyles') ?? const [];
-      if (saved.isNotEmpty) setState(() => favorites = saved.toSet());
+      final rec = p.getStringList('recentStyles') ?? const [];
+      if (saved.isNotEmpty || rec.isNotEmpty) {
+        setState(() {
+          favorites = saved.toSet();
+          recents = rec;
+        });
+      }
     });
+  }
+
+  Future<void> _recordRecent(String id) async {
+    final next = [id, ...recents.where((x) => x != id)].take(8).toList();
+    setState(() => recents = next);
+    final p = await SharedPreferences.getInstance();
+    await p.setStringList('recentStyles', next);
   }
 
   Future<void> _toggleFav(String id) async {
@@ -153,7 +167,10 @@ class _ArtStylePickerState extends State<ArtStylePicker> {
             clipUrl: clipUrl(s),
             canPlay: canPlay(s),
             playing: playingId == s['id'],
-            onTap: () => widget.onPick(s['id'] as String),
+            onTap: () {
+              _recordRecent(s['id'] as String);
+              widget.onPick(s['id'] as String);
+            },
             onPlay: () => setState(() => playingId = playingId == s['id'] ? null : s['id'] as String),
             onToggleFav: () => _toggleFav('${s['id']}'),
           );
@@ -347,6 +364,7 @@ class _ArtTileState extends State<_ArtTile> {
     final sw = (s['swatch'] as List).cast<String>();
     final ground = _hex('${th['ground']}'), ink = _hex('${th['ink']}'), accent = _hex('${th['accent']}');
     final isCode = _isCodeStyle(s);
+    final proMode = Scope.maybeOf(context)?.proMode ?? true;
     final canPlayInline = !desktopVideoUnsupported && (widget.clipAsset != null || widget.clipUrl != null);
     final showInline = canPlayInline && hovering;
 
@@ -395,14 +413,15 @@ class _ArtTileState extends State<_ArtTile> {
                         showControls: false,
                       ),
                     ),
-                  Positioned(
-                    left: 6, top: 6,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                      decoration: BoxDecoration(color: Colors.black.withValues(alpha: .68), borderRadius: BorderRadius.circular(6)),
-                      child: Text(isCode ? 'Code' : 'Needs pictures', style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700)),
+                  if (proMode)
+                    Positioned(
+                      left: 6, top: 6,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(color: Colors.black.withValues(alpha: .68), borderRadius: BorderRadius.circular(6)),
+                        child: Text(isCode ? 'Code' : 'Needs pictures', style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700)),
+                      ),
                     ),
-                  ),
                   Positioned(
                     right: 6, top: 6,
                     child: Container(

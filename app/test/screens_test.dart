@@ -273,7 +273,11 @@ void main() {
       expect(find.text('/tmp/shark-data'), findsOneWidget);
       expect(find.text('Kokoro voice model'), findsOneWidget);
       expect(find.text('Monetize OK'), findsWidgets);
-      await t.scrollUntilVisible(find.text('Built-in tools'), 300, scrollable: find.byType(Scrollable).first);
+      await t.scrollUntilVisible(find.text('Licences & built-in tools'), 300, scrollable: find.byType(Scrollable).first);
+      await t.ensureVisible(find.text('Licences & built-in tools'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Licences & built-in tools'));
+      await t.pumpAndSettle();
       expect(find.text('Node.js'), findsOneWidget);
       expect(t.takeException(), isNull);
     });
@@ -670,9 +674,11 @@ void main() {
       await t.scrollUntilVisible(find.text('Needs a 4s clip'), 300, scrollable: find.byType(Scrollable).first);
       expect(find.text('Upload clip'), findsOneWidget);
       expect(find.text('Customize this look'), findsOneWidget);
+      await t.scrollUntilVisible(find.text('Adjust'), -200, scrollable: find.byType(Scrollable).first);
       await t.ensureVisible(find.text('Adjust'));
+      await t.pumpAndSettle();
       await t.tap(find.text('Adjust'));
-      await t.pump();
+      await t.pumpAndSettle();
       expect(find.text('Wide 16:9'), findsOneWidget);
       expect(find.text('Save look choices'), findsOneWidget);
       expect(t.takeException(), isNull);

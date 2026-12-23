@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'guide_screen.dart';
 import '../api.dart';
 import '../main.dart';
@@ -120,23 +122,35 @@ class _ProjectScreenState extends State<ProjectScreen> {
     );
 
     if (wide) {
-      return Scaffold(
-        appBar: AppBar(
-          leading: BackButton(onPressed: () { s.close(); Navigator.pop(context); s.refreshProjects(); }),
-          title: Row(
-            children: [
-              const BrandMark(size: 26),
-              const SizedBox(width: 10),
-              Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800))),
-            ],
+      return CallbackShortcuts(
+        bindings: {
+          for (final id in StepId.values)
+            SingleActivator(
+              [LogicalKeyboardKey.digit1, LogicalKeyboardKey.digit2, LogicalKeyboardKey.digit3, LogicalKeyboardKey.digit4, LogicalKeyboardKey.digit5][id.index],
+              control: true,
+            ): () => go(id),
+        },
+        child: Focus(
+          autofocus: true,
+          child: Scaffold(
+            appBar: AppBar(
+              leading: BackButton(onPressed: () { s.close(); Navigator.pop(context); s.refreshProjects(); }),
+              title: Row(
+                children: [
+                  const BrandMark(size: 26),
+                  const SizedBox(width: 10),
+                  Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800))),
+                ],
+              ),
+              actions: [menu],
+            ),
+            body: Row(children: [
+              SizedBox(width: 248, child: _Sidebar(step: step, statuses: statuses, onTap: go)),
+              const VerticalDivider(width: 1),
+              Expanded(child: body),
+            ]),
           ),
-          actions: [menu],
         ),
-        body: Row(children: [
-          SizedBox(width: 248, child: _Sidebar(step: step, statuses: statuses, onTap: go)),
-          const VerticalDivider(width: 1),
-          Expanded(child: body),
-        ]),
       );
     }
     return PopScope(
@@ -240,6 +254,32 @@ class _JobBar extends StatefulWidget {
 class _JobBarState extends State<_JobBar> {
   bool _expanded = false;
   String? _lastJobId;
+  int _elapsedSec = 0;
+  Timer? _tick;
+
+  void _syncTimer(String id, bool running) {
+    if (running && _tick == null) {
+      _elapsedSec = 0;
+      _tick = Timer.periodic(const Duration(seconds: 1), (_) {
+        if (mounted) setState(() => _elapsedSec++);
+      });
+    } else if (!running && _tick != null) {
+      _tick?.cancel();
+      _tick = null;
+    }
+  }
+
+  @override
+  void dispose() {
+    _tick?.cancel();
+    super.dispose();
+  }
+
+  String _fmtElapsed() {
+    final m = _elapsedSec ~/ 60;
+    final s = _elapsedSec % 60;
+    return '$m:${s.toString().padLeft(2, '0')}';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -247,12 +287,15 @@ class _JobBarState extends State<_JobBar> {
     final job = widget.job;
     final id = '${job['id'] ?? ''}';
     final isError = job['state'] == 'error';
+    final isRunning = job['state'] == 'running';
     if (id != _lastJobId) {
       _lastJobId = id;
       _expanded = isError;
+      _elapsedSec = 0;
     } else if (isError && !_expanded) {
       _expanded = true;
     }
+    _syncTimer(id, isRunning);
 
     final log = ((job['log'] as List?) ?? []).cast<String>().where((l) => l.trim().isNotEmpty).toList();
     final err = '${job['error'] ?? ''}'.trim();
@@ -260,7 +303,7 @@ class _JobBarState extends State<_JobBar> {
     final last = log.isEmpty ? 'Starting…' : log.last.replaceAll(RegExp(r'^[▶✓!✗\s]+'), '');
     final headline = isError
         ? 'Failed (${job['stage'] ?? 'job'}) · ${err.isNotEmpty ? err : last}'
-        : (hasLogIssue ? 'Recovering · $last' : 'Working · $last');
+        : (hasLogIssue ? 'Recovering · $last' : 'Working${isRunning ? ' (${_fmtElapsed()})' : ''} · $last');
     final accent = isError ? Palette.bad : (hasLogIssue ? Palette.warn : tk.seafoam);
 
     return Container(

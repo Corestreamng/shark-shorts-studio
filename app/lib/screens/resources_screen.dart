@@ -192,6 +192,10 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
     final t = Theme.of(context);
     final items = ((data?['items'] as List?) ?? const []).cast<Json>();
     final job = data?['job'] as Json?;
+    final primary = items.where((it) => it['id'] != 'tools').toList();
+    final toolsItems = items.where((it) => it['id'] == 'tools').toList();
+    final kokoroMissing = items.any((it) => it['id'] == 'kokoro-model' && it['status'] != 'installed');
+    final browserMissing = items.any((it) => it['id'] == 'browser' && it['status'] != 'installed');
     return Scaffold(
       appBar: AppBar(
         title: const Text('Resources & models'),
@@ -206,12 +210,49 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
                     _JobBanner(job: job),
                     const SizedBox(height: 12),
                   ],
+                  if (kokoroMissing || browserMissing) ...[
+                    Section(
+                      title: 'Recommended setup',
+                      help: 'Install the essentials needed for natural voiced videos and frame rendering.',
+                      trailing: const Pill('Action needed', color: Palette.warn),
+                      child: Wrap(spacing: 8, runSpacing: 8, children: [
+                        if (kokoroMissing)
+                          FilledButton.icon(
+                            onPressed: _busy ? null : () => _install('kokoro-model', params: {'variant': 'small'}),
+                            icon: const Icon(Icons.record_voice_over_outlined, size: 18),
+                            label: const Text('Install Kokoro voice (recommended)'),
+                          ),
+                        if (browserMissing)
+                          FilledButton.tonalIcon(
+                            onPressed: _busy ? null : () => _install('browser'),
+                            icon: const Icon(Icons.open_in_browser, size: 18),
+                            label: const Text('Install renderer browser'),
+                          ),
+                      ]),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
                   _dataFolderCard(t),
                   const SizedBox(height: 12),
-                  for (final it in items) ...[
+                  for (final it in primary) ...[
                     _resourceCard(t, it),
                     const SizedBox(height: 12),
                   ],
+                  if (toolsItems.isNotEmpty)
+                    Theme(
+                      data: t.copyWith(dividerColor: Colors.transparent),
+                      child: ExpansionTile(
+                        tilePadding: EdgeInsets.zero,
+                        title: const Text('Licences & built-in tools'),
+                        subtitle: const Text('Open-source runtimes bundled with Shark Shorts Studio.'),
+                        children: [
+                          for (final it in toolsItems) ...[
+                            _resourceCard(t, it),
+                            const SizedBox(height: 12),
+                          ],
+                        ],
+                      ),
+                    ),
                 ]),
               ),
             ]),

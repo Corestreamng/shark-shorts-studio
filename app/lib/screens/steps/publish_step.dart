@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
 import '../../main.dart';
 import '../../widgets/common.dart';
+import '../../widgets/video_opener.dart';
 import '../../api.dart';
 import '../project_screen.dart';
 import '../step_guide.dart';
@@ -90,26 +91,26 @@ class _PublishStepState extends State<PublishStep> {
           ),
           const SizedBox(height: 12),
           Wrap(spacing: 8, runSpacing: 8, children: [
-            OutlinedButton.icon(
-              onPressed: () => copyText(context, s.api!.videoUrl(s.slug!, s.mediaVersion), 'Video link copied'),
-              icon: const Icon(Icons.movie_outlined, size: 18),
+            FilledButton.tonalIcon(
+              onPressed: () => openExternalUrl(s.api!.videoUrl(s.slug!, s.mediaVersion)),
+              icon: const Icon(Icons.download_outlined, size: 18),
               label: const Text('Video (.mp4)'),
             ),
             if (hasSilent)
               OutlinedButton.icon(
-                onPressed: () => copyText(context, s.api!.silentVideoUrl(s.slug!, s.mediaVersion), 'Silent video link copied'),
+                onPressed: () => openExternalUrl(s.api!.silentVideoUrl(s.slug!, s.mediaVersion)),
                 icon: const Icon(Icons.volume_off_outlined, size: 18),
                 label: const Text('Silent (.mp4)'),
               ),
             if (hasAudio)
               OutlinedButton.icon(
-                onPressed: () => copyText(context, s.api!.audioOnlyUrl(s.slug!, s.mediaVersion), 'Audio link copied'),
+                onPressed: () => openExternalUrl(s.api!.audioOnlyUrl(s.slug!, s.mediaVersion)),
                 icon: const Icon(Icons.audiotrack_outlined, size: 18),
                 label: const Text('Audio only (.m4a)'),
               ),
             if (hasSrt)
               OutlinedButton.icon(
-                onPressed: () => copyText(context, s.api!.srtUrl(s.slug!, s.mediaVersion), 'Captions SRT link copied'),
+                onPressed: () => openExternalUrl(s.api!.srtUrl(s.slug!, s.mediaVersion)),
                 icon: const Icon(Icons.closed_caption_outlined, size: 18),
                 label: const Text('Captions (.srt)'),
               ),
