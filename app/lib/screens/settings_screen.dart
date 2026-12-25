@@ -37,6 +37,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     ]) n: TextEditingController(),
   };
   final brandOpenAiKey = TextEditingController();
+  final brandGeminiKey = TextEditingController();
   final name = TextEditingController(), handle = TextEditingController(), niche = TextEditingController();
   String llm = 'auto', selectedCardId = '', tts = 'silent', image = 'placeholder', piperModel = '', kokoroVoice = 'af_heart';
 
@@ -57,6 +58,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       c.dispose();
     }
     brandOpenAiKey.dispose();
+    brandGeminiKey.dispose();
     name.dispose();
     handle.dispose();
     niche.dispose();
@@ -351,18 +353,28 @@ class _SettingsScreenState extends State<SettingsScreen> {
             settings: st!,
             image: image,
             openAiKeyCtrl: brandOpenAiKey,
+            geminiKeyCtrl: brandGeminiKey,
             nameCtrl: name,
             handleCtrl: handle,
             nicheCtrl: niche,
             onImageChanged: (v) => setState(() => image = v),
             onSaveImage: () async {
-              if (image == 'openai' && brandOpenAiKey.text.trim().isNotEmpty) {
-                await Scope.read(context).api!.saveKeys({'OPENAI_API_KEY': brandOpenAiKey.text.trim()});
-                brandOpenAiKey.clear();
+              final saveBody = <String, String>{};
+              if ((image == 'openai' || image == 'auto') && brandOpenAiKey.text.trim().isNotEmpty) {
+                saveBody['OPENAI_API_KEY'] = brandOpenAiKey.text.trim();
+              }
+              if ((image == 'gemini' || image == 'auto') && brandGeminiKey.text.trim().isNotEmpty) {
+                saveBody['GEMINI_API_KEY'] = brandGeminiKey.text.trim();
+              }
+              if (saveBody.isNotEmpty) {
+                await Scope.read(context).api!.saveKeys(saveBody);
+                if (saveBody.containsKey('OPENAI_API_KEY')) brandOpenAiKey.clear();
+                if (saveBody.containsKey('GEMINI_API_KEY')) brandGeminiKey.clear();
               }
               await _save((a) => a.saveSettings({'providers': {'image': image}}), 'Image settings saved');
             },
             onRemoveOpenAiKey: () => _save((a) => a.saveKeys({'OPENAI_API_KEY': ''}), 'Removed', keepChoices: true),
+            onRemoveGeminiKey: () => _save((a) => a.saveKeys({'GEMINI_API_KEY': ''}), 'Removed', keepChoices: true),
             onSaveChannel: () => _save(
               (a) => a.saveSettings({'channel': {'name': name.text.trim(), 'handle': handle.text.trim(), 'niche': niche.text.trim()}}),
               'Channel saved',

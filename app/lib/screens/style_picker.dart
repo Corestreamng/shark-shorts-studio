@@ -27,7 +27,7 @@ bool isSampleStyle(Json s) => _isSampleStyle(s);
 String? _bundledClip(Json s) => sampleStyleClip(s);
 
 /// Human-readable engine badge for a style card.
-String _engineLabel(Json s) => _isSampleStyle(s) ? 'Explainer' : 'HyperFrames';
+String _engineLabel(Json s) => _isSampleStyle(s) ? 'Explainer' : _isCodeStyle(s) ? 'HyperFrames' : 'Needs pictures';
 
 /// Organized catalog browser for art styles: mixed explainer + HyperFrames styles divided by category,
 /// with engine badges, search, offline poster thumbnails, and one-at-a-time bundled loop previews.
@@ -448,13 +448,13 @@ class _ArtTileState extends State<_ArtTile> {
                         showControls: false,
                       ),
                     ),
-                  if (proMode)
+                  if (proMode && isCode)
                     Positioned(
                       left: 6, top: 6,
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                         decoration: BoxDecoration(color: Colors.black.withValues(alpha: .68), borderRadius: BorderRadius.circular(6)),
-                        child: Text(isCode ? 'Code' : 'Needs pictures', style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700)),
+                        child: const Text('Code', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700)),
                       ),
                     ),
                   Positioned(
@@ -462,10 +462,10 @@ class _ArtTileState extends State<_ArtTile> {
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                       decoration: BoxDecoration(
-                        color: (_isSampleStyle(s) ? Palette.seafoam : const Color(0xFF7C4DFF)).withValues(alpha: .88),
+                        color: (_isSampleStyle(s) ? Palette.seafoam : isCode ? const Color(0xFF7C4DFF) : Palette.warn).withValues(alpha: .9),
                         borderRadius: BorderRadius.circular(6),
                       ),
-                      child: Text(_engineLabel(s), style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w800)),
+                      child: Text(_engineLabel(s), style: TextStyle(color: (_isSampleStyle(s) || isCode) ? Colors.white : Colors.black, fontSize: 9, fontWeight: FontWeight.w800)),
                     ),
                   ),
                   if (widget.onToggleFav != null)

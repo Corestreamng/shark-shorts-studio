@@ -32,6 +32,9 @@ class _CreateShortPageState extends State<CreateShortPage> {
   late String? style = widget.initialBrief?['style'] as String? ?? widget.initialStyle;
   late String? dramaStyle = widget.initialBrief?['dramaStyle'] as String?;
   late int durationSeconds = (widget.initialBrief?['durationSeconds'] as num?)?.round() ?? 60;
+  late String? narrativeMode = widget.initialBrief?['narrativeMode'] as String?;
+  late String visualEngine = (widget.initialBrief?['visualEngine'] as String?) ?? 'auto';
+  late bool skipAutoReview = widget.initialBrief?['skipAutoReview'] == true;
   final customSec = TextEditingController();
   final topic = TextEditingController();
   final notes = TextEditingController();
@@ -149,14 +152,17 @@ class _CreateShortPageState extends State<CreateShortPage> {
         final prevDuration = (prev['durationSeconds'] as num?)?.round();
         final prevStyle = prev['style'] as String?;
         final prevDrama = prev['dramaStyle'] as String?;
+        final prevMode = prev['narrativeMode'] as String?;
+        final prevEngine = (prev['visualEngine'] as String?) ?? 'auto';
 
         final prevConv = prev['conversation'] ?? const {'addressByName': true, 'characterDepth': true};
         final storyChanged = nextTopic != prevTopic ||
             nextNotes != prevNotes ||
             format != prevFormat ||
             durationSeconds != prevDuration ||
+            narrativeMode != prevMode ||
             jsonEncode(conversation) != jsonEncode(prevConv);
-        final styleChanged = style != prevStyle || dramaStyle != prevDrama;
+        final styleChanged = style != prevStyle || dramaStyle != prevDrama || visualEngine != prevEngine;
 
         await s.api!.updateBrief(
           widget.editSlug!,
@@ -166,6 +172,9 @@ class _CreateShortPageState extends State<CreateShortPage> {
           style: style,
           dramaStyle: dramaStyle,
           durationSeconds: durationSeconds,
+          narrativeMode: narrativeMode,
+          visualEngine: visualEngine,
+          skipAutoReview: skipAutoReview,
           assetsDir: assetsDir.text.trim().isEmpty ? null : assetsDir.text.trim(),
           conversation: conversation,
         );
@@ -217,6 +226,9 @@ class _CreateShortPageState extends State<CreateShortPage> {
         notes.text.trim().isEmpty ? null : notes.text.trim(),
         style: style, dramaStyle: dramaStyle,
         durationSeconds: durationSeconds,
+        narrativeMode: narrativeMode,
+        visualEngine: visualEngine == 'auto' ? null : visualEngine,
+        skipAutoReview: skipAutoReview ? true : null,
         assetsDir: assetsDir.text.trim().isEmpty ? null : assetsDir.text.trim(),
         conversation: conversation,
       );
@@ -354,6 +366,73 @@ class _CreateShortPageState extends State<CreateShortPage> {
                   ),
                 ]),
               ),
+              if (proMode || narrativeMode != null || visualEngine != 'auto' || skipAutoReview) ...[
+                const SizedBox(height: 16),
+                Section(
+                  title: 'Writing & quality controls',
+                  trailing: const Pill('Pro'),
+                  help: 'Fine-tune how scenes are planned, how this style draws them, and whether automatic checks run on Standard and final videos.',
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('Narrative approach', style: t.textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w700)),
+                    const SizedBox(height: 6),
+                    Wrap(spacing: 8, runSpacing: 6, children: [
+                      for (final opt in const [
+                        (null, 'Auto (from topic)', 'Detects teaching, history, or fiction automatically'),
+                        ('teaching', 'Teaching & how-to', 'Baby steps, worked steps, and scope notes'),
+                        ('documentary', 'History & documentary', 'Dates, places, real actors, and era details'),
+                        ('story', 'Story & fiction', 'Characters, setting, action, and payoff'),
+                      ])
+                        Tooltip(
+                          message: opt.$3,
+                          child: ChoiceChip(
+                            label: Text(opt.$2),
+                            selected: narrativeMode == opt.$1,
+                            onSelected: (_) => setState(() => narrativeMode = opt.$1),
+                          ),
+                        ),
+                    ]),
+                    const SizedBox(height: 14),
+                    Text('Visual approach', style: t.textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w700)),
+                    const SizedBox(height: 4),
+                    Text(
+                      sel?['explainerExample'] != null
+                          ? 'Auto follows this style\'s continuous film approach. Switch to Per-scene visuals to draw every shot separately in the same locked style.'
+                          : sel?['graphics'] == 'code'
+                              ? 'This style draws every shot separately in code, locked to one shared palette, fonts, and mood.'
+                              : 'This style uses grounded still pictures locked to one shared look.',
+                      style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant),
+                    ),
+                    const SizedBox(height: 6),
+                    Wrap(spacing: 8, runSpacing: 6, children: [
+                      ChoiceChip(
+                        label: const Text('Auto (style default)'),
+                        selected: visualEngine == 'auto',
+                        onSelected: (_) => setState(() => visualEngine = 'auto'),
+                      ),
+                      if (sel?['explainerExample'] != null)
+                        ChoiceChip(
+                          label: const Text('Continuous film'),
+                          selected: visualEngine == 'film',
+                          onSelected: (_) => setState(() => visualEngine = 'film'),
+                        ),
+                      if (sel?['graphics'] == 'code')
+                        ChoiceChip(
+                          label: const Text('Per-scene visuals'),
+                          selected: visualEngine == 'scenes',
+                          onSelected: (_) => setState(() => visualEngine = 'scenes'),
+                        ),
+                    ]),
+                    const SizedBox(height: 10),
+                    SwitchListTile.adaptive(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('Skip automatic quality checks'),
+                      subtitle: const Text('Standard and final videos normally review the script and sample frames automatically. Drafts already skip checks to stay fast.'),
+                      value: skipAutoReview,
+                      onChanged: (v) => setState(() => skipAutoReview = v),
+                    ),
+                  ]),
+                ),
+              ],
               if (proMode || (_isEditing && (notes.text.isNotEmpty || assetsDir.text.isNotEmpty))) ...[
                 const SizedBox(height: 16),
                 Section(

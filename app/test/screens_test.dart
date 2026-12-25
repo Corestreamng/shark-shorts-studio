@@ -709,6 +709,11 @@ void main() {
             },
           },
           {
+            'id': 'code-one', 'label': 'Code one', 'blurb': 'A code look.', 'formats': ['explainer'],
+            'theme': theme, 'swatch': ['#111827', '#f8fafc', '#38bdf8'], 'graphics': 'code',
+            'catalog': {'category': 'samples', 'tags': ['code'], 'engine': 'code'},
+          },
+          {
             'id': 'old-one', 'label': 'Old one', 'blurb': 'An older look.', 'formats': ['explainer'],
             'theme': theme, 'swatch': ['#111827', '#f8fafc', '#38bdf8'],
           },
@@ -717,12 +722,13 @@ void main() {
       String? picked = 'sample-one';
       await pumpAt(t, size, () => Scaffold(body: SingleChildScrollView(child: StatefulBuilder(builder: (c, set) =>
           ArtStylePicker(catalog: cat, format: 'explainer', selected: picked, onPick: (id) => set(() => picked = id))))), seeded()..proMode = true);
-      expect(find.text('2 styles (Explainer + HyperFrames)'), findsOneWidget);
+      expect(find.text('3 styles (Explainer + HyperFrames)'), findsOneWidget);
       expect(find.text('Sample one'), findsOneWidget);
       expect(find.text('Others'), findsNothing);
       expect(find.text('Old one'), findsOneWidget);
       expect(find.text('Explainer'), findsWidgets);
       expect(find.text('HyperFrames'), findsWidgets);
+      expect(find.text('Needs pictures'), findsOneWidget);
       expect(find.byType(GridView), findsOneWidget);
       expect(t.takeException(), isNull);
     });

@@ -5,6 +5,7 @@ import '../../api.dart';
 import '../../main.dart';
 import '../../widgets/common.dart';
 import '../../widgets/video_opener.dart';
+import '../create_short_page.dart';
 import '../presenter_picker.dart';
 import '../project_screen.dart';
 import '../sheets.dart';
@@ -43,6 +44,11 @@ class PicturesStep extends StatelessWidget {
     final assets = (p['assets'] as Json?) ?? {};
     final frames = ((p['frames'] as List?) ?? const []).cast<String>().toSet();
     final videoGuides = (p['videoGuides'] as Json?) ?? {};
+    final imageGuides = p['imageGuides'] as Json?;
+    final imageScenes = (imageGuides?['scenes'] as Json?) ?? {};
+    final hasImageGen = imageGuides?['hasImageGenerator'] == true;
+    final castSheet = imageGuides?['castSheetPrompt'] as String?;
+    final allBriefs = imageGuides?['allMarkdown'] as String?;
     final art = p['artStyle'] as Json?;
     final needsPictures = art?['graphics'] != 'code';
     return ListView(padding: const EdgeInsets.only(bottom: 40), children: [
@@ -60,6 +66,53 @@ class PicturesStep extends StatelessWidget {
             ),
         ]),
         const SizedBox(height: 14),
+        if (script != null && needsPictures && !hasImageGen) ...[
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: Palette.warn.withValues(alpha: .10),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: Palette.warn.withValues(alpha: .45)),
+            ),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                const Icon(Icons.copy_all_outlined, color: Palette.warn, size: 20),
+                const SizedBox(width: 8),
+                Expanded(child: Text('Copy full scene briefs into your image app', style: t.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800))),
+              ]),
+              const SizedBox(height: 6),
+              Text(
+                'No automatic picture maker is connected yet. Every Copy button below includes the locked look, full story flow, previous/next scene cues, and character details so your pictures stay consistent.\n'
+                'Best results: make the reference sheet and Scene 1 first, then attach them when making later scenes. Save files as s1.png, s2.png... and use Match and pin files above.',
+                style: t.textTheme.bodySmall?.copyWith(height: 1.45),
+              ),
+              const SizedBox(height: 10),
+              Wrap(spacing: 8, runSpacing: 8, children: [
+                if (castSheet != null && castSheet.isNotEmpty)
+                  FilledButton.tonalIcon(
+                    onPressed: () => copyText(context, castSheet, 'Reference sheet instructions copied'),
+                    icon: const Icon(Icons.palette_outlined, size: 16),
+                    label: const Text('Copy reference sheet'),
+                  ),
+                if (allBriefs != null && allBriefs.isNotEmpty)
+                  OutlinedButton.icon(
+                    onPressed: () => copyText(context, allBriefs, 'All scene briefs copied'),
+                    icon: const Icon(Icons.copy_all, size: 16),
+                    label: const Text('Copy all briefs'),
+                  ),
+                TextButton.icon(
+                  onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                    builder: (_) => CreateShortPage(editSlug: s.slug, initialBrief: p['brief'] as Json?),
+                  )),
+                  icon: const Icon(Icons.auto_awesome, size: 16),
+                  label: const Text('Switch to a drawn look'),
+                ),
+              ]),
+            ]),
+          ),
+          const SizedBox(height: 14),
+        ],
         const _MediaFolderCard(),
         const SizedBox(height: 14),
         if (s.proMode) ...[
@@ -106,6 +159,7 @@ class PicturesStep extends StatelessWidget {
                       asset: assets['${sc['id']}'] as Json?,
                       frameUrl: frames.contains('${sc['id']}') ? s.api!.frameUrl(s.slug!, '${sc['id']}', s.mediaVersion) : null,
                       guide: videoGuides['${sc['id']}'] as Json?,
+                      imageGuide: imageScenes['${sc['id']}'] as Json?,
                       url: s.api!.assetUrl(s.slug!, '${sc['id']}', s.mediaVersion),
                       onUpload: () => upload(context, '${sc['id']}'),
                       onRemove: () async {
@@ -243,11 +297,12 @@ class _MediaFolderCardState extends State<_MediaFolderCard> {
 }
 
 class _Tile extends StatelessWidget {
-  const _Tile({required this.sc, required this.asset, required this.frameUrl, required this.guide, required this.url, required this.onUpload, required this.onRemove});
+  const _Tile({required this.sc, required this.asset, required this.frameUrl, required this.guide, this.imageGuide, required this.url, required this.onUpload, required this.onRemove});
   final Json sc;
   final Json? asset;
   final String? frameUrl;
   final Json? guide;
+  final Json? imageGuide;
   final String url;
   final VoidCallback onUpload;
   final Future<void> Function() onRemove;
@@ -259,6 +314,10 @@ class _Tile extends StatelessWidget {
     final isVideo = ext != null && {'mp4', 'webm', 'mov'}.contains(ext);
     final idea = '${(sc['visual'] as Json)['prompt']}';
     final clipGuideText = guide?['prompt'] as String?;
+    final fullImageBrief = imageGuide?['prompt'] as String?;
+    final copyBody = clipGuideText ?? fullImageBrief ?? idea;
+    final copyTip = clipGuideText != null ? 'Copy clip guide' : fullImageBrief != null ? 'Copy full scene brief' : 'Copy the picture idea';
+    final copyDone = clipGuideText != null ? 'Clip guide copied' : fullImageBrief != null ? 'Full scene brief copied' : 'Picture idea copied';
     final source = asset?['source'] as String?;
     final pinned = source == 'upload' || source == 'folder';
     final isGraphic = source == 'graphic';
@@ -374,10 +433,10 @@ class _Tile extends StatelessWidget {
       Row(children: [
         Expanded(child: OutlinedButton(onPressed: onUpload, child: Text(pinned ? 'Replace' : (clipGuideText != null ? 'Upload clip' : (generated ? 'Replace' : 'Upload'))))),
         IconButton(
-          tooltip: clipGuideText != null ? 'Copy clip guide' : 'Copy the picture idea',
+          tooltip: copyTip,
           icon: const Icon(Icons.copy_outlined, size: 18),
           visualDensity: VisualDensity.compact,
-          onPressed: () => copyText(context, clipGuideText ?? idea, clipGuideText != null ? 'Clip guide copied' : 'Picture idea copied'),
+          onPressed: () => copyText(context, copyBody, copyDone),
         ),
         if (pinned)
           PopupMenuButton<String>(

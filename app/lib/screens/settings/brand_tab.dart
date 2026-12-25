@@ -10,12 +10,14 @@ class BrandTab extends StatelessWidget {
     required this.settings,
     required this.image,
     required this.openAiKeyCtrl,
+    required this.geminiKeyCtrl,
     required this.nameCtrl,
     required this.handleCtrl,
     required this.nicheCtrl,
     required this.onImageChanged,
     required this.onSaveImage,
     required this.onRemoveOpenAiKey,
+    required this.onRemoveGeminiKey,
     required this.onSaveChannel,
     required this.onPresenterSaved,
   });
@@ -23,43 +25,60 @@ class BrandTab extends StatelessWidget {
   final Json settings;
   final String image;
   final TextEditingController openAiKeyCtrl;
+  final TextEditingController geminiKeyCtrl;
   final TextEditingController nameCtrl;
   final TextEditingController handleCtrl;
   final TextEditingController nicheCtrl;
   final ValueChanged<String> onImageChanged;
   final VoidCallback onSaveImage;
   final VoidCallback onRemoveOpenAiKey;
+  final VoidCallback onRemoveGeminiKey;
   final VoidCallback onSaveChannel;
   final ValueChanged<Json> onPresenterSaved;
 
   @override
   Widget build(BuildContext context) {
     final keys = settings['keys'] as Json;
-    final hasKey = keys['OPENAI_API_KEY'] == true;
+    final hasOpenAi = keys['OPENAI_API_KEY'] == true;
+    final hasGemini = keys['GEMINI_API_KEY'] == true;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Section(
         title: 'Pictures',
-        help: 'Placeholder art is free for drafts. Upload your own per scene, or connect an image generator.',
+        help: 'Drawn looks (Explainer and HyperFrames code) do not need this. For picture-based looks, upload your own per scene or connect Gemini/OpenAI.',
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           DropdownButtonFormField<String>(
-            initialValue: const ['placeholder', 'openai'].contains(image) ? image : 'placeholder',
+            initialValue: const ['placeholder', 'auto', 'gemini', 'openai'].contains(image) ? image : 'placeholder',
             isExpanded: true,
             decoration: const InputDecoration(labelText: 'Image source'),
             items: const [
               DropdownMenuItem(value: 'placeholder', child: Text('Placeholder art / my uploads', overflow: TextOverflow.ellipsis)),
+              DropdownMenuItem(value: 'auto', child: Text('Automatic (use any connected image key)', overflow: TextOverflow.ellipsis)),
+              DropdownMenuItem(value: 'gemini', child: Text('Gemini image generation (paid)', overflow: TextOverflow.ellipsis)),
               DropdownMenuItem(value: 'openai', child: Text('OpenAI image generation (paid)', overflow: TextOverflow.ellipsis)),
             ],
             onChanged: (v) => onImageChanged(v ?? 'placeholder'),
           ),
-          if (image == 'openai') ...[
+          if (image == 'gemini' || image == 'auto') ...[
+            const SizedBox(height: 10),
+            TextField(
+              controller: geminiKeyCtrl,
+              obscureText: true,
+              decoration: InputDecoration(
+                labelText: 'Gemini API key',
+                helperText: hasGemini ? 'Saved ✓ — leave blank to keep' : null,
+                suffixIcon: hasGemini ? IconButton(tooltip: 'Remove saved key', icon: const Icon(Icons.delete_outline), onPressed: onRemoveGeminiKey) : null,
+              ),
+            ),
+          ],
+          if (image == 'openai' || image == 'auto') ...[
             const SizedBox(height: 10),
             TextField(
               controller: openAiKeyCtrl,
               obscureText: true,
               decoration: InputDecoration(
                 labelText: 'OpenAI API key',
-                helperText: hasKey ? 'Saved ✓ — leave blank to keep' : null,
-                suffixIcon: hasKey ? IconButton(tooltip: 'Remove saved key', icon: const Icon(Icons.delete_outline), onPressed: onRemoveOpenAiKey) : null,
+                helperText: hasOpenAi ? 'Saved ✓ — leave blank to keep' : null,
+                suffixIcon: hasOpenAi ? IconButton(tooltip: 'Remove saved key', icon: const Icon(Icons.delete_outline), onPressed: onRemoveOpenAiKey) : null,
               ),
             ),
           ],

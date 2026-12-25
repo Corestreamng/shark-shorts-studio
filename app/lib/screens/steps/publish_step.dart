@@ -314,6 +314,7 @@ class _Issue extends StatelessWidget {
         'file-size' => 'Large file',
         'scene-frames' => 'A scene came out black',
         'first-frame' => 'First frame is black',
+        'placeholder-art' => 'Some scenes still need real pictures',
         _ => n,
       };
 }

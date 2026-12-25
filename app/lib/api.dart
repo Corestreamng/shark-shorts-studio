@@ -54,8 +54,8 @@ class Api {
   Future<Json> health() async => (await _send('GET', '/health')) as Json;
   Future<List<Json>> projects() async => ((await _send('GET', '/projects')) as List).cast<Json>();
   Future<Json> catalog() async => (await _send('GET', '/catalog')) as Json;
-  Future<Json> createProject(String format, String topic, String? notes, {String? style, String? dramaStyle, int? durationSeconds, String? assetsDir, String? docsDir, Json? conversation}) async =>
-      (await _send('POST', '/projects', body: {'format': format, 'topic': topic, 'notes': ?notes, 'style': ?style, 'dramaStyle': ?dramaStyle, 'durationSeconds': ?durationSeconds, 'assetsDir': ?assetsDir, 'docsDir': ?docsDir, 'conversation': ?conversation})) as Json;
+  Future<Json> createProject(String format, String topic, String? notes, {String? style, String? dramaStyle, int? durationSeconds, String? narrativeMode, String? visualEngine, bool? skipAutoReview, String? assetsDir, String? docsDir, Json? conversation}) async =>
+      (await _send('POST', '/projects', body: {'format': format, 'topic': topic, 'notes': ?notes, 'style': ?style, 'dramaStyle': ?dramaStyle, 'durationSeconds': ?durationSeconds, 'narrativeMode': ?narrativeMode, 'visualEngine': ?visualEngine, 'skipAutoReview': ?skipAutoReview, 'assetsDir': ?assetsDir, 'docsDir': ?docsDir, 'conversation': ?conversation})) as Json;
   Future<Json> setDuration(String slug, int? durationSeconds) async =>
       (await _send('PUT', '/projects/$slug/brief', body: {'durationSeconds': durationSeconds})) as Json;
   Future<Json> updateBrief(
@@ -67,6 +67,9 @@ class Api {
     String? dramaStyle,
     int? durationSeconds,
     String? renderQuality,
+    Object? narrativeMode = _unset,
+    Object? visualEngine = _unset,
+    Object? skipAutoReview = _unset,
     Object? assetsDir = _unset,
     Object? conversation = _unset,
   }) async =>
@@ -78,6 +81,9 @@ class Api {
         'dramaStyle': ?dramaStyle,
         'durationSeconds': ?durationSeconds,
         'renderQuality': ?renderQuality,
+        if (narrativeMode != _unset) 'narrativeMode': narrativeMode,
+        if (visualEngine != _unset) 'visualEngine': visualEngine,
+        if (skipAutoReview != _unset) 'skipAutoReview': skipAutoReview,
         if (assetsDir != _unset) 'assetsDir': assetsDir,
         if (conversation != _unset) 'conversation': conversation,
       })) as Json;
