@@ -113,9 +113,13 @@ export function parseReview(raw: any, script: Script, provider: string, brief = 
   return { at: new Date().toISOString(), scriptHash: hashOf(script), provider, scores, total, verdict, issues, overfit, claims, factCheck: checkedWith, needsWebCheck: unchecked };
 }
 
-/** Prefer a provider other than the one that wrote the script, so the judge is not grading its own homework. */
+/**
+ * Honor the user's explicit LLM setting and provider order across the entire pipeline (including review/judging).
+ * Only when set to "auto" (or empty) do we prefer an alternate provider so the judge isn't grading its own homework.
+ */
 export function judgeSetting(pr: Project, script: Script): string {
-  const setting = pr.config.providers.llm;
+  const setting = (pr.config.providers.llm ?? "").trim();
+  if (setting && setting !== "auto") return setting;
   const author = listHistory(pr).at(-1)?.reason.match(/with ([\w-]+)/)?.[1];
   const chain = resolveChain(setting).map(p => p.id);
   if (!author || chain.length < 2 || !chain.includes(author)) return setting;

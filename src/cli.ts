@@ -35,7 +35,7 @@ MAKE
   style <slug> <art-style> [--drama-style <kind>] [--set key=value ...] [--reset]   change look/options; only pictures/layout rebuild
   restyle <src> [<dest>] --style <art-style> [--set key=value ...] [--run]  clone script into a new styled project
   assets <slug> scan|import [<dir>] [--docs <dir>]  attach a media folder (images/GIFs/clips + .md guides) and match scenes
-  run <slug> [--force] [--no-render] [--yes]                 do everything that is out of date
+  run <slug> [--force] [--no-render] [--yes] [--llm <id>]    do everything that is out of date
   list                                                       your shorts and their progress
 
 WRITE & IMPROVE
@@ -88,6 +88,9 @@ Paid steps (ElevenLabs, OpenAI images) ask for --yes the first time they would r
 
 const argv = process.argv.slice(2);
 const { cmd, opts, setFlags, charFlags, pos } = parseArgv(argv);
+if (typeof opts["--llm"] === "string" && opts["--llm"].trim()) {
+  process.env.STUDIO_LLM = opts["--llm"].trim();
+}
 const force = !!opts["--force"], yes = !!opts["--yes"];
 
 const fmtVal = (v: unknown) => (v === null || v === undefined ? "—" : String(v));

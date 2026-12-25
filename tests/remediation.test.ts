@@ -17,6 +17,7 @@ import { loadFormat } from "../src/project.ts";
 import { loadArtStyle } from "../src/styles.ts";
 import { isGlobalOverlayFinding } from "../src/pipeline/look.ts";
 import { formatElapsed } from "../src/lib/util.ts";
+import { judgeSetting } from "../src/engine/review.ts";
 import type { Script, Timing } from "../src/types.ts";
 
 test("P0: filterRelevantSnippets drops off-topic deep learning hits for PDE queries", () => {
@@ -195,4 +196,16 @@ test("speed/logging: global watermark overlay findings never cap scene graphics"
 test("speed/logging: compose suppresses default @mychannel watermark", () => {
   const src = readFileSync("src/pipeline/compose.ts", "utf8");
   assert.ok(src.includes('handle !== "@mychannel"'));
+});
+
+test("llm-pinning: judgeSetting strictly preserves explicit provider settings and order", () => {
+  const fakeScript: Script = { title: "T", format: "explainer", hook: "H.", cta: "C?", scenes: [{ id: "s1", narration: "H.", visual: { prompt: "p" } }] };
+  const mkPr = (llm: string) => ({
+    config: { providers: { llm, tts: "mock", image: "placeholder" } },
+    p: () => "/nonexistent/history",
+  }) as any;
+  assert.equal(judgeSetting(mkPr("agy"), fakeScript), "agy");
+  assert.equal(judgeSetting(mkPr("agy,claude-cli"), fakeScript), "agy,claude-cli");
+  assert.equal(judgeSetting(mkPr("claude-cli,gemini"), fakeScript), "claude-cli,gemini");
+  assert.equal(judgeSetting(mkPr("mock"), fakeScript), "mock");
 });
