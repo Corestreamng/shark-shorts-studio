@@ -1,18 +1,38 @@
 export type FormatId = "howto" | "explainer" | "stickman-doc" | "animated-story" | "mythic" | "drama";
 export const FORMAT_IDS: FormatId[] = ["explainer", "howto", "stickman-doc", "animated-story", "mythic", "drama"];
+/** Narrative framing mode shared across script planning, deterministic gates, review rubric, and visuals. */
+export type NarrativeMode = "teaching" | "documentary" | "story";
+/** Visual engine override: "auto" follows the selected style's native engine. */
+export type VisualEngine = "auto" | "scenes" | "film";
 
 export interface Scene {
   id: string;
   /** Spoken narration for this scene. */
   narration: string;
-  /** Short big on-screen text (step title, key number). Optional. */
+  /** Short big on-screen text (step title, key number, date/place card). Optional. */
   onScreen?: string;
-  /** What the viewer sees. `prompt` feeds the image provider; `motion` drives camera movement. */
+  /** What the viewer sees. `prompt` feeds the image/diagram/film generator; `motion` drives camera movement. */
   visual: {
     prompt: string;
     motion?: "push-in" | "pull-out" | "pan-left" | "pan-right" | "rise" | "static";
     /** Lock ids visible in this scene. */
     uses?: string[];
+    /** Concrete place + era/time + lighting for this beat. Optional (populated by blueprint harness). */
+    setting?: string;
+    /** Exact topic/story-native people, creatures, objects, or mechanisms visible in this beat. */
+    subjects?: string[];
+    /** Observable physical action occurring during this beat. */
+    action?: string;
+    /** Visual state at beat start. */
+    before?: string;
+    /** Visual state at beat end (must visibly differ from `before`). */
+    after?: string;
+    /** 2-4 concrete details grounding the shot (dates/era attire, clues/props, equations/units). */
+    groundingDetails?: string[];
+    /** Optional flow handoff from the preceding shot (match cut, pan continuation, wipe). */
+    transitionFromPrev?: string;
+    /** What concept, historical fact, or plot beat this visual makes clear. */
+    teaches?: string;
     /** Desired media kind for this scene ("video" triggers a guided prompt for user supply instead of video-gen). */
     mediaKind?: "code" | "image" | "gif" | "video";
     /** Optional explicit guided prompt when the scene calls for a video clip. */

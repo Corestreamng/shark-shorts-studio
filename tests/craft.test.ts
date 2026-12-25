@@ -30,7 +30,7 @@ const story = () => ({
   scenes: [1, 2, 3, 4].map(i => ({ id: `s${i}`, narration: i === 1 ? "Nobody crossed twice. It began at dusk." : `Scene ${i} beat.`, visual: { prompt: `wide shot ${i}`, motion: i % 2 ? "push-in" : "rise", uses: i === 2 ? ["mira"] : [] } })),
 });
 const goodReview = (n = 8) => ({
-  scores: Object.fromEntries(["hook", "causality", "specificity", "voice", "visual", "pacing", "fidelity", "format_fit"].map(d => [d, { score: n, evidence: "q" }])),
+  scores: Object.fromEntries(["hook", "causality", "grounding_depth", "specificity", "visual_storytelling", "voice", "pacing", "fidelity", "format_fit"].map(d => [d, { score: n, evidence: "q" }])),
   claims: [{ scene: "s2", text: "a claim", status: "fiction", basis: "story" }],
   issues: [{ severity: "major", scene: "s2", field: "narration", evidence: "e", impact: "i", fix: "Make s2 concrete.", rule: "r" }, { severity: "minor", scene: null, field: "cta", evidence: "e", impact: "i", fix: "Sharpen the ending.", rule: "r" }],
 });
@@ -83,12 +83,12 @@ test("review: totals and verdict are computed locally, scores are clamped, bad s
   const raw = goodReview(8) as any;
   raw.scores.hook.score = 99; raw.total = 100; raw.verdict = "PASS"; raw.issues[0].scene = "nope";
   const r = parseReview(raw, s, "x");
-  assert.equal(r.scores.hook.score, 15);
-  assert.equal(r.total, 15 + 8 * 7);
+  assert.equal(r.scores.hook.score, 12);
+  assert.equal(r.total, 12 + 8 + 8 + 8 + 8 + 8 + 8 + 7 + 7);
   assert.equal(r.issues[0].scene, null);
-  assert.equal(r.verdict, "REVISE", "71/100 is below the 75 pass mark");
+  assert.equal(r.verdict, "REVISE", "74/100 is below the 75 pass mark");
   const strong = parseReview(goodReview(11), s, "x");
-  assert.equal(strong.total, 11 + 11 + 11 + 10 + 11 + 10 + 10 + 10);
+  assert.equal(strong.total, 11 + 11 + 11 + 11 + 11 + 10 + 10 + 7 + 7);
   assert.equal(strong.verdict, "PASS");
   raw.issues.push({ severity: "blocker", scene: "s1", field: "hook", fix: "x" });
   assert.equal(parseReview(goodReview(11), s, "x").verdict, "PASS");
@@ -130,7 +130,7 @@ test("variants: n versions are written, judged and ranked; applying one creates 
   await variantsStage(pr, 3);
   const v = listVariants(pr);
   assert.equal(v.length, 3);
-  assert.ok(v.every(x => x.total === 8 * 7 + 8 && x.scenes === 4));
+  assert.ok(v.every(x => x.total === 7 * 8 + 7 * 2 && x.scenes === 4));
   const r = applyVariant(pr, "v2");
   assert.ok(r.rev === null || r.rev > 1);
   assert.throws(() => applyVariant(pr, "../x"), /No variant/);

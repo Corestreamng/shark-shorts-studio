@@ -58,7 +58,7 @@ before(() => {
     }
     if (system.includes("independent script reviewer")) {
       calls.review++;
-      return JSON.stringify({ scores: Object.fromEntries(["hook", "causality", "specificity", "voice", "visual", "pacing", "fidelity", "format_fit"].map(d => [d, { score: { hook: nitpick ? 5 : 12, causality: 12, specificity: 11, voice: 8, visual: 11, pacing: 8, fidelity: 8, format_fit: 8 }[d], evidence: "q" }])), issues: nitpick ? [{ kind: "craft", severity: "major", scene: "s4", field: "narration", evidence: "That is it.", impact: "flat ending", fix: "End on a stronger line.", keep: "Optimized Charging", rule: "strong endings" }] : [], claims: [], overfit: [] });
+      return JSON.stringify({ scores: Object.fromEntries(["hook", "causality", "grounding_depth", "specificity", "visual_storytelling", "voice", "pacing", "fidelity", "format_fit"].map(d => [d, { score: ({ hook: nitpick ? 4 : 10, causality: 10, grounding_depth: nitpick ? 6 : 12, specificity: 9, visual_storytelling: 12, voice: 8, pacing: 8, fidelity: 6, format_fit: 6 } as Record<string, number>)[d], evidence: "q" }])), issues: nitpick ? [{ kind: "craft", severity: "major", scene: "s4", field: "narration", evidence: "That is it.", impact: "flat ending", fix: "End on a stronger line.", keep: "Optimized Charging", rule: "strong endings" }] : [], claims: [], overfit: [] });
     }
     calls.revise++;
     const cur = JSON.parse(user.split("CURRENT SCRIPT:\n")[1].split("\n\nINSTRUCTION")[0]);

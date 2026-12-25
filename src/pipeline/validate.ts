@@ -2,6 +2,19 @@ import { FORMAT_IDS, type Script } from "../types.ts";
 
 const MOTIONS = ["push-in", "pull-out", "pan-left", "pan-right", "rise", "static"];
 
+/** Coerce LLM array-or-string fields (`subjects`, `groundingDetails`) into clean string arrays. */
+export function normalizeStringList(v: unknown): string[] | undefined {
+  if (Array.isArray(v)) {
+    const out = v.map(x => (typeof x === "string" ? x.trim() : "")).filter(Boolean);
+    return out.length ? out : undefined;
+  }
+  if (typeof v === "string" && v.trim()) {
+    const out = v.split(/\s*[;,]\s*/).map(x => x.trim()).filter(Boolean);
+    return out.length ? out : undefined;
+  }
+  return undefined;
+}
+
 /** Hard structural validation. Throws with a list of every problem. */
 export function validateScript(s: any): Script {
   const errs: string[] = [];
@@ -33,6 +46,14 @@ export function validateScript(s: any): Script {
     str(sc?.id, `scenes[${i}].id`); str(sc?.narration, `scenes[${i}].narration`); str(sc?.visual?.prompt, `scenes[${i}].visual.prompt`);
     if (ids.has(sc?.id)) errs.push(`duplicate scene id ${sc?.id}`); ids.add(sc?.id);
     if (sc?.visual?.motion && !MOTIONS.includes(sc.visual.motion)) errs.push(`scenes[${i}].visual.motion invalid`);
+    if (sc?.visual && "subjects" in sc.visual) {
+      const norm = normalizeStringList(sc.visual.subjects);
+      if (norm) sc.visual.subjects = norm; else delete sc.visual.subjects;
+    }
+    if (sc?.visual && "groundingDetails" in sc.visual) {
+      const norm = normalizeStringList(sc.visual.groundingDetails);
+      if (norm) sc.visual.groundingDetails = norm; else delete sc.visual.groundingDetails;
+    }
   });
   const lockIds = new Set<string>();
   (s?.locks ?? []).forEach((l: any, i: number) => {

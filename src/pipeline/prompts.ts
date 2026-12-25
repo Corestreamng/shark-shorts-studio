@@ -5,9 +5,24 @@ import type { ConversationOptions, FormatConfig, Script, StudioConfig } from "..
 import { cleanPace, paceOf } from "./pace.ts";
 import type { ArtStyle, DramaStyle } from "../styles.ts";
 import { dramaBrief } from "../styles.ts";
-import { readRepoStyleDoc } from "../explainer/repo.ts";
+import { extractStyleGrammar, styleGrammarBrief } from "../styles/grammar.ts";
+import { blueprintBrief, type NarrativeBlueprint } from "./blueprint.ts";
+import type { NarrativeMode } from "../types.ts";
 
-export interface Styles { style?: ArtStyle | null; dramaStyle?: DramaStyle | null; config?: StudioConfig; conversation?: ConversationOptions }
+export interface Styles {
+  style?: ArtStyle | null;
+  dramaStyle?: DramaStyle | null;
+  config?: StudioConfig;
+  conversation?: ConversationOptions;
+  /** Topic + notes text used to allow legitimate topic nouns in StyleGrammar. */
+  topicText?: string;
+  /** Explicit target duration in seconds from brief.json (overrides format.targetSeconds). */
+  durationSeconds?: number;
+  /** Optional active narrative mode. */
+  narrativeMode?: NarrativeMode;
+  /** Grounded beat blueprint (blueprint.json) guiding the script writer beat-by-beat. */
+  blueprint?: NarrativeBlueprint | null;
+}
 
 function conversationRules(conv?: ConversationOptions, style?: ArtStyle | null): string {
   const byName = conv?.addressByName !== false;
@@ -34,31 +49,31 @@ function conversationRules(conv?: ConversationOptions, style?: ArtStyle | null):
   return rules.join("\n");
 }
 
-function styleDocExcerpt(style?: ArtStyle | null): string {
-  if (!style?.explainerExample) return "";
-  try {
-    const doc = readRepoStyleDoc(style.explainerExample);
-    if (!doc) return "";
-    return doc.split(/\r?\n/).slice(0, 26).join("\n").slice(0, 1200);
-  } catch { return ""; }
+function activeRange(format: FormatConfig, durationSeconds?: number): [number, number] {
+  if (typeof durationSeconds === "number" && Number.isFinite(durationSeconds) && durationSeconds >= 10) {
+    return [Math.max(8, Math.round(durationSeconds * 0.9)), Math.round(durationSeconds * 1.1)];
+  }
+  return format.targetSeconds;
 }
 
-/** Writer prompt: format rules + craft + the chosen art style (visual medium) + the drama style when one applies. */
+/** Writer prompt: format rules + craft + unbroken StyleGrammar (zero demo-noun dump) + blueprint + drama style. */
 export function systemPrompt(format: FormatConfig, st: Styles = {}) {
-  const parts = [basePrompt(format, st.config ? paceOf(st.config, st.style?.delivery).wordsPerSecond : cleanPace(st.style?.delivery ?? undefined).wordsPerSecond)];
+  const range = activeRange(format, st.durationSeconds);
+  const effectiveFmt = range === format.targetSeconds ? format : { ...format, targetSeconds: range };
+  const wps = st.config ? paceOf(st.config, st.style?.delivery).wordsPerSecond : cleanPace(st.style?.delivery ?? undefined).wordsPerSecond;
+  const parts = [basePrompt(effectiveFmt, wps, st.durationSeconds)];
   if (st.style) {
-    const guide = styleDocExcerpt(st.style);
-    parts.push(`ART STYLE: ${st.style.label}. ${st.style.blurb}\nWrite every visual.prompt so it can be drawn or shot in this medium (${st.style.imagePrompt}). Do not repeat the style words in each prompt; they are added automatically.${guide ? `\n\nSTYLE STAGING GUIDE:\n${guide}` : ""}`);
+    const grammar = extractStyleGrammar(st.style, st.topicText ?? "");
+    parts.push(styleGrammarBrief(grammar));
   }
-  if (st.style?.graphics === "code") {
-    const midSec = Math.round((format.targetSeconds[0] + format.targetSeconds[1]) / 2);
-    const minScenes = Math.max(4, Math.min(20, Math.round(midSec / 6.5)));
-    const maxScenes = Math.max(minScenes + 3, Math.min(34, Math.round(midSec / 3.8)));
-    const continuityRule = st.style.explainerExample
-      ? `CONTINUOUS SINGLE-SHOT FILM: Scene 1 establishes the hero 3D/Canvas world in the exact visual style of "${st.style.label}". Every subsequent scene (s2..sN) MUST be a smooth continuation of that SAME shot and hero assembly — orbiting, zooming, sliding plates apart into a cutaway, highlighting a subsystem, injecting flow/particles, or updating live readouts. NEVER cut away to an unrelated slide or a different object!`
-      : `Keep ONE clear visual idea per scene (~4-7 seconds, <= 22 words per scene so visuals keep pacing lively), evolving continuously from scene to scene.`;
-    parts.push(`DIAGRAM SCENES: every scene is part of an animated 3D/Canvas visual film drawn in code, not a generic photo or slide deck. ${continuityRule} Write each visual.prompt as a precise camera + hero action brief matching "${st.style.label}": what moves, what opens/reveals/glows, and which label or number appears. Use onScreen for the single punchy headline, key number, or equation (e.g. "≈ 470 ns", "1,150°C"). Structure the narrative with a crisp startle hook, intuitive intuition vs misconception, step-by-step physical/logical mechanism with real numbers, concrete consequences, and a memorable closing beat. Target ${minScenes}-${maxScenes} scenes across the ~${midSec}s video.`);
+  if (st.style?.graphics === "code" || st.style?.explainerExample) {
+    const midSec = Math.round((range[0] + range[1]) / 2);
+    const minScenes = Math.max(4, Math.min(20, Math.round(midSec / 7.5)));
+    const maxScenes = Math.max(minScenes + 3, Math.min(34, Math.round(midSec / 4.2)));
+    parts.push(`ONE ARTISTIC WORLD, GROUNDED SCENE-BY-SCENE DETAIL: Every scene is rendered in code in "${st.style.label}". Keep the EXACT same artistic medium, palette, lighting, typography, and smooth flow from Frame 1 to the final frame — AND draw the literal subject each beat presents (the real historical place/era/artifact, named character/action, or worked diagram/mechanism). Cut smoothly between locations, eras, characters, or examples whenever the narrative moves. NEVER clone placeholder props, objects, or random numbers from the style template! Target ${minScenes}-${maxScenes} scenes across ~${midSec}s (<= 24 words per scene). Populate visual.setting, visual.subjects, visual.action, visual.before, visual.after, visual.groundingDetails, and visual.transitionFromPrev on every scene.`);
   }
+  parts.push(`SPOKEN CLARITY & HONESTY:\n- Keep raw equations, subscripts, dates, and citations in \`onScreen\`; speak natural plain English in \`narration\` (never read "u sub x x" aloud, and never include "[pause]" or "(whispering)" stage directions).\n- For teaching/how-to topics: show every intermediate step and state scope limits honestly.\n- For history/documentary topics: anchor scenes with real verified dates, places, actors, and era-authentic physical details.\n- For stories/drama/mythic: show observable physical action ("before -> after") in every beat, keep character/prop continuity via \`locks\`, and drive beats with "therefore / but" causality.`);
+  if (st.blueprint) parts.push(blueprintBrief(st.blueprint));
   parts.push(conversationRules(st.conversation, st.style));
   if (st.dramaStyle) parts.push(dramaBrief(st.dramaStyle));
   return parts.join("\n\n");
@@ -69,11 +84,13 @@ export function wordBudget(seconds: [number, number], wps = 2.7): [number, numbe
   return [Math.round(seconds[0] * wps / 10) * 10, Math.round(seconds[1] * wps / 10) * 10];
 }
 
-function basePrompt(format: FormatConfig, wps: number) {
+function basePrompt(format: FormatConfig, wps: number, exactSeconds?: number) {
   const fmt = readFileSync(join(ROOT, "formats", format.id, "prompt.md"), "utf8");
   const schema = readFileSync(join(ROOT, "formats", "schema.md"), "utf8");
   const craft = readFileSync(join(ROOT, "formats", "craft.md"), "utf8");
-  const midSec = Math.round((format.targetSeconds[0] + format.targetSeconds[1]) / 2);
+  const midSec = typeof exactSeconds === "number" && Number.isFinite(exactSeconds) && exactSeconds >= 10
+    ? Math.round(exactSeconds)
+    : Math.round((format.targetSeconds[0] + format.targetSeconds[1]) / 2);
   const [lo, hi] = wordBudget(format.targetSeconds, wps);
   return `${fmt}\n\n${craft}\n\nTarget duration: ~${midSec} seconds (acceptable range ${format.targetSeconds[0]}-${format.targetSeconds[1]} seconds). Narration runs at ~${wps} words/second (pauses included), so write ${lo}-${hi} words of spoken narration across all scenes combined — hit the middle of that budget closely.\n\n${schema}`;
 }
@@ -122,12 +139,29 @@ export function mockScript(topic: string, format: FormatConfig): Script {
   };
 }
 
-/** The exact text sent to an image generator: style + each used lock phrase VERBATIM + the scene's own framing. */
-export function buildImagePrompt(script: Script, sceneId: string, artStyle?: string): string {
+/** The exact text sent to an image generator: frozen style grammar + styleBible + lock phrases VERBATIM + grounded sceneFrame. */
+export function buildImagePrompt(script: Script, sceneId: string, artStyle?: string, aspect: "9:16" | "16:9" = "9:16"): string {
   const sc = script.scenes.find(s => s.id === sceneId);
   if (!sc) throw new Error(`No scene ${sceneId}`);
   const locks = (sc.visual.uses ?? []).map(id => script.locks?.find(l => l.id === id)?.phrase).filter(Boolean) as string[];
-  return [artStyle, script.styleBible, ...locks, sc.visual.prompt, "vertical 9:16 composition, no text, no watermark"].filter(Boolean).join(". ");
+  const v = sc.visual;
+  const asList = (x: unknown): string[] => Array.isArray(x) ? x.map(String).filter(Boolean) : typeof x === "string" && x.trim() ? [x.trim()] : [];
+  const subjects = asList(v.subjects);
+  const details = asList(v.groundingDetails);
+  const frameDetails = [
+    v.setting ? `Setting: ${v.setting}` : "",
+    subjects.length ? `Subjects: ${subjects.join(", ")}` : "",
+    v.action ? `Action: ${v.action}` : "",
+    details.length ? `Grounded details: ${details.join(", ")}` : "",
+  ].filter(Boolean);
+  return [
+    artStyle,
+    script.styleBible,
+    ...locks,
+    v.prompt,
+    ...frameDetails,
+    `${aspect === "16:9" ? "landscape 16:9" : "vertical 9:16"} composition, keep identical visual style across all scenes, no text, no watermark`,
+  ].filter(Boolean).join(". ");
 }
 
 export function usedLockPhrases(script: Script, sceneId: string): string[] {

@@ -13,7 +13,17 @@ import { validateScript } from "../pipeline/validate.ts";
 import type { Project } from "../project.ts";
 import type { Script } from "../types.ts";
 
-export const DIMENSIONS = { hook: 15, causality: 15, specificity: 15, voice: 10, visual: 15, pacing: 10, fidelity: 10, format_fit: 10 } as const;
+export const DIMENSIONS = {
+  hook: 12,
+  causality: 12,
+  grounding_depth: 15,
+  specificity: 12,
+  visual_storytelling: 15,
+  voice: 10,
+  pacing: 10,
+  fidelity: 7,
+  format_fit: 7,
+} as const;
 export type Dim = keyof typeof DIMENSIONS;
 export type Severity = "blocker" | "major" | "minor" | "note";
 /** invariant = breaks the brief, facts, logic or format promise; craft = clear craft-default violation; taste = preference (never auto-fixed, never blocks). */
@@ -54,7 +64,17 @@ export function parseReview(raw: any, script: Script, provider: string, brief = 
   const scores = {} as Review["scores"];
   let total = 0;
   for (const [d, max] of Object.entries(DIMENSIONS) as [Dim, number][]) {
-    const e = raw.scores[d];
+    // Backwards compatibility with older review JSON using `visual` (and missing `grounding_depth`).
+    let e = raw.scores[d];
+    if (!e && d === "visual_storytelling" && raw.scores.visual) e = raw.scores.visual;
+    if (!e && d === "grounding_depth") {
+      const sp = Number(raw.scores.specificity?.score);
+      const ca = Number(raw.scores.causality?.score);
+      if (Number.isFinite(sp) || Number.isFinite(ca)) {
+        const avgPct = ((Number.isFinite(sp) ? sp / 15 : 0.6) + (Number.isFinite(ca) ? ca / 15 : 0.6)) / 2;
+        e = { score: Math.round(avgPct * max), evidence: "derived from legacy review" };
+      }
+    }
     const n = Number(e?.score);
     if (!Number.isFinite(n)) throw new Error(`Invalid review JSON: score for "${d}" is not a number`);
     const score = Math.max(0, Math.min(max, Math.round(n)));
@@ -103,10 +123,15 @@ export function judgeSetting(pr: Project, script: Script): string {
 }
 
 export async function judgeScript(pr: Project, script: Script, setting = judgeSetting(pr, script), opts: { web?: boolean } = {}): Promise<Review> {
+  const { detectNarrativeMode, targetRangeOf } = await import("../pipeline/blueprint.ts");
+  const { extractStyleGrammar, styleGrammarBrief } = await import("../styles/grammar.ts");
   const rubric = readFileSync(join(ROOT, "formats", "rubric.md"), "utf8");
-  const brief = existsSync(pr.p("brief.json")) ? readJson<{ topic: string; notes?: string }>(pr.p("brief.json")) : { topic: "" };
+  const brief = existsSync(pr.p("brief.json")) ? readJson<{ topic: string; notes?: string; narrativeMode?: "teaching" | "documentary" | "story"; durationSeconds?: number }>(pr.p("brief.json")) : { topic: "" };
   const briefText = `${brief.topic} ${brief.notes ?? ""}`;
-  const user = `FORMAT: ${pr.format.label} (target ${pr.format.targetSeconds[0]}-${pr.format.targetSeconds[1]}s)\nTOPIC: ${brief.topic}\n${brief.notes ? `NOTES: ${brief.notes}\n` : ""}\nSCRIPT:\n${JSON.stringify(script, null, 2)}\n\nReturn ONLY the review JSON.`;
+  const mode = detectNarrativeMode(pr.format.id, brief.topic, brief.notes, brief.narrativeMode);
+  const range = targetRangeOf(pr, brief);
+  const grammar = extractStyleGrammar(pr.style, briefText);
+  const user = `FORMAT: ${pr.format.label} (mode: ${mode.toUpperCase()}, target ${range[0]}-${range[1]}s)\nTOPIC: ${brief.topic}\n${brief.notes ? `NOTES: ${brief.notes}\n` : ""}${pr.style ? `\n${styleGrammarBrief(grammar)}\n` : ""}\nSCRIPT:\n${JSON.stringify(script, null, 2)}\n\nReturn ONLY the review JSON.`;
   const r = await completeJson(setting, { system: rubric, user, mock: () => mockReview(script) }, raw => { parseReview(raw, script, "?", briefText); return raw as any; });
   let checkedWith: "web" | "knowledge" = "knowledge";
   const raw = r.value;
