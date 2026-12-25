@@ -83,7 +83,7 @@ export function parseClaudeCli(r: { status: number | null; stdout: string; stder
 
 /** A usage/billing quota: waiting minutes won't help, so it is never retried and stops the batch. */
 export class QuotaError extends Error { transient = false; quota = true; }
-export const isQuota = (s: string) => /hit your .{0,20}limit|usage limit|quota exceeded|exceeded your current quota|RESOURCE_EXHAUSTED|insufficient_quota|credit balance/i.test(s);
+export const isQuota = (s: string) => /hit your .{0,20}limit|usage limit|quota exceeded|exceeded your current quota|RESOURCE_EXHAUSTED|insufficient_quota|credit[s]? balance|too low to continue/i.test(s);
 export const isTransient = (s: string) => !isQuota(s) && /\b(429|5\d\d|529)\b|rate.?limit|overloaded|timeout|timed out|ECONNRESET|ETIMEDOUT|EAI_AGAIN|socket hang up|network|temporarily|try again/i.test(s);
 const sleep = (ms: number) => new Promise(res => setTimeout(res, ms));
 /** Backoff for transient provider errors (ms). Override with LLM_RETRY_MS="1000,2000" (tests use "0"). */

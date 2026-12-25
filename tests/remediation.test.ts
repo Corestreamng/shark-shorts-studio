@@ -18,6 +18,7 @@ import { loadArtStyle } from "../src/styles.ts";
 import { isGlobalOverlayFinding } from "../src/pipeline/look.ts";
 import { formatElapsed } from "../src/lib/util.ts";
 import { judgeSetting } from "../src/engine/review.ts";
+import { isQuota } from "../src/providers/llm.ts";
 import type { Script, Timing } from "../src/types.ts";
 
 test("P0: filterRelevantSnippets drops off-topic deep learning hits for PDE queries", () => {
@@ -208,4 +209,10 @@ test("llm-pinning: judgeSetting strictly preserves explicit provider settings an
   assert.equal(judgeSetting(mkPr("agy,claude-cli"), fakeScript), "agy,claude-cli");
   assert.equal(judgeSetting(mkPr("claude-cli,gemini"), fakeScript), "claude-cli,gemini");
   assert.equal(judgeSetting(mkPr("mock"), fakeScript), "mock");
+});
+
+test("quota: isQuota detects agy low credits balance errors to stop batch retries immediately", () => {
+  assert.equal(isQuota("ERROR: Your AI credits balance is too low to continue."), true);
+  assert.equal(isQuota("Claude usage limit reached"), true);
+  assert.equal(isQuota("socket hang up"), false);
 });

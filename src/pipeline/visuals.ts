@@ -1,6 +1,7 @@
 import { existsSync, rmSync, writeFileSync } from "node:fs";
 import { ensureDir, log, readJson } from "../lib/util.ts";
 import { generateImage } from "../providers/image.ts";
+import { QuotaError, isQuota } from "../providers/llm.ts";
 import { assetFile, assetMetaPath, assetSource, isFresh, isPinnedAsset, nodeInputs, record } from "../engine/graph.ts";
 import { buildVideoGuide, importProjectAssets, saveImagePrompts, saveVideoGuide, scanAssetsFolder } from "../engine/assets.ts";
 import { buildImagePrompt } from "./prompts.ts";
@@ -83,7 +84,7 @@ export async function visualsStage(pr: Project, force = false) {
           record(pr, id, nodeInputs(pr, id));         // recompute after directStage / directPresenter wrote direction.json
         } catch (e: any) {
           art++; failed.push(sc.id);
-          if (/usage limit/i.test(e.message)) { quota = e.message; return; }
+          if (e instanceof QuotaError || isQuota(String(e?.message ?? ""))) { quota = e.message; return; }
           log.warn(`${sc.id} (${((Date.now() - t0) / 1000).toFixed(1)}s): ${e.message.slice(0, 300)}`);
         }
       });
