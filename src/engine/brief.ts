@@ -65,7 +65,7 @@ export function createProject(b: { format: FormatId; topic: string; notes?: stri
   const opts = cleanStyleOptions(b.styleOptions);
   const conv = cleanConversation(b.conversation);
   const durRaw = b.durationSeconds != null ? Number(b.durationSeconds) : NaN;
-  const durationSeconds = Number.isFinite(durRaw) ? Math.max(10, Math.min(300, Math.round(durRaw))) : undefined;
+  const durationSeconds = Number.isFinite(durRaw) ? Math.max(10, Math.min(900, Math.round(durRaw))) : undefined;
   const narrativeMode: NarrativeMode | undefined = b.narrativeMode === "teaching" || b.narrativeMode === "documentary" || b.narrativeMode === "story" ? b.narrativeMode : undefined;
   const visualEngine: VisualEngine | undefined = b.visualEngine === "auto" || b.visualEngine === "scenes" || b.visualEngine === "film" ? b.visualEngine : undefined;
   const skipAutoReview = b.skipAutoReview === true ? true : undefined;

@@ -10,6 +10,7 @@
 import { existsSync } from "node:fs";
 import { log, readJson, writeJson } from "../lib/util.ts";
 import { completeJson } from "../providers/llm.ts";
+import { depthProfileOf } from "../engine/scene-gates.ts";
 import type { Brief, Project } from "../project.ts";
 import type { FormatId, NarrativeMode } from "../types.ts";
 
@@ -250,12 +251,26 @@ export async function planBlueprint(
 
   const [lo, hi] = targetRangeOf(pr, brief);
   const mid = Math.round((lo + hi) / 2);
-  const minBeats = Math.max(4, Math.min(18, Math.round(mid / 8)));
-  const maxBeats = Math.max(minBeats + 2, Math.min(24, Math.round(mid / 5)));
+  const profile = depthProfileOf(mid);
+  const minBeats = profile === "deep-lesson"
+    ? Math.max(8, Math.min(28, Math.round(mid / 24)))
+    : profile === "deep-short"
+      ? Math.max(6, Math.min(22, Math.round(mid / 12)))
+      : Math.max(4, Math.min(18, Math.round(mid / 8)));
+  const maxBeats = profile === "deep-lesson"
+    ? Math.max(minBeats + 4, Math.min(48, Math.round(mid / 12)))
+    : profile === "deep-short"
+      ? Math.max(minBeats + 3, Math.min(32, Math.round(mid / 7)))
+      : Math.max(minBeats + 2, Math.min(24, Math.round(mid / 5)));
+  const tierRules = profile === "deep-lesson" && mode === "teaching"
+    ? `\nDEEP-LESSON PEDAGOGY (${mid}s):\n- Follow: Intuition → Concrete Numerical Example → General Symbol/Formula → Dual Verification (geometric + algebraic/series) → Real-World Applications & Scope Limits (~15-25% of runtime).\n- Introduce each building block separately BEFORE combining them (never drop a PDE, Greek constant, or α/λ/c before explaining its physical meaning).\n- Plan a persistent color-locked concept HUD legend (e.g. one fixed color per variable/idea) and progressive evolving canvases (15-45s) where one diagram builds step by step.`
+    : profile === "deep-short"
+      ? `\nDEEP-SHORT RHYTHM (${mid}s):\n- Group beats into 4-6 clear chapters with clean chapter-card landmarks ("Step 1", "Step 2", ...), giving each idea one literal dedicated frame.\n- State uncertainty ranges honestly on disputed counts or broad scientific estimates.`
+      : "";
 
   const sys = `You are a master story & documentary beat planner. Before anyone writes narration or draws a frame, you map out concrete, grounded beats so every single shot shows real detail — never vague summaries and never placeholder template props.
 
-${modeRules(mode, req)}
+${modeRules(mode, req)}${tierRules}
 
 Return ONLY JSON matching:
 {

@@ -90,6 +90,46 @@ async function searchDuckDuckGo(query: string, limit = 4): Promise<WebSnippet[]>
   return out;
 }
 
+const QUERY_STOP = new Set([
+  "the", "and", "for", "with", "that", "this", "from", "into", "about", "how", "what", "why", "when", "where",
+  "who", "steps", "step", "baby", "real", "two", "three", "four", "five", "six", "seven", "eight", "one",
+  "example", "examples", "guide", "tutorial", "explain", "explained", "simple", "easy", "quick", "short",
+  "video", "solve", "solving", "using", "make", "ways", "tips", "tricks", "story", "history", "best", "know",
+]);
+
+/** Extract meaningful topic keywords for snippet relevance checks (keeps short math acronyms like pde/ode/dna/mri). */
+export function topicKeywords(query: string): string[] {
+  const raw = query.toLowerCase().replace(/[^a-z0-9\s-]/g, " ").split(/\s+/).filter(Boolean);
+  const out = new Set<string>();
+  for (const w of raw) {
+    if (QUERY_STOP.has(w)) continue;
+    if (w.length >= 3) out.add(w);
+    if (w.length >= 4 && w.endsWith("s") && !w.endsWith("ss")) out.add(w.slice(0, -1));
+  }
+  return [...out];
+}
+
+/**
+ * Filter web snippets to those actually relevant to the topic query, preventing completely unrelated hits
+ * (e.g. a deep-learning paper returned for a PDE heat/wave equation query) from poisoning evidence/ledger.
+ */
+export function filterRelevantSnippets(query: string, snippets: WebSnippet[], minMatches = 1): WebSnippet[] {
+  const keys = topicKeywords(query);
+  if (!keys.length) return snippets;
+  const need = Math.min(minMatches, keys.length);
+  return snippets.filter(s => {
+    const hay = `${s.title} ${s.snippet}`.toLowerCase();
+    let hits = 0;
+    for (const k of keys) {
+      if (new RegExp(`\\b${k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`, "i").test(hay)) {
+        hits++;
+        if (hits >= need) return true;
+      }
+    }
+    return false;
+  });
+}
+
 /** Search Wikipedia + DuckDuckGo HTML for authoritative snippets & HTTPS URLs cleanly. */
 export async function searchWebSnippets(query: string, max = 6): Promise<WebSnippet[]> {
   const [wiki, ddg] = await Promise.all([searchWikipedia(query, Math.ceil(max / 2)), searchDuckDuckGo(query, max)]);
@@ -101,7 +141,8 @@ export async function searchWebSnippets(query: string, max = 6): Promise<WebSnip
     merged.push(item);
     if (merged.length >= max) break;
   }
-  return merged;
+  // Drop completely unrelated search hits before they reach evidence.json or ledger.json.
+  return filterRelevantSnippets(query, merged, 1);
 }
 
 /** Fetch an authoritative HTTPS page directly when auditing citations without native AI web tools. */

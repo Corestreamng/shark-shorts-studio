@@ -210,10 +210,11 @@ export function composeStage(pr: Project, force = false) {
         : `<img class="media" id="m-${sc.id}" src="assets/${name}" alt="" />`;
     } else {
       const h = hue(sc.visual.prompt);
-      const shortBrief = sc.visual.prompt.replace(/\s+/g, " ").trim().slice(0, 140);
+      // Never bake raw visual.prompt prose onto a rendered video frame; show a clean non-leaking placeholder badge.
+      // qa.ts blocks publishing whenever any scene in an images-mode video is missing its real picture.
       media = `<div class="media art ${texture === "paper" || texture === "grid" ? "art-paper" : ""}" id="m-${sc.id}" style="--h:${h}">
         <i class="orb o1"></i><i class="orb o2"></i><i class="orb o3"></i>
-        <div class="ph-card"><span class="ph-tag">ADD PICTURE · ${escapeHtml(sc.id.toUpperCase())}</span><p class="ph">${escapeHtml(shortBrief)}${sc.visual.prompt.length > 140 ? "…" : ""}</p></div></div>`;
+        <div class="ph-card"><span class="ph-tag">MISSING PICTURE · ${escapeHtml(sc.id.toUpperCase())}</span></div></div>`;
     }
     const label = gfx ? "" : sc.onScreen ?? (i === 0 && !pr.format.dialogue ? script.hook : "");
     const m = sc.visual.motion ?? pr.format.motionPool[i % pr.format.motionPool.length];

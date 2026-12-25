@@ -201,7 +201,79 @@ export function checkBadSpeech(script: Script): GateResult {
   };
 }
 
-/** Mode-specific teaching gates: example count + worked intermediate steps. */
+export type DepthProfile = "short" | "deep-short" | "deep-lesson";
+
+/**
+ * Tiered depth profile based on target runtime (in seconds):
+ * - short (< 110s): tight continuous shorts (protects our 20.6s knife-sharpening benchmark)
+ * - deep-short (110-269s): chapter-card explainers & frame-by-frame stickman docs (Paladin tier)
+ * - deep-lesson (>= 270s): intuition-first deep math/science lessons (Engineer Sam / Sapienfeed tier)
+ */
+export function depthProfileOf(seconds: number): DepthProfile {
+  if (!Number.isFinite(seconds) || seconds < 110) return "short";
+  if (seconds < 270) return "deep-short";
+  return "deep-lesson";
+}
+
+/** Catch known deductive math/physics slips observed in PDE runs (harmonics, center plucks, mislabeled ODEs). */
+export function checkMathClaims(script: Script): GateResult {
+  const issues: string[] = [];
+  const scenes = new Set<string>();
+  for (const sc of script.scenes) {
+    const blob = `${sc.onScreen ?? ""} ${sc.narration} ${sc.visual.prompt} ${asList(sc.visual.groundingDetails).join(" ")}`;
+    if (/mode\s*3|n\s*=\s*3|330\s*hz/i.test(blob) && /fifth\s+overtone/i.test(blob)) {
+      issues.push(`${sc.id}: n=3 (330 Hz) is the 3rd harmonic / 2nd overtone, not the "fifth overtone"`);
+      scenes.add(sc.id);
+    }
+    if (/(?:lift|pull|hold)\s+(?:the\s+)?(?:center|midpoint)/i.test(blob) && /pure\s+(?:\d+\s*[- ]?hertz|sine)/i.test(blob)) {
+      issues.push(`${sc.id}: lifting only the center creates a triangular pluck (odd harmonics), not a pure single sine mode`);
+      scenes.add(sc.id);
+    }
+    if (/(?:symmetric\s+)?center\s+pluck/i.test(blob) && /\bn\s*=\s*2\b/i.test(blob) && !/zero|vanish|drop|not|off[- ]center/i.test(blob)) {
+      issues.push(`${sc.id}: symmetric center pluck has zero n=2 even harmonic coefficient`);
+      scenes.add(sc.id);
+    }
+    if (/two\s+(?:wave|heat)\s+equations\s+(?:appear|pop\s+out)/i.test(sc.narration)) {
+      issues.push(`${sc.id}: separation of variables yields two ORDINARY differential equations (ODEs), not two wave/heat equations`);
+      scenes.add(sc.id);
+    }
+  }
+  return {
+    name: "math-claims",
+    level: issues.length ? "fail" : "pass",
+    detail: issues.length ? issues.join("; ") : "no known math/harmonic contradictions detected",
+    scenes: [...scenes],
+    ...(issues.length ? { fixInstruction: `Fix mathematical contradictions: ${issues.join("; ")}.` } : {}),
+  };
+}
+
+/** Catch deictic narration referencing a symbol/term in an exponent or equation not actually visible on screen. */
+export function checkOnScreenCrossRef(script: Script): GateResult {
+  const issues: string[] = [];
+  const scenes = new Set<string>();
+  for (let i = 0; i < script.scenes.length; i++) {
+    const sc = script.scenes[i];
+    const prev = i > 0 ? script.scenes[i - 1] : null;
+    const screenWindow = `${prev?.onScreen ?? ""} ${sc.onScreen ?? ""} ${prev?.visual.prompt ?? ""} ${sc.visual.prompt}`;
+    if (/\bsee\s+n\s*(?:squared|\^2|²)\b/i.test(sc.narration) && !/n\s*(?:²|\^2|squared)/i.test(screenWindow)) {
+      issues.push(`${sc.id}: says "see n squared" but neither ${prev?.id ?? sc.id} nor ${sc.id} displays n² on screen`);
+      scenes.add(sc.id);
+    }
+    if (/\bsee\s+(?:that|this)\s+exponent\b/i.test(sc.narration) && !/\^|exp\(|e\^|²|⁻|\*\*/i.test(screenWindow)) {
+      issues.push(`${sc.id}: references an exponent that is not visible on screen`);
+      scenes.add(sc.id);
+    }
+  }
+  return {
+    name: "onscreen-crossref",
+    level: issues.length ? "warn" : "pass",
+    detail: issues.length ? issues.join("; ") : "narration cross-references match visible onScreen notation",
+    scenes: [...scenes],
+    ...(issues.length ? { fixInstruction: `Ensure every symbol or exponent referenced aloud (${[...scenes].join(", ")}) is explicitly printed on screen in that beat or the immediately preceding beat.` } : {}),
+  };
+}
+
+/** Mode-specific teaching gates: example count + worked intermediate steps + math & cross-ref checks. */
 export function checkTeachingGates(script: Script, topic: string, notes = "", bp?: NarrativeBlueprint | null): GateResult[] {
   const out: GateResult[] = [];
   const req = bp?.requestedCount ?? detectRequestedCount(topic, notes);
@@ -237,22 +309,35 @@ export function checkTeachingGates(script: Script, topic: string, notes = "", bp
   } else {
     out.push({ name: "worked-steps", level: "pass", detail: "concrete intermediate steps/transformations present", scenes: [] });
   }
+  out.push(checkMathClaims(script));
+  out.push(checkOnScreenCrossRef(script));
   return out;
 }
 
-/** Mode-specific documentary gates: real timeline/place/actor anchors. */
+/** Mode-specific documentary gates: real timeline/place/actor anchors + uncertainty honesty. */
 export function checkDocumentaryGates(script: Script): GateResult[] {
   const ANCHOR_RE = /\b(\d{3,4}\s*(?:BCE|CE|BC|AD)?|\d{1,2}(?:,\d{3})+|(?:January|February|March|April|May|June|July|August|September|October|November|December)|century|treaty|empire|king|queen|president|general|city|river|port|border|act|law|expedition|university|lab|paper)\b/i;
   const anchored = script.scenes.filter(sc => ANCHOR_RE.test(`${sc.onScreen ?? ""} ${sc.narration}`) || (/\b[A-Z][a-z]{2,}\b/.test(sc.narration.slice(1))));
   const minNeed = Math.max(2, Math.floor(script.scenes.length * 0.45));
   const ok = anchored.length >= minNeed;
-  return [{
+  const out: GateResult[] = [{
     name: "timeline-anchors",
     level: ok ? "pass" : "warn",
     detail: `${anchored.length}/${script.scenes.length} scene(s) grounded with dates, places, or named actors`,
     scenes: [],
     ...(!ok ? { fixInstruction: "Anchor more documentary scenes with real verified dates/periods, named places, institutions, or people (in narration and onScreen date/place stamps)." } : {}),
   }];
+  // Flag overconfident "exact year" claims on deep-time / DNA estimate topics (lesson from Fiscalo 04 vs Paladin 05).
+  const all = script.scenes.map(s => s.narration).join(" ");
+  const overclaim = /\bexact\s+year\b/i.test(all) && /\b(years?\s+ago|dna|mutat|ancient|ice\s+age|fossil)\b/i.test(all);
+  out.push({
+    name: "uncertainty-honesty",
+    level: overclaim ? "warn" : "pass",
+    detail: overclaim ? 'uses "exact year" for a broad deep-time/DNA estimate window' : "no overconfident exact-year claims on deep-time estimates",
+    scenes: overclaim ? script.scenes.filter(sc => /\bexact\s+year\b/i.test(sc.narration)).map(sc => sc.id) : [],
+    ...(overclaim ? { fixInstruction: 'State uncertainty honestly using an approximate range (e.g. "roughly", "between X and Y", or "around") instead of claiming an "exact year".' } : {}),
+  });
+  return out;
 }
 
 /** Mode-specific story gates: cast lock consistency + ending payoff. */

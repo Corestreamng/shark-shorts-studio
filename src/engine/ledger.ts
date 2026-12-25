@@ -52,6 +52,7 @@ export function factDebt(s: Script, ledger: Ledger): Debt {
 
 const CHECK = `You fact-check the spoken sentences of a short video. You get the whole script for context, then numbered sentences to judge.
 For each sentence decide whether it asserts something about the real world, and if so check it on the web against authoritative sources (official documentation, manufacturer, government, standards body, well-established references). Do not rely on memory.
+IMPORTANT: If the retrieved web excerpts are NOT about this sentence's domain/topic, do NOT mark the sentence "false" or "unverified" solely because an unrelated page did not mention it; flag the missing domain source clearly in basis. For standard deductive math/physics identities or textbook definitions (e.g. separation of variables, ODE vs PDE, trig/exponential rules), verify mathematical correctness directly.
 status:
 - "none": no checkable real-world assertion. Pure instructions without a claimed effect ("Open Settings, then Battery."), questions, calls to action, jokes, story/fiction content, and statements about the video itself ("Here are five fixes." when the video shows five) are "none". BUT an instruction that names a real menu, setting or product asserts that it exists under that name: check that.
 - "verified": a page you opened supports the substance (any number must match exactly). Give sources and quote (an exact sentence from the page).

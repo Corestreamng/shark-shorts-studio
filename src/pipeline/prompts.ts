@@ -7,6 +7,7 @@ import type { ArtStyle, DramaStyle } from "../styles.ts";
 import { dramaBrief } from "../styles.ts";
 import { extractStyleGrammar, styleGrammarBrief } from "../styles/grammar.ts";
 import { blueprintBrief, type NarrativeBlueprint } from "./blueprint.ts";
+import { depthProfileOf } from "../engine/scene-gates.ts";
 import type { NarrativeMode } from "../types.ts";
 
 export interface Styles {
@@ -66,11 +67,26 @@ export function systemPrompt(format: FormatConfig, st: Styles = {}) {
     const grammar = extractStyleGrammar(st.style, st.topicText ?? "");
     parts.push(styleGrammarBrief(grammar));
   }
+  const midSec = Math.round((range[0] + range[1]) / 2);
+  const profile = depthProfileOf(midSec);
   if (st.style?.graphics === "code" || st.style?.explainerExample) {
-    const midSec = Math.round((range[0] + range[1]) / 2);
-    const minScenes = Math.max(4, Math.min(20, Math.round(midSec / 7.5)));
-    const maxScenes = Math.max(minScenes + 3, Math.min(34, Math.round(midSec / 4.2)));
-    parts.push(`ONE ARTISTIC WORLD, GROUNDED SCENE-BY-SCENE DETAIL: Every scene is rendered in code in "${st.style.label}". Keep the EXACT same artistic medium, palette, lighting, typography, and smooth flow from Frame 1 to the final frame — AND draw the literal subject each beat presents (the real historical place/era/artifact, named character/action, or worked diagram/mechanism). Cut smoothly between locations, eras, characters, or examples whenever the narrative moves. NEVER clone placeholder props, objects, or random numbers from the style template! Target ${minScenes}-${maxScenes} scenes across ~${midSec}s (<= 24 words per scene). Populate visual.setting, visual.subjects, visual.action, visual.before, visual.after, visual.groundingDetails, and visual.transitionFromPrev on every scene.`);
+    const minScenes = profile === "deep-lesson"
+      ? Math.max(12, Math.min(40, Math.round(midSec / 20)))
+      : profile === "deep-short"
+        ? Math.max(8, Math.min(26, Math.round(midSec / 10)))
+        : Math.max(4, Math.min(20, Math.round(midSec / 7.5)));
+    const maxScenes = profile === "deep-lesson"
+      ? Math.max(minScenes + 6, Math.min(80, Math.round(midSec / 8)))
+      : profile === "deep-short"
+        ? Math.max(minScenes + 4, Math.min(48, Math.round(midSec / 5.5)))
+        : Math.max(minScenes + 3, Math.min(34, Math.round(midSec / 4.2)));
+    const wordCap = profile === "deep-lesson" ? 65 : profile === "deep-short" ? 32 : 24;
+    const tierNote = profile === "deep-lesson"
+      ? ` DEEP-LESSON MODE (~${midSec}s): Build intuition with concrete numbers FIRST before introducing any symbol/equation; keep each variable's color locked across the whole film via a persistent concept legend HUD; allow multi-line worked derivations in \`onScreen\`; let one evolving canvas build progressively for 15-45s instead of cutting abruptly; spend 15-25% of runtime on real-world applications and honest scope limits.`
+      : profile === "deep-short"
+        ? ` DEEP-SHORT MODE (~${midSec}s): Use clean chapter-card dividers ("Step 1", "Step 2", ...) between major acts, giving every idea its own literal frame and honest uncertainty bounds.`
+        : "";
+    parts.push(`ONE ARTISTIC WORLD, GROUNDED SCENE-BY-SCENE DETAIL: Every scene is rendered in code in "${st.style.label}". Keep the EXACT same artistic medium, palette, lighting, typography, and smooth flow from Frame 1 to the final frame — AND draw the literal subject each beat presents (the real historical place/era/artifact, named character/action, or worked diagram/mechanism). Cut smoothly between locations, eras, characters, or examples whenever the narrative moves. NEVER clone placeholder props, objects, or random numbers from the style template! Target ${minScenes}-${maxScenes} scenes across ~${midSec}s (<= ${wordCap} words per scene). Populate visual.setting, visual.subjects, visual.action, visual.before, visual.after, visual.groundingDetails, and visual.transitionFromPrev on every scene.${tierNote}`);
   }
   parts.push(`SPOKEN CLARITY & HONESTY:\n- Keep raw equations, subscripts, dates, and citations in \`onScreen\`; speak natural plain English in \`narration\` (never read "u sub x x" aloud, and never include "[pause]" or "(whispering)" stage directions).\n- For teaching/how-to topics: show every intermediate step and state scope limits honestly.\n- For history/documentary topics: anchor scenes with real verified dates, places, actors, and era-authentic physical details.\n- For stories/drama/mythic: show observable physical action ("before -> after") in every beat, keep character/prop continuity via \`locks\`, and drive beats with "therefore / but" causality.`);
   if (st.blueprint) parts.push(blueprintBrief(st.blueprint));

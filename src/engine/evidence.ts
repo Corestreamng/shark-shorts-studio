@@ -53,7 +53,7 @@ export async function research(pr: Project, focus: string[] = [], n = 8): Promis
   if (!r) {
     const query = focus.length ? `${brief.topic} ${focus[0]}` : brief.topic;
     const snippets = await searchWebSnippets(query, 6);
-    if (!snippets.length) throw new Error("Web search unavailable and HTTP search returned no sources.");
+    if (!snippets.length) throw new Error("Web search unavailable and HTTP search returned no topic-relevant sources.");
     usedHttpSearch = true;
     r = await completeJson(setting, {
       system: RESEARCH,

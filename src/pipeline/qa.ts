@@ -6,7 +6,7 @@ import { fixPlan, loadReview } from "../engine/review.ts";
 import { loadFilmMeta, usesFilmMode } from "./film.ts";
 import { detectNarrativeMode, loadBlueprint, targetRangeOf } from "./blueprint.ts";
 import { extractStyleGrammar } from "../styles/grammar.ts";
-import { runSceneGates } from "../engine/scene-gates.ts";
+import { depthProfileOf, runSceneGates } from "../engine/scene-gates.ts";
 import { cleanPace, paceOf } from "./pace.ts";
 import { effectiveVisualEngine, type Brief, type Project } from "../project.ts";
 import type { Script, Timing } from "../types.ts";
@@ -28,8 +28,12 @@ export function scriptChecks(script: Script, timing: Timing | null, maxHook: num
   add("hook-length", hw <= 10, `hook is ${hw} words (<= 10 so it lands in ~3s)`, { target: { field: "hook", scenes: [script.scenes[0].id] }, fix: "Rewrite the hook to at most 9 words, keeping the payoff or surprise. Keep scene 1 opening with the new hook." });
   add("hook-first", norm(script.scenes[0].narration).startsWith(norm(script.hook).slice(0, 12)), "scene 1 should open with the hook", { target: { field: "narration", scenes: [script.scenes[0].id] }, fix: "Make scene 1's narration open with the hook text exactly." });
   add("no-generic-opener", !/^(hey guys|hi guys|hello everyone|in this video|welcome back|today we)/i.test(script.hook), "avoid filler openers", { target: { field: "hook" }, fix: "Replace the filler opener with a hook that states the payoff or a surprising claim." });
-  const long = script.scenes.filter(s => words(s.narration) > 26);
-  add("scene-pacing", long.length === 0, long.length ? `scenes too wordy: ${long.map(s => s.id).join(", ")}` : "every scene <= 26 words", { target: { field: "narration", scenes: long.map(s => s.id) }, fix: "Tighten the narration of these scenes to at most 20 words each without losing the meaning." });
+  const midRange = Math.round((range[0] + range[1]) / 2);
+  const profile = depthProfileOf(midRange);
+  const sceneWordLimit = profile === "deep-lesson" ? 72 : profile === "deep-short" ? 36 : 26;
+  const maxVisualSec = profile === "deep-lesson" ? 45 : profile === "deep-short" ? 16 : 8;
+  const long = script.scenes.filter(s => words(s.narration) > sceneWordLimit);
+  add("scene-pacing", long.length === 0, long.length ? `scenes too wordy: ${long.map(s => s.id).join(", ")}` : `every scene <= ${sceneWordLimit} words`, { target: { field: "narration", scenes: long.map(s => s.id) }, fix: `Tighten the narration of these scenes to at most ${Math.round(sceneWordLimit * 0.8)} words each without losing the meaning.` });
   add("scene-count", script.scenes.length >= 4, `${script.scenes.length} scenes (>= 4 keeps visual change frequent)`);
   const motions = new Set(script.scenes.map(s => s.visual.motion ?? "auto"));
   add("motion-variety", motions.size >= 2 || script.scenes.length < 3, "vary camera motion across scenes", { target: { field: "visual" } });
@@ -52,7 +56,7 @@ export function scriptChecks(script: Script, timing: Timing | null, maxHook: num
       { target: { field: "narration" }, fix: timing.total < range[0] ? `Add one or two concrete beats so the video runs about ${range[0] + 5} seconds.` : `Trim the weakest scene or tighten narration so the video runs under ${range[1]} seconds.` });
     add("hook-timing", timing.scenes[0].duration <= maxHook + 3, `scene 1 lasts ${timing.scenes[0].duration.toFixed(1)}s`, { target: { field: "narration", scenes: [timing.scenes[0].id] }, fix: "Shorten scene 1's narration so the hook lands in about 3 seconds." });
     const longest = timing.scenes.reduce((a, b) => (b.duration > a.duration ? b : a));
-    add("visual-change-rate", longest.duration <= 8, `longest single visual ${longest.duration.toFixed(1)}s (<= 8s)`, { target: { field: "narration", scenes: [longest.id] }, fix: `Split or tighten scene ${longest.id} so no single picture stays on screen longer than 6 seconds.` });
+    add("visual-change-rate", longest.duration <= maxVisualSec, `longest single visual ${longest.duration.toFixed(1)}s (<= ${maxVisualSec}s)`, { target: { field: "narration", scenes: [longest.id] }, fix: `Split or tighten scene ${longest.id} so no single picture stays on screen longer than ${Math.max(6, Math.round(maxVisualSec * 0.8))} seconds.` });
     // Accuracy guard: the audio/captions must be built from the CURRENT narration.
     const spoken = norm(timing.words.map(w => w.text).join(" "));
     const written = norm(script.scenes.map(s => s.narration).join(" "));
@@ -76,11 +80,12 @@ export function qaStage(pr: Project, force = false): boolean {
   const script = readJson<Script>(pr.p("script.json"));
   const timing = readJson<Timing>(pr.p("timing.json"));
   const inputs = nodeInputs(pr, "qa");
-  const checks = scriptChecks(script, timing, pr.format.maxHookSeconds, pr.format.targetSeconds);
+  const checks = scriptChecks(script, timing, pr.format.maxHookSeconds, targetRangeOf(pr, existsSync(pr.p("brief.json")) ? readJson<Brief>(pr.p("brief.json")) : undefined));
   const brief = existsSync(pr.p("brief.json")) ? readJson<Brief>(pr.p("brief.json")) : { format: pr.format.id, topic: script.title };
   const mode = detectNarrativeMode(pr.format.id, brief.topic, brief.notes, brief.narrativeMode ?? pr.narrativeMode);
   const grammar = extractStyleGrammar(pr.style, `${brief.topic} ${brief.notes ?? ""}`);
   const range = targetRangeOf(pr, brief);
+  const profile = depthProfileOf(Math.round((range[0] + range[1]) / 2));
   const wps = paceOf(pr.config, pr.style?.delivery ?? undefined).wordsPerSecond || cleanPace(pr.style?.delivery ?? undefined).wordsPerSecond;
   for (const g of runSceneGates(script, { mode, grammar, range, topic: brief.topic, notes: brief.notes, wps, timing, blueprint: loadBlueprint(pr) })) {
     checks.push({
@@ -127,7 +132,9 @@ export function qaStage(pr: Project, force = false): boolean {
       const lk = existsSync(pr.p("look.json")) ? readJson<{ passed: boolean; average: number; scenes: { id: string; score: number }[] }>(pr.p("look.json")) : null;
       add("look-review", !!lk?.passed, lk ? `visuals average ${lk.average}/10; below 8: ${lk.scenes.filter(s => s.score < 8).map(s => `${s.id} (${s.score})`).join(", ") || "none"}` : "run the look review (every scene graded from real frames)", "warn");
     }
-    add("platform-length", dur <= 180, `${dur.toFixed(1)}s (YouTube Shorts allow up to 3 min; TikTok/Reels longer)`, "warn", { field: "narration" });
+    if (profile !== "deep-lesson") {
+      add("platform-length", dur <= 180, `${dur.toFixed(1)}s (YouTube Shorts allow up to 3 min; TikTok/Reels longer)`, "warn", { field: "narration" });
+    }
     add("has-audio", hasAudioStream(mp4), "audio stream present");
     const lufs = measureLufs(mp4);
     add("loudness", lufs !== null && Math.abs(lufs - pr.config.audio.targetLufs) <= 2.5,
