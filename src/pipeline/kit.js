@@ -629,6 +629,129 @@
         if (sc !== 1) g.appendChild(outer.lastChild);
         return outer;
       },
+      /**
+       * Recognizable vector map outlines (normalized 0..100 box) for historical/atlas stickman docs.
+       * Regions: "nigeria" | "africa" | "eurasia" | "europe" | "antarctica-ross" | "world".
+       */
+      map: function (o) {
+        var g = group(o), x = o.x || 90, y = o.y || 320, w = o.w || 900, h = o.h || 620;
+        var pal = K.palette();
+        var MAPS = {
+          nigeria: {
+            outline: "M12,18 L34,12 L58,15 L78,10 L90,26 L86,44 L92,58 L76,72 L66,88 L46,84 L32,82 L16,74 L10,56 L16,38 Z",
+            highlight: "M58,56 L78,52 L88,62 L76,72 L66,88 L56,82 L54,68 Z",
+          },
+          africa: {
+            outline: "M24,10 L54,8 L72,18 L78,34 L88,42 L78,56 L70,74 L58,92 L48,92 L42,74 L38,54 L26,48 L14,42 L12,26 Z",
+            highlight: "M32,42 L44,40 L48,50 L40,54 L32,50 Z",
+          },
+          eurasia: {
+            outline: "M6,42 L12,30 L22,26 L30,18 L44,14 L68,12 L88,18 L94,30 L84,42 L86,54 L78,58 L74,72 L68,58 L56,66 L48,56 L36,54 L26,48 L18,52 L10,48 Z",
+            highlight: "M24,32 L46,24 L70,22 L86,28 L84,44 L72,48 L56,46 L38,44 L26,42 Z",
+          },
+          europe: {
+            outline: "M14,68 L22,52 L32,48 L30,30 L44,18 L58,12 L72,18 L76,34 L88,38 L86,62 L72,68 L62,78 L52,66 L42,80 L34,74 L24,78 Z",
+            highlight: "M38,44 L58,40 L62,56 L42,60 Z",
+          },
+          "antarctica-ross": {
+            outline: "M8,78 L16,58 L28,46 L34,26 L46,16 L58,20 L68,38 L80,46 L90,62 L92,82 L74,88 L50,86 L26,90 Z",
+            highlight: "M36,42 L64,42 L62,62 L40,62 Z",
+          },
+          world: {
+            outline: "M6,24 L26,20 L30,38 L22,50 L28,62 L24,84 L18,84 L14,60 L8,40 Z M44,22 L58,18 L60,34 L50,36 L44,30 Z M44,40 L60,38 L64,58 L56,82 L48,80 L44,58 Z M60,18 L90,22 L92,46 L82,58 L72,50 L62,40 Z M78,66 L92,66 L92,80 L78,80 Z",
+            highlight: "M48,46 L56,46 L56,56 L48,56 Z",
+          },
+        };
+        var spec = MAPS[o.region] || MAPS.world;
+        var sx = w / 100, sy = h / 100;
+        if (o.ocean !== false) el("rect", { x: x, y: y, width: w, height: h, rx: o.rx || 12, fill: o.oceanFill || (pal.grid || "#1e293b"), opacity: o.oceanOpacity || 0.25, stroke: o.border || pal.dim, "stroke-width": 2 }, g);
+        var mapG = el("g", { transform: "translate(" + x + " " + y + ") scale(" + sx + " " + sy + ")" }, g);
+        el("path", { d: spec.outline, fill: o.fill || pal.ground, stroke: o.stroke || pal.ink, "stroke-width": Math.max(1.5, 2.8 / ((sx + sy) / 2)), "stroke-linejoin": "round" }, mapG);
+        if (o.highlight !== false && spec.highlight) {
+          el("path", { d: spec.highlight, fill: o.highlightFill || pal.accent, opacity: o.highlightOpacity || 0.72, stroke: o.highlightStroke || pal.ink, "stroke-width": Math.max(1, 1.8 / ((sx + sy) / 2)), "stroke-linejoin": "round" }, mapG);
+        }
+        (o.routes || []).forEach(function (rt) {
+          var pts = (rt.points || []).map(function (pt) { return (pt[0] * sx + x) + "," + (pt[1] * sy + y); }).join(" ");
+          if (pts) el("polyline", { points: pts, fill: "none", stroke: rt.color || pal.accent2, "stroke-width": rt.width || 4, "stroke-dasharray": rt.dashed === false ? "none" : "10 8", "stroke-linecap": "round", "stroke-linejoin": "round" }, g);
+        });
+        (o.pins || []).forEach(function (p, i) {
+          var px = x + p.x * sx, py = y + p.y * sy;
+          var pg = el("g", { id: (o.id || "g-map") + "-pin-" + i }, g);
+          el("circle", { cx: px, cy: py, r: p.r || 9, fill: p.color || pal.accent, stroke: pal.ink, "stroke-width": 2.5 }, pg);
+          if (p.label) K.label({ in: "#" + pg.getAttribute("id"), x: px, y: py - (p.r || 9) - 10, text: p.label, kind: "mono", size: p.labelSize || 24, color: p.labelColor || pal.ink });
+        });
+        return g;
+      },
+      /** Historically verified vector flags ("nigeria"|"biafra"|"norway"|"uk"|"france"|"usa") with optional pole. */
+      flag: function (o) {
+        var g = group(o), x = o.x || 120, y = o.y || 240, w = o.w || 180, h = o.h || 120;
+        var stroke = o.stroke || K.palette().ink;
+        if (o.pole !== false) {
+          el("line", { x1: x, y1: y - 10, x2: x, y2: y + h + (o.poleExtra || 120), stroke: stroke, "stroke-width": 6, "stroke-linecap": "round" }, g);
+        }
+        var c = o.country || "nigeria";
+        el("rect", { x: x, y: y, width: w, height: h, fill: "#ffffff", stroke: stroke, "stroke-width": 2.5 }, g);
+        if (c === "nigeria") {
+          el("rect", { x: x, y: y, width: w / 3, height: h, fill: "#008751" }, g);
+          el("rect", { x: x + (2 * w) / 3, y: y, width: w / 3, height: h, fill: "#008751" }, g);
+        } else if (c === "biafra") {
+          el("rect", { x: x, y: y, width: w, height: h / 3, fill: "#ce1126" }, g);
+          el("rect", { x: x, y: y + h / 3, width: w, height: h / 3, fill: "#111111" }, g);
+          el("rect", { x: x, y: y + (2 * h) / 3, width: w, height: h / 3, fill: "#008751" }, g);
+          el("rect", { x: x + w * 0.34, y: y + h * 0.59, width: w * 0.32, height: h * 0.045, fill: "#fcd116" }, g);
+          el("path", { d: "M" + (x + w * 0.39) + "," + (y + h * 0.57) + " A" + (w * 0.11) + "," + (h * 0.15) + " 0 0,1 " + (x + w * 0.61) + "," + (y + h * 0.57) + " Z", fill: "#fcd116" }, g);
+        } else if (c === "norway") {
+          el("rect", { x: x, y: y, width: w, height: h, fill: "#ba0c2f" }, g);
+          el("rect", { x: x + w * 0.28, y: y, width: w * 0.18, height: h, fill: "#ffffff" }, g);
+          el("rect", { x: x, y: y + h * 0.36, width: w, height: h * 0.28, fill: "#ffffff" }, g);
+          el("rect", { x: x + w * 0.32, y: y, width: w * 0.1, height: h, fill: "#00205b" }, g);
+          el("rect", { x: x, y: y + h * 0.42, width: w, height: h * 0.16, fill: "#00205b" }, g);
+        } else if (c === "france") {
+          el("rect", { x: x, y: y, width: w / 3, height: h, fill: "#002395" }, g);
+          el("rect", { x: x + (2 * w) / 3, y: y, width: w / 3, height: h, fill: "#ed2939" }, g);
+        } else if (c === "uk") {
+          el("rect", { x: x, y: y, width: w, height: h, fill: "#012169" }, g);
+          el("line", { x1: x, y1: y, x2: x + w, y2: y + h, stroke: "#ffffff", "stroke-width": h * 0.22 }, g);
+          el("line", { x1: x + w, y1: y, x2: x, y2: y + h, stroke: "#ffffff", "stroke-width": h * 0.22 }, g);
+          el("line", { x1: x, y1: y, x2: x + w, y2: y + h, stroke: "#c8102e", "stroke-width": h * 0.1 }, g);
+          el("line", { x1: x + w, y1: y, x2: x, y2: y + h, stroke: "#c8102e", "stroke-width": h * 0.1 }, g);
+          el("rect", { x: x + w * 0.4, y: y, width: w * 0.2, height: h, fill: "#ffffff" }, g);
+          el("rect", { x: x, y: y + h * 0.36, width: w, height: h * 0.28, fill: "#ffffff" }, g);
+          el("rect", { x: x + w * 0.44, y: y, width: w * 0.12, height: h, fill: "#c8102e" }, g);
+          el("rect", { x: x, y: y + h * 0.42, width: w, height: h * 0.16, fill: "#c8102e" }, g);
+        } else if (c === "usa") {
+          for (var s = 0; s < 13; s++) el("rect", { x: x, y: y + (s * h) / 13, width: w, height: h / 13 + 0.5, fill: s % 2 === 0 ? "#b22234" : "#ffffff" }, g);
+          el("rect", { x: x, y: y, width: w * 0.42, height: (h * 7) / 13, fill: "#3c3b6e" }, g);
+        }
+        el("rect", { x: x, y: y, width: w, height: h, fill: "none", stroke: stroke, "stroke-width": 2.5 }, g);
+        return g;
+      },
+      /** Hand-inked chapter landmark card ("Step 1", "Part 2: ...") for deep-short / deep-lesson acts. */
+      chapterCard: function (o) {
+        var g = group(o), cx = o.x || 540, cy = o.y || 760, w = o.w || 460, h = o.h || 200;
+        var pal = K.palette();
+        el("rect", { x: cx - w / 2 + 6, y: cy - h / 2 + 6, width: w, height: h, rx: 14, fill: pal.ink, opacity: 0.14 }, g);
+        el("rect", { x: cx - w / 2, y: cy - h / 2, width: w, height: h, rx: 14, fill: o.fill || pal.ground, stroke: o.stroke || pal.ink, "stroke-width": 3.5 }, g);
+        K.label({ in: "#" + (o.id || "g-chap"), x: cx, y: o.title ? cy - 10 : cy + 16, text: o.step || "STEP 1", kind: "serif", size: o.size || 62, color: o.color || pal.ink, weight: 800 });
+        if (o.title) K.label({ in: "#" + (o.id || "g-chap"), x: cx, y: cy + 48, text: o.title, kind: "mono", size: 28, color: pal.dim, weight: 600 });
+        return g;
+      },
+      /** Persistent color-locked concept HUD pills (e.g. [π = half a turn] [i = quarter turn] [e = growth]). */
+      legendHud: function (o) {
+        var g = group(o), items = o.items || [], cx = o.x || 540, y = o.y || 220, gap = o.gap || 18, h = o.h || 48;
+        var widths = items.map(function (it) { return Math.max(150, String(it.text || "").length * 16 + 44); });
+        var total = widths.reduce(function (a, b) { return a + b; }, 0) + Math.max(0, items.length - 1) * gap;
+        var cur = cx - total / 2;
+        items.forEach(function (it, i) {
+          var pw = widths[i];
+          var pid = (o.id || "g-hud") + "-" + i;
+          var pg = el("g", { id: pid }, g);
+          el("rect", { x: cur, y: y, width: pw, height: h, rx: 10, fill: it.color || K.palette().accent, stroke: it.stroke || "none" }, pg);
+          K.label({ in: "#" + pid, x: cur + pw / 2, y: y + h * 0.66, text: String(it.text || ""), kind: "mono", size: it.size || 24, color: it.textColor || "#0b1120", weight: 700 });
+          cur += pw + gap;
+        });
+        return g;
+      },
     };
     return K;
   };
