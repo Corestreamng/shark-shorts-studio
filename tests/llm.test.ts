@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isTransient, parseClaudeCli } from "../src/providers/llm.ts";
+import { buildCliArgs, isTransient, parseClaudeCli, parseModelLines, parseOpencodeCli, parsePlainCli } from "../src/providers/llm.ts";
 
 const ok = JSON.stringify({ type: "result", subtype: "success", is_error: false, result: '{"ok":true}' });
 
@@ -51,4 +51,54 @@ test("claude CLI: a usage limit is a quota error (never retried), with the reset
     assert.match(e.message, /resets 6pm/);
   }
   assert.ok(!isTransient("429: You've hit your 5-hour limit"));
+});
+
+test("opencode CLI: extracts text parts from NDJSON, handles errors and plain-text header", () => {
+  const ndjson = [
+    JSON.stringify({ type: "step_start", part: { type: "step-start" } }),
+    JSON.stringify({ type: "text", part: { type: "text", text: '{"ok":' } }),
+    JSON.stringify({ type: "text", part: { type: "text", text: "true}" } }),
+    JSON.stringify({ type: "step_finish", part: { type: "step-finish", reason: "stop" } }),
+  ].join("\n");
+  assert.equal(parseOpencodeCli({ status: 0, stdout: ndjson }), '{"ok":true}');
+  assert.equal(parseOpencodeCli({ status: 0, stdout: "\n> build · deepseek-v4.1-flash-free\nOK\n" }).trim(), "OK");
+  try {
+    parseOpencodeCli({ status: 1, stdout: JSON.stringify({ type: "error", error: { message: "quota exceeded" } }) });
+    assert.fail("should throw");
+  } catch (e: any) {
+    assert.equal(e.quota, true);
+    assert.equal(e.transient, false);
+  }
+});
+
+test("buildCliArgs: formats cursor-agent, grok, codex, aider, and opencode cleanly", () => {
+  assert.deepEqual(buildCliArgs("cursor-agent", "hi", "sonnet"), ["-p", "--output-format", "text", "--model", "sonnet", "hi"]);
+  assert.deepEqual(buildCliArgs("cursor-agent", "hi", "default"), ["-p", "--output-format", "text", "hi"]);
+  assert.deepEqual(buildCliArgs("grok", "hi", "grok-3"), ["-p", "hi", "-m", "grok-3"]);
+  assert.deepEqual(buildCliArgs("codex", "hi", "gpt-5"), ["exec", "--skip-git-repo-check", "--sandbox", "read-only", "--ephemeral", "-m", "gpt-5", "-"]);
+  assert.deepEqual(buildCliArgs("aider", "hi", "openrouter/auto"), ["--no-auto-commits", "--yes", "--no-git", "--no-stream", "--no-pretty", "--no-fancy-input", "--model", "openrouter/auto", "--message", "hi"]);
+  assert.deepEqual(buildCliArgs("opencode", "hi", "opencode/deepseek-v4.1-flash-free"), ["run", "--archived", "--format", "json", "-m", "opencode/deepseek-v4.1-flash-free", "hi"]);
+});
+
+test("parsePlainCli and parseModelLines handle quota, transient, ANSI, and descriptions", () => {
+  assert.equal(parsePlainCli("codex CLI", { status: 0, stdout: "OK" }), "OK");
+  try {
+    parsePlainCli("codex CLI", { status: 1, stdout: "", stderr: "429 Rate limit reached" });
+    assert.fail("should throw");
+  } catch (e: any) {
+    assert.equal(e.transient, true);
+  }
+  try {
+    parsePlainCli("cursor-agent CLI", { status: 1, stdout: "", stderr: "insufficient_quota" });
+    assert.fail("should throw");
+  } catch (e: any) {
+    assert.equal(e.quota, true);
+    assert.equal(e.transient, false);
+  }
+  const models = parseModelLines("\x1b[32mAvailable models\x1b[0m\nopencode/deepseek-v4.1-flash-free\ngpt-5 - GPT-5 default\nclaude-sonnet\tSonnet\n");
+  assert.deepEqual(models, [
+    { id: "opencode/deepseek-v4.1-flash-free" },
+    { id: "gpt-5", label: "GPT-5 default" },
+    { id: "claude-sonnet", label: "Sonnet" },
+  ]);
 });

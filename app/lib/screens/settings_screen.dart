@@ -170,9 +170,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
       testResult = null;
     });
     final overrides = <String, String>{};
+    final activeEnvKey = AiWriterTab.envKeyFor(targetId);
     for (final entry in k.entries) {
       final v = entry.value.text.trim();
-      if (v.isNotEmpty) overrides[entry.key] = v;
+      if (v.isNotEmpty) {
+        overrides[entry.key] = v;
+      } else if (entry.key == activeEnvKey) {
+        overrides[entry.key] = '';
+      }
     }
     try {
       final r = await Scope.read(context).api!.testLlm(provider: targetId, overrides: overrides);

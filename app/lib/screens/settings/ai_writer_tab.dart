@@ -93,7 +93,9 @@ class AiWriterTab extends StatelessWidget {
     final resolved = (settings['doctor'] as Json?)?['resolved'] as Json?;
     final resolvedId = '${resolved?['llm'] ?? 'none'}';
     final isAuto = llm == 'auto';
-    final activeId = isAuto ? resolvedId : llm;
+    final chainIds = llm.split(',').map((s) => s.trim()).where((s) => s.isNotEmpty).toList();
+    final isChain = !isAuto && chainIds.length > 1;
+    final activeId = isAuto || isChain ? resolvedId : llm;
     final activeInfo = provs.cast<Json?>().firstWhere((p) => p!['id'] == activeId, orElse: () => null);
     final catProviders = (modelCatalog?['providers'] as Json?) ?? {};
     final catActive = modelCatalog?['active'] as Json?;
@@ -139,7 +141,12 @@ class AiWriterTab extends StatelessWidget {
                     ? 'Pick a provider below to start writing real scripts.'
                     : [
                         if (activeModel.isNotEmpty) 'Model: $activeModel',
-                        isAuto ? 'Automatic fallback enabled' : 'Locked to this provider',
+                        if (isAuto)
+                          'Automatic fallback enabled'
+                        else if (isChain)
+                          'Fallback chain: ${chainIds.join(' → ')}'
+                        else
+                          'Locked to this provider',
                       ].join(' · '),
                 style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant),
               ),
@@ -223,7 +230,13 @@ class AiWriterTab extends StatelessWidget {
                   'More CLI & custom connectors (${cliUninstalled.length + customUninstalled.length})',
                   style: t.textTheme.labelLarge?.copyWith(color: t.colorScheme.onSurfaceVariant),
                 ),
-                subtitle: const Text('OpenCode, Grok Build / Cursor, Codex, Aider, custom command.'),
+                subtitle: Text(
+                  [
+                    for (final id in [...cliUninstalled, ...customUninstalled]) '${byId[id]?['label'] ?? id}',
+                  ].join(', '),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
                 children: [
                   gridFor([...cliUninstalled, ...customUninstalled]),
                   const SizedBox(height: 6),
@@ -292,12 +305,12 @@ class AiWriterTab extends StatelessWidget {
   }) {
     final available = selInfo['available'] == true;
     final label = '${selInfo['label'] ?? targetId}';
+    final detectedBin = '${selInfo['detectedBin'] ?? ''}';
     final envKey = envKeyFor(targetId);
     final cat = catProviders[targetId] as Json?;
     final models = ((cat?['models'] as List?) ?? const []).cast<Json>();
-    final current = envKey != null && controllers[envKey]!.text.trim().isNotEmpty
-        ? controllers[envKey]!.text.trim()
-        : '${cat?['current'] ?? selInfo['model'] ?? ''}';
+    final rawCtrl = envKey != null ? controllers[envKey]!.text.trim() : '';
+    final current = rawCtrl.isNotEmpty ? rawCtrl : '${cat?['current'] ?? selInfo['model'] ?? ''}';
 
     final saveKeys = <String>[
       if (targetId == 'gemini') ...['GEMINI_API_KEY', 'GEMINI_MODEL'],
@@ -346,25 +359,37 @@ class AiWriterTab extends StatelessWidget {
           ),
           const SizedBox(height: 10),
         ] else if (targetId == 'claude-cli') ...[
-          _cliCard(context, t, tk, available, 'Claude Code CLI', 'npm install -g @anthropic-ai/claude-code', 'claude login', 'https://claude.ai'),
+          _cliCard(context, t, tk, available, 'Claude Code CLI', 'npm install -g @anthropic-ai/claude-code', 'claude login', 'https://claude.ai', detectedBin: detectedBin),
           const SizedBox(height: 10),
         ] else if (targetId == 'gemini-cli') ...[
-          _cliCard(context, t, tk, available, 'Gemini CLI', 'npm install -g @google/gemini-cli', 'gemini', 'https://github.com/google-gemini/gemini-cli'),
+          _cliCard(context, t, tk, available, 'Gemini CLI', 'npm install -g @google/gemini-cli', 'gemini', 'https://github.com/google-gemini/gemini-cli', detectedBin: detectedBin),
           const SizedBox(height: 10),
         ] else if (targetId == 'agy') ...[
-          _cliCard(context, t, tk, available, 'Antigravity CLI (agy)', 'agy install', 'agy', 'https://antigravity.google'),
+          _cliCard(context, t, tk, available, 'Antigravity CLI (agy)', 'agy install', 'agy', 'https://antigravity.google', detectedBin: detectedBin),
           const SizedBox(height: 10),
         ] else if (targetId == 'opencode') ...[
-          _cliCard(context, t, tk, available, 'OpenCode CLI', 'curl -fsSL https://opencode.ai/install | bash', 'opencode auth login', 'https://opencode.ai'),
+          _cliCard(context, t, tk, available, 'OpenCode CLI', 'curl -fsSL https://opencode.ai/install | bash', 'opencode auth login', 'https://opencode.ai', detectedBin: detectedBin),
           const SizedBox(height: 10),
         ] else if (targetId == 'grok') ...[
-          _cliCard(context, t, tk, available, 'Grok Build / Cursor CLI', 'npm install -g @xai/grok-cli', 'grok login', 'https://cursor.com'),
+          _cliCard(
+            context,
+            t,
+            tk,
+            available,
+            detectedBin.toLowerCase().contains('cursor') ? 'Cursor CLI' : 'Grok Build / Cursor CLI',
+            'curl https://cursor.com/install -fsS | bash',
+            detectedBin.toLowerCase().contains('cursor') ? 'cursor-agent login' : 'cursor-agent login  # or: grok login',
+            'https://cursor.com/docs/cli/overview',
+            detectedBin: detectedBin,
+            altInstallCmd: 'npm install -g @xai/grok-cli',
+            altInstallLabel: 'Or Grok Build CLI:',
+          ),
           const SizedBox(height: 10),
         ] else if (targetId == 'codex') ...[
-          _cliCard(context, t, tk, available, 'Codex CLI', 'npm install -g @openai/codex', 'codex login', 'https://github.com/openai/codex'),
+          _cliCard(context, t, tk, available, 'Codex CLI', 'npm install -g @openai/codex', 'codex login', 'https://github.com/openai/codex', detectedBin: detectedBin),
           const SizedBox(height: 10),
         ] else if (targetId == 'aider') ...[
-          _cliCard(context, t, tk, available, 'Aider CLI', 'pip install aider-chat', 'aider --model openrouter/auto', 'https://aider.chat'),
+          _cliCard(context, t, tk, available, 'Aider CLI', 'pip install aider-chat', 'aider --model openrouter/auto', 'https://aider.chat', detectedBin: detectedBin),
           const SizedBox(height: 10),
         ] else if (targetId == 'openai') ...[
           TextField(controller: controllers['OPENAI_BASE_URL'], decoration: const InputDecoration(labelText: 'Server URL (blank for OpenAI cloud)', hintText: 'http://127.0.0.1:11434/v1')),
@@ -376,7 +401,15 @@ class AiWriterTab extends StatelessWidget {
         ],
 
         if (envKey != null) ...[
-          _modelSelector(t, 'Model', envKey, current, models),
+          _ModelSelector(
+            key: ValueKey('model-sel-$targetId-$envKey'),
+            label: 'Model',
+            controller: controllers[envKey]!,
+            current: current,
+            models: models,
+            loading: loadingModels,
+            onRefresh: onRefreshModels,
+          ),
           if ('${cat?['error'] ?? ''}'.isNotEmpty) ...[
             const SizedBox(height: 6),
             Text('Could not fetch live models: ${cat!['error']}', style: t.textTheme.bodySmall?.copyWith(color: Palette.warn)),
@@ -429,30 +462,6 @@ class AiWriterTab extends StatelessWidget {
     );
   }
 
-  Widget _modelSelector(ThemeData t, String label, String envKey, String current, List<Json> models) {
-    final ids = <String>{for (final m in models) '${m['id']}'};
-    if (current.isNotEmpty) ids.add(current);
-    if (ids.isEmpty) {
-      return TextField(controller: controllers[envKey], decoration: InputDecoration(labelText: label, hintText: 'Save key or refresh models'));
-    }
-    return DropdownButtonFormField<String>(
-      key: ValueKey('ai-model-$envKey-$current-${ids.length}'),
-      initialValue: ids.contains(current) ? current : ids.first,
-      isExpanded: true,
-      decoration: InputDecoration(labelText: label),
-      items: [
-        for (final id in ids)
-          DropdownMenuItem<String>(
-            value: id,
-            child: Text(id, overflow: TextOverflow.ellipsis),
-          ),
-      ],
-      onChanged: (v) {
-        if (v != null) controllers[envKey]!.text = v == 'default' ? '' : v;
-      },
-    );
-  }
-
   Widget _secret(BuildContext context, String label, String key, Json keys) {
     final set = keys[key] == true;
     return Padding(
@@ -471,7 +480,20 @@ class AiWriterTab extends StatelessWidget {
     );
   }
 
-  Widget _cliCard(BuildContext context, ThemeData t, AbyssalTokens tk, bool available, String cliName, String installCmd, String loginCmd, String portalUrl) {
+  Widget _cliCard(
+    BuildContext context,
+    ThemeData t,
+    AbyssalTokens tk,
+    bool available,
+    String cliName,
+    String installCmd,
+    String loginCmd,
+    String portalUrl, {
+    String detectedBin = '',
+    String? altInstallCmd,
+    String? altInstallLabel,
+  }) {
+    final binNote = detectedBin.isNotEmpty ? ' ($detectedBin)' : '';
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(10),
@@ -483,16 +505,24 @@ class AiWriterTab extends StatelessWidget {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(
           available
-              ? '$cliName is installed. If scripts say not signed in, run:'
-              : '$cliName is not detected in PATH. Install and sign in:',
+              ? '$cliName$binNote is installed. If scripts say not signed in, run:'
+              : '$cliName is not detected on this computer. Install and sign in:',
           style: t.textTheme.bodySmall,
         ),
         const SizedBox(height: 6),
-        if (!available)
+        if (!available) ...[
           Row(children: [
             Expanded(child: SelectableText(installCmd, style: TextStyle(fontFamily: 'monospace', fontSize: 12, color: tk.seafoam))),
             IconButton(tooltip: 'Copy install command', icon: const Icon(Icons.copy, size: 16), onPressed: () => copyText(context, installCmd, 'Copied install command')),
           ]),
+          if (altInstallCmd != null) ...[
+            if (altInstallLabel != null) Text(altInstallLabel, style: t.textTheme.labelSmall?.copyWith(color: t.colorScheme.onSurfaceVariant)),
+            Row(children: [
+              Expanded(child: SelectableText(altInstallCmd, style: TextStyle(fontFamily: 'monospace', fontSize: 12, color: tk.seafoam))),
+              IconButton(tooltip: 'Copy install command', icon: const Icon(Icons.copy, size: 16), onPressed: () => copyText(context, altInstallCmd, 'Copied install command')),
+            ]),
+          ],
+        ],
         Row(children: [
           Expanded(child: SelectableText(loginCmd, style: TextStyle(fontFamily: 'monospace', fontSize: 12, color: tk.seafoam))),
           IconButton(tooltip: 'Copy login command', icon: const Icon(Icons.copy, size: 16), onPressed: () => copyText(context, loginCmd, 'Copied login command')),
@@ -532,6 +562,118 @@ class AiWriterTab extends StatelessWidget {
         ],
       ]),
     );
+  }
+}
+
+class _ModelSelector extends StatefulWidget {
+  const _ModelSelector({
+    super.key,
+    required this.label,
+    required this.controller,
+    required this.current,
+    required this.models,
+    required this.loading,
+    required this.onRefresh,
+  });
+
+  final String label;
+  final TextEditingController controller;
+  final String current;
+  final List<Json> models;
+  final bool loading;
+  final VoidCallback onRefresh;
+
+  @override
+  State<_ModelSelector> createState() => _ModelSelectorState();
+}
+
+class _ModelSelectorState extends State<_ModelSelector> {
+  static const _customValue = '__custom__';
+  bool _manual = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final labels = <String, String>{};
+    for (final m in widget.models) {
+      final id = '${m['id']}';
+      final lbl = '${m['label'] ?? ''}'.trim();
+      labels[id] = (lbl.isNotEmpty && lbl != id) ? '$lbl ($id)' : id;
+    }
+    final activeText = widget.controller.text.trim().isNotEmpty ? widget.controller.text.trim() : widget.current;
+    if (activeText.isNotEmpty && !labels.containsKey(activeText)) labels[activeText] = activeText;
+
+    final useManual = _manual || labels.isEmpty;
+    if (useManual) {
+      return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Expanded(
+          child: TextField(
+            controller: widget.controller,
+            decoration: InputDecoration(
+              labelText: widget.label,
+              hintText: 'Leave blank for CLI default, or enter model ID',
+            ),
+          ),
+        ),
+        if (labels.isNotEmpty)
+          IconButton(
+            tooltip: 'Pick from discovered models',
+            icon: const Icon(Icons.list),
+            onPressed: () => setState(() => _manual = false),
+          ),
+        IconButton(
+          tooltip: 'Refresh models',
+          icon: widget.loading
+              ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+              : const Icon(Icons.refresh),
+          onPressed: widget.loading ? null : widget.onRefresh,
+        ),
+      ]);
+    }
+
+    final initial = labels.containsKey(activeText) ? activeText : labels.keys.first;
+    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Expanded(
+        child: DropdownButtonFormField<String>(
+          key: ValueKey('ai-model-$initial-${labels.length}'),
+          initialValue: initial,
+          isExpanded: true,
+          decoration: InputDecoration(labelText: widget.label),
+          items: [
+            for (final e in labels.entries)
+              DropdownMenuItem<String>(
+                value: e.key,
+                child: Text(e.value, overflow: TextOverflow.ellipsis),
+              ),
+            const DropdownMenuItem<String>(
+              value: _customValue,
+              child: Text('Custom model ID…'),
+            ),
+          ],
+          onChanged: (v) {
+            if (v == null) return;
+            if (v == _customValue) {
+              setState(() => _manual = true);
+              return;
+            }
+            setState(() {
+              widget.controller.text = v == 'default' ? '' : v;
+            });
+          },
+        ),
+      ),
+      IconButton(
+        tooltip: 'Enter custom model ID',
+        icon: const Icon(Icons.edit_outlined),
+        onPressed: () => setState(() => _manual = true),
+      ),
+      IconButton(
+        tooltip: 'Refresh models',
+        icon: widget.loading
+            ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+            : const Icon(Icons.refresh),
+        onPressed: widget.loading ? null : widget.onRefresh,
+      ),
+    ]);
   }
 }
 

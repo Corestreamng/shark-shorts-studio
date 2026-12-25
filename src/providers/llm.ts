@@ -6,7 +6,7 @@
  */
 import { homedir, tmpdir } from "node:os";
 import { existsSync, readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { hasBin, runAsync } from "../lib/util.ts";
 import { extractJson } from "../pipeline/validate.ts";
 
@@ -17,10 +17,160 @@ const registry = new Map<string, LlmProvider>();
 export const registerProvider = (p: LlmProvider) => registry.set(p.id, p);
 export const DEFAULT_CHAIN = ["claude-cli", "anthropic", "gemini", "openai", "gemini-cli", "agy", "opencode", "grok", "codex", "aider", "command"];
 
-export function agyBin(): string | null {
-  if (hasBin("agy")) return "agy";
-  const p = join(homedir(), ".gemini", "bin", process.platform === "win32" ? "agy.cmd" : "agy");
-  return existsSync(p) ? p : null;
+function standardBinDirs(extraDirs: string[] = []): string[] {
+  const h = homedir();
+  const dirs = [
+    ...extraDirs,
+    join(h, ".local", "bin"),
+    join(h, ".bun", "bin"),
+    join(h, ".npm-global", "bin"),
+    join(h, ".cargo", "bin"),
+  ];
+  if (process.platform === "win32") {
+    if (process.env.APPDATA) dirs.push(join(process.env.APPDATA, "npm"));
+    if (process.env.LOCALAPPDATA) {
+      dirs.push(
+        join(process.env.LOCALAPPDATA, "Programs", "cursor", "resources", "app", "bin"),
+        join(process.env.LOCALAPPDATA, "Microsoft", "WinGet", "Links"),
+      );
+    }
+  } else {
+    dirs.push("/opt/homebrew/bin", "/usr/local/bin");
+  }
+  return dirs;
+}
+
+/** Resolve a CLI executable from PATH or common per-user/GUI-safe install dirs on Linux, macOS, and Windows. */
+export function findCliBin(names: string[], extraDirs: string[] = []): string | null {
+  for (const name of names) if (hasBin(name)) return name;
+  const exts = process.platform === "win32" ? [".exe", ".cmd", ".bat", ""] : [""];
+  for (const dir of standardBinDirs(extraDirs)) {
+    for (const name of names) {
+      for (const ext of exts) {
+        const p = join(dir, `${name}${ext}`);
+        if (existsSync(p)) return p;
+      }
+    }
+  }
+  return null;
+}
+
+const stripExt = (p: string) => basename(p).replace(/\.(exe|cmd|bat)$/i, "").toLowerCase();
+
+export const claudeCliBin = () => findCliBin(["claude"]);
+export const geminiCliBin = () => findCliBin(["gemini"]);
+export const agyBin = () => findCliBin(["agy"], [join(homedir(), ".gemini", "bin")]);
+export const opencodeBin = () => findCliBin(["opencode"], [join(homedir(), ".opencode", "bin")]);
+export const grokBin = () => findCliBin(["grok", "cursor-agent"], [join(homedir(), ".grok", "bin"), join(homedir(), ".cursor", "bin")]);
+export const codexBin = () => findCliBin(["codex"]);
+export const aiderBin = () => findCliBin(["aider"]);
+
+export function providerCliBin(id: string): string | null {
+  switch (id) {
+    case "claude-cli": return claudeCliBin();
+    case "gemini-cli": return geminiCliBin();
+    case "agy": return agyBin();
+    case "opencode": return opencodeBin();
+    case "grok": return grokBin();
+    case "codex": return codexBin();
+    case "aider": return aiderBin();
+    default: return null;
+  }
+}
+
+export function buildCliArgs(provider: "grok" | "cursor-agent" | "codex" | "aider" | "opencode", prompt: string, model?: string): string[] {
+  const m = model?.trim();
+  const useModel = !!(m && m !== "default");
+  switch (provider) {
+    case "cursor-agent": {
+      const args = ["-p", "--output-format", "text"];
+      if (useModel) args.push("--model", m!);
+      args.push(prompt);
+      return args;
+    }
+    case "grok": {
+      const args = ["-p", prompt];
+      if (useModel) args.push("-m", m!);
+      return args;
+    }
+    case "codex": {
+      // `-` reads the prompt from stdin; --skip-git-repo-check avoids crashing in cwd=tmpdir().
+      const args = ["exec", "--skip-git-repo-check", "--sandbox", "read-only", "--ephemeral"];
+      if (useModel) args.push("-m", m!);
+      args.push("-");
+      return args;
+    }
+    case "aider": {
+      const args = ["--no-auto-commits", "--yes", "--no-git", "--no-stream", "--no-pretty", "--no-fancy-input"];
+      if (useModel) args.push("--model", m!);
+      args.push("--message", prompt);
+      return args;
+    }
+    case "opencode": {
+      const args = ["run", "--archived", "--format", "json"];
+      if (useModel) args.push("-m", m!);
+      args.push(prompt);
+      return args;
+    }
+  }
+}
+
+export function parsePlainCli(what: string, r: { status: number | null; stdout: string; stderr?: string }): string {
+  if (r.status === 0) return r.stdout;
+  const detail = (r.stderr || r.stdout || "").slice(-400);
+  if (isQuota(detail)) throw new QuotaError(`${what} usage limit reached: ${detail}`);
+  const e = new Error(`${what} failed (${r.status}): ${detail}`) as Error & { transient?: boolean };
+  e.transient = isTransient(`${detail} ${r.status === null ? "timeout" : ""}`);
+  throw e;
+}
+
+export function parseModelLines(stdout: string): DiscoveredModel[] {
+  const clean = stdout.replace(/\x1b\[[0-9;]*[A-Za-z]/g, "").replace(/\r/g, "\n");
+  const list: DiscoveredModel[] = [];
+  for (const raw of clean.split("\n")) {
+    const line = raw.trim();
+    if (!line || /^[-–—=#]+$/.test(line)) continue;
+    const parts = line.split(/\s{2,}|\t+/);
+    let id = parts[0]?.trim() ?? "";
+    let label = parts[1]?.trim();
+    // Handle `model-id - Description` lines (e.g. cursor-agent --list-models).
+    if (!label) {
+      const dash = id.match(/^([a-z0-9._/:+-]+)\s+[–—-]\s+(.+)$/i);
+      if (dash) { id = dash[1]; label = dash[2].trim(); }
+    }
+    if (!id || !/^[a-z0-9._/:+-]+$/i.test(id)) continue;
+    if (/^(fetching|available|models|loading|usage|tip|note|current|default:)$/i.test(id)) continue;
+    list.push({ id, ...(label && label !== id ? { label } : {}) });
+  }
+  return dedupeModels(list);
+}
+
+export function parseOpencodeCli(r: { status: number | null; stdout: string; stderr?: string }): string {
+  const chunks: string[] = [];
+  let errorDetail = "";
+  let sawJson = false;
+  for (const raw of r.stdout.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line.startsWith("{")) continue;
+    let j: any = null;
+    try { j = JSON.parse(line); } catch { continue; }
+    if (!j || typeof j !== "object" || typeof j.type !== "string") continue;
+    sawJson = true;
+    if (j.type === "text" && typeof j.part?.text === "string") chunks.push(j.part.text);
+    else if (j.type === "error") {
+      errorDetail = String(j.error?.data?.message ?? j.error?.message ?? j.error ?? j.message ?? "error").slice(0, 350);
+    }
+  }
+  if (!errorDetail && r.status === 0) {
+    if (sawJson) return chunks.join("");
+    const stripped = r.stdout.replace(/^\s*>\s*[^\n]*·[^\n]*\r?\n/, "");
+    return stripped.trim() ? stripped : r.stdout;
+  }
+  const detail = errorDetail || (r.stderr || r.stdout || "").slice(-400);
+  if (isQuota(detail)) throw new QuotaError(`OpenCode usage limit reached: ${detail}`);
+  const e = new Error(`opencode CLI failed (${r.status}): ${detail}`) as Error & { transient?: boolean };
+  e.transient = isTransient(`${detail} ${r.status === null ? "timeout" : ""}`);
+  throw e;
 }
 
 export function parseAgyCli(r: { status: number | null; stdout: string; stderr?: string }): string {
@@ -41,8 +191,10 @@ const fail = (what: string, r: { status: number | null; stderr?: string; stdout?
 
 // ---- primary: Claude Code CLI (uses your Claude login; no API key)
 registerProvider({
-  id: "claude-cli", label: "Claude Code", web: true, vision: true, available: () => hasBin("claude"),
+  id: "claude-cli", label: "Claude Code", web: true, vision: true, available: () => !!claudeCliBin(),
   async complete({ system, user, web, images }) {
+    const bin = claudeCliBin();
+    if (!bin) throw new Error("claude CLI not found");
     const args = ["-p", "--no-session-persistence", "--system-prompt", system];
     // Plain calls get no tools at all; fact checks get web search/fetch only; visual review gets Read on the frame folder only.
     if (images?.length) {
@@ -58,7 +210,7 @@ registerProvider({
     args.push("--output-format", "json");
     // Web-search calls hang when connectors are disabled; fail fast (45s) so callers fall back to HTTP search instead of retrying for 17m.
     const timeout = web ? Number(process.env.CLAUDE_WEB_TIMEOUT_MS ?? 45_000) : TIMEOUT;
-    const r = await runAsync("claude", args, { input: user, cwd: tmpdir(), timeout });
+    const r = await runAsync(bin, args, { input: user, cwd: tmpdir(), timeout });
     return parseClaudeCli(r, { noTimeoutRetry: !!web });
   },
 });
@@ -147,13 +299,14 @@ registerProvider({
 });
 
 registerProvider({
-  id: "gemini-cli", label: "Gemini CLI", available: () => hasBin("gemini"),
+  id: "gemini-cli", label: "Gemini CLI", available: () => !!geminiCliBin(),
   async complete({ system, user }) {
+    const bin = geminiCliBin();
+    if (!bin) throw new Error("gemini CLI not found");
     const args = ["-p", `${system}\n\n---\n${user}`];
     if (process.env.GEMINI_CLI_MODEL) args.push("-m", process.env.GEMINI_CLI_MODEL);
-    const r = await runAsync("gemini", args, { cwd: tmpdir(), timeout: TIMEOUT });
-    if (r.status !== 0) throw fail("gemini CLI", r);
-    return r.stdout;
+    const r = await runAsync(bin, args, { cwd: tmpdir(), timeout: TIMEOUT });
+    return parsePlainCli("gemini CLI", r);
   },
 });
 
@@ -179,57 +332,51 @@ registerProvider({
 });
 
 registerProvider({
-  id: "opencode", label: "OpenCode CLI", available: () => hasBin("opencode"),
+  id: "opencode", label: "OpenCode CLI", available: () => !!opencodeBin(),
   async complete({ system, user }) {
+    const bin = opencodeBin();
+    if (!bin) throw new Error("opencode CLI not found (~/.opencode/bin/opencode)");
     const prompt = `${system}\n\nRespond directly in one turn with no tool calls or file writes.\n\n---\n${user}`;
-    const args = ["run"];
-    const m = process.env.OPENCODE_MODEL?.trim();
-    if (m && m !== "default") args.push("-m", m);
-    args.push(prompt);
-    const r = await runAsync("opencode", args, { cwd: tmpdir(), timeout: TIMEOUT });
-    if (r.status !== 0) throw fail("opencode CLI", r);
-    return r.stdout;
-  },
-});
-
-registerProvider({
-  id: "grok", label: "Grok Build (Cursor CLI)", available: () => hasBin("grok") || hasBin("cursor-agent"),
-  async complete({ system, user }) {
-    const bin = hasBin("grok") ? "grok" : "cursor-agent";
-    const prompt = `${system}\n\nRespond directly in one turn with no tool calls or file writes.\n\n---\n${user}`;
-    const args = bin === "grok" ? ["-p", prompt] : ["-p", prompt, "--print"];
-    const m = process.env.GROK_MODEL?.trim();
-    if (m && m !== "default") args.push("-m", m);
+    const args = buildCliArgs("opencode", prompt, process.env.OPENCODE_MODEL);
     const r = await runAsync(bin, args, { cwd: tmpdir(), timeout: TIMEOUT });
-    if (r.status !== 0) throw fail(`${bin} CLI`, r);
-    return r.stdout;
+    return parseOpencodeCli(r);
   },
 });
 
 registerProvider({
-  id: "codex", label: "Codex CLI", available: () => hasBin("codex"),
+  id: "grok", label: "Grok Build / Cursor CLI", available: () => !!grokBin(),
   async complete({ system, user }) {
+    const bin = grokBin();
+    if (!bin) throw new Error("grok or cursor-agent CLI not found");
+    const kind = stripExt(bin) === "cursor-agent" ? "cursor-agent" : "grok";
     const prompt = `${system}\n\nRespond directly in one turn with no tool calls or file writes.\n\n---\n${user}`;
-    const args = ["exec"];
-    const m = process.env.CODEX_MODEL?.trim();
-    if (m && m !== "default") args.push("-m", m);
-    args.push(prompt);
-    const r = await runAsync("codex", args, { cwd: tmpdir(), timeout: TIMEOUT });
-    if (r.status !== 0) throw fail("codex CLI", r);
-    return r.stdout;
+    const args = buildCliArgs(kind, prompt, process.env.GROK_MODEL);
+    const r = await runAsync(bin, args, { cwd: tmpdir(), timeout: TIMEOUT });
+    return parsePlainCli(`${kind} CLI`, r);
   },
 });
 
 registerProvider({
-  id: "aider", label: "Aider CLI", available: () => hasBin("aider"),
+  id: "codex", label: "Codex CLI", available: () => !!codexBin(),
   async complete({ system, user }) {
+    const bin = codexBin();
+    if (!bin) throw new Error("codex CLI not found");
+    const prompt = `${system}\n\nRespond directly in one turn with no tool calls or file writes.\n\n---\n${user}`;
+    const args = buildCliArgs("codex", prompt, process.env.CODEX_MODEL);
+    const r = await runAsync(bin, args, { input: prompt, cwd: tmpdir(), timeout: TIMEOUT });
+    return parsePlainCli("codex CLI", r);
+  },
+});
+
+registerProvider({
+  id: "aider", label: "Aider CLI", available: () => !!aiderBin(),
+  async complete({ system, user }) {
+    const bin = aiderBin();
+    if (!bin) throw new Error("aider CLI not found");
     const prompt = `${system}\n\nRespond directly with no file edits.\n\n---\n${user}`;
-    const args = ["--no-auto-commits", "--yes", "--no-git", "--message", prompt];
-    const m = process.env.AIDER_MODEL?.trim();
-    if (m && m !== "default") args.push("--model", m);
-    const r = await runAsync("aider", args, { cwd: tmpdir(), timeout: TIMEOUT });
-    if (r.status !== 0) throw fail("aider CLI", r);
-    return r.stdout;
+    const args = buildCliArgs("aider", prompt, process.env.AIDER_MODEL);
+    const r = await runAsync(bin, args, { cwd: tmpdir(), timeout: TIMEOUT });
+    return parsePlainCli("aider CLI", r);
   },
 });
 
@@ -368,6 +515,22 @@ export function activeModelOf(id: string): { model: string; isDefault: boolean; 
       const explicit = (process.env.AGY_MODEL ?? process.env.GEMINI_CLI_MODEL)?.trim() ?? "";
       return { model: explicit || "default", isDefault: !explicit, envKey: "AGY_MODEL" };
     }
+    case "opencode": {
+      const explicit = process.env.OPENCODE_MODEL?.trim() ?? "";
+      return { model: explicit || "default", isDefault: !explicit, envKey: "OPENCODE_MODEL" };
+    }
+    case "grok": {
+      const explicit = process.env.GROK_MODEL?.trim() ?? "";
+      return { model: explicit || "default", isDefault: !explicit, envKey: "GROK_MODEL" };
+    }
+    case "codex": {
+      const explicit = process.env.CODEX_MODEL?.trim() ?? "";
+      return { model: explicit || "default", isDefault: !explicit, envKey: "CODEX_MODEL" };
+    }
+    case "aider": {
+      const explicit = process.env.AIDER_MODEL?.trim() ?? "";
+      return { model: explicit || "default", isDefault: !explicit, envKey: "AIDER_MODEL" };
+    }
     case "openai": {
       const explicit = process.env.OPENAI_MODEL?.trim() ?? "";
       const baseUrl = (process.env.OPENAI_BASE_URL ?? "https://api.openai.com/v1").replace(/\/$/, "");
@@ -387,10 +550,13 @@ export function listProviders(setting: string) {
   const chain = new Set(resolveChain(setting).map(p => p.id));
   return [...registry.values()].filter(p => p.id !== "mock").map(p => {
     const m = activeModelOf(p.id);
+    const bin = providerCliBin(p.id);
     return {
       id: p.id, label: p.label, available: p.available(), inChain: chain.has(p.id),
       web: !!p.web, vision: !!p.vision, imageGen: !!p.imageGen, videoGen: !!p.videoGen,
-      model: m.model, isDefault: m.isDefault, envKey: m.envKey, ...(m.baseUrl ? { baseUrl: m.baseUrl } : {}),
+      model: m.model, isDefault: m.isDefault, envKey: m.envKey,
+      ...(m.baseUrl ? { baseUrl: m.baseUrl } : {}),
+      ...(bin ? { detectedBin: basename(bin) } : {}),
     };
   });
 }
@@ -534,6 +700,65 @@ export async function discoverProviderModels(setting: string, opts: { provider?:
         result.agy = { ...cur, available: true, models: dedupeModels(list) };
       })());
     }
+  }
+
+  if (want("opencode")) {
+    const cur = activeModelOf("opencode");
+    const bin = opencodeBin();
+    if (!bin) {
+      result.opencode = { ...cur, available: false, models: [] };
+    } else {
+      jobs.push((async () => {
+        const list: DiscoveredModel[] = [{ id: "default", label: "OpenCode CLI default" }];
+        let error: string | undefined;
+        try {
+          const r = await runAsync(bin, ["models"], { cwd: tmpdir(), timeout: 15000 });
+          if (r.status === 0) list.push(...parseModelLines(r.stdout));
+          else error = (r.stderr || r.stdout || `exit ${r.status}`).slice(0, 180);
+        } catch (e: any) { error = String(e?.message ?? e).slice(0, 180); }
+        if (cur.model && cur.model !== "default") list.unshift({ id: cur.model });
+        result.opencode = { ...cur, available: true, models: dedupeModels(list), ...(error ? { error } : {}) };
+      })());
+    }
+  }
+
+  if (want("grok")) {
+    const cur = activeModelOf("grok");
+    const bin = grokBin();
+    if (!bin) {
+      result.grok = { ...cur, available: false, models: [] };
+    } else {
+      const isCursor = stripExt(bin) === "cursor-agent";
+      jobs.push((async () => {
+        const list: DiscoveredModel[] = [{ id: "default", label: isCursor ? "Cursor CLI default" : "Grok CLI default" }];
+        let error: string | undefined;
+        if (isCursor) {
+          try {
+            const r = await runAsync(bin, ["--list-models"], { cwd: tmpdir(), timeout: 15000 });
+            if (r.status === 0) list.push(...parseModelLines(r.stdout));
+            else error = (r.stderr || r.stdout || `exit ${r.status}`).slice(0, 180);
+          } catch (e: any) { error = String(e?.message ?? e).slice(0, 180); }
+        }
+        if (cur.model && cur.model !== "default") list.unshift({ id: cur.model });
+        result.grok = { ...cur, available: true, models: dedupeModels(list), ...(error ? { error } : {}) };
+      })());
+    }
+  }
+
+  if (want("codex")) {
+    const cur = activeModelOf("codex");
+    const avail = !!codexBin();
+    const list: DiscoveredModel[] = [{ id: "default", label: "Codex CLI default" }];
+    if (cur.model && cur.model !== "default") list.unshift({ id: cur.model });
+    result.codex = { ...cur, available: avail, models: avail ? dedupeModels(list) : [] };
+  }
+
+  if (want("aider")) {
+    const cur = activeModelOf("aider");
+    const avail = !!aiderBin();
+    const list: DiscoveredModel[] = [{ id: "default", label: "Aider CLI default" }];
+    if (cur.model && cur.model !== "default") list.unshift({ id: cur.model });
+    result.aider = { ...cur, available: avail, models: avail ? dedupeModels(list) : [] };
   }
 
   if (want("gemini")) {

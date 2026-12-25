@@ -292,9 +292,11 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL) {
     if (b?.overrides && typeof b.overrides === "object") {
       for (const [key, val] of Object.entries(b.overrides as Record<string, unknown>)) {
         if (!KEYS.includes(key) || typeof val !== "string" || /[\r\n]/.test(val)) continue;
-        if (!val.trim()) continue;
+        const trimmed = val.trim();
+        if (!trimmed && !PLAIN_KEYS.has(key)) continue;
         savedEnv[key] = process.env[key];
-        process.env[key] = val.trim();
+        if (!trimmed) delete process.env[key];
+        else process.env[key] = trimmed;
       }
     }
     const t0 = Date.now();
