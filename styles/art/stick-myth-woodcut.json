@@ -7,7 +7,7 @@
     "howto",
     "stickman-doc"
   ],
-  "imagePrompt": "Mythic Woodcut Stick editorial art direction, cohesive palette #181412/#f3ead8/#d4af37, clean composition.",
+  "imagePrompt": "Drawn entirely in code: Mythic Woodcut Stick visual language with SVG/Canvas/Three.js, animated cleanly.",
   "theme": {
     "ground": "#181412",
     "ink": "#f3ead8",
@@ -30,7 +30,7 @@
     "#d4af37",
     "#b55239"
   ],
-  "graphics": "images",
+  "graphics": "code",
   "direction": {
     "mode": "dark",
     "palette": {
@@ -55,7 +55,7 @@
       "myth",
       "hyperframes"
     ],
-    "engine": "images",
+    "engine": "code",
     "source": {
       "origin": "inspired-by",
       "inspiredBy": "doorlessai/stickman-video-director (A10)",

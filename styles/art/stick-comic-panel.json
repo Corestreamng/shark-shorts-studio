@@ -7,7 +7,7 @@
     "howto",
     "stickman-doc"
   ],
-  "imagePrompt": "Graphic Novel Stick editorial art direction, cohesive palette #fffdf5/#111111/#ff595e, clean composition.",
+  "imagePrompt": "Drawn entirely in code: Graphic Novel Stick visual language with SVG/Canvas/Three.js, animated cleanly.",
   "theme": {
     "ground": "#fffdf5",
     "ink": "#111111",
@@ -30,7 +30,7 @@
     "#ff595e",
     "#1982c4"
   ],
-  "graphics": "images",
+  "graphics": "code",
   "direction": {
     "mode": "light",
     "palette": {
@@ -55,7 +55,7 @@
       "panels",
       "hyperframes"
     ],
-    "engine": "images",
+    "engine": "code",
     "source": {
       "origin": "inspired-by",
       "inspiredBy": "doorlessai/stickman-video-director (A4)",

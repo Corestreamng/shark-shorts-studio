@@ -7,7 +7,7 @@
     "howto",
     "stickman-doc"
   ],
-  "imagePrompt": "Sepia Chronicle Stick editorial art direction, cohesive palette #efe2c6/#33261a/#9b2226, clean composition.",
+  "imagePrompt": "Drawn entirely in code: Sepia Chronicle Stick visual language with SVG/Canvas/Three.js, animated cleanly.",
   "theme": {
     "ground": "#efe2c6",
     "ink": "#33261a",
@@ -30,7 +30,7 @@
     "#9b2226",
     "#6c584c"
   ],
-  "graphics": "images",
+  "graphics": "code",
   "direction": {
     "mode": "light",
     "palette": {
@@ -55,7 +55,7 @@
       "parchment",
       "hyperframes"
     ],
-    "engine": "images",
+    "engine": "code",
     "source": {
       "origin": "inspired-by",
       "inspiredBy": "doorlessai/stickman-video-director (A7)",

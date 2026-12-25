@@ -7,7 +7,7 @@
     "howto",
     "stickman-doc"
   ],
-  "imagePrompt": "Noir Silhouette Stick editorial art direction, cohesive palette #0f1116/#eaeaea/#f4a261, clean composition.",
+  "imagePrompt": "Drawn entirely in code: Noir Silhouette Stick visual language with SVG/Canvas/Three.js, animated cleanly.",
   "theme": {
     "ground": "#0f1116",
     "ink": "#eaeaea",
@@ -30,7 +30,7 @@
     "#f4a261",
     "#4ea8de"
   ],
-  "graphics": "images",
+  "graphics": "code",
   "direction": {
     "mode": "dark",
     "palette": {
@@ -55,7 +55,7 @@
       "silhouette",
       "hyperframes"
     ],
-    "engine": "images",
+    "engine": "code",
     "source": {
       "origin": "inspired-by",
       "inspiredBy": "doorlessai/stickman-video-director (A3)",

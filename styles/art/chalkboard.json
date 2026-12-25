@@ -5,7 +5,10 @@
   "formats": [
     "explainer",
     "howto",
-    "stickman-doc"
+    "stickman-doc",
+    "animated-story",
+    "drama",
+    "mythic"
   ],
   "imagePrompt": "Drawn entirely in code: Chalkboard Lecture visual language with SVG/Canvas/Three.js, animated cleanly.",
   "theme": {

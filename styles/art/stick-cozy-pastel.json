@@ -7,7 +7,7 @@
     "howto",
     "stickman-doc"
   ],
-  "imagePrompt": "Cozy Pastel Stick editorial art direction, cohesive palette #fdf6ec/#332e3c/#e07a5f, clean composition.",
+  "imagePrompt": "Drawn entirely in code: Cozy Pastel Stick visual language with SVG/Canvas/Three.js, animated cleanly.",
   "theme": {
     "ground": "#fdf6ec",
     "ink": "#332e3c",
@@ -30,7 +30,7 @@
     "#e07a5f",
     "#81b29a"
   ],
-  "graphics": "images",
+  "graphics": "code",
   "direction": {
     "mode": "light",
     "palette": {
@@ -55,7 +55,7 @@
       "cozy",
       "hyperframes"
     ],
-    "engine": "images",
+    "engine": "code",
     "source": {
       "origin": "inspired-by",
       "inspiredBy": "doorlessai/stickman-video-director (A2)",
