@@ -59,7 +59,7 @@ export function lintGraphic(
   if (/>\s*\.\.\.\s*</.test(g.html)) out.push("html contains a placeholder ellipsis (...) instead of real elements");
   if (/background\s*:\s*var\(--ground\)/i.test(g.html) && /\bK\.(scene3d|canvas2d)\b/.test(g.js)) out.push("remove opaque background:var(--ground) from html so K.scene3d / K.canvas2d stays visible behind labels");
   if (/\bd3\b\s*[?.]/.test(g.js)) out.push("d3 is not loaded — never reference d3");
-  const ALLOWED_KIT = new Set(["C", "label", "grid", "on", "globe", "clock", "tick", "plot", "at", "arrow", "orbit", "along", "draw", "count", "show", "hide", "pulse", "bars", "isoBox", "badge", "panel", "stickman", "stampCard", "token", "pitch", "tacticalArrow", "gauge", "termWindow", "rubberStamp", "specSheet", "chip", "gpuCard", "thermometer", "shieldCard", "rng", "ease", "palette", "canvas2d", "scene3d"]);
+  const ALLOWED_KIT = new Set(["C", "label", "grid", "on", "globe", "clock", "tick", "plot", "at", "arrow", "orbit", "along", "draw", "count", "show", "hide", "pulse", "bars", "isoBox", "badge", "panel", "stickman", "stampCard", "token", "pitch", "tacticalArrow", "map", "flag", "chapterCard", "legendHud", "gauge", "termWindow", "rubberStamp", "specSheet", "chip", "gpuCard", "thermometer", "shieldCard", "rng", "ease", "palette", "canvas2d", "scene3d"]);
   for (const m of g.js.matchAll(/\bK\.([A-Za-z_][A-Za-z0-9_]*)\b/g)) {
     if (!ALLOWED_KIT.has(m[1])) out.push(`unknown diagram kit helper K.${m[1]}`);
   }

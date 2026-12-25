@@ -148,8 +148,12 @@ test("P2: checkDocumentaryGates flags overconfident exact-year deep-time claims"
 
 test("P2: kit.js exposes map, flag, chapterCard, and legendHud helpers", () => {
   const kit = readFileSync("src/pipeline/kit.js", "utf8");
+  const gfx = readFileSync("src/pipeline/graphics.ts", "utf8");
   for (const fn of ["map: function", "flag: function", "chapterCard: function", "legendHud: function"]) {
     assert.ok(kit.includes(fn), `kit.js missing ${fn}`);
+  }
+  for (const helper of ["\"map\"", "\"flag\"", "\"chapterCard\"", "\"legendHud\""]) {
+    assert.ok(gfx.includes(helper), `graphics.ts ALLOWED_KIT missing ${helper}`);
   }
   for (const region of ["nigeria", "africa", "eurasia", "europe", "antarctica-ross", "world"]) {
     assert.ok(kit.includes(region), `kit.js map missing region ${region}`);
