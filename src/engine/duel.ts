@@ -11,9 +11,9 @@ import type { Project } from "../project.ts";
 import type { Script } from "../types.ts";
 
 const SYSTEM = `You are a blind judge comparing two versions (A and B) of the same short-video script. You do not know which is older or newer, who wrote them, or why they differ. Score A and B independently first, then compare.
-Dimensions (max): hook 15, causality 15, specificity 15, voice 10, visual 15, pacing 10, fidelity 10, format_fit 10.
+Dimensions (max, total 100): hook 12, causality 12, grounding_depth 15, specificity 12, visual_storytelling 15, voice 10, pacing 10, fidelity 7, format_fit 7.
 Anchors (percent of max): 0-20 missing; 25-40 weak; 45-60 works with common flaws; 65-80 strong; 85-100 exceptional.
-Do NOT reward length, extra numbers, extra claims or more steps. A shorter version that says less but says it cleanly can win. Fidelity rewards staying within the topic and notes and penalizes invented specifics.
+Do NOT reward length, extra numbers, extra claims or more steps. A shorter version that says less but says it cleanly can win. Fidelity rewards staying within the topic and notes and penalizes invented specifics. grounding_depth rewards concrete worked steps (teaching), real dated/sourced facts (documentary), or grounded setting/action/continuity (story). visual_storytelling rewards depicting each shot's real subject inside the locked style (never demo prop cloning).
 Integer scores only. Give one short evidence quote per dimension for each version.
 Return ONLY JSON: {"A":{"hook":{"score":0,"evidence":""},...},"B":{...},"reason":"one sentence on the decisive difference"}`;
 
@@ -25,7 +25,17 @@ function side(raw: any, k: "A" | "B") {
   if (!s || typeof s !== "object") throw new Error(`Invalid duel JSON: missing ${k}`);
   const out = {} as Record<Dim, number>;
   for (const [d, max] of Object.entries(DIMENSIONS) as [Dim, number][]) {
-    const n = Number(s[d]?.score ?? s[d]);
+    let val = s[d];
+    if (val === undefined && d === "visual_storytelling") val = s.visual;
+    if (val === undefined && d === "grounding_depth") {
+      const sp = Number(s.specificity?.score ?? s.specificity);
+      const ca = Number(s.causality?.score ?? s.causality);
+      if (Number.isFinite(sp) || Number.isFinite(ca)) {
+        const avgPct = ((Number.isFinite(sp) ? sp / 12 : 0.6) + (Number.isFinite(ca) ? ca / 12 : 0.6)) / 2;
+        val = Math.round(avgPct * max);
+      }
+    }
+    const n = Number(val?.score ?? val);
     if (!Number.isFinite(n)) throw new Error(`Invalid duel JSON: ${k}.${d} is not a number`);
     out[d] = Math.max(0, Math.min(max, Math.round(n)));
   }

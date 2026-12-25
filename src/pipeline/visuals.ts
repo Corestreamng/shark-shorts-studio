@@ -2,13 +2,13 @@ import { existsSync, rmSync, writeFileSync } from "node:fs";
 import { ensureDir, log, readJson } from "../lib/util.ts";
 import { generateImage } from "../providers/image.ts";
 import { assetFile, assetMetaPath, assetSource, isFresh, isPinnedAsset, nodeInputs, record } from "../engine/graph.ts";
-import { buildVideoGuide, importProjectAssets, saveVideoGuide, scanAssetsFolder } from "../engine/assets.ts";
+import { buildVideoGuide, importProjectAssets, saveImagePrompts, saveVideoGuide, scanAssetsFolder } from "../engine/assets.ts";
 import { buildImagePrompt } from "./prompts.ts";
 import { generateGraphic, usesCodeGraphics } from "./graphics.ts";
 import { filmHtmlPath, generateFilm, loadFilmMeta, usesFilmMode } from "./film.ts";
 import { directStage, loadDirection } from "./direction.ts";
 import { directPresenter, presenterFor } from "./presenters.ts";
-import type { Brief, Project } from "../project.ts";
+import { effectiveVisualEngine, type Brief, type Project } from "../project.ts";
 import type { Script, Timing } from "../types.ts";
 
 /**
@@ -71,7 +71,7 @@ export async function visualsStage(pr: Project, force = false) {
       record(pr, id, inputs);
       continue;
     }
-    if (usesCodeGraphics(pr)) {
+    if (effectiveVisualEngine(pr) === "scenes") {
       diagrams.push(async () => {
         if (quota) { art++; failed.push(sc.id); return; }   // no point starting more once the quota is hit
         try {
@@ -87,11 +87,16 @@ export async function visualsStage(pr: Project, force = false) {
       });
       continue;
     }
-    const prompt = buildImagePrompt(script, sc.id, pr.style?.imagePrompt);
-    const f = await generateImage(provider, prompt, `${assets}/${sc.id}`);
+    const aspect: "9:16" | "16:9" = pr.config.video.width > pr.config.video.height ? "16:9" : "9:16";
+    const prompt = buildImagePrompt(script, sc.id, pr.style?.imagePrompt, aspect);
+    const f = await generateImage(provider, prompt, `${assets}/${sc.id}`, { aspect });
     if (f) { writeFileSync(assetMetaPath(pr, sc.id), JSON.stringify({ source: "generated", provider })); made++; log.info(`${sc.id}: generated`); }
     else art++;
     record(pr, id, inputs);
+  }
+  if (effectiveVisualEngine(pr) === "images" && art > 0) {
+    const sheet = saveImagePrompts(pr, script);
+    if (sheet) log.info(`no image AI configured — full-context copyable prompts saved to ${sheet}`);
   }
   if (diagrams.length && !loadDirection(pr)) { const d = await directStage(pr); log.info(`art direction: ${d.concept} (${d.mode}, ${d.fonts.value} / ${d.fonts.label}, motif ${d.motif})${d.repairs ? ` — contrast repairs: ${d.repairs.join("; ")}` : ""}`); }
   if (diagrams.length && presenterFor(pr)) { const b = await directPresenter(pr, script); log.info(`presenter: ${presenterFor(pr)!.def.label} on ${b.filter(x => x.pose !== "off").length}/${b.length} scenes (${b.map((x, i) => x.pose === "off" ? "" : `${script.scenes[i].id} ${x.pose}/${x.mood ?? "neutral"}`).filter(Boolean).join(", ")})`); }

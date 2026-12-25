@@ -4,7 +4,7 @@ import { join, resolve } from "node:path";
 import { ROOT, ensureDir, readJson, slugify, writeJson, WORK } from "../lib/util.ts";
 import { loadFormat, type Brief } from "../project.ts";
 import { cleanStyleOptions, loadArtStyle, loadDramaStyle, usesDramaStyle, type StyleOptions } from "../styles.ts";
-import type { ConversationCharacter, ConversationOptions, FormatId } from "../types.ts";
+import type { ConversationCharacter, ConversationOptions, FormatId, NarrativeMode, VisualEngine } from "../types.ts";
 
 export function checkStyles(format: FormatId, style?: string, dramaStyle?: string) {
   if (style) {
@@ -55,7 +55,7 @@ export function cleanConversation(raw: unknown): ConversationOptions | undefined
   };
 }
 
-export function createProject(b: { format: FormatId; topic: string; notes?: string; style?: string; styleOptions?: StyleOptions; dramaStyle?: string; durationSeconds?: number; assetsDir?: string; docsDir?: string; conversation?: ConversationOptions }): string {
+export function createProject(b: { format: FormatId; topic: string; notes?: string; style?: string; styleOptions?: StyleOptions; dramaStyle?: string; durationSeconds?: number; narrativeMode?: NarrativeMode; visualEngine?: VisualEngine; skipAutoReview?: boolean; assetsDir?: string; docsDir?: string; conversation?: ConversationOptions }): string {
   const topic = String(b.topic ?? "").trim();
   if (!topic || topic.length > 200) throw new Error("Give a topic (up to 200 characters).");
   loadFormat(b.format);
@@ -66,6 +66,9 @@ export function createProject(b: { format: FormatId; topic: string; notes?: stri
   const conv = cleanConversation(b.conversation);
   const durRaw = b.durationSeconds != null ? Number(b.durationSeconds) : NaN;
   const durationSeconds = Number.isFinite(durRaw) ? Math.max(10, Math.min(300, Math.round(durRaw))) : undefined;
+  const narrativeMode: NarrativeMode | undefined = b.narrativeMode === "teaching" || b.narrativeMode === "documentary" || b.narrativeMode === "story" ? b.narrativeMode : undefined;
+  const visualEngine: VisualEngine | undefined = b.visualEngine === "auto" || b.visualEngine === "scenes" || b.visualEngine === "film" ? b.visualEngine : undefined;
+  const skipAutoReview = b.skipAutoReview === true ? true : undefined;
   const base = `${new Date().toISOString().slice(0, 10)}-${slugify(topic)}`;
   let slug = base, n = 2;
   while (existsSync(join(WORK, "projects", slug))) slug = `${base}-${n++}`;
@@ -77,12 +80,36 @@ export function createProject(b: { format: FormatId; topic: string; notes?: stri
     ...(Object.keys(opts).length ? { styleOptions: opts } : {}),
     dramaStyle: b.dramaStyle || undefined,
     ...(durationSeconds !== undefined ? { durationSeconds } : {}),
+    ...(narrativeMode ? { narrativeMode } : {}),
+    ...(visualEngine && visualEngine !== "auto" ? { visualEngine } : {}),
+    ...(skipAutoReview ? { skipAutoReview } : {}),
     ...(assetsDir ? { assetsDir } : {}), ...(docsDir ? { docsDir } : {}),
     ...(conv ? { conversation: conv } : {}),
     createdAt: new Date().toISOString(),
   };
   writeJson(join(WORK, "projects", slug, "brief.json"), brief);
   return slug;
+}
+
+/** Update narrative harness preferences (mode, visual engine, auto-review skip) on an existing project brief. */
+export function setHarnessOptions(slug: string, o: { narrativeMode?: NarrativeMode | null; visualEngine?: VisualEngine | null; skipAutoReview?: boolean | null }) {
+  const p = join(WORK, "projects", slug, "brief.json");
+  const b = readJson<Brief>(p);
+  const next = { ...b };
+  if (o.narrativeMode !== undefined) {
+    if (o.narrativeMode === "teaching" || o.narrativeMode === "documentary" || o.narrativeMode === "story") next.narrativeMode = o.narrativeMode;
+    else delete next.narrativeMode;
+  }
+  if (o.visualEngine !== undefined) {
+    if (o.visualEngine === "scenes" || o.visualEngine === "film") next.visualEngine = o.visualEngine;
+    else delete next.visualEngine;
+  }
+  if (o.skipAutoReview !== undefined) {
+    if (o.skipAutoReview === true) next.skipAutoReview = true;
+    else delete next.skipAutoReview;
+  }
+  writeJson(p, next);
+  return next;
 }
 
 /** Update a project's topic, notes, and/or format on its brief without creating a new project. */

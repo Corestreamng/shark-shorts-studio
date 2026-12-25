@@ -18,10 +18,10 @@ import { loadReview } from "./engine/review.ts";
 import { referencePath } from "./engine/benchmark.ts";
 import { runEval } from "./eval.ts";
 import { cloneProject, createProject, setMediaFolders, setStyles } from "./engine/brief.ts";
-import { importProjectAssets, scanAssetsFolder } from "./engine/assets.ts";
+import { importProjectAssets, saveImagePrompts, scanAssetsFolder } from "./engine/assets.ts";
 import { listArtStyles, listDramaStyles, parseStyleSetFlags, usesDramaStyle } from "./styles.ts";
 import { listPiperVoices, moveDataDir, resourcesView, runResource, RESOURCE_IDS } from "./resources.ts";
-import type { FormatId } from "./types.ts";
+import type { FormatId, NarrativeMode, VisualEngine } from "./types.ts";
 
 loadEnv();
 
@@ -29,7 +29,7 @@ const HELP = `shark-shorts-studio — idea → script → review → voice → p
 Everything here is also in the app (npm run serve). Same engine, same results.
 
 MAKE
-  new <format> "<topic>" [--style <art>] [--drama-style <kind>] [--length <sec>] [--set key=value ...] [--notes "…"] [--assets <dir>] [--docs <dir>] [--preset <id>] [--tone <tone>] [--char "Name[:persona[:role[:kokoro]]]"] [--no-names] [--flat]
+  new <format> "<topic>" [--style <art>] [--drama-style <kind>] [--length <sec>] [--mode teaching|documentary|story] [--engine auto|scenes|film] [--skip-review] [--set key=value ...] [--notes "…"] [--assets <dir>] [--docs <dir>] [--preset <id>] [--tone <tone>] [--char "Name[:persona[:role[:kokoro]]]"] [--no-names] [--flat]
         formats: explainer · howto · stickman-doc · animated-story · mythic · drama
   styles [format]                       art styles (and drama styles) you can pick
   style <slug> <art-style> [--drama-style <kind>] [--set key=value ...] [--reset]   change look/options; only pictures/layout rebuild
@@ -71,6 +71,7 @@ STUDY & CHECK
                                         hear the narration pace on a sample sentence; --save makes it the default
   styles [list|show <id>|preview <id>|check|provenance] [--category c] [--tag t]   the style catalog
   outputs <slug>                        show rendered video, silent video, audio-only and SRT paths
+  prompts <slug>                        save & print full-context copyable image prompts for every scene
   try look|draft <slug> [--style <id>]  a quick sample that changes nothing: a picture of scene 1, or a short draft
   status <slug>                         step-by-step checklist: what's ready and what's next
   next <slug>                           do the next thing the checklist asks for
@@ -173,6 +174,9 @@ async function main() {
         : undefined;
       const durRaw = opts["--length"] ?? opts["--seconds"];
       const durationSeconds = typeof durRaw === "string" || typeof durRaw === "number" ? Number(durRaw) : undefined;
+      const narrativeMode = typeof opts["--mode"] === "string" ? opts["--mode"] as NarrativeMode : undefined;
+      const visualEngine = typeof opts["--engine"] === "string" ? opts["--engine"] as VisualEngine : undefined;
+      const skipAutoReview = opts["--skip-review"] === true;
       const slug = createProject({
         format: format as FormatId, topic,
         notes: opts["--notes"] as string | undefined,
@@ -180,6 +184,9 @@ async function main() {
         styleOptions,
         dramaStyle: opts["--drama-style"] as string | undefined,
         durationSeconds,
+        narrativeMode,
+        visualEngine,
+        skipAutoReview,
         assetsDir: opts["--assets"] as string | undefined,
         docsDir: opts["--docs"] as string | undefined,
         conversation,
@@ -342,9 +349,19 @@ async function main() {
         ["silent", pr.p("out", `${pr.slug}.silent.mp4`)],
         ["audio", pr.p("out", `${pr.slug}.audio.m4a`)],
         ["captions", pr.p("out", `${pr.slug}.srt`)],
+        ["prompts", pr.p("out", "image-prompts.md")],
         ["publish", pr.p("out", "publish.md")],
       ];
       for (const [label, fp] of files) console.log(`  ${existsSync(fp) ? "✓" : "·"} ${label.padEnd(10)} ${existsSync(fp) ? fp : "not built yet"}`);
+      return;
+    }
+    case "prompts": {
+      if (!pos[0]) return console.log("usage: prompts <slug>");
+      const pr = openProject(pos[0]);
+      const s = readScript(pr);
+      if (!s) throw new Error("Write the script first.");
+      const fp = saveImagePrompts(pr, s);
+      console.log(fp ? `✓ saved full-context scene prompts → ${fp}` : "No scenes to export.");
       return;
     }
     case "status": {   // the same step-by-step checklist the app shows

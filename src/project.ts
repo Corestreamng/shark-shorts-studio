@@ -2,7 +2,7 @@ import { join } from "node:path";
 import { kokoroFiles } from "./lib/paths.ts";
 import { existsSync } from "node:fs";
 import { ROOT, readJson, WORK } from "./lib/util.ts";
-import { FORMAT_IDS, type ConversationOptions, type FormatConfig, type FormatId, type StudioConfig } from "./types.ts";
+import { FORMAT_IDS, type ConversationOptions, type FormatConfig, type FormatId, type NarrativeMode, type StudioConfig, type VisualEngine } from "./types.ts";
 import { loadArtStyle, loadDramaStyle, resolveStyleOptions, usesDramaStyle, type ArtStyle, type DramaStyle, type StyleOptions } from "./styles.ts";
 
 export interface Project {
@@ -15,10 +15,44 @@ export interface Project {
   style: ArtStyle | null;
   styleOptions: StyleOptions;
   dramaStyle: DramaStyle | null;
+  /** Optional explicit user override for narrative mode (auto-detected when absent). */
+  narrativeMode?: NarrativeMode;
+  /** Visual engine override ("auto" respects the selected style's native engine). */
+  visualEngine?: VisualEngine;
+  /** Skip auto-running review and look-review on Standard/Delivery builds. */
+  skipAutoReview?: boolean;
+  /** Target video duration in seconds from brief.json (when explicitly set). */
+  durationSeconds?: number;
   conversation?: ConversationOptions;
 }
 
-export interface Brief { format: FormatId; topic: string; notes?: string; style?: string; styleOptions?: StyleOptions; dramaStyle?: string; durationSeconds?: number; renderQuality?: "draft" | "looks" | "delivery"; assetsDir?: string; docsDir?: string; conversation?: ConversationOptions; createdAt?: string }
+export interface Brief {
+  format: FormatId;
+  topic: string;
+  notes?: string;
+  style?: string;
+  styleOptions?: StyleOptions;
+  dramaStyle?: string;
+  durationSeconds?: number;
+  renderQuality?: "draft" | "looks" | "delivery";
+  narrativeMode?: NarrativeMode;
+  visualEngine?: VisualEngine;
+  skipAutoReview?: boolean;
+  assetsDir?: string;
+  docsDir?: string;
+  conversation?: ConversationOptions;
+  createdAt?: string;
+}
+
+/** Resolve which visual engine renders this project ("film" | "scenes" | "images"). */
+export function effectiveVisualEngine(pr: Project): "film" | "scenes" | "images" {
+  const pref = pr.visualEngine ?? "auto";
+  if (pref === "scenes" && pr.style?.graphics === "code") return "scenes";
+  if (pref === "film" && pr.style?.explainerExample) return "film";
+  if (pr.style?.explainerExample) return "film";
+  if (pr.style?.graphics === "code") return "scenes";
+  return "images";
+}
 
 export function loadConfig(): StudioConfig {
   const base = readJson<StudioConfig>(join(ROOT, "config", "studio.json"));
@@ -97,5 +131,18 @@ export function projectFrom(dir: string, slug: string, over: { config?: Partial<
     : styleOptions.aspect === "9:16" ? { ...baseCfg.video, width: 1080, height: 1920 }
     : baseCfg.video;
   const dramaStyle = b.dramaStyle && usesDramaStyle(b.format) ? loadDramaStyle(b.dramaStyle) : null;
-  return { slug, dir, p: (...parts) => join(dir, ...parts), config: { ...baseCfg, ...over.config, video: { ...video, ...(over.config?.video ?? {}) } } as StudioConfig, format: fmt, style, styleOptions, dramaStyle, ...(b.conversation ? { conversation: b.conversation } : {}) };
+  const narrativeMode: NarrativeMode | undefined = b.narrativeMode === "teaching" || b.narrativeMode === "documentary" || b.narrativeMode === "story" ? b.narrativeMode : undefined;
+  const visualEngine: VisualEngine | undefined = b.visualEngine === "auto" || b.visualEngine === "scenes" || b.visualEngine === "film" ? b.visualEngine : undefined;
+  const skipAutoReview = b.skipAutoReview === true ? true : undefined;
+  const durationSeconds = typeof b.durationSeconds === "number" && Number.isFinite(b.durationSeconds) && b.durationSeconds >= 10 ? b.durationSeconds : undefined;
+  return {
+    slug, dir, p: (...parts) => join(dir, ...parts),
+    config: { ...baseCfg, ...over.config, video: { ...video, ...(over.config?.video ?? {}) } } as StudioConfig,
+    format: fmt, style, styleOptions, dramaStyle,
+    ...(narrativeMode ? { narrativeMode } : {}),
+    ...(visualEngine ? { visualEngine } : {}),
+    ...(skipAutoReview ? { skipAutoReview } : {}),
+    ...(durationSeconds !== undefined ? { durationSeconds } : {}),
+    ...(b.conversation ? { conversation: b.conversation } : {}),
+  };
 }

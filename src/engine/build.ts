@@ -7,24 +7,39 @@ import { qaStage } from "../pipeline/qa.ts";
 import { metaStage } from "../pipeline/meta.ts";
 import { plan } from "./graph.ts";
 import { lookStage, lookPath } from "../pipeline/look.ts";
-import { graphicPath, usesCodeGraphics } from "../pipeline/graphics.ts";
+import { graphicPath } from "../pipeline/graphics.ts";
+import { loadReview, reviewStage } from "./review.ts";
 import { existsSync, statSync } from "node:fs";
-import { readJson } from "../lib/util.ts";
+import { log, readJson } from "../lib/util.ts";
+import { effectiveVisualEngine, type Brief, type Project } from "../project.ts";
 import type { Script } from "../types.ts";
-import type { Project } from "../project.ts";
 
 /**
  * Bring the project up to date, doing only the work the graph says is needed.
- * Edit a single scene's narration and only that scene is re-voiced; edit nothing and nothing runs.
+ * On Standard/Delivery builds (unless `skipAutoReview`), auto-runs mode-aware script review
+ * and unified look-review across ALL engines (`scenes`, `film`, and `images`).
  */
 export async function build(pr: Project, o: { force?: boolean; noRender?: boolean; quality?: "draft" | "looks" | "delivery" } = {}): Promise<{ ok: boolean; ran: string[] }> {
   const before = plan(pr);
+  const brief = existsSync(pr.p("brief.json")) ? readJson<Brief>(pr.p("brief.json")) : null;
+  const effectiveQuality = o.quality ?? brief?.renderQuality ?? (process.env.STUDIO_RENDER_QUALITY as "draft" | "looks" | "delivery" | undefined) ?? "looks";
+  const isMock = pr.config.providers.llm === "mock" || process.env.STUDIO_LLM === "mock";
+  const autoQa = !isMock && effectiveQuality !== "draft" && !pr.skipAutoReview && !brief?.skipAutoReview;
+
   await scriptStage(pr, false);
+  if (autoQa) {
+    const rv = loadReview(pr);
+    if (!rv || !rv.fresh || o.force) {
+      try { await reviewStage(pr); } catch (e: any) { log.warn(`auto script review skipped (${String(e?.message ?? e).slice(0, 160)})`); }
+    }
+  }
   await voiceStage(pr, o.force);
   await visualsStage(pr, o.force);
   composeStage(pr, o.force);
-  // Diagram styles: every scene's frames are reviewed (and weak scenes redrawn) whenever any diagram changed.
-  if (usesCodeGraphics(pr) && pr.config.providers.llm !== "mock" && process.env.STUDIO_LLM !== "mock") {
+
+  const engine = effectiveVisualEngine(pr);
+  // Diagram scenes: grade & ratchet-redraw weak scenes BEFORE rendering.
+  if (engine === "scenes" && autoQa) {
     const lp = lookPath(pr);
     const t = existsSync(lp) ? statSync(lp).mtimeMs : 0;
     const ids = readJson<Script>(pr.p("script.json")).scenes.map(s => s.id);
@@ -32,13 +47,21 @@ export async function build(pr: Project, o: { force?: boolean; noRender?: boolea
       try {
         await lookStage(pr, 2);
       } catch (e: any) {
-        if (!/No AI that can look at images/i.test(String(e?.message ?? e))) throw e;
+        if (!/No AI that can look at images/i.test(String(e?.message ?? e))) log.warn(`look review skipped (${String(e?.message ?? e).slice(0, 160)})`);
       }
     }
   }
   let ok = true;
   if (!o.noRender) {
-    await renderStage(pr, o.force, { quality: o.quality });
+    await renderStage(pr, o.force, { quality: effectiveQuality });
+    // Film & image modes: grade rendered shot frames right after render so QA reflects real pixels.
+    if ((engine === "film" || engine === "images") && autoQa) {
+      try {
+        await lookStage(pr, 1);
+      } catch (e: any) {
+        if (!/No AI that can look at images/i.test(String(e?.message ?? e))) log.warn(`look review skipped (${String(e?.message ?? e).slice(0, 160)})`);
+      }
+    }
     ok = qaStage(pr, o.force);
     metaStage(pr, o.force);
   }

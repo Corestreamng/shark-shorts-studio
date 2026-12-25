@@ -14,6 +14,7 @@ import type { Project } from "../project.ts";
 import type { Script } from "../types.ts";
 import { presenterBrief } from "./presenters.ts";
 import { directionBrief, loadDirection, styleDirection, type Direction } from "./direction.ts";
+import { extractStyleGrammar, isGroundPolarityMatch, styleLockSheet, type StyleGrammar } from "../styles/grammar.ts";
 import { synthesizeSceneGraphic } from "./scene-synth.ts";
 import { explainerRoot, repoStyle } from "../explainer/repo.ts";
 
@@ -40,7 +41,11 @@ const FORBIDDEN: [RegExp, string][] = [
 ];
 
 /** Lint the LLM output. Returns problems (empty = OK). */
-export function lintGraphic(g: { html: string; js: string }, nWords: number): string[] {
+export function lintGraphic(
+  g: { html: string; js: string },
+  nWords: number,
+  opts: { grammar?: StyleGrammar; topicText?: string } = {},
+): string[] {
   const out: string[] = [];
   const both = `${g.html}\n${g.js}`;
   if (!g.html.trim()) out.push("html is empty");
@@ -57,6 +62,34 @@ export function lintGraphic(g: { html: string; js: string }, nWords: number): st
   const ALLOWED_KIT = new Set(["C", "label", "grid", "on", "globe", "clock", "tick", "plot", "at", "arrow", "orbit", "along", "draw", "count", "show", "hide", "pulse", "bars", "isoBox", "badge", "panel", "stickman", "stampCard", "token", "pitch", "tacticalArrow", "gauge", "termWindow", "rubberStamp", "specSheet", "chip", "gpuCard", "thermometer", "shieldCard", "rng", "ease", "palette", "canvas2d", "scene3d"]);
   for (const m of g.js.matchAll(/\bK\.([A-Za-z_][A-Za-z0-9_]*)\b/g)) {
     if (!ALLOWED_KIT.has(m[1])) out.push(`unknown diagram kit helper K.${m[1]}`);
+  }
+  // Demo-noun leak & style-drift guards (only when a StyleGrammar is active).
+  if (opts.grammar) {
+    const gr = opts.grammar;
+    const topicLower = (opts.topicText ?? "").toLowerCase();
+    for (const noun of gr.bannedDemoNouns) {
+      if (topicLower.includes(noun.toLowerCase())) continue;
+      const re = new RegExp(`\\b${noun.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i");
+      if (re.test(g.html)) out.push(`banned template demo noun "${noun}" leaked into diagram markup — draw this scene's actual subject instead`);
+    }
+    // Ground-fill polarity drift check on root <svg> or top-level style background
+    const bgMatch = g.html.match(/<(?:svg|div)[^>]*style\s*=\s*["'][^"']*background(?:-color)?\s*:\s*(#[0-9a-fA-F]{6})/i);
+    if (bgMatch && !isGroundPolarityMatch(bgMatch[1], gr.mode)) {
+      out.push(`ground colour ${bgMatch[1]} flips the locked ${gr.mode.toUpperCase()} style polarity — keep var(--ground) (${gr.palette.ground}) or transparent`);
+    }
+    // Foreign font-family literal check (only allow CSS classes / locked fonts / generic fallbacks)
+    const allowedFonts = new Set([
+      gr.typography.headingFont.toLowerCase(),
+      gr.typography.bodyFont.toLowerCase(),
+      gr.typography.monoFont.toLowerCase(),
+      "serif", "sans-serif", "monospace", "georgia", "inter", "arial", "var(--font-value)", "var(--font-label)", "var(--font-cap)",
+    ]);
+    for (const fm of g.html.matchAll(/font-family\s*[:=]\s*["']([^"']+)["']/gi)) {
+      const first = fm[1].split(",")[0].replace(/['"]/g, "").trim().toLowerCase();
+      if (first && !allowedFonts.has(first) && !first.startsWith("var(")) {
+        out.push(`off-style font-family "${first}" — use ONLY class="serif" or class="mono" so every scene stays locked to ${gr.label}`);
+      }
+    }
   }
   return out;
 }
@@ -172,68 +205,80 @@ DIAGRAM KIT (K) — tested building blocks; prefer them over hand-drawing the sa
 
 CODE CONTRACT
 - All ids MUST start with "g-". The js receives: tl (GSAP timeline), K (the kit), $(sel) (querySelectorAll scoped to this scene), at(i), D, W=1080, H=1920. Select with strings like "#g-orbit" (they are scoped automatically) or with $(".g-tick").
-- Allowed in js: K.*, THREE (via K.scene3d callbacks), tl.to/tl.fromTo/tl.set, $(...), arithmetic, Math (not Math.random), bounded for loops (< 400), do not create DOM yourself (use html, K.canvas2d, K.scene3d, or K.*).
+- Allowed in js: K.*, THREE (via K.scene3d callbacks), tl.to/tl.fromTo/tl.set, $(...), arithmetic, Math (not Math.random), bounded for loops (strictly <= 350 iterations — for grain/particles/stipple use 150-300 items, NEVER 400+), do not create DOM yourself (use html, K.canvas2d, K.scene3d, or K.*).
 - Not allowed: <script>, <style>, external URLs or images, fetch, timers, Date, Math.random, window/document globals, while loops.
 
 Return ONLY JSON: {"html":"...","js":"...","notes":"one line: what the viewer sees"}`;
 
+/** Extract technical render-engine hint ONLY (never pastes raw demo nouns from STYLE.md). */
 function extractTemplateBlueprint(ex: string): string {
-  let docPath = "", demoPath = "";
+  let demoPath = "";
   try {
     const ref = repoStyle(explainerRoot(), ex);
-    if (ref) { docPath = ref.styleDocPath; demoPath = ref.demoPath; }
+    if (ref) demoPath = ref.demoPath;
   } catch { /* engine unavailable */ }
-  const parts: string[] = [];
-  if (existsSync(docPath)) {
-    parts.push(readFileSync(docPath, "utf8").slice(0, 1800).trim());
-  }
-  if (existsSync(demoPath)) {
-    const html = readFileSync(demoPath, "utf8");
-    const usesThree = /\bTHREE\b/.test(html);
-    const worldMatch = html.match(/createPhysicalWorld\(\s*["']([^"']+)["']/);
-    const mats = [...html.matchAll(/(?:PhysicalMaterials\.\w+|new THREE\.Mesh\w*Material)\([^)\n]{4,90}\)/g)].slice(0, 8).map(m => m[0]);
-    const colors = [...new Set([...html.matchAll(/#[0-9a-fA-F]{6}\b/g)].map(m => m[0]))].slice(0, 12);
-    const fns = [...html.matchAll(/function\s+([a-zA-Z0-9_]+)\s*\([^)]*\)/g)].map(m => m[1]).filter(n => !["render", "resize"].includes(n)).slice(0, 8);
-    const engine = usesThree
-      ? `Three.js 3D PBR stage${worldMatch ? ` (PhysicalWorld preset: "${worldMatch[1]}")` : ""} — use K.scene3d + layered crisp SVG labels/callouts!`
-      : `HiDPI Canvas2D / Vector stage — use K.canvas2d + crisp SVG overlays (K.label, K.badge, K.panel, K.plot, K.arrow)!`;
-    const meta = [
-      `TEMPLATE RENDER ENGINE: ${engine}`,
-      colors.length ? `SAMPLE PALETTE SWATCHES: ${colors.join(", ")}` : "",
-      mats.length ? `MATERIALS / FINISHES:\n${mats.map(m => `- ${m}`).join("\n")}` : "",
-      fns.length ? `GEOMETRY / VISUAL BUILDING PATTERN NAMES: ${fns.join(", ")}` : "",
-    ].filter(Boolean).join("\n");
-    parts.push(meta);
-  }
-  return parts.join("\n\n");
+  if (!demoPath || !existsSync(demoPath)) return "";
+  const html = readFileSync(demoPath, "utf8");
+  const usesThree = /\bTHREE\b/.test(html);
+  const worldMatch = html.match(/createPhysicalWorld\(\s*["']([^"']+)["']/);
+  return usesThree
+    ? `TEMPLATE RENDER ENGINE: Three.js 3D PBR stage${worldMatch ? ` (preset: "${worldMatch[1]}")` : ""} — use K.scene3d + layered crisp SVG labels/callouts! Build THIS scene's actual subject in 3D (never reference demo props).`
+    : `TEMPLATE RENDER ENGINE: HiDPI Canvas2D / Vector stage — use K.canvas2d + crisp SVG overlays (K.label, K.badge, K.panel, K.plot, K.arrow)! Draw THIS scene's actual subject cleanly.`;
 }
 
-function systemFor(pr: Project, dir: Direction): string {
+function systemFor(pr: Project, dir: Direction, grammar: StyleGrammar): string {
+  const W = pr.config.video.width, H = pr.config.video.height;
+  const landscape = W > H;
   const bottomCaps = dir.captionStyle === "paper-card" || dir.captionStyle === "arcade-outline";
-  const stageLine = dir.motif === "retro-desk" && dir.mode === "dark"
-    ? `- Coordinates are pixels of a 1080x1920 frame. A persistent desktop CRT workstation backdrop is already painted behind the scene; put ALL terminal/GPU/spec diagrams strictly inside the display stage x 165-915, y 365-1045, keeping bottom arcade captions clear (y 1240-1560). Keep the root <svg> transparent (no opaque background fill). Vary hardware primitives cleanly across scenes using K.termWindow, K.specSheet + K.rubberStamp, K.chip + K.count counter, K.gpuCard (animate fans #id-f1/#id-f2 with svgOrigin:"0 0") + K.gauge({zones:true}), K.thermometer, K.bars comparison, and K.shieldCard — never pass single unescaped backslashes in js string literals.`
-    : bottomCaps
-      ? `- Coordinates are pixels of a 1080x1920 frame. Captions sit in the lower third (y 1320-1620); platform UI covers the bottom 400px, left 100px and right 120px. Compose visuals in x 110-965, y 220-1280. Keep root <svg> transparent so K.scene3d / K.canvas2d and backdrop layers remain visible behind labels.`
-      : `- Coordinates are pixels of a 1080x1920 frame. Captions occupy y 290-460 (top); platform UI covers the top 160px, the bottom 400px, the left 120px and the right 160px. Put the focal 3D/Canvas/SVG diagram inside x 130-920, y 500-1480. Keep root <svg> transparent so K.scene3d / K.canvas2d and backdrop layers remain visible behind labels.`;
-  const base = SYSTEM.replace(
-    `- Coordinates are pixels of a 1080x1920 frame. Captions occupy y 290-460 (top); platform UI covers the top 160px, the bottom 400px, the left 120px and the right 160px. Put the diagram inside x 130-920, y 500-1480.`,
-    `${stageLine}\n- SVG ORIGIN RULE: never use pixel units inside transformOrigin (e.g. "540px 890px" breaks SVG groups). Use svgOrigin: "cx cy" (or transformOrigin: "50% 50%" on shapes with transform-box:fill-box).`,
-  );
-  const ex = pr.style?.explainerExample;
-  if (!ex) return base;
-  const blueprint = extractTemplateBlueprint(ex);
-  return blueprint ? `${base}\n\nSTYLE SPECIFICATION (${pr.style?.label}):\n${blueprint}` : base;
+  const stageLine = landscape
+    ? bottomCaps
+      ? `- Coordinates are pixels of a ${W}x${H} LANDSCAPE frame. Captions sit in the lower strip (y ${H - 170}-${H - 40}); compose the hero scene inside x 110-${W - 110}, y 90-${H - 200}. Keep root <svg> transparent so K.scene3d / K.canvas2d stays visible behind labels.`
+      : `- Coordinates are pixels of a ${W}x${H} LANDSCAPE frame. Captions occupy y 60-185 (top); compose the hero scene inside x 110-${W - 110}, y 215-${H - 95}. Keep root <svg> transparent so K.scene3d / K.canvas2d stays visible behind labels.`
+    : dir.motif === "retro-desk" && dir.mode === "dark"
+      ? `- Coordinates are pixels of a 1080x1920 frame. A persistent desktop CRT workstation backdrop is already painted behind the scene; put ALL diagrams strictly inside the display stage x 165-915, y 365-1045, keeping bottom arcade captions clear (y 1240-1560). Keep the root <svg> transparent (no opaque background fill).`
+      : bottomCaps
+        ? `- Coordinates are pixels of a 1080x1920 frame. Captions sit in the lower third (y 1320-1620); platform UI covers the bottom 400px, left 100px and right 120px. Compose visuals in x 110-965, y 220-1280. Keep root <svg> transparent so K.scene3d / K.canvas2d and backdrop layers remain visible behind labels.`
+        : `- Coordinates are pixels of a 1080x1920 frame. Captions occupy y 290-460 (top); platform UI covers the top 160px, the bottom 400px, the left 120px and the right 160px. Put the focal 3D/Canvas/SVG diagram inside x 130-920, y 500-1480. Keep root <svg> transparent so K.scene3d / K.canvas2d and backdrop layers remain visible behind labels.`;
+  const base = SYSTEM
+    .replaceAll("1080x1920", `${W}x${H}`)
+    .replaceAll("W=1080, H=1920", `W=${W}, H=${H}`)
+    .replace(
+      `- Coordinates are pixels of a ${W}x${H} frame. Captions occupy y 290-460 (top); platform UI covers the top 160px, the bottom 400px, the left 120px and the right 160px. Put the diagram inside x 130-920, y 500-1480.`,
+      `${stageLine}\n- DRAW WHAT THIS SCENE'S FACTS/STORY PRESENT: depict the literal setting, era details, named characters/objects, or worked equations/mechanisms from VISUAL BRIEF, SETTING, SUBJECTS, ACTION, and DETAILS — styled strictly in the locked StyleGrammar below. Never recycle reference demo props!\n- SVG ORIGIN RULE: never use pixel units inside transformOrigin (e.g. "540px 890px" breaks SVG groups). Use svgOrigin: "cx cy" (or transformOrigin: "50% 50%" on shapes with transform-box:fill-box).`,
+    );
+  const stackHint = pr.style?.explainerExample ? extractTemplateBlueprint(pr.style.explainerExample) : "";
+  return `${base}\n\n${styleLockSheet(grammar)}${stackHint ? `\n\n${stackHint}` : ""}`;
 }
 
-/** Build (or rebuild) the graphic for one scene. Retries with the lint problems fed back. */
+/** Build (or rebuild) the graphic for one scene. Retries with lint + style-drift problems fed back. */
 export async function generateGraphic(pr: Project, script: Script, sceneId: string, o: { previous?: Graphic | null; feedback?: string[] } = {}): Promise<Graphic> {
   const i = script.scenes.findIndex(s => s.id === sceneId);
   const sc = script.scenes[i];
+  const prevSc = i > 0 ? script.scenes[i - 1] : null;
   const words = sc.narration.trim().split(/\s+/).filter(Boolean);
   const neighbour = (k: number) => script.scenes[k] ? `${script.scenes[k].narration}` : "(none)";
   const brief = readJson<{ topic: string; notes?: string }>(pr.p("brief.json"));
+  const topicText = `${brief.topic} ${brief.notes ?? ""} ${sc.narration}`;
+  const grammar = extractStyleGrammar(pr.style, topicText);
   const dir = loadDirection(pr) ?? styleDirection(pr);
-  const sys = systemFor(pr, dir);
+  const sys = systemFor(pr, dir, grammar);
+  const v = sc.visual;
+  const lockPhrases = (v.uses ?? []).map(id => script.locks?.find(l => l.id === id)?.phrase).filter(Boolean) as string[];
+  const asList = (x: unknown): string[] => Array.isArray(x) ? x.map(String).filter(Boolean) : typeof x === "string" && x.trim() ? [x.trim()] : [];
+  const subjects = asList(v.subjects);
+  const details = asList(v.groundingDetails);
+  const frameBlock = [
+    `VISUAL BRIEF: ${v.prompt}`,
+    ...(v.setting ? [`SETTING: ${v.setting}`] : []),
+    ...(subjects.length ? [`SUBJECTS TO DRAW: ${subjects.join(", ")}`] : []),
+    ...(v.action ? [`ACTION: ${v.action}${v.before && v.after ? ` (${v.before} -> ${v.after})` : ""}`] : []),
+    ...(details.length ? [`GROUNDED DETAILS: ${details.join(", ")}`] : []),
+    ...(lockPhrases.length ? [`LOCKED APPEARANCES (keep identical): ${lockPhrases.join(" | ")}`] : []),
+    ...(sc.onScreen ? [`KEY ON-SCREEN TEXT (show it as the heading or value): ${sc.onScreen}`] : []),
+  ].join("\n");
+  const prevHandoff = prevSc
+    ? `FLOW HANDOFF FROM PREVIOUS SCENE (${prevSc.id}): motion was "${prevSc.visual.motion ?? "steady"}", ended on "${prevSc.visual.after ?? prevSc.visual.prompt.slice(0, 90)}"${v.transitionFromPrev ? `. Transition cue: ${v.transitionFromPrev}` : ""}. Keep identical palette, ground, font pairing, stroke weights, and lighting!`
+    : "OPENING SCENE: establish the locked visual world immediately at t=0 (frame 0 must be crisp and on-topic).";
   const user = `VIDEO TOPIC: ${brief.topic}
 WHOLE SCRIPT (context; draw only this scene):
 ${script.scenes.map(s => `[${s.id}] ${s.narration}`).join("\n")}
@@ -241,7 +286,9 @@ ${script.scenes.map(s => `[${s.id}] ${s.narration}`).join("\n")}
 THIS SCENE: ${sc.id} (scene ${i + 1} of ${script.scenes.length})
 Previous scene said: ${neighbour(i - 1)}
 Next scene says: ${neighbour(i + 1)}
-${directionBrief(loadDirection(pr))}\nVISUAL BRIEF: ${sc.visual.prompt}${sc.onScreen ? `\nKEY ON-SCREEN TEXT (show it as the heading or a value): ${sc.onScreen}` : ""}${presenterBrief(pr, script, sceneId) ? `\n${presenterBrief(pr, script, sceneId)}` : ""}
+${prevHandoff}
+${directionBrief(loadDirection(pr))}
+${frameBlock}${presenterBrief(pr, script, sceneId) ? `\n${presenterBrief(pr, script, sceneId)}` : ""}
 NARRATION WORDS (index:word):
 ${words.map((w, k) => `${k}:${w}`).join(" ")}
 
@@ -254,7 +301,7 @@ Return ONLY the JSON.`;
       const html = String((raw as any)?.html ?? ""), js = String((raw as any)?.js ?? "");
       return { html, js, notes: String((raw as any)?.notes ?? "").slice(0, 300) };
     });
-    last = lintGraphic(r.value, words.length);
+    last = lintGraphic(r.value, words.length, { grammar, topicText });
     if (/\btransformOrigin\s*:\s*['"][^'"]*px['"]/i.test(r.value.js) && /#g-/.test(r.value.js)) {
       last.push(`use svgOrigin: "cx cy" instead of pixel transformOrigin on SVG #g- elements`);
     }
@@ -263,7 +310,10 @@ Return ONLY the JSON.`;
       writeJson(graphicPath(pr, sceneId), g);
       return g;
     }
-    feedback = `\n\nYOUR PREVIOUS ANSWER WAS REJECTED. Fix these problems and return the whole JSON again:\n${last.map(p => `- ${p}`).join("\n")}`;
+    const loopHint = last.some(p => /under 400 iterations/i.test(p))
+      ? "\nHINT: Reduce every `for` loop bound to <= 320 iterations (e.g. 160-280 particles, grain specks, or ticks instead of 400+)."
+      : "";
+    feedback = `\n\nYOUR PREVIOUS ANSWER WAS REJECTED. Fix these problems and return the whole JSON again:\n${last.map(p => `- ${p}`).join("\n")}${loopHint}`;
   }
   throw new Error(`graphic for ${sceneId} failed the code checks: ${last.join("; ")}`);
 }

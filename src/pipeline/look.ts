@@ -14,41 +14,53 @@ const hf = (sub: string, args: string[]): [string, string[]] => { const c = hype
 import { existsSync, mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { hasBin, log, readJson, round, run, runAsync, writeJson } from "../lib/util.ts";
-import { completeJson } from "../providers/llm.ts";
+import { completeJson, resolveChain } from "../providers/llm.ts";
 import { loadDirection } from "./direction.ts";
 import { composeStage } from "./compose.ts";
 import { generateGraphic, graphicPath, loadGraphic, usesCodeGraphics, type Graphic } from "./graphics.ts";
-import type { Project } from "../project.ts";
+import { usesFilmMode } from "./film.ts";
+import { extractStyleGrammar, type StyleGrammar } from "../styles/grammar.ts";
+import { assetFile } from "../engine/graph.ts";
+import { effectiveVisualEngine, type Project } from "../project.ts";
 import type { Script, Timing } from "../types.ts";
 
 export interface SceneLook { id: string; score: number; problems: string[]; fix: string; findings: string[]; frames: string; redraws: number }
-export interface LookReport { at: string; passes: number; bar: number; scenes: SceneLook[]; average: number; passed: boolean }
+export interface LookReport { at: string; engine?: "scenes" | "film" | "images"; passes: number; bar: number; scenes: SceneLook[]; average: number; passed: boolean }
 
 export const lookPath = (pr: Project) => pr.p("look.json");
 export const loadLook = (pr: Project): LookReport | null => (existsSync(lookPath(pr)) ? readJson<LookReport>(lookPath(pr)) : null);
 
 const BAR = 8;
 
-function rubricFor(d: ReturnType<typeof loadDirection>): string {
-  const bottomCaps = d?.captionStyle === "paper-card" || d?.captionStyle === "arcade-outline";
-  const stageHint = bottomCaps
-    ? `Captions sit in the lower third (y 1320-1620); primary diagram fills the upper/middle frame (y 280-1280).`
-    : `Captions sit at the top (y 290-460); diagram fills y 500-1480 between captions and bottom UI.`;
-  const lookHint = d ? `Style motif: ${d.motif}, mode: ${d.mode}, captions: ${d.captionStyle}.${d.drawingNotes ? ` ${d.drawingNotes}` : ""}` : "Consistent linework, hierarchy, and colour tokens.";
-  return `You are the art director of a top narrated explainer studio. Each video has its own art direction (palette, ground, caption placement, motif); judge consistency with it, not with a single fixed template. You grade rendered frames of ONE video, scene by scene.
-Each image is one scene: three frames side by side (scene start, middle, end) at phone size. Under each image you get what the narrator says in that scene.
+function rubricFor(d: ReturnType<typeof loadDirection>, grammar?: StyleGrammar | null, engine: "scenes" | "film" | "images" = "scenes"): string {
+  const bottomCaps = grammar ? grammar.captionZone === "bottom" : (d?.captionStyle === "paper-card" || d?.captionStyle === "arcade-outline");
+  const stageHint = engine === "film"
+    ? `Headline sits at the top safe band, chapter/date/step chips directly under the headline, subject scene in the middle band, and captions ONLY in the bottom safe strip.`
+    : bottomCaps
+      ? `Captions sit in the lower third; primary subject/diagram fills the upper/middle frame.`
+      : `Captions sit at the top; primary subject/diagram fills the middle frame between captions and bottom UI.`;
+  const lookHint = grammar
+    ? `LOCKED STYLE: ${grammar.label} (${grammar.mode} ground ${grammar.palette.ground}, ink ${grammar.palette.ink}, accent ${grammar.palette.accent}, accent2 ${grammar.palette.accent2}, fonts ${grammar.typography.headingFont} / ${grammar.typography.monoFont}, finish: ${grammar.finish.join(", ")}).${grammar.bannedDemoNouns.length ? ` BANNED REFERENCE-DEMO NOUNS (must NOT appear unless narration asks for them): ${grammar.bannedDemoNouns.slice(0, 14).join(", ")}.` : ""}`
+    : d ? `Style motif: ${d.motif}, mode: ${d.mode}, captions: ${d.captionStyle}.${d.drawingNotes ? ` ${d.drawingNotes}` : ""}` : "Consistent linework, hierarchy, and colour tokens.";
+  return `You are the art director of a top video studio covering teaching, history/documentaries, and fictional stories. Each video picks ONE style and MUST stay locked to it end-to-end while depicting the EXACT grounded subject of each shot.
+Each image is one scene: ${engine === "images" ? "a rendered still" : "three frames side by side (start, middle, end)"} at phone size. Under each image you get what the narrator says and what the shot should depict.
 ${stageHint}
 ${lookHint}
 
-Score each scene 0-10 against this bar (a 10 is indistinguishable from the best channels in the genre):
-- Explains: the drawing shows the exact thing being said, literally, with labels; a viewer with the sound off would follow.
-- Composition: one clear focal point; balanced in the frame; respects the caption zone and safe margins; nothing cramped, clipped, overlapping or floating meaninglessly.
-- Craft: crisp geometry/typography, consistent use of this video's palette (ink, accent, secondary, dim labels), legible type, real axes/scales where data is shown.
-- Life: something visibly changes between start, middle and end (drawn on, moved, counted, revealed). A static frame is at most 5.
-- Continuity: feels like part of the same film as its neighbours.
-A presenter character may stand on one side in some scenes: the diagram must compose around it (never overlapping or hidden behind it); when the narration is about the viewer's body the presenter may be annotated as the diagram itself.
-Hard caps: any text clipped, overlapping other text, or unreadably small → max 5. Empty or near-empty frame → max 3. Diagram contradicts the narration → max 4.
-For every scene under 9, list concrete problems you can SEE and one specific fix (what to move/add/remove/redraw, with coordinates or sizes when useful). Do not praise.
+Score each scene 0-10 against this bar (a 10 is indistinguishable from the best studios in the genre):
+- Depicts the shot: shows the EXACT era, place, character, prop, or worked diagram named by the narration/brief; a viewer with sound off would follow.
+- Style & flow consistency: unmistakably matches the locked palette, ground tone, typography, stroke/finish, and mood of every neighbour.
+- Composition: one clear focal point; respects safe bands; nothing cramped, clipped, or overlapping captions/headlines.
+- Craft & life: crisp legibility; for motion scenes something visibly evolves from start -> middle -> end (a static wallpaper frame is at most 5).
+
+Hard caps (MANDATORY):
+1. Recycled template demo prop or unrelated placeholder numbers (e.g. random matrix decimals, neural cubes, brass token cylinders unrelated to narration) -> max 3.
+2. Distinct scenes/locations/examples visually identical except color or text swap -> max 4.
+3. Overlay chip/badge colliding with captions, headline, or hero subject -> max 4.
+4. Scene fails to show the concrete era/character/object/mechanism described by narration (or empty/near-empty frame) -> max 4.
+5. Style or flow break mid-video (ground tone, palette, font, stroke weight, texture, or rendering medium shifts away from the selected style) -> max 4.
+
+For every scene under 9, list concrete problems you can SEE and one specific fix (what to move/add/remove/redraw). Do not praise.
 Return ONLY JSON: {"scenes":[{"id":"s1","score":7,"problems":["..."],"fix":"..."}]}`;
 }
 
@@ -159,14 +171,26 @@ export function consoleErrors(pr: Project): Record<string, string[]> {
   return out;
 }
 
-async function grade(pr: Project, script: Script, strips: Record<string, string>): Promise<Record<string, { score: number; problems: string[]; fix: string }>> {
+async function grade(
+  pr: Project,
+  script: Script,
+  strips: Record<string, string>,
+  grammar?: StyleGrammar | null,
+  engine: "scenes" | "film" | "images" = "scenes",
+): Promise<Record<string, { score: number; problems: string[]; fix: string }>> {
   const ids = Object.keys(strips);
   const res: Record<string, { score: number; problems: string[]; fix: string }> = {};
   for (let k = 0; k < ids.length; k += 5) {
     const batch = ids.slice(k, k + 5);
     const d = loadDirection(pr);
-    const user = (d ? `ART DIRECTION: ${d.concept} (${d.mode} ground ${d.palette.ground}, ink ${d.palette.ink}, accent ${d.palette.accent}, secondary ${d.palette.accent2}).\n` : "") + batch.map((id, n) => `IMAGE ${n + 1} = scene ${id}: "${script.scenes.find(s => s.id === id)!.narration}"`).join("\n") + "\n\nReturn ONLY the JSON.";
-    const r = await completeJson(pr.config.providers.llm, { system: rubricFor(d), user, images: batch.map(id => strips[id]) }, raw => {
+    const header = grammar
+      ? `LOCKED STYLE: ${grammar.label} (${grammar.mode} ground ${grammar.palette.ground}, ink ${grammar.palette.ink}, accent ${grammar.palette.accent}, accent2 ${grammar.palette.accent2}).\n`
+      : d ? `ART DIRECTION: ${d.concept} (${d.mode} ground ${d.palette.ground}, ink ${d.palette.ink}, accent ${d.palette.accent}, secondary ${d.palette.accent2}).\n` : "";
+    const user = header + batch.map((id, n) => {
+      const sc = script.scenes.find(s => s.id === id)!;
+      return `IMAGE ${n + 1} = scene ${id}: SAY "${sc.narration}" | EXPECTED VISUAL: "${sc.visual.prompt}"${sc.visual.setting ? ` | SETTING: ${sc.visual.setting}` : ""}`;
+    }).join("\n") + "\n\nReturn ONLY the JSON.";
+    const r = await completeJson(pr.config.providers.llm, { system: rubricFor(d, grammar, engine), user, images: batch.map(id => strips[id]) }, raw => {
       const arr = (raw as any)?.scenes;
       if (!Array.isArray(arr)) throw new Error("Invalid look JSON: missing scenes");
       return arr.map((x: any) => ({ id: String(x?.id), score: Math.max(0, Math.min(10, Number(x?.score) || 0)), problems: (Array.isArray(x?.problems) ? x.problems : []).map(String).slice(0, 6), fix: String(x?.fix ?? "") }));
@@ -176,10 +200,82 @@ async function grade(pr: Project, script: Script, strips: Record<string, string>
   return res;
 }
 
+/** Capture start/mid/end shot strips directly from a rendered MP4 (fast, zero Chrome overhead). */
+function captureStripsFromMp4(mp4: string, timing: Timing, script: Script, dir: string): Record<string, string> {
+  rmSync(dir, { recursive: true, force: true });
+  mkdirSync(dir, { recursive: true });
+  const out: Record<string, string> = {};
+  for (let i = 0; i < script.scenes.length; i++) {
+    const sc = script.scenes[i];
+    if (!timing.scenes[i]) continue;
+    const times = sceneTimes(timing, i);
+    const fs: string[] = [];
+    for (let k = 0; k < times.length; k++) {
+      const frame = join(dir, `${sc.id}-${k}.jpg`);
+      const r = run("ffmpeg", ["-y", "-v", "error", "-ss", times[k].toFixed(2), "-i", mp4, "-frames:v", "1", "-vf", "scale=360:-1", "-q:v", "4", frame], { allowFail: true });
+      if (r.status === 0 && existsSync(frame)) fs.push(frame);
+    }
+    if (!fs.length) continue;
+    const strip = join(dir, `${sc.id}.jpg`);
+    if (fs.length === 1) run("ffmpeg", ["-y", "-v", "error", "-i", fs[0], "-c", "copy", strip], { allowFail: true });
+    else run("ffmpeg", ["-y", "-v", "error", ...fs.flatMap(f => ["-i", f]), "-filter_complex", `${fs.map((_, k) => `[${k}]`).join("")}hstack=inputs=${fs.length}`, "-q:v", "4", strip], { allowFail: true });
+    for (const f of fs) rmSync(f, { force: true });
+    if (existsSync(strip)) out[sc.id] = strip;
+  }
+  return out;
+}
+
 export async function lookStage(pr: Project, maxPasses = 2): Promise<LookReport> {
-  log.step("look review (every scene, real frames)");
-  if (!usesCodeGraphics(pr)) throw new Error("Look review grades code-drawn diagrams; pick a diagram art style (e.g. night-lab).");
+  const engine = effectiveVisualEngine(pr);
+  const canSee = pr.config.providers.llm === "mock" || resolveChain(pr.config.providers.llm).some(p => p.vision);
+  if (!canSee) throw new Error("No AI that can look at images is available (connect Claude Code, Anthropic API, Gemini API, or an OpenAI vision model).");
   const script = readJson<Script>(pr.p("script.json"));
+  const brief = existsSync(pr.p("brief.json")) ? readJson<{ topic: string; notes?: string }>(pr.p("brief.json")) : { topic: script.title };
+  const grammar = extractStyleGrammar(pr.style, `${brief.topic} ${brief.notes ?? ""}`);
+
+  // Film mode: grade every shot from rendered MP4 (or skip gracefully before render).
+  if (engine === "film" || usesFilmMode(pr)) {
+    log.step("look review (film shots, real frames)");
+    const mp4 = pr.p("out", `${pr.slug}.mp4`);
+    if (!existsSync(mp4)) throw new Error(`Render the video first so film shots can be reviewed (${mp4} missing).`);
+    const timing = readJson<Timing>(pr.p("timing.json"));
+    const strips = captureStripsFromMp4(mp4, timing, script, pr.p("look", "film-pass-1"));
+    if (!Object.keys(strips).length) throw new Error("film look review could not extract any shot frames");
+    const grades = await grade(pr, script, strips, grammar, "film");
+    const scenes: SceneLook[] = script.scenes.map(s => {
+      const g = grades[s.id];
+      return { id: s.id, score: g?.score ?? 0, problems: g?.problems ?? ["not graded"], fix: g?.fix ?? "", findings: [], frames: strips[s.id] ?? "", redraws: 0 };
+    }).filter(x => x.frames);
+    const average = round(scenes.reduce((a, s) => a + s.score, 0) / Math.max(1, scenes.length));
+    const out: LookReport = { at: new Date().toISOString(), engine: "film", passes: 1, bar: BAR, scenes, average, passed: scenes.length > 0 && scenes.every(s => s.score >= BAR) };
+    writeJson(lookPath(pr), out);
+    log[out.passed ? "ok" : "warn"](`film look: average ${average}/10 · ${scenes.filter(s => s.score >= BAR).length}/${scenes.length} shots at the bar (${BAR})`);
+    return out;
+  }
+
+  // Image mode: grade every still frame for grounded subject fidelity + unbroken style.
+  if (engine === "images" && !usesCodeGraphics(pr)) {
+    log.step("look review (image stills)");
+    const strips: Record<string, string> = {};
+    for (const s of script.scenes) {
+      const f = assetFile(pr, s.id);
+      if (f) strips[s.id] = f;
+    }
+    if (!Object.keys(strips).length) throw new Error("No scene images found to review.");
+    const grades = await grade(pr, script, strips, grammar, "images");
+    const scenes: SceneLook[] = Object.keys(strips).map(id => {
+      const g = grades[id];
+      return { id, score: g?.score ?? 0, problems: g?.problems ?? ["not graded"], fix: g?.fix ?? "", findings: [], frames: strips[id], redraws: 0 };
+    });
+    const average = round(scenes.reduce((a, s) => a + s.score, 0) / Math.max(1, scenes.length));
+    const out: LookReport = { at: new Date().toISOString(), engine: "images", passes: 1, bar: BAR, scenes, average, passed: scenes.length > 0 && scenes.every(s => s.score >= BAR) };
+    writeJson(lookPath(pr), out);
+    log[out.passed ? "ok" : "warn"](`image look: average ${average}/10 · ${scenes.filter(s => s.score >= BAR).length}/${scenes.length} stills at the bar (${BAR})`);
+    return out;
+  }
+
+  log.step("look review (every scene, real frames)");
+  if (!usesCodeGraphics(pr)) throw new Error("Look review requires code-drawn diagrams, a rendered film, or scene images.");
   const best = new Map<string, { score: number; g: Graphic | null }>();
   const report = new Map<string, SceneLook>();
   let todo = script.scenes.map(s => s.id);
@@ -194,7 +290,7 @@ export async function lookStage(pr: Project, maxPasses = 2): Promise<LookReport>
       if (!Object.keys(strips).length) throw new Error("frame capture produced no scene strips");
       findings = await checkFindings(pr, timing, script);
       errors = consoleErrors(pr);
-      grades = await grade(pr, script, strips);
+      grades = await grade(pr, script, strips, grammar, "scenes");
     } catch (e: any) {
       // Keep the best graphics already accepted so a capture/reviewer failure never leaves a worse composition behind.
       for (const [id, b] of best) if (b.g) writeJson(graphicPath(pr, id), b.g);
@@ -248,7 +344,7 @@ export async function lookStage(pr: Project, maxPasses = 2): Promise<LookReport>
   composeStage(pr, true);
   const scenes = script.scenes.map(s => report.get(s.id)!).filter(Boolean);
   const average = round(scenes.reduce((a, s) => a + s.score, 0) / Math.max(1, scenes.length));
-  const out: LookReport = { at: new Date().toISOString(), passes: pass, bar: BAR, scenes, average, passed: scenes.every(s => s.score >= BAR) };
+  const out: LookReport = { at: new Date().toISOString(), engine: "scenes", passes: pass, bar: BAR, scenes, average, passed: scenes.every(s => s.score >= BAR) };
   writeJson(lookPath(pr), out);
   log[out.passed ? "ok" : "warn"](`look: average ${average}/10 · ${scenes.filter(s => s.score >= BAR).length}/${scenes.length} scenes at the bar (${BAR})`);
   return out;

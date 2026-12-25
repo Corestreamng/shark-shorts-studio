@@ -266,6 +266,18 @@ export async function validateExplainerScene(o: {
               }
             }
           }
+          // Caption-band chip collision guard: non-caption chips/badges must never overlap bottom captions.
+          const capBandY = snap.height - (aspect === "9:16" ? 210 : 155);
+          for (const box of texts) {
+            if (box.role === "caption" || box.role === "stamp") continue;
+            if (box.role === "chip" && box.y1 > capBandY) {
+              const key = `chip-cap:${aspect}:${String(box.text).slice(0, 24)}`;
+              if (!seenCollisions.has(key)) {
+                seenCollisions.add(key);
+                issues.push(`[t=${t}s ${aspect}] chip/badge "${String(box.text).slice(0, 24)}" enters bottom caption band (y1=${Math.round(box.y1)} > ${capBandY}); move section/example chips directly under the headline`);
+              }
+            }
+          }
           if (i === 0 || i === Math.floor(samples / 2) || i === samples - 1) {
             await page.evaluate((sec: number) => (window as any).seekTo(sec), t);
             const shot = await page.screenshot({ type: "jpeg", quality: 75 }) as Buffer;
@@ -274,10 +286,13 @@ export async function validateExplainerScene(o: {
             if (shot.length < 3500) issues.push(`[t=${t}s ${aspect}] frame looks blank/empty (${shot.length} bytes)`);
           }
         }
-        // pixel variance / motion delta via Python PIL+numpy
+        // pixel variance / motion delta + mid-video ground-polarity style-drift check via Python PIL+numpy
         const stats = await checkMotionStats(o.root, page, duration);
         if (stats.minStd < 3.5) issues.push(`[${aspect}] blank or near-uniform frame detected (pixel std=${stats.minStd.toFixed(2)})`);
         if (stats.maxDiff < 0.8) issues.push(`[${aspect}] frozen/static output detected across timeline (motion diff=${stats.maxDiff.toFixed(2)})`);
+        if (stats.cornerSwing > 110) {
+          issues.push(`[${aspect}] mid-video ground-tone shift detected (corner luminance swing=${stats.cornerSwing.toFixed(0)}); keep one locked background polarity and style across all shots`);
+        }
         if (stats.detail < 2.5 && stats.edgeFrac < 0.05) {
           issues.push(`[${aspect}] scene looks too empty/sparse (detail=${stats.detail.toFixed(2)}, edgeFrac=${stats.edgeFrac.toFixed(3)}); fill the frame with the style's signature background, large hero object/panel (55-85% of safe area), labels and layered detail`);
         }
@@ -314,7 +329,7 @@ export async function validateExplainerScene(o: {
   return report;
 }
 
-async function checkMotionStats(root: string, page: any, duration: number): Promise<{ minStd: number; maxDiff: number; detail: number; edgeFrac: number }> {
+async function checkMotionStats(root: string, page: any, duration: number): Promise<{ minStd: number; maxDiff: number; detail: number; edgeFrac: number; cornerSwing: number }> {
   // Take the frames in the page context and compare pixel data/grayscale via Python if available.
   const times = [0.08, duration * 0.5, Math.max(0.1, duration - 0.12)];
   const bufs: Buffer[] = [];
@@ -333,7 +348,7 @@ async function checkMotionStats(root: string, page: any, duration: number): Prom
     }
     const serverMod = await importRepoModule<any>(root, "core/render/server.mjs");
     const python = serverMod.resolvePythonBin({ imaging: true });
-    const py = `import json, sys\nimport numpy as np\nfrom PIL import Image\narrs=[np.asarray(Image.open(p).convert("L").resize((320,180)),dtype=np.float32) for p in sys.argv[1:]]\nstds=[float(a.std()) for a in arrs]\ndiffs=[float(np.abs(arrs[i+1]-arrs[i]).mean()) for i in range(len(arrs)-1)] if len(arrs)>1 else [10.0]\ndetails=[]; edges=[]\nfor a in arrs:\n gx=np.diff(a,axis=1); gy=np.diff(a,axis=0); g=np.sqrt(gx[0:gy.shape[0], 0:gy.shape[1]]**2 + gy[0:gy.shape[0], 0:gx.shape[1]]**2)\n details.append(float(g.mean())); edges.append(float((g>8).mean()))\nprint(json.dumps({"minStd":min(stds) if stds else 0.0,"maxDiff":max(diffs) if diffs else 0.0,"detail":max(details) if details else 0.0,"edgeFrac":max(edges) if edges else 0.0}))`;
+    const py = `import json, sys\nimport numpy as np\nfrom PIL import Image\narrs=[np.asarray(Image.open(p).convert("L").resize((320,180)),dtype=np.float32) for p in sys.argv[1:]]\nstds=[float(a.std()) for a in arrs]\ndiffs=[float(np.abs(arrs[i+1]-arrs[i]).mean()) for i in range(len(arrs)-1)] if len(arrs)>1 else [10.0]\ncorners=[float(np.mean([a[2:18,2:18].mean(),a[2:18,-18:-2].mean(),a[-18:-2,2:18].mean(),a[-18:-2,-18:-2].mean()])) for a in arrs]\ncornerSwing=float(max(corners)-min(corners)) if len(corners)>1 else 0.0\ndetails=[]; edges=[]\nfor a in arrs:\n gx=np.diff(a,axis=1); gy=np.diff(a,axis=0); g=np.sqrt(gx[0:gy.shape[0], 0:gy.shape[1]]**2 + gy[0:gy.shape[0], 0:gx.shape[1]]**2)\n details.append(float(g.mean())); edges.append(float((g>8).mean()))\nprint(json.dumps({"minStd":min(stds) if stds else 0.0,"maxDiff":max(diffs) if diffs else 0.0,"detail":max(details) if details else 0.0,"edgeFrac":max(edges) if edges else 0.0,"cornerSwing":cornerSwing}))`;
     const out = await new Promise<string>((resolve, reject) => {
       const p = spawn(python, ["-c", py, ...paths], { env: toolEnv() });
       let so = "", se = "";
@@ -343,10 +358,16 @@ async function checkMotionStats(root: string, page: any, duration: number): Prom
       p.on("close", c => c === 0 ? resolve(so.trim()) : reject(new Error(`python stats failed: ${se.slice(0, 200)}`)));
     });
     const j = JSON.parse(out);
-    return { minStd: Number(j.minStd ?? 0), maxDiff: Number(j.maxDiff ?? 0), detail: Number(j.detail ?? 10), edgeFrac: Number(j.edgeFrac ?? 0.2) };
+    return {
+      minStd: Number(j.minStd ?? 0),
+      maxDiff: Number(j.maxDiff ?? 0),
+      detail: Number(j.detail ?? 10),
+      edgeFrac: Number(j.edgeFrac ?? 0.2),
+      cornerSwing: Number(j.cornerSwing ?? 0),
+    };
   } catch {
     // Fallback: byte-size delta if imaging stack is unavailable.
-    return { minStd: 10, maxDiff: bufs.some((b, i) => i > 0 && !b.equals(bufs[0])) ? 10 : 0, detail: 10, edgeFrac: 0.2 };
+    return { minStd: 10, maxDiff: bufs.some((b, i) => i > 0 && !b.equals(bufs[0])) ? 10 : 0, detail: 10, edgeFrac: 0.2, cornerSwing: 0 };
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

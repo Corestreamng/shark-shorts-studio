@@ -14,7 +14,8 @@ import { ensureExplainerRepo, requireExplainerRoot, stageSceneHtml } from "../ex
 import { generateExplainerScene, injectExplainerData, type ExplainerData } from "../explainer/generate.ts";
 import { lintExplainerHtml, renderExplainerScene, validateExplainerScene } from "../explainer/runtime.ts";
 import { mockExplainerHtml } from "../explainer/mock.ts";
-import type { Project } from "../project.ts";
+import { effectiveVisualEngine, type Project } from "../project.ts";
+import { extractStyleGrammar } from "../styles/grammar.ts";
 import type { Script, Timing } from "../types.ts";
 
 export interface FilmShot {
@@ -25,6 +26,14 @@ export interface FilmShot {
   narration: string;
   visualPrompt: string;
   onScreen?: string;
+  setting?: string;
+  subjects?: string[];
+  action?: string;
+  before?: string;
+  after?: string;
+  groundingDetails?: string[];
+  transitionFromPrev?: string;
+  locks?: string[];
 }
 export interface FilmCaption { text: string; start: number; end: number }
 export interface FilmData extends ExplainerData {
@@ -60,9 +69,9 @@ export interface FilmMeta {
 export const filmHtmlPath = (pr: Project) => pr.p("video", "film.html");
 export const filmMetaPath = (pr: Project) => pr.p("video", "film.meta.json");
 
-/** True when the project uses any explainer-video catalog style. */
+/** True when the project runs in continuous film mode (respects brief.visualEngine override). */
 export function usesFilmMode(pr: Project): boolean {
-  return Boolean(pr.style?.explainerExample);
+  return effectiveVisualEngine(pr) === "film";
 }
 
 export function loadFilmMeta(pr: Project): FilmMeta | null {
@@ -86,6 +95,12 @@ export function buildFilmData(pr: Project, script: Script, timing?: Timing | nul
     const start = round(tm ? tm.start : cursor);
     const end = round(start + dur);
     cursor = end;
+    const lockPhrases = (sc.visual.uses ?? [])
+      .map(id => script.locks?.find(l => l.id === id)?.phrase)
+      .filter(Boolean) as string[];
+    const asList = (x: unknown): string[] => Array.isArray(x) ? x.map(String).filter(Boolean) : typeof x === "string" && x.trim() ? [x.trim()] : [];
+    const subjects = asList(sc.visual.subjects);
+    const details = asList(sc.visual.groundingDetails);
     shots.push({
       id: sc.id,
       start,
@@ -94,6 +109,14 @@ export function buildFilmData(pr: Project, script: Script, timing?: Timing | nul
       narration: sc.narration,
       visualPrompt: sc.visual.prompt,
       ...(sc.onScreen ? { onScreen: sc.onScreen } : {}),
+      ...(sc.visual.setting ? { setting: sc.visual.setting } : {}),
+      ...(subjects.length ? { subjects } : {}),
+      ...(sc.visual.action ? { action: sc.visual.action } : {}),
+      ...(sc.visual.before ? { before: sc.visual.before } : {}),
+      ...(sc.visual.after ? { after: sc.visual.after } : {}),
+      ...(details.length ? { groundingDetails: details } : {}),
+      ...(sc.visual.transitionFromPrev ? { transitionFromPrev: sc.visual.transitionFromPrev } : {}),
+      ...(lockPhrases.length ? { locks: lockPhrases } : {}),
     });
   }
   const duration = round(timing?.total ?? cursor);
@@ -192,7 +215,9 @@ export function refreshFilmTiming(pr: Project): boolean {
   const timing = existsSync(pr.p("timing.json")) ? readJson<Timing>(pr.p("timing.json")) : null;
   const data = buildFilmData(pr, script, timing);
   const raw = readFileSync(fp, "utf8");
-  writeFileSync(fp, injectFilmData(raw, data));
+  const next = injectFilmData(raw, data);
+  if (next === raw) return false;
+  writeFileSync(fp, next);
   return true;
 }
 
@@ -232,11 +257,13 @@ export async function generateFilm(pr: Project, script: Script, timing?: Timing 
     log.ok(`continuous film written in mock mode (${pr.style!.label})`);
     return meta;
   }
+  const grammar = extractStyleGrammar(pr.style, `${brief.topic ?? script.title} ${brief.notes ?? ""}`);
   const gen = await generateExplainerScene({
     root,
     provider: pr.config.providers.llm,
     styleSlug: ex,
     styleLabel: pr.style!.label,
+    styleGrammar: grammar,
     topic: brief.topic ?? script.title,
     title: script.title,
     duration: data.duration,

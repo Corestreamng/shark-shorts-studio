@@ -34,8 +34,8 @@ import { applyVariant, listVariants } from "./engine/variants.ts";
 import { estimate } from "./engine/estimate.ts";
 import { referencePath } from "./engine/benchmark.ts";
 import { factDebt, loadLedger } from "./engine/ledger.ts";
-import { createProject, setBriefDetails, setConversation, setDuration, setMediaFolders, setRenderQuality, setStyles } from "./engine/brief.ts";
-import { importProjectAssets, loadVideoGuides, scanAssetsFolder } from "./engine/assets.ts";
+import { createProject, setBriefDetails, setConversation, setDuration, setHarnessOptions, setMediaFolders, setRenderQuality, setStyles } from "./engine/brief.ts";
+import { buildImagePromptBundle, importProjectAssets, loadVideoGuides, scanAssetsFolder } from "./engine/assets.ts";
 import { bundledStylePreviewVideoPath, installedStylePreviews, listPiperVoices, resourcesView, runResource, stylePreviewPosterPath, stylePreviewVideoPath } from "./resources.ts";
 import { STYLE_OPTIONS_META, cleanStyleOptions, listArtStyles, listCategories, listDramaStyles, loadArtStyle } from "./styles.ts";
 import { FORMAT_IDS } from "./types.ts";
@@ -166,7 +166,7 @@ function projectDetail(slug: string) {
   const pl = script ? plan(pr) : null;
   return {
     ...projectSummary(slug), brief: readJson(pr.p("brief.json")), script, timing: existsSync(tj) ? readJson(tj) : null,
-    qa, publish: pub, assets, videoGuides: loadVideoGuides(pr, script), plan: pl, history: listHistory(pr), job: jobView(slug),
+    qa, publish: pub, assets, videoGuides: loadVideoGuides(pr, script), imageGuides: buildImagePromptBundle(pr, script), plan: pl, history: listHistory(pr), job: jobView(slug),
     checklist: checklistFor(pr, jobView(slug)?.state === "running"),
     checklistState: checklistState,
     review: (() => { const r = loadReview(pr); return r ? { ...r, fix: fixPlan(r) } : null; })(),
@@ -390,7 +390,7 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL) {
     if (m === "POST") {
       const b = await readJsonBody(req);
       let final: string;
-      try { final = createProject({ format: b.format, topic: b.topic, notes: b.notes, style: b.style, styleOptions: b.styleOptions, dramaStyle: b.dramaStyle, durationSeconds: b.durationSeconds != null ? Number(b.durationSeconds) : undefined, assetsDir: b.assetsDir, docsDir: b.docsDir, conversation: b.conversation }); }
+      try { final = createProject({ format: b.format, topic: b.topic, notes: b.notes, style: b.style, styleOptions: b.styleOptions, dramaStyle: b.dramaStyle, durationSeconds: b.durationSeconds != null ? Number(b.durationSeconds) : undefined, narrativeMode: b.narrativeMode, visualEngine: b.visualEngine, skipAutoReview: !!b.skipAutoReview, assetsDir: b.assetsDir, docsDir: b.docsDir, conversation: b.conversation }); }
       catch (e: any) { throw new HttpError(400, e.message); }
       return send(res, 201, projectSummary(final));
     }
@@ -518,6 +518,13 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL) {
         if ("renderQuality" in b) {
           const rq = b.renderQuality === "draft" || b.renderQuality === "looks" || b.renderQuality === "delivery" ? b.renderQuality : null;
           setRenderQuality(slug, rq);
+        }
+        if ("narrativeMode" in b || "visualEngine" in b || "skipAutoReview" in b) {
+          setHarnessOptions(slug, {
+            narrativeMode: "narrativeMode" in b ? (b.narrativeMode ?? null) : undefined,
+            visualEngine: "visualEngine" in b ? (b.visualEngine ?? null) : undefined,
+            skipAutoReview: "skipAutoReview" in b ? (b.skipAutoReview ?? null) : undefined,
+          });
         }
         if ("conversation" in b) setConversation(slug, b.conversation);
       } catch (e: any) { throw new HttpError(400, e.message); }

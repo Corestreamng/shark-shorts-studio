@@ -146,9 +146,10 @@ export async function directStage(pr: Project, o: { force?: boolean; mode?: "dar
 }
 
 /** CSS variables + overrides compose needs for a direction. */
-export function directionCss(d: Direction): string {
+export function directionCss(d: Direction, W = 1080, H = 1920): string {
   const p = d.palette, light = d.mode === "light";
   const cap = d.captionStyle === "serif-fill";
+  const land = W > H;
   const motif: Record<string, string> = {
     plain: "",
     "perspective-floor": `background:linear-gradient(180deg,${p.ground} 0%,${p.ground} 62%,${p.grid} 100%)`,
@@ -164,11 +165,11 @@ export function directionCss(d: Direction): string {
 .gfx{background-color:var(--ground);${motif[d.motif] ?? ""}}
 .gfx-in,.gfx-in .serif,.gfx-in [font-family*="Garamond"]{font-family:var(--font-value),Georgia,serif}
 .gfx-in .mono,.gfx-in [font-family*="Mono"],.gfx-in [font-family*="mono"]{font-family:var(--font-label),monospace}
-.cap.serif-fill,.cap.sans-fill{top:300px;bottom:auto;left:130px;right:170px;font-family:var(--font-cap),${cap ? "Georgia,serif" : "Inter,sans-serif"};font-size:${cap ? 60 : 56}px;font-weight:${cap ? 500 : 600};line-height:1.2;letter-spacing:0;text-transform:none;text-shadow:${light ? "none" : "0 2px 18px rgba(0,0,0,.9)"}}
+.cap.serif-fill,.cap.sans-fill{${land ? `top:44px;bottom:auto;left:160px;right:160px;font-size:${cap ? 46 : 44}px` : `top:300px;bottom:auto;left:130px;right:170px;font-size:${cap ? 60 : 56}px`};font-family:var(--font-cap),${cap ? "Georgia,serif" : "Inter,sans-serif"};font-weight:${cap ? 500 : 600};line-height:1.2;letter-spacing:0;text-transform:none;text-shadow:${light ? "none" : "0 2px 18px rgba(0,0,0,.9)"}}
 .cap.serif-fill .w,.cap.sans-fill .w{color:${light ? "#a9a59b" : "#6a6e77"};margin:0 .1em}
-.cap.paper-card{top:auto;bottom:420px;left:150px;right:150px;width:fit-content;max-width:780px;margin:0 auto;background:#faf7f0;color:#14213d;border:3px solid #14213d;border-radius:6px;padding:18px 28px;font-family:var(--font-cap),Inter,sans-serif;font-size:44px;font-weight:800;line-height:1.25;letter-spacing:-.01em;text-transform:none;text-shadow:none;box-shadow:0 12px 26px rgba(0,0,0,.32)}
+.cap.paper-card{${land ? `top:auto;bottom:48px;left:160px;right:160px;max-width:1280px;font-size:38px` : `top:auto;bottom:420px;left:150px;right:150px;max-width:780px;font-size:44px`};width:fit-content;margin:0 auto;background:#faf7f0;color:#14213d;border:3px solid #14213d;border-radius:6px;padding:18px 28px;font-family:var(--font-cap),Inter,sans-serif;font-weight:800;line-height:1.25;letter-spacing:-.01em;text-transform:none;text-shadow:none;box-shadow:0 12px 26px rgba(0,0,0,.32)}
 .cap.paper-card .w{color:#14213d;margin:0 .09em;text-decoration:none}
-.cap.arcade-outline{top:auto;bottom:452px;left:90px;right:90px;font-family:var(--font-cap),'DejaVu Sans Mono',monospace;font-size:74px;font-weight:900;line-height:1.06;letter-spacing:.04em;text-transform:uppercase;text-shadow:-4px -4px 0 #070b12,4px -4px 0 #070b12,-4px 4px 0 #070b12,4px 4px 0 #070b12,0 9px 0 #070b12}
+.cap.arcade-outline{${land ? `top:auto;bottom:56px;left:160px;right:160px;font-size:56px` : `top:auto;bottom:452px;left:90px;right:90px;font-size:74px`};font-family:var(--font-cap),'DejaVu Sans Mono',monospace;font-weight:900;line-height:1.06;letter-spacing:.04em;text-transform:uppercase;text-shadow:-4px -4px 0 #070b12,4px -4px 0 #070b12,-4px 4px 0 #070b12,4px 4px 0 #070b12,0 9px 0 #070b12}
 .cap.arcade-outline .w{color:#f8fafc;margin:0 .09em}
 .cap.arcade-outline .spk-tag{display:block;font-family:var(--font-label),monospace;font-size:24px;font-weight:800;letter-spacing:.14em;margin-bottom:8px;color:#4ade80;text-shadow:0 3px 6px rgba(0,0,0,.95)}
 .cap.arcade-outline.spk0 .spk-tag{color:#fb7185}

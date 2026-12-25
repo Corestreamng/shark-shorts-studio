@@ -72,14 +72,14 @@ test("injectExplainerData is idempotent and escapes closing script tags", () => 
   assert.match(twice, /"duration":9/);
 });
 
-test("prompt carries the chosen style doc, demo quality bar and API cheat sheet", () => {
+test("prompt carries the locked style grammar, shot fidelity rules and API cheat sheet", () => {
   const style = loadArtStyle("frosted-terminal-cli");
   const { system, user } = buildExplainerPrompt({
     styleSlug: style.explainerExample!, styleLabel: style.label,
     topic: "How noise-cancelling headphones work", title: "Noise Cancelling",
     duration: 5, fps: 24, aspect: "16:9", mode: "short",
   });
-  assert.match(system, /STYLE FIDELITY/);
+  assert.match(system, /TWO NON-NEGOTIABLE RULES \(STYLE LOCK \+ SHOT FIDELITY\)/);
   assert.match(system, /st\.drawText\("Message", x, y/);
   assert.match(system, /importmap/);
   assert.match(system, /BACKGROUND IS YOUR JOB/);

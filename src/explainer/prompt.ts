@@ -2,6 +2,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { explainerRoot, readRepoStyleDemo, readRepoStyleDoc, repoStyle } from "./repo.ts";
+import { styleGrammarBrief, type StyleGrammar } from "../styles/grammar.ts";
 
 function compactSkill(root: string): string {
   const p = join(root, "skills", "explainer-video", "SKILL.md");
@@ -20,12 +21,27 @@ function reference(root: string, rel: string, maxChars: number): string {
   return readFileSync(p, "utf8").trim().slice(0, maxChars);
 }
 
-function demoExcerpt(slug: string, root: string, maxChars: number): string {
-  const raw = readRepoStyleDemo(slug, root);
-  if (!raw) return "";
-  // Prefer the module header/imports/constants over giant embedded data blobs.
-  const text = raw.length > maxChars ? raw.slice(0, maxChars) + "\n/* ...rest of demo omitted... */" : raw;
-  return text;
+/** Detect technical runtime stack ONLY (Three.js vs Canvas2D vs DOM) — never leaks demo story objects/props. */
+function technicalStackHint(slug: string, root: string): string {
+  const demo = readRepoStyleDemo(slug, root) ?? "";
+  const doc = readRepoStyleDoc(slug, root) ?? "";
+  const usesPhysicalWorld = /createPhysicalWorld/.test(demo);
+  const usesThreeHelpers = /createThreeStage/.test(demo);
+  const usesThree = /\bTHREE\b|from\s+["']three["']/.test(demo) || /\bThree\.js\b/i.test(doc);
+  const usesDomLayer = /st\.domLayer/.test(demo);
+  const usesCinema = /\/core\/runtime\/cinema\.js/.test(demo);
+  const lines = [
+    usesThree
+      ? usesPhysicalWorld
+        ? "Runtime stack: Three.js via `createPhysicalWorld(...)` (call `world.renderToStage(stage)` each frame; draw 2D text/labels AFTER)."
+        : usesThreeHelpers
+          ? "Runtime stack: Three.js via `createThreeStage(st, {...})` (call `three.render()` each frame)."
+          : "Runtime stack: Three.js (`<script type=\"importmap\">` mapping \"three\" to `/node_modules/three/build/three.module.js`) — attach renderer.domElement to `st.glContainer` and call `renderer.render(scene, camera)` every frame."
+      : "Runtime stack: HiDPI Canvas2D on `st.ctx` (paint full background first inside `st.start`).",
+    ...(usesDomLayer ? ["Optional overlay: may use `st.domLayer` HTML cards with leaf `data-rc=\"label\"` markers."] : []),
+    ...(usesCinema ? ["Optional helper: `/core/runtime/cinema.js` is available for cinematic caption/vignette framing."] : []),
+  ];
+  return lines.join("\n");
 }
 
 export interface ExplainerPromptInput {
@@ -33,6 +49,8 @@ export interface ExplainerPromptInput {
   styleSlug: string;
   /** Studio label (distinct from upstream title). */
   styleLabel?: string;
+  /** Extracted StyleGrammar locking palette/fonts/finish/transitions while banning upstream demo nouns. */
+  styleGrammar?: StyleGrammar;
   topic: string;
   title: string;
   duration: number;
@@ -42,7 +60,11 @@ export interface ExplainerPromptInput {
   mode: "short" | "film";
   narration?: string;
   captions?: { start: number; end: number; text: string }[];
-  shots?: { id: string; start: number; end: number; title: string; narration: string; visualPrompt: string }[];
+  shots?: {
+    id: string; start: number; end: number; title: string; narration: string; visualPrompt: string; onScreen?: string;
+    setting?: string; subjects?: string[]; action?: string; before?: string; after?: string; groundingDetails?: string[];
+    transitionFromPrev?: string; locks?: string[];
+  }[];
   feedback?: string;
   previousHtml?: string;
   root?: string;
@@ -51,15 +73,16 @@ export interface ExplainerPromptInput {
 export function buildExplainerPrompt(i: ExplainerPromptInput): { system: string; user: string } {
   const root = i.root ?? explainerRoot();
   const ref = repoStyle(root, i.styleSlug);
-  const styleDoc = readRepoStyleDoc(i.styleSlug, root);
   const styleMeta = ref?.meta ?? {};
   const palette = Array.isArray(styleMeta.palette) ? styleMeta.palette.join(", ") : "";
   const skill = compactSkill(root);
   const director = reference(root, "director-playbook.md", 3600);
   const hooks = reference(root, "retention-hooks.md", 1600);
   const qa = reference(root, "dual-aspect-qa.md", 1500);
-  const demo = demoExcerpt(i.styleSlug, root, 4200);
-  const styleBudget = styleDoc.length > 4200 ? styleDoc.slice(0, 4200) + "\n/* ...style guide truncated... */" : styleDoc;
+  const stackHint = technicalStackHint(i.styleSlug, root);
+  const grammarBlock = i.styleGrammar
+    ? styleGrammarBrief(i.styleGrammar)
+    : `STYLE PALETTE & MEDIUM: ${i.styleLabel ?? styleMeta.titleEn ?? i.styleSlug}. Palette: ${palette}. Tagline: ${styleMeta.taglineEn ?? ""}. Keep exact palette, typography, lighting, and motion language consistent across 100% of the video — NEVER copy story objects, props, or placeholder numbers from any reference demo.`;
 
   const system = `You are an expert motion-graphics engineer using the doorlessai/explainer-video skill.
 You write ONE complete deterministic HTML scene powered by the explainer-video runtime. Return only the final HTML document inside a \`\`\`html code fence — no explanation.
@@ -76,27 +99,18 @@ ${hooks}
 === DUAL-ASPECT QA RULES ===
 ${qa}
 
-=== CHOSEN STYLE: ${i.styleLabel ?? styleMeta.titleEn ?? i.styleSlug} (upstream slug: ${i.styleSlug}) ===
-Upstream title: ${styleMeta.titleEn ?? i.styleSlug}
-Tagline: ${styleMeta.taglineEn ?? ""}
-Palette: ${palette}
+=== CHOSEN STYLE GRAMMAR: ${i.styleLabel ?? styleMeta.titleEn ?? i.styleSlug} ===
+${grammarBlock}
 BGM bed: ${styleMeta.bgm ?? "editorial_pulse"}
+${stackHint}
 
-${styleBudget}
-
-=== REFERENCE DEMO (quality bar only — do not copy its title, story wording or exact layout) ===
-${demo}
-
-=== STYLE FIDELITY (CRITICAL — THIS IS WHAT MAKES THE SAMPLE RECOGNIZABLE) ===
-Before writing code, study STYLE.md and the reference demo and list the style's signature ingredients. Your HTML MUST visibly recreate at least 4 of them (not just use the palette on a generic icon):
-- Signature environment/background from STYLE.md (e.g. aurora mesh, halftone paper, blueprint grid, 3D cutaway, corkboard, bento panels, arcade UI, editorial newsprint, dark cosmos, etc.), not a plain 2-stop gradient.
-- Signature layout/objects from STYLE.md (e.g. frosted-glass terminal window with traffic lights + titlebar + typed command + progress bars + sparkline, 3D globe with arcs, kinetic typography slabs, cutaway machine, chart dashboard, etc.).
-- Signature typography + accent treatments (exact palette hexes, borders, shadows, labels, badges, emphasis boxes).
-- Signature motion language from STYLE.md (entrance tilt/spring, typewriter, draw-on strokes, beat slams, camera push, transitions).
-STYLE ENVIRONMENT FIRST: the scene's background and hero must visibly belong to the style's own world from STYLE.md, not a generic dark stage or abstract topic icon. For specialized styles (architecture, nautical cutaway, geopolitics, HUD, etc.), reconstruct the characteristic scene/objects named in STYLE.md (e.g. colonnade/temple for ancient-architecture, cutaway hull/waterline for nautical diagrams, globe/shipping lanes for geopolitics) and adapt the topic's labels/content onto that world. A viewer should recognize the style even if all words were covered.
-Fill the canvas: the hero object/panel must span 55–85% of the safe area width/height (use W/H-relative coordinates, not tiny fixed pixels); headline 72–130px (portrait 64–110px), labels/chips 22–36px. Add layered depth (background field + midground hero/panel + foreground labels/accents). Use the style's real visual structure, then adapt its labels/content to the topic.
-If STYLE.md/its demo builds HTML/CSS panels (glass, terminal, cards), use \`st.domLayer\` with logical-pixel sizes and update DOM text/style inside \`st.start\` as a pure function of t; mark leaf text with \`data-rc="label"\`. If the style is 3D (STYLE.md mentions Three.js, importmap, physical-world.js, three-helpers.js, or 3D objects/cameras/meshes), you MUST use actual Three.js rendering — NOT a 2D canvas approximation. Use \`createPhysicalWorld(...)\` or \`createThreeStage(st, {...})\` or a raw \`new THREE.WebGLRenderer(...)\` attached to \`st.glContainer\`. A 2D canvas mimic of a 3D scene will be sparse and fail validation. For the "too empty/sparse" error on a 3D style, switch to Three.js immediately.
-Choreograph at least 3 phases across the duration (e.g. 0–15% entrance, 15–70% build/action, 70–100% payoff/hold) so every part of the timeline moves.
+=== TWO NON-NEGOTIABLE RULES (STYLE LOCK + SHOT FIDELITY) ===
+1. UNBROKEN STYLE & FLOW: From t=0 to t=duration, EVERY shot uses the exact same ground polarity, palette hexes, typography, linework/stroke feel, lighting mood, texture/grain, and easing defined above. Share ONE global stylesheet/token set and shared helpers (\`drawGround\`, \`drawCard\`, \`drawLabel\`, \`ease\`). Chain shots with smooth transitions matching the style's motion language — never switch styles mid-video.
+2. DRAW WHAT EACH SHOT'S FACTS/STORY PRESENT (NEVER DEMO PROPS): Inside that locked style, each shot MUST render its own literal subject — the real historical setting/era/artifact/map, the named fictional characters and physical action, or the actual physical mechanism/worked equation named in the shot's \`DRAW\`, \`SETTING\`, \`SUBJECTS\`, \`ACTION\`, and \`DETAILS\`.
+   - Use a \`switch (shotIdx)\` (or dedicated per-shot render functions like \`drawShot0(t, p)\`, \`drawShot1(t, p)\`, or named functions per example/location/era) so distinct beats visually transform instead of showing the same generic loop with swapped labels!
+   - NEVER paste random decimal arrays, placeholder neural cubes, unrelated temples/hulls, or any item in the banned demo-noun list above.
+   - If a style uses Three.js, build the ACTUAL topic/story objects in Three.js (or cleanly lit architectural/diagram assemblies for this topic) — never a frozen 2D box mimic.
+Fill the canvas: hero composition spans 55–85% of the Subject band (W/H-relative coordinates); headline 56–96px (portrait 52–84px), chips/labels 22–34px. Keep continuous motion and a clear \`BEFORE -> AFTER\` state change inside every shot.
 
 === EXPLAINERSTAGE API CHEAT SHEET (USE THESE EXACT SIGNATURES) ===
 - constructor: \`new ExplainerStage({ id, title, duration, fps, bg, captions, chapters?, events })\`. It creates the page DOM and its own #explainer-canvas automatically. Do NOT put a <canvas> tag in your HTML and do NOT call getElementById("canvas"). The stage exposes:
@@ -127,11 +141,12 @@ Choreograph at least 3 phases across the duration (e.g. 0–15% entrance, 15–7
 - THREE COLOR SAFETY: never call \`.setHSL\`/\`.setRGB\`/\`.setHex\` on a value that might be undefined. In particular \`scene.background\` is undefined until assigned — never write \`scene.background.setHSL(...)\`; instead write \`const c = new THREE.Color(); c.setHSL(h, s, l); scene.background = c;\` (or \`scene.background = new THREE.Color(hex)\`). Guard optional objects like \`scene.fog\`, \`world.floor\` or palette array lookups before mutating them.
 - THREE CONSTANTS ARE ON \`THREE\`: never use bare Three.js constants such as \`RGBAFormat\`, \`LinearFilter\`, \`ClampToEdgeWrapping\`, \`DoubleSide\`, \`SRGBColorSpace\`, \`ACESFilmicToneMapping\`, \`PCFSoftShadowMap\` — always prefix them with \`THREE.\` (e.g. \`THREE.RGBAFormat\`, \`THREE.LinearFilter\`) or destructure them from the \`THREE\` namespace; otherwise the page throws \`<NAME> is not defined\`.
 - SAFE TEXT POSITIONS (BOTH ASPECTS): every \`st.drawText\` / \`st.drawChip\` coordinate MUST stay inside \`stage.safe\` for BOTH 16:9 (1920x1080) and 9:16 (1080x1920). \`safe.left/top/right/bottom\` are pixel EDGES inside the frame (safe.bottom is near the bottom, NOT a margin), and \`safe.w/h\` are the safe width/height. Derive positions from \`safe.left/top/w/h\` (for example \`safe.left + safe.w * 0.5\`, \`safe.top + safe.h * 0.12\`), not from fixed absolute pixels that can land below 1080px in landscape. NEVER compute \`H - safe.bottom\` (that is the top margin, which moves captions onto the headline). Keep the headline in the upper safe zone and leave the caption band clear. Call \`st.drawCaptions(t, CAPTIONS)\` with default options or \`{ y: safe.bottom - 55 }\`; its \`y\` is the vertical CENTER of the caption pill. Check that every y is between \`safe.top\` and \`safe.bottom - fontSize\` in both aspects (or branch on \`stage.isPortrait\`).
-- LAYOUT BANDS (PREVENT TEXT COLLISIONS): reserve fixed bands so text boxes can NEVER overlap in either aspect:
-  1) HEADLINE band: top of safe area, \`y = safe.top + 70\` (baseline top, 72-110px font) — keep this band ONLY for the headline (and optionally one short subtitle directly under it). NOTHING ELSE (no satellite labels, badges, particles, axis labels or stamps) may appear in the top 25% of the safe area.
-  2) SUBJECT band: middle \`safe.top + safe.h * 0.30\` to \`safe.bottom - safe.h * 0.22\` — all object/part labels live here. If an object moves near the top, either skip its label (e.g. \`if (labelY > safe.top + safe.h * 0.30) st.drawText(...)\`), or pin its label to a fixed side/middle chip instead of following the object.
-  3) CAPTION band: bottom strip via \`st.drawCaptions(t, CAPTIONS)\` defaults or \`y: safe.bottom - 55\`, never overlapped by other text.
-  If a label is decorative (SAT 1, orbit tags, tick labels), make it optional: omit it rather than risk colliding with the headline.
+- LAYOUT BANDS (4 NON-OVERLAPPING BANDS — PREVENT COLLISIONS FOREVER):
+  1) HEADLINE band: \`safe.top .. safe.top + 110\` (top baseline, concise active shot title/equation/date card — ONLY headline here).
+  2) CHAPTER / STEP / DATE CHIP band: \`safe.top + 115 .. safe.top + 165\` — place any section/phase/example chip directly UNDER the headline, NEVER near the bottom captions!
+  3) SUBJECT SCENE band: \`safe.top + 185 .. safe.bottom - 140\` — ALL drawings, characters, historical maps/artifacts, equations, rods, strings, and callout labels live strictly here. Keep side callout labels >= 60px clear of clamped ends, pins, or hardware edges so labels never graze objects.
+  4) CAPTION band: \`safe.bottom - 115 .. safe.bottom\` — RESERVED for \`st.drawCaptions(t, CAPTIONS)\` defaults or \`y: safe.bottom - 55\`. Chips, badges, and footer pills are FORBIDDEN inside the caption band!
+  If a decorative label drifts outside the Subject band, skip drawing it rather than colliding with Headline/Chip/Caption.
 - CANVAS 2D API: use only real CanvasRenderingContext2D members. Dashes are \`ctx.setLineDash([...])\` and the property \`ctx.lineDashOffset = n\` (there is NO \`setLineDashOffset\` method). Gradients via \`ctx.createLinearGradient\`/\`createRadialGradient\`. If an API call is uncertain, use simpler standard primitives so the scene cannot throw.
 
 === OUTPUT CONTRACT (MUST OBEY EXACTLY) ===
@@ -169,7 +184,19 @@ Choreograph at least 3 phases across the duration (e.g. 0–15% entrance, 15–7
     ? `\nCAPTIONS (use these exact cues): ${JSON.stringify(i.captions)}\n`
     : "";
   const shotsLine = i.shots?.length
-    ? `\nBEATS / SHOTS:\n${i.shots.map((s, k) => `${k + 1}. [${s.start.toFixed(2)}s-${s.end.toFixed(2)}s] ${s.title}: ${s.narration}`).join("\n")}\n`
+    ? `\nBEATS / SHOTS (render EACH shot's own grounded subject/setting/action inside the ONE locked style):\n` +
+      i.shots.map((s, k) => [
+        `${k + 1}. [${s.start.toFixed(2)}s-${s.end.toFixed(2)}s] ${s.title}`,
+        `   SAY: ${s.narration}`,
+        `   DRAW: ${s.visualPrompt}`,
+        ...(s.setting ? [`   SETTING: ${s.setting}`] : []),
+        ...(Array.isArray(s.subjects) && s.subjects.length ? [`   SUBJECTS: ${s.subjects.join(", ")}`] : typeof s.subjects === "string" && (s.subjects as string).trim() ? [`   SUBJECTS: ${s.subjects}`] : []),
+        ...(s.action ? [`   ACTION: ${s.action}${s.before && s.after ? ` (${s.before} -> ${s.after})` : ""}`] : []),
+        ...(Array.isArray(s.groundingDetails) && s.groundingDetails.length ? [`   DETAILS: ${s.groundingDetails.join(", ")}`] : typeof s.groundingDetails === "string" && (s.groundingDetails as string).trim() ? [`   DETAILS: ${s.groundingDetails}`] : []),
+        ...(s.locks?.length ? [`   LOCKS (keep identical whenever shown): ${s.locks.join(" | ")}`] : []),
+        ...(s.onScreen ? [`   ON-SCREEN: ${s.onScreen}`] : []),
+        ...(s.transitionFromPrev ? [`   FLOW FROM PREV: ${s.transitionFromPrev}`] : []),
+      ].join("\n")).join("\n") + "\n"
     : "";
 
   let user: string;

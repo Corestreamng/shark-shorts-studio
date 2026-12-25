@@ -5,13 +5,31 @@
  * - Images and GIFs may be generated or supplied; video-generation models are never used. When a scene calls for a video
  *   clip and none is supplied, we emit a guided video prompt so the user can record or create the clip externally.
  */
-import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, extname, join, resolve } from "node:path";
 import { readJson, run, writeJson } from "../lib/util.ts";
 import { assetFile, assetMetaPath } from "./graph.ts";
-import type { Project } from "../project.ts";
+import { extractStyleGrammar } from "../styles/grammar.ts";
+import { hasConfiguredImageGenerator } from "../providers/image.ts";
+import type { Brief, Project } from "../project.ts";
 import type { ArtStyle } from "../styles.ts";
 import type { FormatConfig, Scene, Script } from "../types.ts";
+
+export interface ImagePromptPacket {
+  sceneId: string;
+  index: number;
+  total: number;
+  aspect: "9:16" | "16:9";
+  anchorHint: string;
+  prompt: string;
+}
+export interface ImagePromptBundle {
+  hasImageGenerator: boolean;
+  aspect: "9:16" | "16:9";
+  castSheetPrompt: string;
+  allMarkdown: string;
+  scenes: Record<string, ImagePromptPacket>;
+}
 
 export const IMAGE_EXTS = new Set([".png", ".jpg", ".jpeg", ".webp"]);
 export const GIF_EXTS = new Set([".gif"]);
@@ -170,6 +188,114 @@ export function loadVideoGuides(pr: Project, script: Script | null): Record<stri
     else if (sc.visual.mediaKind === "video" && !assetFile(pr, sc.id)) out[sc.id] = buildVideoGuide(sc, pr.style, pr.format);
   }
   return out;
+}
+
+/**
+ * Build a standalone, context-aware prompt packet for one scene so users WITHOUT an image-generation LLM/API
+ * can paste it straight into ChatGPT, Gemini, Midjourney, or Flux and get style-locked, flow-consistent frames.
+ */
+export function buildSceneImagePromptPacket(
+  pr: Project,
+  script: Script,
+  sceneIndex: number,
+  topicText = "",
+): ImagePromptPacket {
+  const sc = script.scenes[sceneIndex];
+  const prev = sceneIndex > 0 ? script.scenes[sceneIndex - 1] : null;
+  const next = sceneIndex < script.scenes.length - 1 ? script.scenes[sceneIndex + 1] : null;
+  const aspect: "9:16" | "16:9" = pr.config.video.width > pr.config.video.height ? "16:9" : "9:16";
+  const grammar = extractStyleGrammar(pr.style, `${topicText} ${script.title} ${sc.narration}`);
+  const v = sc.visual;
+  const usedLocks = (v.uses ?? []).map(id => {
+    const lock = script.locks?.find(l => l.id === id);
+    if (!lock) return null;
+    const shared = script.scenes.filter(x => (x.visual.uses ?? []).includes(id)).map(x => x.id);
+    return `- ${lock.label}: ${lock.phrase}${shared.length > 1 ? ` (must stay IDENTICAL across scenes: ${shared.join(", ")})` : ""}`;
+  }).filter(Boolean) as string[];
+  const arcSummary = script.scenes
+    .map((x, idx) => `${idx + 1}. [${x.id}] ${x.id === sc.id ? ">>> THIS SCENE: " : ""}${(x.onScreen || x.visual.setting || x.narration).slice(0, 80).replace(/\s+/g, " ")}`)
+    .join("\n");
+  const safeBand = grammar.captionZone === "top"
+    ? `Leave clean, uncluttered breathing room in the TOP 22% of the frame for captions.`
+    : `Leave clean, uncluttered breathing room in the BOTTOM 22% of the frame for captions.`;
+  const anchorHint = sceneIndex === 0
+    ? "Generate this first — save it as your visual anchor for palette, lighting, and character look."
+    : "Tip: Attach your saved Scene 1 image as a style reference before pasting this prompt so lighting, colors, and faces stay identical.";
+
+  const asList = (x: unknown): string[] => Array.isArray(x) ? x.map(String).filter(Boolean) : typeof x === "string" && x.trim() ? [x.trim()] : [];
+  const subjList = asList(v.subjects);
+  const detList = asList(v.groundingDetails);
+  const sections = [
+    `Generate ONE single ${aspect} ${aspect === "16:9" ? "landscape widescreen" : "vertical portrait"} still illustration for Scene ${sceneIndex + 1} of ${script.scenes.length} ("${sc.id}") of "${script.title}".`,
+    `=== 1. MASTER STYLE LOCK (KEEP IDENTICAL ACROSS ALL SCENES) ===\nMedium: ${grammar.medium}\nPalette (${grammar.mode} ground): ground ${grammar.palette.ground}, ink/primary ${grammar.palette.ink}, accent ${grammar.palette.accent}, secondary accent ${grammar.palette.accent2}, muted ${grammar.palette.dim}.\nFinish & lighting: ${grammar.finish.join("; ")}; ${grammar.craft.lighting}.${script.styleBible ? `\nStyle bible: ${script.styleBible}` : ""}`,
+    `=== 2. FULL VIDEO ARC (CONTEXT & FLOW AWARENESS) ===\n${arcSummary}`,
+    `=== 3. SCENE FLOW & TRANSITION ===\n${prev ? `Previous scene (${prev.id}) ended on: ${prev.visual.after || prev.visual.prompt}\n` : "Opening shot — establish the tone and world immediately.\n"}Transition from previous: ${v.transitionFromPrev || (prev ? "smooth visual continuation preserving horizon, palette, and lighting" : "opening frame")}\n${next ? `Next scene (${next.id}) moves to: ${next.visual.setting || next.visual.prompt.slice(0, 110)}` : "Final closing frame — land the story payoff cleanly."}`,
+    `=== 4. WHAT TO DRAW IN THIS SHOT ===\nSpoken line: "${sc.narration}"\nVisual brief: ${v.prompt}${v.setting ? `\nSetting / era / time: ${v.setting}` : ""}${subjList.length ? `\nSubjects: ${subjList.join(", ")}` : ""}${v.action ? `\nVisible action: ${v.action}` : ""}${v.before && v.after ? `\nState change: from "${v.before}" -> "${v.after}"` : ""}${detList.length ? `\nGrounded details to include: ${detList.join(", ")}` : ""}`,
+    ...(usedLocks.length ? [`=== 5. CONTINUITY LOCKS (MATCH VERBATIM) ===\n${usedLocks.join("\n")}`] : []),
+    `=== 6. COMPOSITION, SAFE ZONE & DO-NOT-DRAW ===\nAspect ratio: ${aspect}. ${safeBand}\nNO baked-in text, NO captions, NO watermarks, NO logos${/\bsplit[- ]screen\b/i.test(sc.visual.prompt + " " + (sc.visual.setting ?? "")) ? "" : ", NO split-screen collages"}.\nDo NOT switch visual medium or ground polarity.${grammar.bannedDemoNouns.length ? `\nDo NOT include unrelated props: ${grammar.bannedDemoNouns.slice(0, 14).join(", ")}.` : ""}`,
+  ];
+  return {
+    sceneId: sc.id,
+    index: sceneIndex + 1,
+    total: script.scenes.length,
+    aspect,
+    anchorHint,
+    prompt: sections.join("\n\n"),
+  };
+}
+
+/** One-shot reference sheet prompt covering every recurring character/location/prop lock + master Style Lock. */
+export function buildCastSheetPrompt(pr: Project, script: Script, topicText = ""): string {
+  const grammar = extractStyleGrammar(pr.style, `${topicText} ${script.title}`);
+  const locks = script.locks ?? [];
+  const lockBlock = locks.length
+    ? locks.map(l => `- ${l.label}: ${l.phrase}`).join("\n")
+    : `- Main visual world for "${script.title}" (no separate character locks declared yet).`;
+  return [
+    `Create ONE cohesive visual reference sheet (16:9 wide) fixing the look of "${script.title}" before generating individual scenes.`,
+    `STYLE LOCK: ${grammar.medium}. Ground ${grammar.palette.ground} (${grammar.mode}), ink ${grammar.palette.ink}, accent ${grammar.palette.accent}, secondary accent ${grammar.palette.accent2}. Finish: ${grammar.finish.join("; ")}. Lighting: ${grammar.craft.lighting}.${script.styleBible ? ` ${script.styleBible}` : ""}`,
+    `CHARACTERS, LOCATIONS & KEY PROPS (keep identical in every future scene):\n${lockBlock}`,
+    `Show clean side-by-side panels with neutral poses/views so this single sheet can be attached as a style and character reference in future scene prompts. No text labels, no watermarks.`,
+  ].join("\n\n");
+}
+
+/** Build the complete per-project image prompt bundle (packets + cast sheet + batch Markdown). */
+export function buildImagePromptBundle(pr: Project, script: Script | null): ImagePromptBundle | null {
+  if (!script?.scenes?.length) return null;
+  const brief = existsSync(pr.p("brief.json")) ? readJson<Brief>(pr.p("brief.json")) : { format: pr.format.id, topic: script.title };
+  const topicText = `${brief.topic ?? ""} ${brief.notes ?? ""}`;
+  const aspect: "9:16" | "16:9" = pr.config.video.width > pr.config.video.height ? "16:9" : "9:16";
+  const castSheetPrompt = buildCastSheetPrompt(pr, script, topicText);
+  const scenes: Record<string, ImagePromptPacket> = {};
+  const mdParts = [
+    `# Image Generation Prompts — ${script.title}`,
+    `> Aspect: **${aspect}** · Scenes: **${script.scenes.length}** · Style: **${pr.style?.label ?? pr.format.label}**`,
+    `> **Tip for consistent results:** Generate the **Cast & World Reference Sheet** and **Scene 1** first, then attach them as visual references when generating Scenes 2–${script.scenes.length}. Save downloaded files as \`s1.png\`, \`s2.png\`, ... into one folder and click **Scan & match folder** (or upload each file straight onto its scene tile).`,
+    `## Cast & World Reference Sheet\n\`\`\`text\n${castSheetPrompt}\n\`\`\``,
+  ];
+  for (let i = 0; i < script.scenes.length; i++) {
+    const pkt = buildSceneImagePromptPacket(pr, script, i, topicText);
+    scenes[pkt.sceneId] = pkt;
+    mdParts.push(`## Scene ${pkt.index} · ${pkt.sceneId}\n_${pkt.anchorHint}_\n\`\`\`text\n${pkt.prompt}\n\`\`\``);
+  }
+  return {
+    hasImageGenerator: hasConfiguredImageGenerator(pr.config.providers.image),
+    aspect,
+    castSheetPrompt,
+    allMarkdown: mdParts.join("\n\n---\n\n") + "\n",
+    scenes,
+  };
+}
+
+/** Save `out/image-prompts.md` so CLI & desktop users can open/copy the complete prompt sheet directly. */
+export function saveImagePrompts(pr: Project, script: Script): string | null {
+  const bundle = buildImagePromptBundle(pr, script);
+  if (!bundle) return null;
+  const outDir = pr.p("out");
+  mkdirSync(outDir, { recursive: true });
+  const fp = join(outDir, "image-prompts.md");
+  writeFileSync(fp, bundle.allMarkdown, "utf8");
+  return fp;
 }
 
 /** Convert an existing frame sequence or rendered clip into an optimized animated GIF via ffmpeg. */

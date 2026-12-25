@@ -14,7 +14,7 @@ export const VALUE_FLAGS = new Set([
   "--format", "--limit", "--style", "--drama-style", "--set", "--char", "--preset",
   "--tone", "--length", "--seconds", "--speed", "--pause", "--tail", "--wps", "--text",
   "--side", "--frequency", "--prop", "--variant", "--pack", "--key", "--lang", "--q",
-  "--role", "--voice", "--piper", "--line",
+  "--role", "--voice", "--piper", "--line", "--mode", "--engine",
 ]);
 
 export interface ParsedArgv {

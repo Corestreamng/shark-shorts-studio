@@ -17,7 +17,7 @@ import { join, dirname } from "node:path";
 import { ROOT, readJson, WORK } from "../lib/util.ts";
 import { fileHash, hashOf, sha } from "./hash.ts";
 import { usedLockPhrases } from "../pipeline/prompts.ts";
-import type { Project } from "../project.ts";
+import { effectiveVisualEngine, type Project } from "../project.ts";
 import type { Script } from "../types.ts";
 
 export type NodeKind = "script" | "voice" | "mix" | "visual" | "compose" | "render" | "qa" | "meta";
@@ -127,14 +127,15 @@ export function nodeInputs(pr: Project, id: string): Record<string, string> {
     case "visual": return {
       prompt: hashOf(scene?.visual.prompt ?? null), style: hashOf(s?.styleBible ?? null), artStyle: hashOf(pr.style?.imagePrompt ?? null), provider: pr.config.providers.image,
       options: hashOf(pr.styleOptions ?? null),
+      visualEngine: pr.visualEngine ?? "auto",
       locks: hashOf(s && sid ? usedLockPhrases(s, sid) : null),
       // Code-drawn diagrams are keyed to the narration's words and the on-screen text, so those matter too.
-      ...(pr.style?.graphics === "code" ? { graphics: hashOf({ v: 1, n: scene?.narration, o: scene?.onScreen }) } : {}),
-      ...(pr.style?.graphics === "code" ? { direction: hashOf((d => d ? { m: d.mode, p: d.palette, f: d.fonts, mo: d.motif, n: d.drawingNotes } : null)(loadDirection(pr))) } : {}),
+      ...(effectiveVisualEngine(pr) === "scenes" ? { graphics: hashOf({ v: 2, n: scene?.narration, o: scene?.onScreen, s: scene?.visual.setting, u: scene?.visual.subjects, a: scene?.visual.action }) } : {}),
+      ...(effectiveVisualEngine(pr) === "scenes" ? { direction: hashOf((d => d ? { m: d.mode, p: d.palette, f: d.fonts, mo: d.motif, n: d.drawingNotes } : null)(loadDirection(pr))) } : {}),
       // The presenter's place in this scene shapes the composition (only when it is on screen, so toggling it elsewhere doesn't redraw).
-      ...(pr.style?.graphics === "code" && s && sid && presenterBrief(pr, s, sid) ? { presenter: hashOf(presenterBrief(pr, s, sid)) } : {}),
+      ...(effectiveVisualEngine(pr) === "scenes" && s && sid && presenterBrief(pr, s, sid) ? { presenter: hashOf(presenterBrief(pr, s, sid)) } : {}),
       // Explainer-video film mode authors ONE continuous film from all scenes + exact voice timing.
-      ...(pr.style?.explainerExample ? {
+      ...(effectiveVisualEngine(pr) === "film" ? {
         film: hashOf({
           title: s?.title ?? "",
           scenes: s?.scenes ?? [],
@@ -191,9 +192,12 @@ export function nodeOutput(pr: Project, id: string): string {
       const a = assetFile(pr, sid);
       const g = pr.p("assets", `${sid}.graphic.json`);
       const film = pr.p("video", "film.html");
-      return a ? fileHash(a) : existsSync(g) ? fileHash(g) : pr.style?.explainerExample && existsSync(film) ? fileHash(film) : (loadManifest(pr)[id] ? "placeholder" : "missing");
+      return a ? fileHash(a) : existsSync(g) ? fileHash(g) : effectiveVisualEngine(pr) === "film" && existsSync(film) ? fileHash(film) : (loadManifest(pr)[id] ? "placeholder" : "missing");
     }
-    case "compose": return fileHash(pr.p("video", "index.html"));
+    case "compose": {
+      const film = pr.p("video", "film.html");
+      return effectiveVisualEngine(pr) === "film" && existsSync(film) ? fileHash(film) : fileHash(pr.p("video", "index.html"));
+    }
     case "render": return fileHash(pr.p("out", `${pr.slug}.mp4`));
     case "qa": return fileHash(pr.p("qa.json"));
     case "meta": return fileHash(pr.p("out", "publish.json"));

@@ -16,6 +16,9 @@
 
   window.makeKit = function (sid) {
     var root = document.getElementById("gfx-" + sid);
+    var compRoot = document.getElementById("root");
+    var compW = Number((compRoot && compRoot.getAttribute("data-width")) || 1080) || 1080;
+    var compH = Number((compRoot && compRoot.getAttribute("data-height")) || 1920) || 1920;
     function sid_(id) { return id ? (id.indexOf("g-") === 0 ? sid + "-" + id : id) : undefined; }
     function sel(q) { return String(q).replace(/#g-/g, "#" + sid + "-g-").replace(/(^|[\s,>+~])\.g-/g, "$1#gfx-" + sid + " .g-"); }
     var svgs = root.querySelectorAll("svg");
@@ -27,13 +30,13 @@
     }
     function bgStage() {
       var b = root.querySelector("svg[data-kit-bg]");
-      if (!b) { b = el("svg", { width: 1080, height: 1920, viewBox: "0 0 1080 1920", "data-kit-bg": "1", style: "position:absolute;inset:0;overflow:visible" }); root.insertBefore(b, root.firstChild); }
+      if (!b) { b = el("svg", { width: compW, height: compH, viewBox: "0 0 " + compW + " " + compH, "data-kit-bg": "1", style: "position:absolute;inset:0;overflow:visible" }); root.insertBefore(b, root.firstChild); }
       return b;
     }
     function stage() {
       var s = root.querySelector("svg[data-kit-stage]");
       if (!s) {
-        s = el("svg", { width: 1080, height: 1920, viewBox: "0 0 1080 1920", "data-kit-stage": "1", style: "position:absolute;inset:0;overflow:visible" });
+        s = el("svg", { width: compW, height: compH, viewBox: "0 0 " + compW + " " + compH, "data-kit-stage": "1", style: "position:absolute;inset:0;overflow:visible" });
         var bg = root.querySelector("svg[data-kit-bg]");
         if (bg && bg.nextSibling) root.insertBefore(s, bg.nextSibling);
         else root.insertBefore(s, root.firstChild);
@@ -509,7 +512,7 @@
        *  fn(ctx, p, tLocal, info) where p in [0,1], info = { W, H, D, colors, rng, ease }. */
       canvas2d: function (tl, fn, o) {
         var opts = o || {};
-        var cw = opts.w || 1080, ch = opts.h || 1920;
+        var cw = opts.w || compW, ch = opts.h || compH;
         var dur = opts.duration || Number(root.getAttribute("data-dur")) || 5;
         var start = opts.start !== undefined ? opts.start : (Number(root.getAttribute("data-start")) || 0);
         var cv = document.createElement("canvas");
@@ -545,7 +548,7 @@
           try {
             var renderer = new T.WebGLRenderer({ canvas: glCanvas, antialias: true, alpha: true, preserveDrawingBuffer: true, powerPreference: "high-performance" });
             renderer.setPixelRatio(1);
-            renderer.setSize(glCanvas.width || 1080, glCanvas.height || 1920, false);
+            renderer.setSize(glCanvas.width || compW, glCanvas.height || compH, false);
             renderer.outputColorSpace = T.SRGBColorSpace;
             renderer.toneMapping = T.ACESFilmicToneMapping;
             renderer.toneMappingExposure = 1.08;
@@ -566,7 +569,7 @@
                 var chosen = null;
                 for (var idx = 0; idx < this.list.length; idx++) {
                   var item = this.list[idx];
-                  if (t >= item.start - 0.001 && t <= item.start + item.dur + 0.05) chosen = item;
+                  if (t >= item.start - 0.001 && t < item.start + item.dur) chosen = item;
                 }
                 if (!chosen) { glCanvas.style.opacity = "0"; return; }
                 glCanvas.style.opacity = "1";
@@ -578,7 +581,7 @@
         }
         var mgr = window.__STUDIO_3D;
         var pal = K.palette();
-        var cw = glCanvas.width || 1080, ch = glCanvas.height || 1920;
+        var cw = glCanvas.width || compW, ch = glCanvas.height || compH;
         var scene = new T.Scene();
         scene.environment = mgr.envTex;
         scene.environmentIntensity = opts.envIntensity !== undefined ? opts.envIntensity : 0.72;

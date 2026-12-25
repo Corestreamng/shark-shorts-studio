@@ -210,9 +210,10 @@ export function composeStage(pr: Project, force = false) {
         : `<img class="media" id="m-${sc.id}" src="assets/${name}" alt="" />`;
     } else {
       const h = hue(sc.visual.prompt);
+      const shortBrief = sc.visual.prompt.replace(/\s+/g, " ").trim().slice(0, 140);
       media = `<div class="media art ${texture === "paper" || texture === "grid" ? "art-paper" : ""}" id="m-${sc.id}" style="--h:${h}">
         <i class="orb o1"></i><i class="orb o2"></i><i class="orb o3"></i>
-        <p class="ph">${escapeHtml(sc.visual.prompt)}</p></div>`;
+        <div class="ph-card"><span class="ph-tag">ADD PICTURE · ${escapeHtml(sc.id.toUpperCase())}</span><p class="ph">${escapeHtml(shortBrief)}${sc.visual.prompt.length > 140 ? "…" : ""}</p></div></div>`;
     }
     const label = gfx ? "" : sc.onScreen ?? (i === 0 && !pr.format.dialogue ? script.hook : "");
     const m = sc.visual.motion ?? pr.format.motionPool[i % pr.format.motionPool.length];
@@ -316,12 +317,15 @@ html,body{width:${W}px;height:${H}px;overflow:hidden;background:var(--ground)}
 .stage-bg{position:absolute;inset:0;pointer-events:none;z-index:0}
 .frame{position:absolute;inset:0;overflow:hidden}
 .media{position:absolute;inset:-4%;width:108%;height:108%;object-fit:cover;transform-origin:50% 50%}
-.art{background:radial-gradient(120% 90% at 30% 20%,hsl(var(--h) 70% 38%),hsl(calc(var(--h) + 50) 60% 14%) 70%);overflow:hidden}
-.orb{position:absolute;border-radius:50%;filter:blur(40px);opacity:.55}
+.art{inset:0;width:100%;height:100%;background:radial-gradient(120% 90% at 30% 20%,hsl(var(--h) 70% 38%),hsl(calc(var(--h) + 50) 60% 14%) 70%);overflow:hidden}
+.orb{position:absolute;border-radius:50%;filter:blur(40px);opacity:.45}
 .o1{width:820px;height:820px;left:-200px;top:260px;background:hsl(calc(var(--h) + 30) 80% 55%)}
 .o2{width:640px;height:640px;right:-160px;top:900px;background:hsl(calc(var(--h) - 40) 80% 50%)}
 .o3{width:520px;height:520px;left:260px;bottom:120px;background:hsl(calc(var(--h) + 90) 70% 60%)}
-.ph{position:absolute;left:90px;right:90px;top:760px;font-size:34px;line-height:1.3;opacity:.55;font-style:italic}
+.ph-card{position:absolute;left:${W > H ? "140px" : "90px"};right:${W > H ? "140px" : "90px"};top:50%;transform:translateY(-50%);padding:${W > H ? "28px 36px" : "24px 28px"};border-radius:16px;border:2px dashed rgba(255,255,255,.35);background:rgba(0,0,0,.38);backdrop-filter:blur(6px);text-align:center;max-width:${W > H ? "1280px" : "860px"};margin:0 auto;overflow:hidden}
+.art-paper .ph-card{background:rgba(255,255,255,.72);border-color:rgba(20,20,20,.3)}
+.ph-tag{display:inline-block;font-family:'IBM Plex Mono',monospace;font-size:${W > H ? "22px" : "24px"};font-weight:700;letter-spacing:.12em;padding:6px 14px;border-radius:999px;background:var(--accent);color:var(--ground);margin-bottom:14px}
+.ph{font-size:${W > H ? "28px" : "30px"};line-height:1.35;opacity:.82;font-style:italic;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.45) 0%,rgba(0,0,0,0) 30%,rgba(0,0,0,0) 48%,rgba(0,0,0,.7) 100%)}
 /* Safe zones: keep text out of top ~170px and bottom ~420px (platform UI) and right 140px rail. */
 .label{position:absolute;left:90px;right:150px;top:210px;font-size:84px;font-weight:900;line-height:1.02;letter-spacing:-.02em;text-transform:uppercase;text-shadow:0 6px 30px rgba(0,0,0,.6)}
@@ -353,11 +357,11 @@ ${W > H ? `.gfx-in{display:flex;align-items:center;justify-content:center}
 .label{top:96px;left:120px;right:120px;font-size:68px}` : ""}
 .gfx-in,.gfx-in .serif,.gfx-in [font-family*="Garamond"]{font-family:'EB Garamond',Georgia,serif}
 .gfx-in .mono,.gfx-in [font-family*="Mono"],.gfx-in [font-family*="mono"]{font-family:'IBM Plex Mono',monospace}
-.cap.serif-fill{top:300px;bottom:auto;left:130px;right:170px;font-family:'EB Garamond',Georgia,serif;font-size:60px;font-weight:500;line-height:1.2;letter-spacing:0;text-transform:none;text-shadow:0 2px 18px rgba(0,0,0,.9)}
+.cap.serif-fill{${W > H ? `top:44px;bottom:auto;left:160px;right:160px;font-size:46px` : `top:300px;bottom:auto;left:130px;right:170px;font-size:60px`};font-family:'EB Garamond',Georgia,serif;font-weight:500;line-height:1.2;letter-spacing:0;text-transform:none;text-shadow:0 2px 18px rgba(0,0,0,.9)}
 .cap.serif-fill .w{color:#6a6e77;margin:0 .1em}
 .wm{position:absolute;left:90px;top:120px;font-size:30px;font-weight:700;opacity:.55}
 ${pres.css}
-${dir ? directionCss(dir) : ""}
+${dir ? directionCss(dir, W, H) : ""}
 .gfx{background:transparent!important}
 .bar-progress{position:absolute;left:0;top:0;height:8px;width:100%;background:var(--accent);transform-origin:0 50%}
 </style>

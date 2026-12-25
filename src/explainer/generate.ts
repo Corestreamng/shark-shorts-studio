@@ -15,7 +15,11 @@ export interface ExplainerData {
   fps: number;
   title: string;
   topic: string;
-  shots?: { id: string; start: number; end: number; title: string; narration: string; visualPrompt: string; onScreen?: string }[];
+  shots?: {
+    id: string; start: number; end: number; title: string; narration: string; visualPrompt: string; onScreen?: string;
+    setting?: string; subjects?: string[]; action?: string; before?: string; after?: string; groundingDetails?: string[];
+    transitionFromPrev?: string; locks?: string[];
+  }[];
   captions?: { start: number; end: number; text: string }[];
 }
 

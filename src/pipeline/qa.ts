@@ -1,10 +1,14 @@
 import { existsSync, statSync } from "node:fs";
 import { hasAudioStream, measureLufs, probeDuration, probeVideo } from "../lib/media.ts";
 import { ensureDir, log, readJson, round, run, writeJson } from "../lib/util.ts";
-import { isFresh, nodeInputs, plan, record } from "../engine/graph.ts";
+import { assetSource, isFresh, nodeInputs, plan, record } from "../engine/graph.ts";
 import { fixPlan, loadReview } from "../engine/review.ts";
 import { loadFilmMeta, usesFilmMode } from "./film.ts";
-import type { Project } from "../project.ts";
+import { detectNarrativeMode, loadBlueprint, targetRangeOf } from "./blueprint.ts";
+import { extractStyleGrammar } from "../styles/grammar.ts";
+import { runSceneGates } from "../engine/scene-gates.ts";
+import { cleanPace, paceOf } from "./pace.ts";
+import { effectiveVisualEngine, type Brief, type Project } from "../project.ts";
 import type { Script, Timing } from "../types.ts";
 
 /** Where the problem lives, so the app can jump straight to the field to edit (backtrace from failure to source). */
@@ -73,6 +77,19 @@ export function qaStage(pr: Project, force = false): boolean {
   const timing = readJson<Timing>(pr.p("timing.json"));
   const inputs = nodeInputs(pr, "qa");
   const checks = scriptChecks(script, timing, pr.format.maxHookSeconds, pr.format.targetSeconds);
+  const brief = existsSync(pr.p("brief.json")) ? readJson<Brief>(pr.p("brief.json")) : { format: pr.format.id, topic: script.title };
+  const mode = detectNarrativeMode(pr.format.id, brief.topic, brief.notes, brief.narrativeMode ?? pr.narrativeMode);
+  const grammar = extractStyleGrammar(pr.style, `${brief.topic} ${brief.notes ?? ""}`);
+  const range = targetRangeOf(pr, brief);
+  const wps = paceOf(pr.config, pr.style?.delivery ?? undefined).wordsPerSecond || cleanPace(pr.style?.delivery ?? undefined).wordsPerSecond;
+  for (const g of runSceneGates(script, { mode, grammar, range, topic: brief.topic, notes: brief.notes, wps, timing, blueprint: loadBlueprint(pr) })) {
+    checks.push({
+      name: `gate-${g.name}`,
+      level: g.level,
+      detail: g.detail,
+      ...(g.level !== "pass" ? { target: { field: g.name === "demo-noun-leak" || g.name === "scene-grounding" || g.name === "visual-diversity" ? "visual" : "narration", ...(g.scenes.length ? { scenes: g.scenes } : {}) }, fix: g.fixInstruction } : {}),
+    });
+  }
   const mp4 = pr.p("out", `${pr.slug}.mp4`);
   const add = (name: string, ok: boolean, detail: string, level: "warn" | "fail" = "fail", target?: Target) =>
     checks.push({ name, level: ok ? "pass" : level, detail, ...(ok ? {} : { target }) });
@@ -83,7 +100,7 @@ export function qaStage(pr: Project, force = false): boolean {
   else if (!rv.fresh) add("review-fresh", false, "the script changed since the last quality review — run it again", "warn", { field: "pipeline" });
   else {
     if (rv.claims.some(c => c.status !== "fiction") && rv.factCheck !== "web")
-      add("facts-web-checked", false, "facts were judged from the AI's memory only, not checked against sources — re-run the review with Claude Code available", "fail", { field: "pipeline" });
+      add("facts-web-checked", false, "facts were judged from the AI's memory only, not checked against sources — connect a web-capable AI (Claude Code, Anthropic API, or Gemini API) to verify sources", "fail", { field: "pipeline" });
     const fp = fixPlan(rv);
     add("review-verdict", rv.verdict === "PASS", `${rv.total}/100 · ${rv.issues.filter(i => i.severity === "blocker").length} blocker(s) · ${fp.count} major+ issue(s)`, "warn", { field: "narration", scenes: fp.scenes, ...(fp.count ? {} : {}) });
     if (rv.verdict !== "PASS" && fp.count) checks[checks.length - 1].fix = fp.instruction;
@@ -102,9 +119,13 @@ export function qaStage(pr: Project, force = false): boolean {
       const fm = loadFilmMeta(pr);
       add("film-runtime", !!fm?.probeOk, fm ? `continuous template film (${fm.probeSummary}, ${fm.attempts} attempt${fm.attempts === 1 ? "" : "s"})` : "continuous film metadata missing — regenerate visuals", fm?.probeOk ? "warn" : "fail", { field: "visual" });
     }
-    if (pr.style?.graphics === "code") {
+    if (effectiveVisualEngine(pr) === "images") {
+      const missing = script.scenes.filter(sc => !assetSource(pr, sc.id)).map(sc => sc.id);
+      add("placeholder-art", missing.length === 0, missing.length ? `missing real pictures for ${missing.join(", ")} — add pictures, generate them, or switch to a drawn look` : "every scene has an uploaded or generated picture", "fail", { field: "visual", scenes: missing });
+    }
+    if (pr.style?.graphics === "code" || usesFilmMode(pr)) {
       const lk = existsSync(pr.p("look.json")) ? readJson<{ passed: boolean; average: number; scenes: { id: string; score: number }[] }>(pr.p("look.json")) : null;
-      add("look-review", !!lk?.passed, lk ? `diagrams average ${lk.average}/10; below 8: ${lk.scenes.filter(s => s.score < 8).map(s => `${s.id} (${s.score})`).join(", ") || "none"}` : "run the look review (every scene graded from real frames)", "warn");
+      add("look-review", !!lk?.passed, lk ? `visuals average ${lk.average}/10; below 8: ${lk.scenes.filter(s => s.score < 8).map(s => `${s.id} (${s.score})`).join(", ") || "none"}` : "run the look review (every scene graded from real frames)", "warn");
     }
     add("platform-length", dur <= 180, `${dur.toFixed(1)}s (YouTube Shorts allow up to 3 min; TikTok/Reels longer)`, "warn", { field: "narration" });
     add("has-audio", hasAudioStream(mp4), "audio stream present");

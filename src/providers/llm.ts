@@ -11,7 +11,7 @@ import { hasBin, runAsync } from "../lib/util.ts";
 import { extractJson } from "../pipeline/validate.ts";
 
 export interface LlmRequest { system: string; user: string; /** needs live web search/fetch (only providers with `web` are used) */ web?: boolean; /** image files to look at (only providers with `vision` are used) */ images?: string[]; /** offline stand-in for the "mock" provider */ mock?: () => unknown }
-export interface LlmProvider { id: string; label: string; /** can search and read the web */ web?: boolean; /** can look at images */ vision?: boolean; available(): boolean; complete(r: LlmRequest): Promise<string> }
+export interface LlmProvider { id: string; label: string; /** can search and read the web */ web?: boolean; /** can look at images */ vision?: boolean; /** can generate static images via the same API key */ imageGen?: boolean; /** can generate video clips (opt-in only; off by default) */ videoGen?: boolean; available(): boolean; complete(r: LlmRequest): Promise<string> }
 
 const registry = new Map<string, LlmProvider>();
 export const registerProvider = (p: LlmProvider) => registry.set(p.id, p);
@@ -52,8 +52,8 @@ registerProvider({
       args.push("--tools", web ? "WebSearch,WebFetch" : "");
       if (web) args.push("--allowedTools", "WebSearch", "WebFetch");
     }
-    // Pin to claude-opus-5-5 by default (avoids local proxy's "auto" alias resolution to weak model)
-    const model = process.env.CLAUDE_CLI_MODEL?.trim() || "claude-opus-5-5";
+    const configured = claudeCliConfiguredModel();
+    const model = process.env.CLAUDE_CLI_MODEL?.trim() || (configured && configured !== "auto" ? configured : "claude-opus-5-5");
     args.push("--model", model);
     args.push("--output-format", "json");
     const r = await runAsync("claude", args, { input: user, cwd: tmpdir(), timeout: TIMEOUT });
@@ -102,18 +102,24 @@ registerProvider({
 });
 
 registerProvider({
-  id: "gemini", label: "Gemini API", web: true, available: () => !!(process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY),
-  async complete({ system, user, web }) {
+  id: "gemini", label: "Gemini API", web: true, vision: true, imageGen: true, videoGen: true, available: () => !!(process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY),
+  async complete({ system, user, web, images }) {
     const key = (process.env.GEMINI_API_KEY ?? process.env.GOOGLE_API_KEY)!;
     const pinned = process.env.GEMINI_MODEL?.trim();
     const candidates = pinned ? [pinned] : ["gemini-flash-latest", "gemini-flash-lite-latest", "gemini-3.5-flash-lite"];
+    const parts: Record<string, unknown>[] = [];
+    for (const f of images ?? []) {
+      const mime = f.toLowerCase().endsWith(".png") ? "image/png" : f.toLowerCase().endsWith(".webp") ? "image/webp" : "image/jpeg";
+      parts.push({ inline_data: { mime_type: mime, data: readFileSync(f).toString("base64") } });
+    }
+    parts.push({ text: user });
     let lastErr: Error | null = null;
     for (let i = 0; i < candidates.length; i++) {
       const model = candidates[i];
       const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
         method: "POST",
         headers: { "x-goog-api-key": key, "content-type": "application/json" },
-        body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: [{ role: "user", parts: [{ text: user }] }], // Google Search grounding cannot be combined with forced JSON output, so JSON is requested in the prompt instead.
+        body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: [{ role: "user", parts }], // Google Search grounding cannot be combined with forced JSON output, so JSON is requested in the prompt instead.
         ...(web ? { tools: [{ google_search: {} }] } : { generationConfig: { responseMimeType: "application/json" } }) }),
         signal: AbortSignal.timeout(45_000),
       });
@@ -225,11 +231,20 @@ registerProvider({
 
 /** Any OpenAI-compatible endpoint: OpenAI, Ollama (http://localhost:11434/v1), LM Studio, OpenRouter, Groq, … */
 registerProvider({
-  id: "openai", label: "OpenAI-compatible", available: () => !!(process.env.OPENAI_API_KEY || process.env.OPENAI_BASE_URL),
-  async complete({ system, user }) {
+  id: "openai", label: "OpenAI-compatible", vision: true, imageGen: true, available: () => !!(process.env.OPENAI_API_KEY || process.env.OPENAI_BASE_URL),
+  async complete({ system, user, images }) {
     const base = (process.env.OPENAI_BASE_URL ?? "https://api.openai.com/v1").replace(/\/$/, "");
     const model = process.env.OPENAI_MODEL?.trim() || "auto";
     const candidates = model === "auto" ? ["auto", "claude-sonnet-4-5"] : [model];
+    const userContent: unknown = images?.length
+      ? [
+          ...images.map(f => {
+            const mime = f.toLowerCase().endsWith(".png") ? "image/png" : f.toLowerCase().endsWith(".webp") ? "image/webp" : "image/jpeg";
+            return { type: "image_url", image_url: { url: `data:${mime};base64,${readFileSync(f).toString("base64")}` } };
+          }),
+          { type: "text", text: user },
+        ]
+      : user;
     let lastErr: Error | null = null;
     for (let i = 0; i < candidates.length; i++) {
       const m = candidates[i];
@@ -237,7 +252,7 @@ registerProvider({
         const res = await fetch(`${base}/chat/completions`, {
           method: "POST",
           headers: { "content-type": "application/json", ...(process.env.OPENAI_API_KEY ? { authorization: `Bearer ${process.env.OPENAI_API_KEY}` } : {}) },
-          body: JSON.stringify({ model: m, messages: [{ role: "system", content: system }, { role: "user", content: user }] }),
+          body: JSON.stringify({ model: m, messages: [{ role: "system", content: system }, { role: "user", content: userContent }] }),
           signal: AbortSignal.timeout(150_000),
         });
         if (res.ok) {
@@ -329,7 +344,8 @@ export function activeModelOf(id: string): { model: string; isDefault: boolean; 
   switch (id) {
     case "claude-cli": {
       const explicit = process.env.CLAUDE_CLI_MODEL?.trim() ?? "";
-      const fallback = claudeCliConfiguredModel() || "default";
+      const configured = claudeCliConfiguredModel();
+      const fallback = configured && configured !== "auto" ? configured : "claude-opus-5-5";
       return { model: explicit || fallback, isDefault: !explicit, envKey: "CLAUDE_CLI_MODEL" };
     }
     case "anthropic": {
@@ -367,7 +383,11 @@ export function listProviders(setting: string) {
   const chain = new Set(resolveChain(setting).map(p => p.id));
   return [...registry.values()].filter(p => p.id !== "mock").map(p => {
     const m = activeModelOf(p.id);
-    return { id: p.id, label: p.label, available: p.available(), inChain: chain.has(p.id), model: m.model, isDefault: m.isDefault, envKey: m.envKey, ...(m.baseUrl ? { baseUrl: m.baseUrl } : {}) };
+    return {
+      id: p.id, label: p.label, available: p.available(), inChain: chain.has(p.id),
+      web: !!p.web, vision: !!p.vision, imageGen: !!p.imageGen, videoGen: !!p.videoGen,
+      model: m.model, isDefault: m.isDefault, envKey: m.envKey, ...(m.baseUrl ? { baseUrl: m.baseUrl } : {}),
+    };
   });
 }
 export const resolveLlm = (setting: string) => resolveChain(setting)[0]?.id ?? "none";

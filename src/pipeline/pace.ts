@@ -23,7 +23,7 @@ export interface Pace { lengthScale: number; sentencePause: number; sceneTail: n
 export const DEFAULT_PACE: Pace = { lengthScale: 1.45, sentencePause: 0.3, sceneTail: 0.35, wordsPerSecond: 2.0 };
 const ENGINE_PACE: Record<string, Pace> = {
   piper: DEFAULT_PACE,
-  kokoro: { lengthScale: 0.95, sentencePause: 0.15, sceneTail: 0.25, wordsPerSecond: 3.0 },
+  kokoro: { lengthScale: 0.95, sentencePause: 0.15, sceneTail: 0.25, wordsPerSecond: 2.65 },
   elevenlabs: { lengthScale: 1, sentencePause: 0, sceneTail: 0.25, wordsPerSecond: 2.6 },
 };
 export const enginePace = (engine: string): Pace => ENGINE_PACE[engine] ?? { lengthScale: 1, sentencePause: 0.15, sceneTail: 0.3, wordsPerSecond: 2.4 };
