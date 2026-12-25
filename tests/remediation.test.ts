@@ -15,6 +15,8 @@ import { systemPrompt } from "../src/pipeline/prompts.ts";
 import { extractStyleGrammar } from "../src/styles/grammar.ts";
 import { loadFormat } from "../src/project.ts";
 import { loadArtStyle } from "../src/styles.ts";
+import { isGlobalOverlayFinding } from "../src/pipeline/look.ts";
+import { formatElapsed } from "../src/lib/util.ts";
 import type { Script, Timing } from "../src/types.ts";
 
 test("P0: filterRelevantSnippets drops off-topic deep learning hits for PDE queries", () => {
@@ -178,4 +180,19 @@ test("P3: knife-sharpening benchmark stays green under short profile and scene g
   assert.equal(checks.find(c => c.name === "scene-pacing")?.level, "pass");
   assert.equal(checks.find(c => c.name === "visual-change-rate")?.level, "pass");
   assert.equal(checks.find(c => c.name === "audio-matches-script")?.level, "pass");
+});
+
+test("speed/logging: global watermark overlay findings never cap scene graphics", () => {
+  assert.equal(isGlobalOverlayFinding(".wm", 'outside_safe_zone: <div> "@mychannel" is outside the safe area'), true);
+  assert.equal(isGlobalOverlayFinding(".cap", "outside_safe_zone: caption bar"), true);
+  assert.equal(isGlobalOverlayFinding("#s3-g-banner", "outside_safe_zone: banner text"), false);
+  assert.equal(isGlobalOverlayFinding("#gfx-s5", "overlap: label hits axis"), false);
+  assert.equal(formatElapsed(450), "450ms");
+  assert.equal(formatElapsed(4200), "4.2s");
+  assert.equal(formatElapsed(72000), "1m12s");
+});
+
+test("speed/logging: compose suppresses default @mychannel watermark", () => {
+  const src = readFileSync("src/pipeline/compose.ts", "utf8");
+  assert.ok(src.includes('handle !== "@mychannel"'));
 });

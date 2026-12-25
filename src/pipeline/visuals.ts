@@ -52,6 +52,7 @@ export async function visualsStage(pr: Project, force = false) {
     }
     return;
   }
+  const span = log.span("visuals");
   let made = 0, kept = 0, pinned = 0, art = 0, guides = 0;
   const failed: string[] = [];
   let quota = "";
@@ -74,15 +75,16 @@ export async function visualsStage(pr: Project, force = false) {
     if (effectiveVisualEngine(pr) === "scenes") {
       diagrams.push(async () => {
         if (quota) { art++; failed.push(sc.id); return; }   // no point starting more once the quota is hit
+        const t0 = Date.now();
         try {
           // generateGraphic only overwrites the file on success, so a failure keeps the previous diagram.
           const g = await generateGraphic(pr, script, sc.id); made++;
-          log.info(`${sc.id}: animated diagram drawn (${(g.notes ?? "").slice(0, 140)})`);
+          log.info(`${sc.id}: animated diagram drawn in ${((Date.now() - t0) / 1000).toFixed(1)}s (${(g.notes ?? "").slice(0, 120)})`);
           record(pr, id, nodeInputs(pr, id));         // recompute after directStage / directPresenter wrote direction.json
         } catch (e: any) {
           art++; failed.push(sc.id);
           if (/usage limit/i.test(e.message)) { quota = e.message; return; }
-          log.warn(`${sc.id}: ${e.message.slice(0, 300)}`);
+          log.warn(`${sc.id} (${((Date.now() - t0) / 1000).toFixed(1)}s): ${e.message.slice(0, 300)}`);
         }
       });
       continue;
@@ -100,7 +102,10 @@ export async function visualsStage(pr: Project, force = false) {
   }
   if (diagrams.length && !loadDirection(pr)) { const d = await directStage(pr); log.info(`art direction: ${d.concept} (${d.mode}, ${d.fonts.value} / ${d.fonts.label}, motif ${d.motif})${d.repairs ? ` — contrast repairs: ${d.repairs.join("; ")}` : ""}`); }
   if (diagrams.length && presenterFor(pr)) { const b = await directPresenter(pr, script); log.info(`presenter: ${presenterFor(pr)!.def.label} on ${b.filter(x => x.pose !== "off").length}/${b.length} scenes (${b.map((x, i) => x.pose === "off" ? "" : `${script.scenes[i].id} ${x.pose}/${x.mood ?? "neutral"}`).filter(Boolean).join(", ")})`); }
-  await pool(diagrams, Number(process.env.GRAPHICS_CONCURRENCY ?? 4));
+  const concurrency = Number(process.env.GRAPHICS_CONCURRENCY ?? 6);
+  if (diagrams.length) log.info(`drawing ${diagrams.length} scene diagram(s) with concurrency=${Math.min(concurrency, diagrams.length)}…`);
+  await pool(diagrams, concurrency);
+  span.end(`${made} drawn, ${kept} cached, ${failed.length} failed`);
   log.ok(`${made} generated, ${kept} unchanged, ${pinned} pinned (upload/folder), ${art} placeholder art${guides ? `, ${guides} video prompt(s)` : ""}`);
   if (quota) throw new Error(`${quota} ${failed.length} diagram(s) still to draw: ${failed.join(", ")}.`);
   if (failed.length) throw new Error(`${failed.length} diagram(s) could not be drawn (${failed.join(", ")}); run again to retry just those.`);

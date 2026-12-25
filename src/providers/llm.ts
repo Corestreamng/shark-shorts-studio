@@ -56,8 +56,10 @@ registerProvider({
     const model = process.env.CLAUDE_CLI_MODEL?.trim() || (configured && configured !== "auto" ? configured : "claude-opus-5-5");
     args.push("--model", model);
     args.push("--output-format", "json");
-    const r = await runAsync("claude", args, { input: user, cwd: tmpdir(), timeout: TIMEOUT });
-    return parseClaudeCli(r);
+    // Web-search calls hang when connectors are disabled; fail fast (45s) so callers fall back to HTTP search instead of retrying for 17m.
+    const timeout = web ? Number(process.env.CLAUDE_WEB_TIMEOUT_MS ?? 45_000) : TIMEOUT;
+    const r = await runAsync("claude", args, { input: user, cwd: tmpdir(), timeout });
+    return parseClaudeCli(r, { noTimeoutRetry: !!web });
   },
 });
 
@@ -65,7 +67,7 @@ registerProvider({
  * The CLI reports its real outcome as JSON on stdout (stderr only carries notices such as login-expiry warnings).
  * Errors that are worth waiting out (rate limits, overload, 5xx, timeouts) are marked transient so the chain retries.
  */
-export function parseClaudeCli(r: { status: number | null; stdout: string; stderr?: string }): string {
+export function parseClaudeCli(r: { status: number | null; stdout: string; stderr?: string }, opts: { noTimeoutRetry?: boolean } = {}): string {
   let j: any = null;
   try { j = JSON.parse(r.stdout.slice(r.stdout.indexOf("{"))); } catch { /* not JSON: fall through */ }
   if (j && j.type === "result" && !j.is_error && r.status === 0) return String(j.result ?? "");
@@ -73,7 +75,9 @@ export function parseClaudeCli(r: { status: number | null; stdout: string; stder
   const detail = j ? `${j.subtype ?? "error"}${j.api_error_status ? ` ${j.api_error_status}` : ""}: ${String(j.result ?? j.error ?? "").slice(0, 300)}` : (r.stdout || r.stderr || "").slice(-400);
   if (isQuota(detail)) throw new QuotaError(`Claude usage limit reached${detail.match(/resets[^·.\n]*/i) ? ` (${detail.match(/resets[^·.\n]*/i)![0].trim()})` : ""}. Finished work is kept; run the same command again after the reset.`);
   const e = new Error(`claude CLI failed (${r.status}): ${detail}`) as Error & { transient?: boolean };
-  e.transient = isTransient(`${detail} ${j?.api_error_status ?? ""} ${r.status === null ? "timeout" : ""}`);
+  e.transient = opts.noTimeoutRetry && r.status === null
+    ? false
+    : isTransient(`${detail} ${j?.api_error_status ?? ""} ${r.status === null ? "timeout" : ""}`);
   throw e;
 }
 
@@ -633,10 +637,17 @@ export async function completeText(setting: string, req: LlmRequest): Promise<{ 
     try {
       let text = "";
       for (let k = 0; ; k++) {
-        try { text = await p.complete(req); break; } catch (e: any) {
+        const t0 = Date.now();
+        try {
+          text = await p.complete(req);
+          if (process.env.STUDIO_VERBOSE !== "0" && p.id !== "mock") {
+            process.stderr.write(`    [llm] ${p.id} (${activeModelOf(p.id).model}) ${req.web ? "web " : ""}${req.images?.length ? `vision(${req.images.length}) ` : ""}${((Date.now() - t0) / 1000).toFixed(1)}s (${req.user.length}→${text.length}c)\n`);
+          }
+          break;
+        } catch (e: any) {
           const transient = e?.transient ?? isTransient(String(e?.message ?? e));
+          process.stderr.write(`    [llm] ${p.id} failed in ${((Date.now() - t0) / 1000).toFixed(1)}s${transient && k < waits.length ? ` (retrying in ${Math.round(waits[k] / 1000)}s)` : ""}: ${String(e.message).slice(0, 140)}\n`);
           if (!transient || k >= waits.length) throw e;
-          process.stderr.write(`    ${p.id}: transient error, retrying in ${Math.round(waits[k] / 1000)}s (${String(e.message).slice(0, 120)})\n`);
           await sleep(waits[k]);
         }
       }
@@ -668,10 +679,17 @@ export async function completeJson<T>(setting: string, req: LlmRequest, validate
       try {
         let text = "";
         for (let k = 0; ; k++) {
-          try { text = await p.complete({ ...req, user }); break; } catch (e: any) {
+          const t0 = Date.now();
+          try {
+            text = await p.complete({ ...req, user });
+            if (process.env.STUDIO_VERBOSE !== "0" && p.id !== "mock") {
+              process.stderr.write(`    [llm] ${p.id} (${activeModelOf(p.id).model}) ${req.web ? "web " : ""}${req.images?.length ? `vision(${req.images.length}) ` : ""}${((Date.now() - t0) / 1000).toFixed(1)}s (${user.length}→${text.length}c)${tryNo > 0 ? " [repair]" : ""}\n`);
+            }
+            break;
+          } catch (e: any) {
             const transient = e?.transient ?? isTransient(String(e?.message ?? e));
+            process.stderr.write(`    [llm] ${p.id} failed in ${((Date.now() - t0) / 1000).toFixed(1)}s${transient && k < waits.length ? ` (retrying in ${Math.round(waits[k] / 1000)}s)` : ""}: ${String(e.message).slice(0, 140)}\n`);
             if (!transient || k >= waits.length) throw e;
-            process.stderr.write(`    ${p.id}: transient error, retrying in ${Math.round(waits[k] / 1000)}s (${String(e.message).slice(0, 120)})\n`);
             await sleep(waits[k]);
           }
         }

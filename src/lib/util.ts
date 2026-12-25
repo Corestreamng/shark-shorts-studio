@@ -16,11 +16,32 @@ if (WORK !== ROOT) mkdirSync(WORK, { recursive: true });
 /** Optional listener so the API server can stream stage logs to the app. */
 export const logSink: { fn: ((line: string) => void) | null } = { fn: null };
 const emit = (line: string, err = false) => { logSink.fn?.(line.trim()); (err ? console.warn : console.log)(line); };
+/** Format elapsed milliseconds concisely ("850ms", "4.2s", "1m12s"). */
+export function formatElapsed(ms: number): string {
+  if (ms < 1000) return `${Math.round(ms)}ms`;
+  const s = ms / 1000;
+  if (s < 60) return `${s.toFixed(1)}s`;
+  const m = Math.floor(s / 60);
+  return `${m}m${Math.round(s - m * 60).toString().padStart(2, "0")}s`;
+}
+
 export const log = {
   step: (m: string) => emit(`\n▶ ${m}`),
   ok: (m: string) => emit(`  ✓ ${m}`),
   warn: (m: string) => emit(`  ! ${m}`, true),
   info: (m: string) => emit(`    ${m}`),
+  /** Start a timed span and return an end() helper that logs elapsed duration. */
+  span: (label: string) => {
+    const t0 = Date.now();
+    return {
+      ms: () => Date.now() - t0,
+      end: (detail = "") => {
+        const dt = formatElapsed(Date.now() - t0);
+        emit(`    [${label}] done in ${dt}${detail ? ` — ${detail}` : ""}`);
+        return Date.now() - t0;
+      },
+    };
+  },
 };
 
 export function readJson<T>(path: string): T {

@@ -129,25 +129,39 @@ async function captureStrips(pr: Project, script: Script, timing: Timing, ids: s
   return out;
 }
 
-/** HyperFrames' own verification, mapped to scenes. Only findings a redraw can fix are kept. */
-async function checkFindings(pr: Project, timing: Timing, script: Script): Promise<Record<string, string[]>> {
-  const r = await runAsync(...hf("check", [ ".", "--json", "--samples", String(Math.min(40, script.scenes.length * 2)), "--no-cache", "--budget", "300s"]), { cwd: pr.p("video"), timeout: 420_000 });
+/** True when a HyperFrames finding belongs to global composition chrome (watermark, caption bar, texture), not a scene SVG. */
+export function isGlobalOverlayFinding(selector: string, message: string): boolean {
+  const s = `${selector} ${message}`;
+  return /(?:^|[\s.#>])(wm|cap|bar-progress|tex|prog)\b|"@mychannel"|\bwatermark\b/i.test(s) && !/#s\d+-g-/.test(selector);
+}
+
+/** HyperFrames' own verification, mapped to scenes. Global shell overlays are separated so they never trigger futile scene redraws. */
+async function checkFindings(pr: Project, timing: Timing, script: Script, targetIds?: string[]): Promise<{ scenes: Record<string, string[]>; global: string[] }> {
+  const samples = Math.min(24, Math.max(8, (targetIds?.length ?? script.scenes.length) * 2));
+  const r = await runAsync(...hf("check", [ ".", "--json", "--samples", String(samples), "--no-cache", "--budget", "300s"]), { cwd: pr.p("video"), timeout: 420_000 });
   const out: Record<string, string[]> = {};
+  const global: string[] = [];
   let j: any;
-  try { j = JSON.parse(r.stdout.slice(r.stdout.indexOf("{"))); } catch { return out; }
+  try { j = JSON.parse(r.stdout.slice(r.stdout.indexOf("{"))); } catch { return { scenes: out, global }; }
   const sceneAt = (t: number) => script.scenes[Math.max(0, timing.scenes.findIndex(s => t >= s.start && t < s.start + s.duration))]?.id;
   for (const sec of ["runtime", "layout", "contrast", "craft"]) {
     for (const f of j?.[sec]?.findings ?? []) {
       if (f.severity === "info") continue;
       const sel = String(f.selector ?? "");
+      const msg = String(f.message ?? "").slice(0, 220);
+      const formatted = `${f.code}: ${msg}${f.fixHint ? ` (hint: ${String(f.fixHint).slice(0, 160)})` : ""}`;
+      if (isGlobalOverlayFinding(sel, msg)) {
+        global.push(formatted);
+        continue;
+      }
       const m = sel.match(/#(s\d+)-g-/) ?? sel.match(/#gfx-(s\d+)/);
       const ts: number[] = f.times ?? (typeof f.time === "number" ? [f.time] : []);
       const ids = m ? [m[1]] : [...new Set(ts.map(sceneAt).filter(Boolean))] as string[];
-      for (const id of ids) (out[id] ??= []).push(`${f.code}: ${String(f.message).slice(0, 220)}${f.fixHint ? ` (hint: ${String(f.fixHint).slice(0, 160)})` : ""}`);
+      for (const id of ids) (out[id] ??= []).push(formatted);
     }
   }
   for (const k of Object.keys(out)) out[k] = [...new Set(out[k])].slice(0, 6);
-  return out;
+  return { scenes: out, global: [...new Set(global)].slice(0, 8) };
 }
 
 /**
@@ -180,12 +194,14 @@ async function grade(
 ): Promise<Record<string, { score: number; problems: string[]; fix: string }>> {
   const ids = Object.keys(strips);
   const res: Record<string, { score: number; problems: string[]; fix: string }> = {};
-  for (let k = 0; k < ids.length; k += 5) {
-    const batch = ids.slice(k, k + 5);
-    const d = loadDirection(pr);
-    const header = grammar
-      ? `LOCKED STYLE: ${grammar.label} (${grammar.mode} ground ${grammar.palette.ground}, ink ${grammar.palette.ink}, accent ${grammar.palette.accent}, accent2 ${grammar.palette.accent2}).\n`
-      : d ? `ART DIRECTION: ${d.concept} (${d.mode} ground ${d.palette.ground}, ink ${d.palette.ink}, accent ${d.palette.accent}, secondary ${d.palette.accent2}).\n` : "";
+  const d = loadDirection(pr);
+  const header = grammar
+    ? `LOCKED STYLE: ${grammar.label} (${grammar.mode} ground ${grammar.palette.ground}, ink ${grammar.palette.ink}, accent ${grammar.palette.accent}, accent2 ${grammar.palette.accent2}).\n`
+    : d ? `ART DIRECTION: ${d.concept} (${d.mode} ground ${d.palette.ground}, ink ${d.palette.ink}, accent ${d.palette.accent}, secondary ${d.palette.accent2}).\n` : "";
+  const batches: string[][] = [];
+  for (let k = 0; k < ids.length; k += 5) batches.push(ids.slice(k, k + 5));
+  // Run grading batches concurrently for 2-3x faster look reviews.
+  await Promise.all(batches.map(async batch => {
     const user = header + batch.map((id, n) => {
       const sc = script.scenes.find(s => s.id === id)!;
       return `IMAGE ${n + 1} = scene ${id}: SAY "${sc.narration}" | EXPECTED VISUAL: "${sc.visual.prompt}"${sc.visual.setting ? ` | SETTING: ${sc.visual.setting}` : ""}`;
@@ -196,7 +212,7 @@ async function grade(
       return arr.map((x: any) => ({ id: String(x?.id), score: Math.max(0, Math.min(10, Number(x?.score) || 0)), problems: (Array.isArray(x?.problems) ? x.problems : []).map(String).slice(0, 6), fix: String(x?.fix ?? "") }));
     });
     for (const x of r.value) if (batch.includes(x.id)) res[x.id] = x;
-  }
+  }));
   return res;
 }
 
@@ -225,7 +241,7 @@ function captureStripsFromMp4(mp4: string, timing: Timing, script: Script, dir: 
   return out;
 }
 
-export async function lookStage(pr: Project, maxPasses = 2): Promise<LookReport> {
+export async function lookStage(pr: Project, maxPasses = 1): Promise<LookReport> {
   const engine = effectiveVisualEngine(pr);
   const canSee = pr.config.providers.llm === "mock" || resolveChain(pr.config.providers.llm).some(p => p.vision);
   if (!canSee) throw new Error("No AI that can look at images is available (connect Claude Code, Anthropic API, Gemini API, or an OpenAI vision model).");
@@ -281,16 +297,30 @@ export async function lookStage(pr: Project, maxPasses = 2): Promise<LookReport>
   let todo = script.scenes.map(s => s.id);
   let pass = 0;
   for (; pass <= maxPasses && todo.length; pass++) {
+    const passSpan = log.span(`look pass ${pass + 1}`);
     composeStage(pr, true);
     const timing = readJson<Timing>(pr.p("timing.json"));
-    log.info(`pass ${pass + 1}: capturing ${todo.length} scene(s)…`);
-    let strips: Record<string, string>, findings: Record<string, string[]>, errors: Record<string, string[]>, grades: Record<string, { score: number; problems: string[]; fix: string }>;
+    log.info(`pass ${pass + 1}/${maxPasses + 1}: capturing ${todo.length} scene(s)…`);
+    let strips: Record<string, string>, findings: Record<string, string[]>, globalFindings: string[] = [], errors: Record<string, string[]>, grades: Record<string, { score: number; problems: string[]; fix: string }>;
     try {
+      const sCap = log.span("look:capture");
       strips = await captureStrips(pr, script, timing, todo, pr.p("look", `pass-${pass + 1}`));
+      sCap.end(`${Object.keys(strips).length} strip(s)`);
       if (!Object.keys(strips).length) throw new Error("frame capture produced no scene strips");
-      findings = await checkFindings(pr, timing, script);
+      const sChk = log.span("look:hf-check");
+      const cf = await checkFindings(pr, timing, script, todo);
+      findings = cf.scenes;
+      globalFindings = cf.global;
+      sChk.end(`${Object.values(findings).flat().length} scene finding(s), ${globalFindings.length} global`);
+      if (globalFindings.length) {
+        log.info(`[GLOBAL] overlay finding(s) ignored for per-scene scoring: ${globalFindings.slice(0, 3).join(" | ")}`);
+      }
+      const sCon = log.span("look:console-errors");
       errors = consoleErrors(pr);
+      sCon.end(`${Object.values(errors).flat().length} error(s)`);
+      const sGrd = log.span("look:grade");
       grades = await grade(pr, script, strips, grammar, "scenes");
+      sGrd.end(`${Object.keys(grades).length} graded`);
     } catch (e: any) {
       // Keep the best graphics already accepted so a capture/reviewer failure never leaves a worse composition behind.
       for (const [id, b] of best) if (b.g) writeJson(graphicPath(pr, id), b.g);
@@ -327,17 +357,22 @@ export async function lookStage(pr: Project, maxPasses = 2): Promise<LookReport>
       log[score >= BAR ? "ok" : "info"](`${id}: ${score}/10${score < BAR ? ` — ${[...gr.problems, ...f].slice(0, 2).join("; ").slice(0, 200)}` : ""}`);
       if (score < BAR && pass < maxPasses) redo.push(id);
     }
-    const n = Number(process.env.GRAPHICS_CONCURRENCY ?? 4);
-    for (let k = 0; k < redo.length; k += n) {
-      await Promise.all(redo.slice(k, k + n).map(async id => {
-        const row = report.get(id)!;
-        try {
-          await generateGraphic(pr, script, id, { previous: loadGraphic(pr, id), feedback: [...row.problems.map(p => `seen in the rendered frames: ${p}`), ...row.findings.map(f => `automatic check: ${f}`), row.fix && `art director's fix: ${row.fix}`].filter(Boolean) as string[] });
-          row.redraws++;
-          log.info(`${id}: redrawn`);
-        } catch (e: any) { log.warn(`${id}: redraw failed (${e.message.slice(0, 120)})`); }
-      }));
+    const n = Number(process.env.GRAPHICS_CONCURRENCY ?? 6);
+    if (redo.length) {
+      const sRedraw = log.span("look:redraw");
+      for (let k = 0; k < redo.length; k += n) {
+        await Promise.all(redo.slice(k, k + n).map(async id => {
+          const row = report.get(id)!;
+          try {
+            await generateGraphic(pr, script, id, { previous: loadGraphic(pr, id), feedback: [...row.problems.map(p => `seen in the rendered frames: ${p}`), ...row.findings.map(f => `automatic check: ${f}`), row.fix && `art director's fix: ${row.fix}`].filter(Boolean) as string[] });
+            row.redraws++;
+            log.info(`${id}: redrawn`);
+          } catch (e: any) { log.warn(`${id}: redraw failed (${e.message.slice(0, 120)})`); }
+        }));
+      }
+      sRedraw.end(`${redo.length} scene(s)`);
     }
+    passSpan.end(`${redo.length} queued for redraw`);
     todo = redo;
   }
   // Leave the composition matching the kept graphics.

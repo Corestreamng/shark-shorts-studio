@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, writeFileSync, appendFileSync } from "node:fs";
 import { join } from "node:path";
-import { ROOT, ensureDir, log, run, readJson } from "../lib/util.ts";
+import { ROOT, ensureDir, formatElapsed, log, run, runAsync, readJson } from "../lib/util.ts";
 import { chromePath, dataDir, hyperframesCmd } from "../lib/paths.ts";
 import { hasAudioStream } from "../lib/media.ts";
 import { browserStatus } from "../resources.ts";
@@ -59,12 +59,21 @@ export async function renderStage(pr: Project, force = false, opts: { quality?: 
   const bq = existsSync(pr.p("brief.json")) ? readJson<{ renderQuality?: "draft" | "looks" | "delivery" }>(pr.p("brief.json")).renderQuality : undefined;
   const quality = opts.quality ?? bq ?? (process.env.STUDIO_RENDER_QUALITY as "draft" | "looks" | "delivery" | undefined);
   const workers = Number(process.env.STUDIO_RENDER_WORKERS) || undefined;
-  run(bin, [
-    ...pre, "render", "--output", out,
-    ...(quality ? ["--quality", quality] : []),
-    ...(fps ? ["--fps", String(fps)] : []),
-    ...(workers ? ["--workers", String(workers), "--no-low-memory-mode"] : []),
-  ], { cwd: pr.p("video") });
+  const renderSpan = log.span("render");
+  log.info(`hyperframes render started (quality=${quality ?? "default"}${fps ? `, fps=${fps}` : ""}${workers ? `, workers=${workers}` : ""})…`);
+  const hb = setInterval(() => log.info(`render still running (${formatElapsed(renderSpan.ms())})…`), 20_000);
+  try {
+    const r = await runAsync(bin, [
+      ...pre, "render", "--output", out,
+      ...(quality ? ["--quality", quality] : []),
+      ...(fps ? ["--fps", String(fps)] : []),
+      ...(workers ? ["--workers", String(workers), "--no-low-memory-mode"] : []),
+    ], { cwd: pr.p("video"), timeout: 1_800_000 });
+    if (r.status !== 0) throw new Error(`${bin} render failed (${r.status})\n${(r.stderr || r.stdout).slice(-1500)}`);
+  } finally {
+    clearInterval(hb);
+  }
+  renderSpan.end(out);
   record(pr, "render", inputsAtStart);
   log.ok(out);
 

@@ -301,7 +301,9 @@ export function composeStage(pr: Project, force = false) {
   }).join("\n");
 
   const pres = presenterLayer(pr, script, timing, vdir);
-  const wm = pr.config.channel.watermark ? `<div class="wm">${escapeHtml(pr.config.channel.handle)}</div>` : "";
+  // Skip rendering the default placeholder handle "@mychannel" so it never pollutes compositions or triggers safe-zone warnings.
+  const handle = (pr.config.channel.handle ?? "").trim();
+  const wm = pr.config.channel.watermark && handle && handle !== "@mychannel" ? `<div class="wm">${escapeHtml(handle)}</div>` : "";
 
   const html = `<!doctype html>
 <html lang="${pr.config.voice.language}">
@@ -360,7 +362,7 @@ ${W > H ? `.gfx-in{display:flex;align-items:center;justify-content:center}
 .gfx-in .mono,.gfx-in [font-family*="Mono"],.gfx-in [font-family*="mono"]{font-family:'IBM Plex Mono',monospace}
 .cap.serif-fill{${W > H ? `top:44px;bottom:auto;left:160px;right:160px;font-size:46px` : `top:300px;bottom:auto;left:130px;right:170px;font-size:60px`};font-family:'EB Garamond',Georgia,serif;font-weight:500;line-height:1.2;letter-spacing:0;text-transform:none;text-shadow:0 2px 18px rgba(0,0,0,.9)}
 .cap.serif-fill .w{color:#6a6e77;margin:0 .1em}
-.wm{position:absolute;left:90px;top:120px;font-size:30px;font-weight:700;opacity:.55}
+.wm{position:absolute;${W > H ? "left:140px;top:44px" : "left:130px;top:185px"};font-size:28px;font-weight:700;opacity:.55;pointer-events:none}
 ${pres.css}
 ${dir ? directionCss(dir, W, H) : ""}
 .gfx{background:transparent!important}
