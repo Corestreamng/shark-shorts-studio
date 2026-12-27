@@ -191,7 +191,7 @@ final class Site
             $li = implode('', array_map(fn ($x) => '<li>' . Http::e($x) . '</li>', $lines))
                 . ($p['priority'] ? '<li>Ahead of free videos in the queue</li>' : '') . ($p['watermark'] ? '<li class="less">Small "Made with Shark Shorts Studio" line on videos</li>' : '<li>No credit line on videos</li>');
             $cards .= '<div class="plan"><h2>' . Http::e($p['name']) . '</h2><span class="note">' . Http::e($p['blurb']) . '</span><div class="cost">' . ($p['free'] ? 'Free' : Http::e($price['text'])) . '</div><span class="note">' . ($p['free'] ? 'No card needed. Stays free.' : ($year ? 'a year. Cancel any time.' : 'a month. Cancel any time.')) . '</span><ul>' . $li . '</ul>'
-                . '<a class="button' . ($p['free'] ? ' quiet' : '') . '" href="' . self::to('/app/') . ($p['free'] ? '' : '?' . Http::e(http_build_query(['plan' => $p['code'], 'per' => $year ? 'year' : 'month', 'in' => $cur]))) . '">' . ($p['free'] ? 'Start free' : 'Choose ' . Http::e($p['name'])) . '</a></div>';
+                . '<a class="button' . ($p['free'] ? ' quiet' : '') . '" href="' . self::to('/app/') . ($p['free'] ? ($own ? '?ai=own' : '') : '?' . Http::e(http_build_query(['plan' => $p['code'], 'per' => $year ? 'year' : 'month', 'in' => $cur]))) . '">' . ($p['free'] ? 'Start free' : 'Choose ' . Http::e($p['name'])) . '</a></div>';
         }
         $packs = '';
         if (!$own && $c['packs']) {

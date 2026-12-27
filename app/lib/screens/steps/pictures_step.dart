@@ -178,7 +178,7 @@ class PicturesStep extends StatelessWidget {
           margin: EdgeInsets.zero,
           clipBehavior: Clip.antiAlias,
           child: ExpansionTile(
-            title: const Text('Project media folder'),
+            title: const Text('Media folder'),
             subtitle: const Text('Use your own screenshots, images or clips from a folder'),
             shape: const Border(),
             children: const [_MediaFolderCard()],
@@ -260,7 +260,7 @@ class _MediaFolderCardState extends State<_MediaFolderCard> {
     final guides = ((scan?['guides'] as List?) ?? const []).cast<Json>();
     final matches = ((scan?['matches'] as List?) ?? const []).cast<Json>();
     return Section(
-      title: 'Project media folder',
+      title: 'Media folder',
       help: 'Point to a folder of screenshots, images, GIFs, video clips or .md guides. Your files always win over generated art.',
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Container(

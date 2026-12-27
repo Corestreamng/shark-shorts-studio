@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'guide_screen.dart';
 import '../saas/plan_screen.dart';
+import '../saas/switch_screen.dart';
 import '../api.dart';
 import '../main.dart';
 import '../state.dart';
@@ -34,7 +35,13 @@ class _HomeScreenState extends State<HomeScreen> {
     // Someone who pressed "Choose Creator" on the website lands on that plan.
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       final want = await Scope.read(context).saas?.takeWantedPlan();
-      if (want != null && mounted) await openPlan(context, want: want['plan'], per: want['per'], currency: want['in']);
+      if (want == null || !mounted) return;
+      // Free with their own AI: the next thing needed is their key.
+      if (want['plan'] == null) {
+        if ((Scope.read(context).account?['ai'] as Map?)?['mode'] != 'own') await openSwitch(context, 'own');
+      } else {
+        await openPlan(context, want: want['plan'], per: want['per'], currency: want['in']);
+      }
     });
   }
 
@@ -321,7 +328,7 @@ void _showAccessSheet(BuildContext context, AppState s) {
             ),
             const SizedBox(height: 12),
           ],
-          Text('CLI (shares the same projects & models)', style: Theme.of(c).textTheme.labelLarge?.copyWith(color: tk.seafoam)),
+          Text('CLI (shares the same videos and models)', style: Theme.of(c).textTheme.labelLarge?.copyWith(color: tk.seafoam)),
           const SizedBox(height: 6),
           Row(
             children: [

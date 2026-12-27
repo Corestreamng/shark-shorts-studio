@@ -19,7 +19,7 @@ class SaasSession {
   String? error;
   StreamSubscription<Uri>? _links;
 
-  /// The plan someone chose on the website before they had an account. Read once, after they are in.
+  /// The plan, or their own AI, that someone chose on the website before they had an account. Read once, after they are in.
   Future<Map<String, String>?> takeWantedPlan() async {
     final p = await SharedPreferences.getInstance();
     final want = p.getString('saas.want');
@@ -37,7 +37,7 @@ class SaasSession {
     } on ApiException catch (e) {
       error = e.message;
     }
-    if (_opened.queryParameters['plan'] != null) await p.setString('saas.want', _opened.query); // kept through the Google sign-in and the email check
+    if (_opened.queryParameters['plan'] != null || _opened.queryParameters['ai'] == 'own') await p.setString('saas.want', _opened.query); // kept through the Google sign-in and the email check
     if (kIsWeb) {
       final back = Uri.splitQueryString(_opened.fragment.replaceFirst(RegExp(r'^/'), ''))['code'];
       if (back != null && await _finish(back)) return null;

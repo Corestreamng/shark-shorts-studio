@@ -166,7 +166,7 @@ class _ProjectScreenState extends State<ProjectScreen> {
         if (v == 'delete') {
           final ok = await showDialog<bool>(context: context, builder: (c) => AlertDialog(
             title: const Text('Delete this video?'),
-            content: const Text('The script, voice, pictures and video files for this project will be permanently removed from this workspace.'),
+            content: const Text('The script, voice, pictures and video files for this video will be removed for good.'),
             actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')), FilledButton(style: FilledButton.styleFrom(backgroundColor: Palette.bad), onPressed: () => Navigator.pop(c, true), child: const Text('Delete'))],
           ));
           if (ok == true && context.mounted) {

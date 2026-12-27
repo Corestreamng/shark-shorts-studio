@@ -383,7 +383,7 @@ class AppState extends ChangeNotifier {
           job = {
             ...?job,
             'state': 'error',
-            'error': isSaas ? 'We lost the connection. Your video is still being made. Check your internet, then open this project again.' : 'Lost connection to studio server while polling job.',
+            'error': isSaas ? 'We lost the connection. Your video is still being made. Check your internet, then open this video again.' : 'Lost connection to studio server while polling job.',
           };
           notifyListeners();
         }

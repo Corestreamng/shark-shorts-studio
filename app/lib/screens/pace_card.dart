@@ -91,7 +91,7 @@ class _PaceCardState extends State<PaceCard> {
       final p = r['pace'] as Json;
       setState(() => v = _num(p['current'] as Json));
       widget.onSaved(r);
-      if (mounted) toast(context, pace == null ? 'Pace reset to the defaults' : 'Pace saved — projects re-voice on their next run');
+      if (mounted) toast(context, pace == null ? 'Pace reset to the defaults' : 'Pace saved — videos get the new voice timing the next time they are made');
     } on ApiException catch (e) {
       if (mounted) toast(context, e.message, error: true);
     }

@@ -583,7 +583,7 @@ class _StageHeader extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             isEditing
-                ? 'Changes here update this project directly — no duplicate project is created, and your existing script is kept until you rewrite it.'
+                ? 'Changes here update this video. Your script is kept until you rewrite it.'
                 : 'Say what it is about and pick a look. You can change everything afterwards.',
             style: t.textTheme.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
           ),

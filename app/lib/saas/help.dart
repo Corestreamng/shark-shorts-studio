@@ -19,7 +19,7 @@ Future<void> showLimit(BuildContext context, ApiException e) async {
         'videos' => 'All videos used this month',
         'tokens' => 'All AI writing used this month',
         'length' => 'Too long for your plan',
-        'projects' => 'No room for another project',
+        'projects' => 'No room for another video',
         'storage' => 'Your storage is full',
         _ => 'Your plan does not cover this',
       }),
@@ -56,7 +56,7 @@ Future<void> contactSupport(BuildContext context, {String slug = ''}) async {
       title: const Text('Contact support'),
       content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
         TextField(controller: text, autofocus: true, minLines: 3, maxLines: 8, maxLength: 4000, decoration: const InputDecoration(labelText: 'What do you need help with?')),
-        Text(slug.isEmpty ? 'We answer here in the app and by email.' : 'We answer here in the app and by email. What happened last in this project is sent along, so we can see the problem.', style: Theme.of(c).textTheme.bodySmall),
+        Text(slug.isEmpty ? 'We answer here in the app and by email.' : 'We answer here in the app and by email. What happened last with this video is sent along, so we can see the problem.', style: Theme.of(c).textTheme.bodySmall),
       ]),
       actions: [
         TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
@@ -88,7 +88,7 @@ class UpdateScreen extends StatelessWidget {
                 const SizedBox(height: 16),
                 Text('Update the app', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
                 const SizedBox(height: 8),
-                const Text('This version no longer works with the service. Your projects and videos are safe.', textAlign: TextAlign.center),
+                const Text('This version no longer works with the service. Your videos are safe.', textAlign: TextAlign.center),
                 const SizedBox(height: 16),
                 FilledButton(
                   onPressed: () => kIsWeb

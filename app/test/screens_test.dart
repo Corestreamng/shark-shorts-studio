@@ -745,10 +745,10 @@ void main() {
       await t.tap(tab.last);
       await t.pump(const Duration(milliseconds: 300));
       expect(find.text('Needs pictures'), findsOneWidget);
-      expect(find.text('Project media folder'), findsOneWidget);
-      await t.ensureVisible(find.text('Project media folder'));
+      expect(find.text('Media folder'), findsOneWidget);
+      await t.ensureVisible(find.text('Media folder'));
       await t.pumpAndSettle();
-      await t.tap(find.text('Project media folder'));
+      await t.tap(find.text('Media folder'));
       await t.pumpAndSettle();
       expect(find.text('Match and pin files'), findsOneWidget);
       await t.scrollUntilVisible(find.text('Needs a 4s clip'), 300, scrollable: find.byType(Scrollable).first);

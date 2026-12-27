@@ -130,7 +130,7 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
           content: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 460),
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Models, voices and the renderer browser live here, separate from your project files.'),
+              const Text('Models, voices and the renderer browser live here, separate from your videos.'),
               const SizedBox(height: 12),
               Row(children: [
                 Expanded(child: TextField(controller: ctrl, decoration: const InputDecoration(labelText: 'Folder path'))),
