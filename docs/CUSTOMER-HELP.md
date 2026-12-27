@@ -1,6 +1,8 @@
 # Helping customers
 
-Public answers are on `/help`, written in `saas/src/Site.php` (`FAQ`). In the app, **Guide** explains each step and **Contact support** sends the project's last steps to admin > Support.
+Public answers are on `/help`, written in `saas/src/Site.php` (`FAQ`). In the app, **Guide** explains each step and **Contact support** sends the project's last steps to admin > Support. Your answer goes by email and also shows in the app under Settings > Help and messages.
+
+**Settings** in the app: My videos (what each new video starts with), AI and plan, Account, Notifications, Storage, Help and messages.
 
 ## Common questions
 
@@ -16,9 +18,13 @@ Public answers are on `/help`, written in `saas/src/Site.php` (`FAQ`). In the ap
 
 **I want a refund.** The rules are on `/refunds`. Admin > Payments > Refund.
 
-**I want to stop.** The app > Your plan > Cancel plan. On Android: on the website, same account.
+**I want our AI instead of my own, or the other way.** Settings > AI and plan > Change. The plan and the AI change together, and the screen says what ends, what starts and what is due before anything happens.
 
-**Delete everything.** The app > Account > Delete account, or `/delete-account`.
+**My AI key stopped working.** Settings > AI and plan > Fix my key. Their work waits; they are not moved to our AI or charged without asking.
+
+**I want to stop.** The app > Settings > AI and plan > Cancel plan. On Android: on the website, same account.
+
+**Delete everything.** The app > Settings > Account > Delete account, or `/delete-account`.
 
 ## How to answer
 

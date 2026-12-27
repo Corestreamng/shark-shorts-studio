@@ -22,6 +22,9 @@ Dollars need international payments switched on by Paystack for your business ac
 
 | Event | Result |
 |---|---|
+| Change between our AI and their own | plan and AI change together. Unused days come off the new price; if more is left than it costs, the change waits for the end of the paid period. A failed payment changes nothing |
+| To their own AI | the key is tested first |
+| To our AI | the saved key is deleted when the change happens |
 | Upgrade | starts now; the customer pays the difference for the days left |
 | Downgrade | at the end of the paid period |
 | Cancel | works until the end of the paid period, then free. Projects stay |

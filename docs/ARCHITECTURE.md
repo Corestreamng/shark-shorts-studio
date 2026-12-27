@@ -39,6 +39,7 @@
 - `script.json` changes only through `commitScript` (`src/engine/history.ts`), so every version can be restored.
 - A step is up to date only when the hashes of its inputs, saved in `manifest.json`, equal the current ones (`src/engine/graph.ts`).
 - Limits live in one place, `saas/src/Plan.php`. Nothing else decides what a customer may do.
+- Moving between our AI and a customer's own goes through `saas/src/Switching.php`; `Ai::apply` is the one place that changes which AI writes. A queued job keeps the AI it started with.
 - Payment providers implement `saas/src/Pay/Provider.php`. Adding one does not touch plans, limits or the app. See [BILLING.md](BILLING.md).
 
 ## Folders of the service
