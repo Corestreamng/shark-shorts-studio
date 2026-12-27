@@ -11,6 +11,16 @@ Formats: `explainer` (2-3 min, live diagrams), `howto`, `animated-story`, `stick
 [![CI](https://github.com/Corestreamng/shark-shorts-studio/actions/workflows/ci.yml/badge.svg)](https://github.com/Corestreamng/shark-shorts-studio/actions/workflows/ci.yml)
 CI renders a real video on Linux, macOS and Windows on every push. It also builds the web app, the Android app and the server image.
 
+## Two ways to use it
+
+| | Hosted service | Your own studio |
+|---|---|---|
+| What | People sign up and make videos in the browser or the Android app | The same engine, installed on your computer or server |
+| Code | `saas/` around the engine | the engine and `app/` |
+| Start | [docs/README.md](docs/README.md): release, move, billing, admin, security | below |
+
+The rest of this page is about your own studio.
+
 ## Install
 
 ### Desktop app (easiest — Linux, macOS, Windows)
@@ -140,8 +150,7 @@ begging CTAs, long scenes, loudness off -14 LUFS, runtime outside the format's t
 - Judge every video by the retention graph, not views: fix the first big drop.
 
 ## Roadmap
-Kokoro TTS provider · image-to-video provider for the mythic format · Whisper alignment for non-ElevenLabs word timings ·
-batch topic queue · analytics log feeding back into prompts.
+[docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Quality tools (CLI and app share one engine)
 
@@ -181,4 +190,4 @@ Claude usage limits: when the plan's limit is hit, stages stop with the reset ti
 Shark Shorts Studio is made by **walshak** ([github.com/walshak](https://github.com/walshak)) and **Corestreamng** ([github.com/Corestreamng](https://github.com/Corestreamng)).
 Source: [walshak/shark-shorts-studio](https://github.com/walshak/shark-shorts-studio) · [Corestreamng/shark-shorts-studio](https://github.com/Corestreamng/shark-shorts-studio). Releases and CI run on the Corestreamng repository.
 The logo is original artwork in [`branding/`](branding/); `branding/make-icons.sh` regenerates every app icon from it.
-Third-party engines (HyperFrames, GSAP, Kokoro, ffmpeg, Flutter) keep their own licences; see [docs/PLAN-local-engines.md](docs/PLAN-local-engines.md).
+Third-party engines (HyperFrames, GSAP, Kokoro, ffmpeg, Flutter) keep their own licences; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

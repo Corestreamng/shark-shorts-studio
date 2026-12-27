@@ -160,7 +160,7 @@ class _PlanScreenState extends State<PlanScreen> {
     final limit = videos['limit'] as num?;
     final status = switch (sub?['status']) {
       null => 'Free. It never turns into a paid plan by itself.',
-      'past_due' => 'We could not charge your card. Choose your plan again below to pay before ${dayOf(sub!['endsAt'])}.',
+      'past_due' => canBuyHere ? 'We could not charge your card. Choose your plan again below to pay with another card. We also try again by ourselves for a few days.' : 'The last payment did not go through.',
       _ when sub!['cancelAtEnd'] == true => 'Ends on ${dayOf(sub['endsAt'])}. You will not be charged again.',
       _ when sub['next'] != null => 'Changes to ${sub['next']} on ${dayOf(sub['endsAt'])}.',
       _ when sub['renews'] == true => '${sub['price']} ${sub['period'] == 'year' ? 'a year' : 'a month'}. Renews on ${dayOf(sub['endsAt'])}.',

@@ -15,6 +15,9 @@ $tx = function (string $ref, string $status) use (&$s) {
 if ($path === '/_set') {
     $s = array_replace_recursive($s, $in);
     $out = ['ok' => true];
+} elseif (isset($s['fixed'][$path])) { // an exact answer the test prepared: [status, body]
+    http_response_code($s['fixed'][$path][0]);
+    $out = $s['fixed'][$path][1];
 } elseif ($path === '/_state') {
     $out = $s;
 } elseif ($path === '/transaction/initialize') {

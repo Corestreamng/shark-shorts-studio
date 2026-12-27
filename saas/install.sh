@@ -1,10 +1,10 @@
 #!/bin/bash
-# Install or update on a CloudLinux cPanel account. Run from anywhere:  bash ~/shorts-studio/saas/install.sh
+# First install on a CloudLinux cPanel account (later versions: saas/update.sh). Run from anywhere:  bash ~/shorts-studio/saas/install.sh
 # Safe to run again: it never overwrites saas/.env.
 set -euo pipefail
 SAAS="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(dirname "$SAAS")"
-URL="${APP_URL:-https://shark-shorts-studio.corestream.ng}"
+URL="${APP_URL:-}"
 step() { printf '\n== %s\n' "$*"; }
 case "$ROOT/" in */public_html/*|"$HOME"/*.*.*/*) echo "Install outside the web folder, for example ~/shorts-studio (this is $ROOT)."; exit 1 ;; esac
 
@@ -23,6 +23,7 @@ step "Node packages";  (cd "$ROOT" && npm ci --include=dev --no-audit --no-fund)
 step "PHP packages";   (cd "$SAAS" && composer install --no-dev --no-interaction)
 
 if [ ! -f "$SAAS/.env" ]; then
+  [[ "$URL" == https://* ]] || { echo "Say which address it will have:  APP_URL=https://shorts.example.com bash $0"; exit 1; }
   step "Creating saas/.env"
   KEY=$(php -r 'echo base64_encode(random_bytes(32));')
   CHROME=""; [ -x "$HOME/chrome-headless" ] && CHROME="$HOME/chrome-headless"
@@ -42,7 +43,7 @@ fi
 step "Extra looks (needed)"
 [ -d "$STORAGE/engine-data/explainer-video/core" ] || (cd "$ROOT" && EXPLAINER_ROOT="$STORAGE/engine-data/explainer-video" node scripts/explainer-setup.ts)
 step "Local voice"
-bash "$SAAS/setup-voice.sh" || echo "The voice did not install; videos will be silent until it does. Send me the lines above."
+bash "$SAAS/setup-voice.sh" || echo "The voice did not install; videos will be silent until it does. The lines above say why."
 
 step "Database"
 if grep -q '^DB_NAME=.\+' "$SAAS/.env"; then

@@ -1,0 +1,25 @@
+# Helping customers
+
+Public answers are on `/help`, written in `saas/src/Site.php` (`FAQ`). In the app, **Guide** explains each step and **Contact support** sends the project's last steps to admin > Support.
+
+## Common questions
+
+**I signed up but cannot get in.** Admin > Approvals. No entry means they did not press the link in the email; ask them to look in spam or sign up again.
+
+**It says I used all my videos, but I made only two.** Admin > Customers > their page lists every video counted. Five new versions of the same project are free, the sixth counts. Something looks unfair: add an extra video, with the reason.
+
+**My video failed.** Their page > the job > log. "Did not use up any of your plan" means it was not counted. Start it again from admin > Jobs if the cause is gone.
+
+**My video disappeared.** Finished videos are kept for the number of days in the plan. The project is still there; making the video again brings it back.
+
+**Can I use the video commercially?** Yes, what they make is theirs. They answer for what they put in: names, pictures, claims. Point to `/terms`.
+
+**I want a refund.** The rules are on `/refunds`. Admin > Payments > Refund.
+
+**I want to stop.** The app > Your plan > Cancel plan. On Android: on the website, same account.
+
+**Delete everything.** The app > Account > Delete account, or `/delete-account`.
+
+## How to answer
+
+First what happened, then what they should do, then whether it cost them anything. [WORDING.md](WORDING.md) has the rules.

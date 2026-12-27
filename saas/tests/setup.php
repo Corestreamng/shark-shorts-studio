@@ -15,6 +15,7 @@ $env = [
     'MAIL_HOST' => 'log', 'ALLOWED_EMAILS' => '@example.com', 'AI_TEST_MODE' => 'mock', 'ENGINE_DIR' => dirname($root), 'STORAGE_PATH' => "$tmp/storage",
     'NODE_BIN' => trim((string) shell_exec('command -v node')), 'ENGINE_TTS' => 'silent', 'ENGINE_IMAGE' => 'placeholder',
     'APP_RETURN_URLS' => "$base/app/,sharkshorts://auth", 'GOOGLE_CLIENT_ID' => 'test-client', 'PAYSTACK_API' => "http://127.0.0.1:$fakePort",
+    'GOOGLE_TOKEN_URL' => "http://127.0.0.1:$fakePort/token", 'GOOGLE_PLAY_API' => "http://127.0.0.1:$fakePort", 'APPLE_API' => "http://127.0.0.1:$fakePort/live", 'APPLE_SANDBOX_API' => "http://127.0.0.1:$fakePort/sandbox",
     'EXPLAINER_ROOT' => getenv('EXPLAINER_ROOT') ?: getenv('HOME') . '/.cache/doorlessai/explainer-video',
 ];
 file_put_contents("$tmp/.env", implode('', array_map(fn ($k, $v) => "$k=\"$v\"\n", array_keys($env), $env)));

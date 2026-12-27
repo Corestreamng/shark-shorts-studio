@@ -1,4 +1,6 @@
-# Run the engine as a server (use the phone from anywhere)
+# Run your own studio as a server (use the phone from anywhere)
+
+This is the self-hosted studio, for you and people you trust. To run the service with customer accounts, see [RELEASE-VPS.md](RELEASE-VPS.md).
 
 The Docker image is the whole engine: the script writer (Claude Code CLI), the Kokoro voice, the renderer, ffmpeg and the web app.
 Run it on any always-on machine: a home PC or mini PC (Linux/Windows/macOS with Docker), a Raspberry Pi 5 / ARM board (arm64 image), or a VPS.
@@ -38,7 +40,7 @@ The token is the only lock. Use a long random one, and don't expose port 8787 to
 ## Hardware notes
 
 Rendering and the Kokoro voice run on CPU, so any 4-core machine with 4 GB+ RAM works; a 2-minute explainer takes minutes, not seconds.
-Small VPS plans (1 vCPU) work but are slow. GPU engines (local image/video models) are planned; see [PLAN-local-engines.md](PLAN-local-engines.md).
+Small VPS plans (1 vCPU) work but are slow. GPU engines (local image and video models) are not built yet; see [ROADMAP.md](ROADMAP.md).
 
 ## Build the image yourself
 

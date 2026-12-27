@@ -9,7 +9,7 @@ case "$API" in https://*) ;; *) echo "The service address must start with https:
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT/app"
 if [ "${2:-web}" = android ]; then
-  [ -f android/key.properties ] || { echo "android/key.properties is missing: the Play Store needs a release signing key (see saas/README.md)." >&2; exit 1; }
+  [ -f android/key.properties ] || { echo "android/key.properties is missing: the Play Store needs a release signing key (see docs/ANDROID.md)." >&2; exit 1; }
   SHARK_SAAS=1 flutter build appbundle --release --dart-define=SAAS_API="$API"
 else
   BASE="/$(printf '%s' "$API" | sed -E 's#^https://[^/]+/?##')"

@@ -70,7 +70,7 @@ if (!packOnly) {
   console.log("Apps");
   await all([step("web app", "bash", ["scripts/build-saas.sh", url, "web"])]);
   if (android) {
-    if (!existsSync(join(ROOT, "app", "android", "key.properties"))) stop("app/android/key.properties is missing, so the Android app cannot be signed. See docs/RELEASE.md, or add --no-android.");
+    if (!existsSync(join(ROOT, "app", "android", "key.properties"))) stop("app/android/key.properties is missing, so the Android app cannot be signed. See docs/ANDROID.md, or add --no-android.");
     await all([step("Android app", "bash", ["scripts/build-saas.sh", url, "android"])]);
     mkdirSync(out, { recursive: true });
     copyFileSync(join(ROOT, "app/build/app/outputs/bundle/release/app-release.aab"), join(out, `shark-shorts-${version}.aab`));
