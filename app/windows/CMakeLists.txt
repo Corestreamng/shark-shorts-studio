@@ -61,6 +61,11 @@ set(FVP_DEPS_URL "https://github.com/wang-bin/mdk-sdk/releases/download/v0.39.0"
 set(FVP_DEPS_ARCHIVE "mdk-sdk-windows-x64-vs2026.7z")
 set(FVP_DEPS_SHA256 "e492fd45f3a6828e44f75ce665708c9040abaa60602605437b71c95c714808e3")
 
+# fvp 0.39 looks for a file name this release does not have. It uses a file that is already there and has the
+# right checksum, so put the pinned one in its place. Not needed from fvp 0.41, which reads FVP_DEPS_ARCHIVE.
+get_filename_component(FVP_WINDOWS_DIR "${CMAKE_CURRENT_SOURCE_DIR}/flutter/ephemeral/.plugin_symlinks/fvp/windows" REALPATH)
+file(DOWNLOAD "${FVP_DEPS_URL}/${FVP_DEPS_ARCHIVE}" "${FVP_WINDOWS_DIR}/mdk-sdk-windows-x64.7z" EXPECTED_HASH "SHA256=${FVP_DEPS_SHA256}")
+
 include(flutter/generated_plugins.cmake)
 
 
