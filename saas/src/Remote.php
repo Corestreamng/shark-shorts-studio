@@ -198,7 +198,7 @@ final class Remote
             throw new HttpError(403, 'This job does not use AI.');
         }
         Http::rateLimit("jobai:{$j['id']}", 400, 86400);
-        $env = Ai::env($user);
+        $env = Ai::env($user, $j['ai']);
         $provider = $env['STUDIO_LLM'];
         $key = $env[Ai::PROVIDERS[$provider]['keyEnv']];
         $model = $env[Ai::PROVIDERS[$provider]['modelEnv']];

@@ -6,7 +6,10 @@ final class Account
     public static function view(array $user): array
     {
         return [
-            'user' => ['email' => $user['email'], 'name' => $user['name']],
+            'user' => ['email' => $user['email'], 'name' => $user['name'], 'view' => $user['view'], 'hasPassword' => (bool) $user['password_hash'], 'google' => (bool) $user['google_sub']],
+            'notify' => ['video' => (bool) $user['notify_video'], 'usage' => (bool) $user['notify_usage']],
+            'switching' => self::pending($user),
+            'unreadSupport' => (int) Db::value('SELECT COUNT(*) FROM reports WHERE user_id = ? AND seen = 0', [$user['id']]),
             'ai' => Ai::view($user),
             'plan' => Plan::view($user),
             'billing' => ['open' => Billing::currencies() !== [], 'currency' => Billing::defaultCurrency($user), 'receipts' => Billing::receipts((int) $user['id']),
@@ -14,6 +17,78 @@ final class Account
             'storage' => ['used' => Engine::dirSize(Engine::userDir((int) $user['id'])), 'limit' => Plan::limits($user)['storage']],
             'videoDays' => Plan::limits($user)['retentionDays'],
         ];
+    }
+
+    /** A change of AI that is waiting for the paid period to end. */
+    private static function pending(array $user): ?array
+    {
+        $sub = Plan::subscription((int) $user['id']);
+        if (!$user['next_ai'] || !$sub) {
+            return null;
+        }
+        return ['to' => $user['next_ai'], 'date' => str_replace(' ', 'T', $sub['period_end']) . 'Z'];
+    }
+
+    public static function update(array $user, array $in): void
+    {
+        $name = Http::str($in, 'name', 80);
+        if (array_key_exists('name', $in) && $name === '') {
+            throw new HttpError(422, 'Enter your name.');
+        }
+        $set = array_filter([
+            'name' => $name ?: null,
+            'view' => in_array($in['view'] ?? null, ['simple', 'pro'], true) ? $in['view'] : null,
+            'notify_video' => isset($in['notifyVideo']) ? (int) (bool) $in['notifyVideo'] : null,
+            'notify_usage' => isset($in['notifyUsage']) ? (int) (bool) $in['notifyUsage'] : null,
+        ], fn ($v) => $v !== null);
+        if ($set) {
+            Db::run('UPDATE users SET ' . implode(' = ?, ', array_keys($set)) . ' = ? WHERE id = ?', [...array_values($set), $user['id']]);
+        }
+    }
+
+    public static function devices(array $user): array
+    {
+        $iso = fn (?string $t) => $t ? str_replace(' ', 'T', $t) . 'Z' : null;
+        return ['devices' => array_map(fn ($s) => ['name' => $s['device'] ?: 'A device', 'signedIn' => $iso($s['created_at']), 'lastUsed' => $iso($s['last_seen_at']), 'current' => $s['id'] === $user['sid']],
+            Db::all('SELECT * FROM sessions WHERE user_id = ? AND is_admin = 0 AND expires_at > UTC_TIMESTAMP() ORDER BY last_seen_at DESC', [$user['id']]))];
+    }
+
+    /** What takes up the customer's storage, largest first. */
+    public static function storage(array $user): array
+    {
+        $out = [];
+        foreach (glob(Engine::userDir((int) $user['id']) . '/projects/*', GLOB_ONLYDIR) ?: [] as $dir) {
+            $brief = json_decode((string) @file_get_contents("$dir/brief.json"), true);
+            $out[] = ['slug' => basename($dir), 'title' => (string) ($brief['topic'] ?? basename($dir)), 'bytes' => Engine::dirSize($dir)];
+        }
+        usort($out, fn ($a, $b) => $b['bytes'] <=> $a['bytes']);
+        return ['used' => Engine::dirSize(Engine::userDir((int) $user['id'])), 'limit' => Plan::limits($user)['storage'], 'videos' => $out];
+    }
+
+    /** Everything we hold about them, in a file they can keep. Videos are downloaded from each video's own page. */
+    public static function export(array $user): array
+    {
+        Http::rateLimit("export:{$user['id']}", 5, 3600);
+        $id = (int) $user['id'];
+        $videos = [];
+        foreach (glob(Engine::userDir($id) . '/projects/*', GLOB_ONLYDIR) ?: [] as $dir) {
+            $read = fn (string $f) => json_decode((string) @file_get_contents("$dir/$f"), true);
+            $videos[] = ['id' => basename($dir), 'brief' => array_diff_key($read('brief.json') ?? [], ['assetsDir' => 1, 'docsDir' => 1]), 'script' => $read('script.json')];
+        }
+        return [
+            'account' => ['name' => $user['name'], 'email' => $user['email'], 'created' => $user['created_at'], 'ai' => $user['ai_mode']],
+            'videos' => $videos,
+            'payments' => Billing::receipts($id),
+            'messages' => Db::all('SELECT kind, body, reply, created_at, replied_at FROM reports WHERE user_id = ? ORDER BY id', [$id]),
+        ];
+    }
+
+    public static function messages(array $user): array
+    {
+        $rows = Db::all("SELECT id, slug, body, reply, created_at, replied_at, seen FROM reports WHERE user_id = ? AND kind = 'support' ORDER BY id DESC LIMIT 50", [$user['id']]);
+        Db::run('UPDATE reports SET seen = 1 WHERE user_id = ?', [$user['id']]);
+        $iso = fn (?string $t) => $t ? str_replace(' ', 'T', $t) . 'Z' : null;
+        return ['messages' => array_map(fn ($r) => ['text' => $r['body'], 'slug' => $r['slug'], 'sent' => $iso($r['created_at']), 'answer' => $r['reply'], 'answered' => $iso($r['replied_at']), 'new' => !$r['seen']], $rows)];
     }
 
     public static function delete(int $userId): void

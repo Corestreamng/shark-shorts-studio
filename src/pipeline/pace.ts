@@ -45,7 +45,10 @@ export function paceOf(cfg: StudioConfig, styleDelivery?: Partial<Pace> | null):
   const saved = cfg.voice.pace as (Partial<Pace> & { engine?: string }) | undefined;
   // A pace saved for another engine doesn't carry over (Piper's 1.45 would drag Kokoro).
   const mine = saved && (saved.engine ?? "piper") === engine ? saved : undefined;
-  return cleanPace(styleDelivery ?? undefined, cleanPace(mine, enginePace(engine)));
+  const pace = cleanPace(styleDelivery ?? undefined, cleanPace(mine, enginePace(engine)));
+  // A speed chosen for one video applies on top of whatever the look and the studio settings say.
+  const speed = cfg.voice.speed;
+  return speed && speed !== 1 ? cleanPace({ ...pace, lengthScale: pace.lengthScale * speed, wordsPerSecond: pace.wordsPerSecond / speed }) : pace;
 }
 
 /** Say a sample with a pace and measure it, so a setting can be heard before it is saved. */

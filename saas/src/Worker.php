@@ -94,12 +94,13 @@ final class Worker
             if (!$user) {
                 throw new HttpError(403, 'Account unavailable');
             }
-            $env = ($payload['ai'] ?? false) ? Ai::env($user) : [];
+            $env = ($payload['ai'] ?? false) ? Ai::env($user, $j['ai']) : [];
             if (in_array($j['stage'], Jobs::MAKES_VIDEO, true)) {
                 Plan::checkVideo($user, $j['slug']);
             }
         } catch (HttpError $e) {
             self::finish($j, ['✗ ' . $e->getMessage()], 'error', null, $e->getMessage());
+            self::tell($j, false, $e->getMessage());
             return null;
         }
         $source = $env['_source'] ?? 'ours';
@@ -109,8 +110,21 @@ final class Worker
 
     private static function finish(array $j, array $lines, string $state, ?bool $ok, ?string $error): void
     {
-        Db::run('UPDATE jobs SET state = ?, ok = ?, error = ?, log = ?, worker_token = NULL, ended_at = UTC_TIMESTAMP() WHERE id = ?', [$state, $ok === null ? null : (int) $ok, $error, implode("\n", $lines), $j['id']]);
+        Db::run('UPDATE jobs SET state = ?, ok = ?, error = ?, log = ?, worker_token = NULL, ai = NULL, ended_at = UTC_TIMESTAMP() WHERE id = ?', [$state, $ok === null ? null : (int) $ok, $error, implode("\n", $lines), $j['id']]);
         Plan::release($j['hold_id'] === null ? null : (int) $j['hold_id']);
+    }
+
+    /** An email when a video is ready or could not be made, so nobody has to sit and watch. */
+    private static function tell(array $j, bool $ready, string $why = ''): void
+    {
+        if (!in_array($j['stage'], Jobs::MAKES_VIDEO, true)) {
+            return;
+        }
+        $u = Db::row('SELECT * FROM users WHERE id = ? AND notify_video = 1', [$j['user_id']]);
+        if ($u) {
+            $brief = json_decode((string) @file_get_contents(Engine::userDir((int) $u['id']) . "/projects/{$j['slug']}/brief.json"), true);
+            Mailer::template($u['email'], $ready ? 'video_ready' : 'video_failed', ['name' => $u['name'], 'video' => mb_substr((string) ($brief['topic'] ?? 'your video'), 0, 80), 'why' => $why]);
+        }
     }
 
     /** When the video file last changed, to tell a new video from "already up to date". */
@@ -139,16 +153,31 @@ final class Worker
         }
         if ($stopped) {
             self::finish($j, [...$lines, "✗ $stopped"], 'error', null, $stopped);
+            if ($stopped !== 'Cancelled by user') {
+                self::tell($j, false, $stopped);
+            }
         } elseif (!$failed) {
-            if (in_array($j['stage'], Jobs::MAKES_VIDEO, true) && self::videoTime($j) > $videoBefore) {
+            $made = in_array($j['stage'], Jobs::MAKES_VIDEO, true) && self::videoTime($j) > $videoBefore;
+            if ($made) {
                 Plan::countVideo($user, $j['slug']);
             }
             self::finish($j, $lines, 'done', $code === 0, null);
+            if ($made) {
+                self::tell($j, true);
+            }
+            if ($source === 'own' && $j['ai'] !== null) {
+                Ai::keyState((int) $user['id'], null);
+            }
         } else {
             $errors = array_filter($lines, fn ($l) => str_starts_with($l, '✗'));
             $raw = $errors ? trim(mb_substr(end($errors), 1)) : '';
             $plain = Jobs::explain($raw, $source === 'ours');
             self::finish($j, $lines, 'error', null, mb_substr($plain, 0, 500));
+            self::tell($j, false, $plain);
+            // Their own AI refused the key or has no credit: say so on every screen until it is fixed.
+            if ($source === 'own' && str_starts_with($plain, 'Your AI account')) {
+                Ai::keyState((int) $user['id'], $plain);
+            }
             if ($plain !== $raw) {
                 error_log("job {$j['id']} {$j['stage']} exit $code: " . ($raw ?: end($lines) ?: 'no output'));
             }
@@ -230,6 +259,7 @@ final class Worker
         foreach (Db::all("SELECT * FROM jobs WHERE state = 'running' AND COALESCE(heartbeat_at, started_at) < UTC_TIMESTAMP() - INTERVAL 10 MINUTE") as $j) {
             self::finish($j, explode("\n", $j['log']), 'error', null, 'The video maker restarted while this was being made. It did not use up any of your plan. Start it again.');
             Db::run('UPDATE usage_events SET charged = 0 WHERE job_id = ?', [$j['id']]);
+            self::tell($j, false, 'The video maker restarted while this was being made. It did not use up any of your plan.');
         }
         Db::run('DELETE FROM sessions WHERE expires_at < UTC_TIMESTAMP()');
         Db::run('DELETE FROM one_time WHERE expires_at < UTC_TIMESTAMP()');

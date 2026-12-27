@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs every test of the hosted service against a throwaway MySQL. Nothing outside a temporary folder is touched.
 #   saas/tests/run.sh            all but render, which makes a video (npm run test:saas does both)
-#   saas/tests/run.sh e2e        one or more (wording e2e stores remote backup move update render)
+#   saas/tests/run.sh e2e        one or more (wording e2e settings stores remote backup move update render)
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 base=${TEST_TMP:-/dev/shm}; [ -d "$base" ] && [ -w "$base" ] || base=/tmp
@@ -25,7 +25,7 @@ fi
 export TMPDIR="$dir"
 # Side by side, each with its own database and ports.
 bad=0; n=0; port=$((10000 + RANDOM % 9000)); names=(); jobs=()
-for t in ${@:-wording e2e stores remote backup move update}; do
+for t in ${@:-wording e2e settings stores remote backup move update}; do
   n=$((n + 10))
   db_name="shark_$t"
   mysql --no-defaults -ut -ptestpass -h127.0.0.1 -P"$TEST_DB_PORT" -e "CREATE DATABASE IF NOT EXISTS $db_name CHARACTER SET utf8mb4" 2>/dev/null

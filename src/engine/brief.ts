@@ -2,9 +2,10 @@
 import { copyFileSync, existsSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { ROOT, ensureDir, readJson, slugify, writeJson, WORK } from "../lib/util.ts";
-import { loadFormat, type Brief } from "../project.ts";
+import { loadConfig, loadFormat, type Brief } from "../project.ts";
 import { cleanStyleOptions, loadArtStyle, loadDramaStyle, usesDramaStyle, type StyleOptions } from "../styles.ts";
-import type { ConversationCharacter, ConversationOptions, FormatId, NarrativeMode, VisualEngine } from "../types.ts";
+import { cleanPresenter, listPresenters } from "../pipeline/presenters.ts";
+import type { NewVideoDefaults, ConversationCharacter, ConversationOptions, FormatId, NarrativeMode, VisualEngine } from "../types.ts";
 
 export function checkStyles(format: FormatId, style?: string, dramaStyle?: string) {
   if (style) {
@@ -55,6 +56,56 @@ export function cleanConversation(raw: unknown): ConversationOptions | undefined
   };
 }
 
+const text = (v: unknown, max: number) => String(v ?? "").replace(/[\x00-\x1f\x7f]/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
+
+/** What each new video starts with, checked. An empty value removes that default. */
+export function cleanNewVideo(raw: unknown, base: NewVideoDefaults = {}): NewVideoDefaults {
+  const o = (raw && typeof raw === "object" ? raw : {}) as Record<string, any>;
+  const out: NewVideoDefaults = { ...base };
+  if ("style" in o) {
+    delete out.style;
+    if (o.style) { try { out.style = loadArtStyle(String(o.style)).id; } catch { throw new Error("Choose one of the looks shown."); } }
+  }
+  if ("durationSeconds" in o) {
+    const n = Number(o.durationSeconds);
+    if (o.durationSeconds && Number.isFinite(n)) out.durationSeconds = Math.max(10, Math.min(300, Math.round(n))); else delete out.durationSeconds;
+  }
+  if ("kokoroVoice" in o) { if (typeof o.kokoroVoice === "string" && VOICE_NAME.test(o.kokoroVoice)) out.kokoroVoice = o.kokoroVoice; else delete out.kokoroVoice; }
+  if ("voiceSpeed" in o) { const v = cleanSpeed(o.voiceSpeed); if (v) out.voiceSpeed = v; else delete out.voiceSpeed; }
+  if ("presenter" in o) {
+    const id = o.presenter?.id;
+    if (o.presenter === "none" || id === "none") out.presenter = "none";
+    else if (id && listPresenters().some(p => p.id === id)) { const c = cleanPresenter(o.presenter); out.presenter = { id: c.id, ...(c.side ? { side: c.side } : {}), ...(c.frequency ? { frequency: c.frequency } : {}) }; }
+    else delete out.presenter;
+  }
+  if (o.channel && typeof o.channel === "object") {
+    const handle = text(o.channel.handle ?? out.channel?.handle, 40).replace(/\s/g, "").replace(/^@*/, "");
+    const c = { name: text(o.channel.name ?? out.channel?.name, 60), handle: handle && `@${handle}`, niche: text(o.channel.niche ?? out.channel?.niche, 80) };
+    const kept = Object.fromEntries(Object.entries(c).filter(([, v]) => v));
+    if (Object.keys(kept).length) out.channel = kept; else delete out.channel;
+  }
+  return out;
+}
+
+const VOICE_NAME = /^[\w.+:,/-]{1,128}$/;
+const cleanSpeed = (v: unknown) => { const n = Number(v); return v && Number.isFinite(n) && n !== 1 ? Math.round(Math.max(0.7, Math.min(1.4, n)) * 100) / 100 : undefined; };
+
+/** The saved defaults that this new video does not decide itself. */
+function startWith(format: FormatId, d: NewVideoDefaults, chosenStyle?: string): Partial<Brief> & { presenter?: unknown } {
+  let style: string | undefined;
+  if (!chosenStyle && d.style) { try { checkStyles(format, d.style); style = d.style; } catch { /* a look for another kind of video */ } }
+  const most = Number(process.env.STUDIO_MAX_SECONDS) || Infinity;
+  return {
+    ...(style ? { style } : {}),
+    // Without a choice, a length the plan covers.
+    ...(d.durationSeconds ? { durationSeconds: Math.min(d.durationSeconds, most) } : most < 90 ? { durationSeconds: most - 10 } : {}),
+    ...(d.kokoroVoice ? { kokoroVoice: d.kokoroVoice } : {}),
+    ...(d.voiceSpeed ? { voiceSpeed: d.voiceSpeed } : {}),
+    ...(d.presenter ? { presenter: d.presenter } : {}),
+    ...(d.channel ? { channel: d.channel } : {}),
+  };
+}
+
 export function createProject(b: { format: FormatId; topic: string; notes?: string; style?: string; styleOptions?: StyleOptions; dramaStyle?: string; durationSeconds?: number; narrativeMode?: NarrativeMode; visualEngine?: VisualEngine; skipAutoReview?: boolean; assetsDir?: string; docsDir?: string; conversation?: ConversationOptions }): string {
   const topic = String(b.topic ?? "").trim();
   if (!topic || topic.length > 200) throw new Error("Give a topic (up to 200 characters).");
@@ -72,11 +123,13 @@ export function createProject(b: { format: FormatId; topic: string; notes?: stri
   const base = `${new Date().toISOString().slice(0, 10)}-${slugify(topic)}`;
   let slug = base, n = 2;
   while (existsSync(join(WORK, "projects", slug))) slug = `${base}-${n++}`;
+  const start = startWith(b.format, loadConfig().newVideo ?? {}, b.style);
   ensureDir(join(WORK, "projects", slug));
   const brief: Brief = {
+    ...start,
     format: b.format, topic,
     notes: b.notes ? String(b.notes).slice(0, 1000) : undefined,
-    style: b.style || undefined,
+    style: b.style || start.style,
     ...(Object.keys(opts).length ? { styleOptions: opts } : {}),
     dramaStyle: b.dramaStyle || undefined,
     ...(durationSeconds !== undefined ? { durationSeconds } : {}),
@@ -161,10 +214,11 @@ export function setRenderQuality(slug: string, quality: "draft" | "looks" | "del
 }
 
 /** Choose the narrator for this video only, or go back to the studio default with null. */
-export function setNarrator(slug: string, voice: string | null) {
+export function setNarrator(slug: string, voice: string | null, speed?: number | null) {
   const p = join(WORK, "projects", slug, "brief.json");
   const next = { ...readJson<Brief>(p) };
-  if (voice && /^[\w.+:,/-]{1,128}$/.test(voice)) next.kokoroVoice = voice;
+  if (speed !== undefined) { const v = cleanSpeed(speed); if (v) next.voiceSpeed = v; else delete next.voiceSpeed; }
+  if (voice && VOICE_NAME.test(voice)) next.kokoroVoice = voice;
   else if (voice) throw new Error("That is not a voice name.");
   else delete next.kokoroVoice;
   writeJson(p, next);

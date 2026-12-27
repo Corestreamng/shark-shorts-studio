@@ -1,0 +1,158 @@
+<?php
+/** What customers set for themselves, and moving between our AI and their own, plan included. */
+require __DIR__ . '/setup.php';
+
+$A = signup('a@example.com');
+$B = signup('b@example.com');
+$T = $A['token'];
+$acct = fn (string $t = null) => req('GET', '/account', token: $t ?? $T)['json'];
+$row = fn (string $email) => $pdo->query("SELECT * FROM users WHERE email = '$email'")->fetch(PDO::FETCH_ASSOC);
+$project = function (string $slug) use ($env, $pdo) {
+    return json_decode((string) @file_get_contents(glob("{$env['STORAGE_PATH']}/users/*/projects/$slug/brief.json")[0] ?? ''), true);
+};
+
+echo "what each new video starts with\n";
+$old = req('POST', '/api/projects', ['format' => 'howto', 'topic' => 'Before any setting'], $T)['json']['slug'];
+check(($project($old)['durationSeconds'] ?? null) === 50, 'a short plan gets a length that fits', $project($old));
+$r = req('PUT', '/api/settings', ['newVideo' => ['kokoroVoice' => 'am_michael', 'voiceSpeed' => 0.88, 'durationSeconds' => 280, 'style' => 'blueprint', 'presenter' => 'none',
+    'channel' => ['name' => 'Kitchen Notes', 'handle' => 'kitchen notes', 'niche' => 'home cooking']], 'providers' => ['llm' => 'gemini'], 'channel' => ['watermark' => false], 'video' => ['width' => 10]], $T);
+check($r['status'] === 200 && ($r['json']['config']['newVideo']['channel']['handle'] ?? '') === '@kitchennotes', 'saved, with the handle tidied', $r['json']['config']['newVideo'] ?? $r['body']);
+$local = json_decode((string) file_get_contents(glob("{$env['STORAGE_PATH']}/users/*/config/studio.local.json")[0]), true);
+check(array_keys($local) === ['newVideo'], 'nothing else can be changed this way', $local);
+$new = req('POST', '/api/projects', ['format' => 'howto', 'topic' => 'After the settings'], $T)['json']['slug'];
+$b = $project($new);
+check($b['kokoroVoice'] === 'am_michael' && $b['voiceSpeed'] === 0.88 && $b['style'] === 'blueprint' && $b['presenter'] === 'none' && $b['channel']['name'] === 'Kitchen Notes', 'a new video starts with them', $b);
+check($b['durationSeconds'] === 60, 'never longer than the plan covers', $b['durationSeconds']);
+check(!isset($project($old)['kokoroVoice']) && !isset($project($old)['channel']), 'older videos are left alone');
+check(req('PUT', '/api/settings', ['newVideo' => ['style' => 'no-such-look']], $T)['status'] === 400, 'an unknown look is refused');
+check(req('GET', '/api/settings', token: $B['token'])['json']['config']['newVideo'] ?? null === null, 'settings are per customer');
+req('PUT', '/api/settings', ['newVideo' => ['style' => null, 'durationSeconds' => null]], $T);
+$s = req('GET', '/api/settings', token: $T)['json']['config']['newVideo'];
+check(!isset($s['style'], $s['durationSeconds']) && $s['kokoroVoice'] === 'am_michael', 'one setting can be cleared', $s);
+
+echo "pictures before the video\n";
+req('POST', "/api/projects/$new/run", ['stage' => 'script'], $T);
+work();
+check(req('POST', "/api/projects/$new/run", ['stage' => 'stills'], $T)['status'] === 202, '"Show how they look" is allowed');
+work();
+check((req('GET', "/api/projects/$new/job", token: $T)['json']['state'] ?? '') === 'done', 'and it runs');
+
+echo "account\n";
+$a = $acct();
+check($a['user']['view'] === 'simple' && $a['notify'] === ['video' => true, 'usage' => true], 'defaults', $a['user']);
+$a = req('PUT', '/account', ['name' => 'Ann B', 'view' => 'pro', 'notifyVideo' => false], $T)['json'];
+check($a['user']['name'] === 'Ann B' && $a['user']['view'] === 'pro' && !$a['notify']['video'] && $a['notify']['usage'], 'name, view and emails are saved to the account', $a);
+check(req('PUT', '/account', ['name' => ' '], $T)['status'] === 422, 'a name is needed');
+$d = req('GET', '/account/devices', token: $T)['json']['devices'];
+check(count($d) === 1 && $d[0]['current'] && $d[0]['signedIn'], 'signed-in devices are listed', $d);
+$T2 = req('POST', '/auth/login', ['email' => 'a@example.com', 'password' => 'correct horse battery'])['json']['token'];
+$d = req('POST', '/account/signout-others', [], $T)['json']['devices'];
+check(count($d) === 1 && req('GET', '/account', token: $T2)['status'] === 401, 'sign out everywhere else', $d);
+check(req('POST', '/account/password', ['current' => 'wrong one here', 'password' => 'another good password'], $T)['status'] === 403, 'the old password is needed');
+check(req('POST', '/account/password', ['current' => 'correct horse battery', 'password' => 'another good password'], $T)['status'] === 200 && mails('a@example.com', 'password of your account was changed'), 'password changed, and told');
+check(req('POST', '/account/email', ['email' => 'new@example.com', 'password' => 'nope nope nope'], $T)['status'] === 403, 'changing email needs the password');
+check(req('POST', '/account/email', ['email' => 'b@example.com', 'password' => 'another good password'], $T)['status'] === 200 && !mails('b@example.com', 'use this address'), 'a taken address is not revealed');
+req('POST', '/account/email', ['email' => 'new@example.com', 'password' => 'another good password'], $T);
+check($acct()['user']['email'] === 'a@example.com', 'nothing changes before the link is opened');
+$link = mail_link('new@example.com', 'email');
+check(req('POST', '/auth/email', form: ['token' => $link])['status'] === 200 && $acct()['user']['email'] === 'new@example.com', 'the new address confirms it');
+check(mails('a@example.com', 'now uses new@example.com'), 'and the old one is told');
+$s = req('GET', '/account/storage', token: $T)['json'];
+check(count($s['videos']) === 2 && $s['videos'][0]['bytes'] > 0 && $s['videos'][0]['bytes'] >= $s['videos'][1]['bytes'] && $s['videos'][0]['title'] !== '', 'storage shows what uses space', $s);
+$e = req('GET', '/account/export', token: $T);
+check($e['status'] === 200 && count($e['json']['videos']) === 2 && !str_contains($e['body'], 'password') && !str_contains($e['body'], 'ai_key'), 'download my data', substr($e['body'], 0, 200));
+req('POST', '/support', ['text' => 'Where is my video?'], $T);
+$pdo->exec("UPDATE reports SET reply = 'On its page.', seen = 0, replied_at = UTC_TIMESTAMP()");
+check($acct()['unreadSupport'] === 1, 'an answer is flagged');
+$m = req('GET', '/support', token: $T)['json']['messages'];
+check($m[0]['answer'] === 'On its page.' && $m[0]['new'] && $acct()['unreadSupport'] === 0, 'and read in the app', $m);
+
+echo "email when a video is done\n";
+req('PUT', '/account', ['notifyVideo' => true], $T);
+req('POST', "/api/projects/$new/run", ['stage' => 'voice'], $T);
+work();
+check(!mails('new@example.com', 'is ready'), 'no email for a step, only for a video');
+
+echo "own AI: free customer\n";
+$q = req('GET', '/account/switch?to=own', token: $B['token'])['json'];
+check($q['needsKey'] && $q['when'] === 'now' && $q['due'] === null && count($q['points']) >= 3, 'says what will happen', $q);
+check(req('POST', '/account/switch', ['to' => 'own'], $B['token'])['status'] === 422, 'a key comes first');
+check(req('POST', '/account/switch', ['to' => 'own', 'provider' => 'anthropic', 'apiKey' => 'bad'], $B['token'])['status'] === 422 && $row('b@example.com')['ai_mode'] === 'ours', 'a bad key changes nothing');
+$r = req('POST', '/account/switch', ['to' => 'own', 'provider' => 'anthropic', 'apiKey' => 'test-key-bbbbbbbbbbbb'], $B['token']);
+check($r['status'] === 200 && $r['json']['done'] && $acct($B['token'])['plan']['plan']['code'] === 'own-free' && mails('b@example.com', 'your own AI'), 'free: changed at once, plan and AI together', $r['json']);
+check(req('GET', '/account/switch?to=own', token: $B['token'])['status'] === 409, 'already there');
+$r = req('PUT', '/account/ai', ['mode' => 'own', 'model' => 'claude-x'], $B['token']);
+check($r['status'] === 200 && $r['json']['ai']['model'] === 'claude-x', 'the model can change without the key again', $r['json']);
+check(req('PUT', '/account/ai', ['mode' => 'test'], $B['token'])['status'] === 200, 'the saved key can be checked');
+$r = req('POST', '/account/switch', ['to' => 'ours'], $B['token']);
+$u = $row('b@example.com');
+check($r['status'] === 200 && $u['ai_mode'] === 'ours' && $u['ai_key'] === null, 'back to our AI, and the key is gone', $u);
+check((int) $pdo->query('SELECT COUNT(*) FROM ai_switches')->fetchColumn() === 2, 'changes are recorded');
+
+echo "a job keeps the AI it started with\n";
+req('POST', '/account/switch', ['to' => 'own', 'provider' => 'anthropic', 'apiKey' => 'test-key-bbbbbbbbbbbb'], $B['token']);
+$sb = req('POST', '/api/projects', ['format' => 'howto', 'topic' => 'How to sharpen a knife'], $B['token'])['json']['slug'];
+check(req('POST', "/api/projects/$sb/run", ['stage' => 'script'], $B['token'])['status'] === 202, 'queued with their own AI');
+req('POST', '/account/switch', ['to' => 'ours'], $B['token']);
+work();
+check((req('GET', "/api/projects/$sb/job", token: $B['token'])['json']['state'] ?? '') === 'done', 'it still runs');
+check((int) $pdo->query("SELECT COUNT(*) FROM usage_events WHERE source = 'own'")->fetchColumn() > 0 && $pdo->query('SELECT ai FROM jobs ORDER BY id DESC LIMIT 1')->fetchColumn() === null, 'on their own key, which is then forgotten');
+
+echo "paid plans\n";
+req('POST', '/auth/login', ['email' => 'b@example.com', 'password' => 'correct horse battery']);
+php("App\\Db::run(\"UPDATE plans SET active = 1 WHERE code IN ('ours-creator','own-creator','own-pro','ours-pro')\");
+  foreach (['ours-creator' => 500000, 'own-creator' => 300000, 'own-pro' => 900000, 'ours-pro' => 1200000] as \$c => \$n) foreach (['month' => 1, 'year' => 10] as \$p => \$x)
+    App\\Db::run('INSERT INTO prices (item, item_id, period, currency, amount) SELECT \\'plan\\', id, ?, \\'NGN\\', ? FROM plans WHERE code = ?', [\$p, \$n * \$x, \$c]);
+  App\\Settings::set('paystack_enabled', '1'); App\\Settings::setSecret('paystack_test_secret', 'sk_test_abc');");
+$T = $B['token'];
+$pay = function (string $ref, string $status = 'success') use (&$T) {
+    fake('/_set', ['tx' => [$ref => ['status' => $status]]]);
+    req('GET', "/billing/return?reference=$ref");
+};
+$buy = fn (array $in) => req('POST', '/account/switch', $in + ['currency' => 'NGN', 'period' => 'month'], $T);
+$code = fn () => $acct($T)['plan']['plan']['code'];
+$amount = fn (string $ref) => fake('/_state')['tx'][$ref]['amount'];
+$r = req('POST', '/billing/checkout', ['plan' => 'own-creator', 'period' => 'month', 'currency' => 'NGN'], $T);
+check($r['status'] === 409 && $r['json']['needKey'], 'an own-AI plan is not sold without a working key', $r['json']);
+$r = req('POST', '/billing/checkout', ['plan' => 'ours-creator', 'period' => 'month', 'currency' => 'NGN'], $T);
+$pay($r['json']['reference']);
+check($code() === 'ours-creator', 'on a paid plan with our AI');
+check(req('PUT', '/account/ai', ['mode' => 'own', 'provider' => 'anthropic', 'apiKey' => 'test-key-bbbbbbbbbbbb'], $T)['status'] === 409, 'the key alone cannot split plan and AI');
+$q = req('GET', '/account/switch?to=own&plan=own-pro&period=month&currency=NGN', token: $T)['json'];
+check($q['when'] === 'payment' && str_contains($q['button'], 'Pay') && str_contains(implode(' ', $q['points']), 'comes off the price'), 'the quote says what is due', $q);
+$r = $buy(['to' => 'own', 'plan' => 'own-pro', 'provider' => 'anthropic', 'apiKey' => 'test-key-bbbbbbbbbbbb']);
+check($r['status'] === 200 && $amount($r['json']['reference']) < 900000 && $amount($r['json']['reference']) > 390000, 'unused days come off', [$r['json'], $amount($r['json']['reference'] ?? '')]);
+$pay($r['json']['reference'], 'failed');
+check($code() === 'ours-creator' && $row('b@example.com')['ai_mode'] === 'ours', 'a failed payment changes nothing');
+$r = $buy(['to' => 'own', 'plan' => 'own-pro']);
+$pay($r['json']['reference']);
+$u = $row('b@example.com');
+check($code() === 'own-pro' && $u['ai_mode'] === 'own' && $u['ai_key'] !== null, 'paid: plan and AI change together', $u);
+check((int) $pdo->query("SELECT COUNT(*) FROM subscriptions WHERE status <> 'ended'")->fetchColumn() === 1, 'one plan at a time');
+// paid more than the new plan costs: the change waits
+$r = $buy(['to' => 'ours', 'plan' => 'ours-creator']);
+check(($r['json']['done'] ?? false) && $code() === 'own-pro' && $acct($T)['switching']['to'] === 'ours' && $row('b@example.com')['ai_key'] !== null, 'a cheaper plan waits for the end of the paid period', $r['json']);
+$r = req('POST', '/billing/resume', [], $T);
+check($acct($T)['switching'] === null, 'and can be called off');
+$buy(['to' => 'ours', 'plan' => 'ours-creator']);
+$pdo->exec("UPDATE subscriptions SET period_start = period_start - INTERVAL 32 DAY, period_end = period_end - INTERVAL 32 DAY WHERE status <> 'ended'");
+php('App\\Billing::tick();');
+$u = $row('b@example.com');
+check($code() === 'ours-creator' && $u['ai_mode'] === 'ours' && $u['ai_key'] === null && $acct($T)['switching'] === null, 'on the day, plan and AI change and the key is deleted', [$code(), $u]);
+// to the free plan of the other AI
+$r = $buy(['to' => 'own', 'provider' => 'anthropic', 'apiKey' => 'test-key-bbbbbbbbbbbb']);
+check(($r['json']['done'] ?? false) && $code() === 'ours-creator', 'moving to Free keeps what was paid for', $r['json']);
+$pdo->exec("UPDATE subscriptions SET period_start = period_start - INTERVAL 32 DAY, period_end = period_end - INTERVAL 32 DAY WHERE status <> 'ended'");
+php('App\\Billing::tick();');
+check($code() === 'own-free' && $row('b@example.com')['ai_mode'] === 'own', 'then the change happens');
+// yearly
+$r = $buy(['to' => 'ours', 'plan' => 'ours-pro', 'period' => 'year']);
+$pay($r['json']['reference']);
+check($code() === 'ours-pro' && $row('b@example.com')['ai_key'] === null, 'from free to a yearly plan with our AI', $r['json']);
+$r = $buy(['to' => 'own', 'plan' => 'own-pro', 'provider' => 'anthropic', 'apiKey' => 'test-key-bbbbbbbbbbbb']);
+check(($r['json']['done'] ?? false) && $code() === 'ours-pro', 'a year paid ahead is not thrown away', $r['json']);
+$pdo->exec("UPDATE subscriptions SET provider = 'google' WHERE status <> 'ended'");
+$r = req('GET', '/account/switch?to=own', token: $T);
+check($r['status'] === 409 && str_contains($r['json']['error'], 'Google Play'), 'a store plan is cancelled there first', $r['json']);
+
+finish();

@@ -44,7 +44,7 @@ check(req('GET', '/api/projects', token: $B['token'])['json'] === [], 'another u
 foreach ([['GET', ''], ['GET', '/script'], ['GET', '/download/all'], ['GET', '/video'], ['DELETE', ''], ['POST', '/run']] as [$m, $sub]) {
     check(req($m, "/api/projects/$slug$sub", null, $B['token'])['status'] === 404, "another user: $m project$sub is 404");
 }
-foreach (['/api/settings/keys' => 'PUT', '/api/settings' => 'PUT', '/api/settings/test-llm' => 'POST', '/api/settings/models' => 'GET', '/api/cli' => 'POST', '/api/resources' => 'GET', '/api/resources/install' => 'POST',
+foreach (['/api/settings/keys' => 'PUT', '/api/settings/test-llm' => 'POST', '/api/settings/models' => 'GET', '/api/cli' => 'POST', '/api/resources' => 'GET', '/api/resources/install' => 'POST',
     "/api/projects/$slug/assets-folder?dir=/etc" => 'GET', "/api/projects/$slug/assets/import" => 'POST', '/api/settings/install-voice' => 'POST'] as $p => $m) {
     check(req($m, $p, $m === 'GET' ? null : ['x' => 1], $A['token'])['status'] === 404, "closed: $m $p");
 }
@@ -333,7 +333,10 @@ check(req('GET', '/account', token: $B['token'])['status'] === 401, 'suspended u
 req('POST', '/admin/suspend', headers: [$cookie], form: ['csrf' => $csrf, 'id' => $bid, 'on' => 0]);
 $B = req('POST', '/auth/login', ['email' => 'b@example.com', 'password' => 'a brand new password'])['json'];
 check(req('POST', '/report', ['slug' => $sb, 'text' => 'This said something wrong'], $B['token'])['status'] === 200, 'report content');
-check(req('DELETE', '/account', token: $B['token'])['status'] === 200, 'delete account');
+$r = req('DELETE', '/account', token: $B['token']);
+check($r['status'] === 403 && $r['json']['confirm'] === 'password', 'deleting asks for the password', $r['json']);
+check(req('DELETE', '/account', ['password' => 'not it at all'], $B['token'])['status'] === 403, 'a wrong password deletes nothing');
+check(req('DELETE', '/account', ['password' => 'a brand new password'], $B['token'])['status'] === 200, 'delete account');
 check(!is_dir("{$env['STORAGE_PATH']}/users/$bid"), 'its files are removed');
 check(req('POST', '/auth/login', ['email' => 'b@example.com', 'password' => 'a brand new password'])['status'] === 401, 'and it cannot sign in');
 check((int) $pdo->query("SELECT COUNT(*) FROM payments WHERE email = 'b@example.com' AND user_id IS NULL")->fetchColumn() > 5, 'payment records stay for the books');

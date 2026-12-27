@@ -7,8 +7,8 @@ namespace App;
  */
 final class Gateway
 {
-    private const STAGES = ['build', 'draft', 'script', 'review', 'polish', 'compare', 'variants', 'voice', 'visuals', 'compose', 'look', 'render', 'qa', 'meta', 'benchmark'];
-    private const NO_AI = ['voice', 'compose', 'render', 'qa', 'meta', 'benchmark'];
+    private const STAGES = ['build', 'draft', 'script', 'review', 'polish', 'compare', 'variants', 'voice', 'visuals', 'stills', 'compose', 'look', 'render', 'qa', 'meta', 'benchmark'];
+    private const NO_AI = ['voice', 'stills', 'compose', 'render', 'qa', 'meta', 'benchmark'];
 
     public static function handle(array $user, string $method, array $seg): void
     {
@@ -34,6 +34,10 @@ final class Gateway
             self::forward($user, $method, $path);
         } elseif ($a === 'settings' && $b === null && $read) {
             self::forward($user, $method, $path, filter: self::publicSettings(...));
+        } elseif ($a === 'settings' && $b === null && $method === 'PUT') {
+            // Only what a new video starts with. Which AI, voices engine, folders and keys are not the customer's to set here.
+            Plan::checkStorage($user);
+            self::forward($user, 'PUT', $path, filter: self::publicSettings(...), change: fn (array $u, array $in) => array_intersect_key($in, ['newVideo' => 1, 'presenter' => 1]));
         } elseif ($a === 'settings' && $b === 'pace-preview' && $method === 'POST') {
             Http::rateLimit("voice:$uid", 30, 600);
             self::forward($user, $method, $path);
@@ -162,16 +166,13 @@ final class Gateway
         throw new HttpError(404, 'Not available');
     }
 
-    /** A length the plan covers, said before anything is written. Without a choice, one that fits. */
+    /** A length the plan covers, said before anything is written. */
     private static function fitLength(array $user, array $brief): array
     {
         $max = Plan::limits($user)['maxSeconds'];
         $want = $brief['durationSeconds'] ?? null;
         if (is_numeric($want) && $want > $max) {
             throw new HttpError(402, 'Your plan covers videos up to ' . ($max >= 60 ? rtrim(rtrim(number_format($max / 60, 1), '0'), '.') . ($max === 60 ? ' minute' : ' minutes') : "$max seconds") . '. Choose a shorter length, or a plan with longer videos.', ['limit' => 'length']);
-        }
-        if ($want === null && Http::method() === 'POST' && $max < 90) {
-            $brief['durationSeconds'] = $max - 10;
         }
         return $brief;
     }

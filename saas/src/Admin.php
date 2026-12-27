@@ -181,6 +181,7 @@ final class Admin
                 }
                 Db::run("UPDATE subscriptions SET status = 'ended' WHERE user_id = ? AND status <> 'ended'", [$id]);
                 Db::run("INSERT INTO subscriptions (user_id, plan_id, status, provider, period, currency, amount, period_start, period_end, cancel_at_end) VALUES (?, ?, 'active', 'gift', 'month', 'USD', 0, UTC_TIMESTAMP(), ?, 1)", [$id, $plan['id'], gmdate('Y-m-d H:i:s', Plan::addMonths(time(), $months))]);
+                Billing::syncAi($id, "plan given by {$me['email']}");
                 self::log($me, 'Gave a plan', $u['email'], "{$plan['code']}, $months months");
                 self::go("/admin/customers/$id", "{$plan['name']} is on for $months months.");
                 return;
@@ -221,7 +222,7 @@ final class Admin
                 $r = Db::row('SELECT r.*, u.name FROM reports r LEFT JOIN users u ON u.id = r.user_id WHERE r.id = ?', [$id]) ?? throw new HttpError(404, 'No such message');
                 $text = $post('reply', 5000) ?: throw new HttpError(422, 'Write an answer first.');
                 Mailer::template((string) $r['email'], 'support_reply', ['name' => $r['name'] ?? 'there', 'reply' => $text, 'question' => $r['body']]);
-                Db::run('UPDATE reports SET reply = ?, resolved = 1 WHERE id = ?', [$text, $id]);
+                Db::run('UPDATE reports SET reply = ?, resolved = 1, replied_at = UTC_TIMESTAMP(), seen = 0 WHERE id = ?', [$text, $id]);
                 self::log($me, 'Answered support', (string) $r['email']);
                 self::go('/admin/support', 'Sent.');
                 return;

@@ -13,10 +13,10 @@ pack() { (cd "$1" && node scripts/release.ts cpanel --pack-only --version "$2" -
 pack "$root" 1.0.0
 good="$tmp/dist/shorts-studio-1.0.0-cpanel.tar.gz"
 ok "no secrets or tests in the package" "! tar -tzf $good | grep -E '(^|/)\.env$|key.properties|saas/tests/|saas/storage/|vendor/'"
-# An installation from before releases existed: no MANIFEST, no second migration.
+# An installation from before releases existed: no MANIFEST, only the first migration.
 tar -xzf "$good" -C "$STUDIO_DIR"
 rm "$STUDIO_DIR/saas/RELEASE.json" "$STUDIO_DIR/saas/MANIFEST"
-mv "$STUDIO_DIR/saas/migrations/002_plans_billing_admin.sql" "$tmp/"
+mkdir "$tmp/later"; find "$STUDIO_DIR/saas/migrations" -name '*.sql' ! -name '001_*' -exec mv {} "$tmp/later/" \;
 cp -a "$root/saas/vendor" "$STUDIO_DIR/saas/vendor"; ln -s "$root/node_modules" "$STUDIO_DIR/node_modules"
 cat > "$STUDIO_DIR/saas/.env" <<ENV
 APP_URL=http://127.0.0.1:$TEST_PORT
@@ -67,7 +67,7 @@ code=$(snap); users=$(sql 'CHECKSUM TABLE users, plans, settings')
 rm -f "$next/saas/RELEASE.json" "$next/saas/MANIFEST"
 echo "UPDATE users SET name = 'damaged'; 
 CREATE TABLE oops (id INT);
-THIS IS NOT SQL;" > "$next/saas/migrations/003_broken.sql"; echo x > "$next/src/bad.ts"
+THIS IS NOT SQL;" > "$next/saas/migrations/999_broken.sql"; echo x > "$next/src/bad.ts"
 pack "$next" 3.0.0; run "$tmp/dist/shorts-studio-3.0.0-cpanel.tar.gz" --untested
 ok "a broken version undoes itself" "[ $? != 0 ] && grep -q 'earlier version is back' $tmp/out"
 ok "code exactly as before" "[ '$code' = \"\$(snap)\" ]"

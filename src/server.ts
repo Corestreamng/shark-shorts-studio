@@ -41,7 +41,7 @@ import { applyVariant, listVariants } from "./engine/variants.ts";
 import { estimate } from "./engine/estimate.ts";
 import { referencePath } from "./engine/benchmark.ts";
 import { factDebt, loadLedger } from "./engine/ledger.ts";
-import { createProject, setBriefDetails, setConversation, setNarrator, setDuration, setHarnessOptions, setMediaFolders, setRenderQuality, setStyles } from "./engine/brief.ts";
+import { cleanNewVideo, createProject, setBriefDetails, setConversation, setNarrator, setDuration, setHarnessOptions, setMediaFolders, setRenderQuality, setStyles } from "./engine/brief.ts";
 import { buildImagePromptBundle, importProjectAssets, loadVideoGuides, scanAssetsFolder } from "./engine/assets.ts";
 import { bundledStylePreviewVideoPath, installedStylePreviews, listPiperVoices, resourcesView, runResource, stylePreviewPosterPath, stylePreviewVideoPath } from "./resources.ts";
 import { STYLE_OPTIONS_META, cleanStyleOptions, listArtStyles, listCategories, listDramaStyles, loadArtStyle } from "./styles.ts";
@@ -229,6 +229,9 @@ function saveSettings(b: any) {
   // Voice roles are per-role maps: merge them so editing one role keeps the rest.
   if (b.voice && typeof b.voice === "object" && b.voice.roles && typeof b.voice.roles === "object") cur.voice = { ...cur.voice, roles: { ...(cur.voice?.roles ?? {}), ...b.voice.roles } };
   if (b.presenter && typeof b.presenter === "object") cur.presenter = cleanPresenter(b.presenter, cleanPresenter(cur.presenter));
+  if (b.newVideo && typeof b.newVideo === "object") {
+    try { cur.newVideo = cleanNewVideo(b.newVideo, cur.newVideo); } catch (e: any) { throw new HttpError(400, e.message); }
+  }
   writeJson(p, cur);
   // Pace is validated and clamped; null = back to the measured defaults. Absent = left as it is.
   if (b.voice && "pace" in b.voice) savePace(b.voice.pace === null ? null : b.voice.pace, loadConfig().providers.tts);
@@ -574,7 +577,7 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL) {
           });
         }
         if ("conversation" in b) setConversation(slug, b.conversation);
-        if ("kokoroVoice" in b) setNarrator(slug, b.kokoroVoice ? String(b.kokoroVoice) : null);
+        if ("kokoroVoice" in b) setNarrator(slug, b.kokoroVoice ? String(b.kokoroVoice) : null, "voiceSpeed" in b ? b.voiceSpeed : undefined);
       } catch (e: any) { throw new HttpError(400, e.message); }
       return send(res, 200, { brief: readJson(join(WORK, "projects", slug, "brief.json")), plan: plan(openProject(slug)) });
     }

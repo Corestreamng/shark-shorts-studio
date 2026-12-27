@@ -24,7 +24,7 @@ foreach (App\Settings::DEFAULTS as $k => $v) {
     $see("setting $k", $v);
 }
 /** Text a person can read inside PHP code: quoted strings with a space in them. */
-foreach (['Site', 'Auth', 'Account', 'Billing', 'Plan', 'Gateway', 'Ai', 'Jobs', 'App'] as $c) {
+foreach (['Site', 'Auth', 'Account', 'Billing', 'Plan', 'Gateway', 'Ai', 'Jobs', 'App', 'Switching'] as $c) {
     foreach (token_get_all(file_get_contents("$root/saas/src/$c.php")) as $t) {
         if (is_array($t) && in_array($t[0], [T_CONSTANT_ENCAPSED_STRING, T_ENCAPSED_AND_WHITESPACE], true) && preg_match('/^[\'"]?[A-Z<].* .*/s', $t[1]) && !preg_match('/^[\'"]?(SELECT|INSERT|UPDATE|DELETE|REPLACE|Content-|X-|Access-)/', $t[1])) {
             $see("$c.php:$t[2]", strip_tags($t[1]));

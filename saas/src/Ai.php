@@ -55,9 +55,17 @@ final class Ai
         }
     }
 
-    /** Environment for one engine run. Throws a message the app can show as is. */
-    public static function env(array $user): array
+    /** The AI a job was started with, so a switch made while it waits or runs does not change it half way. */
+    public static function snapshot(array $user): string
     {
+        return Crypto::seal(json_encode(array_intersect_key($user, ['ai_mode' => 1, 'ai_provider' => 1, 'ai_model' => 1, 'ai_key' => 1])));
+    }
+
+    /** Environment for one engine run. Throws a message the app can show as is. */
+    public static function env(array $user, ?string $snapshot = null): array
+    {
+        $kept = $snapshot === null ? null : json_decode((string) Crypto::open($snapshot), true);
+        $user = ($kept ?: []) + $user;
         $own = $user['ai_mode'] === 'own';
         $provider = $own ? (string) $user['ai_provider'] : Settings::get('ai_provider');
         $p = self::PROVIDERS[$provider] ?? null;
@@ -76,7 +84,7 @@ final class Ai
             if (!self::testMode() && !$key) {
                 throw new HttpError(503, 'Our AI is not available right now. You can connect your own in your account.');
             }
-            if (Plan::of($user)['family'] === 'own') {
+            if (!$kept && Plan::of($user)['family'] === 'own') {
                 throw new HttpError(402, 'Your plan uses your own AI. Connect it in your account, or switch to a plan with our AI.', ['limit' => 'ai']);
             }
         }
@@ -166,6 +174,7 @@ final class Ai
         }
         return [
             'mode' => $user['ai_mode'], 'provider' => $user['ai_provider'], 'model' => $user['ai_model'], 'hasKey' => (bool) $user['ai_key'],
+            'keyError' => $user['ai_mode'] === 'own' ? $user['ai_key_error'] : null, 'keyCheckedAt' => $user['ai_key_at'] ? str_replace(' ', 'T', $user['ai_key_at']) . 'Z' : null,
             // Older app versions read these two; new ones use the plan.
             'used' => $l['tokensUsed'], 'allowance' => $l['tokens'] ?? max(1, $l['tokensUsed'] * 100),
             'offer' => ['title' => Settings::get('offer_title'), 'text' => Settings::get('offer_text')],
@@ -173,29 +182,105 @@ final class Ai
         ];
     }
 
+    /** Connect, change or remove their own AI. Moving between "our AI" and "own AI" always goes with the plan. */
     public static function save(array $user, array $in): void
     {
         $mode = Http::str($in, 'mode', 8);
-        if ($mode === 'ours') {
-            $sub = Plan::subscription((int) $user['id']);
-            if ($sub && Plan::of($user, $sub)['family'] === 'own') {
-                throw new HttpError(409, 'Your plan uses your own AI. Choose a plan with our AI first.', ['limit' => 'ai']);
-            }
-            // Keeping the key would be storing a secret nobody asked us to keep.
-            Db::run("UPDATE users SET ai_mode = 'ours', ai_provider = NULL, ai_model = NULL, ai_key = NULL WHERE id = ?", [$user['id']]);
+        if ($mode === 'test') { // "Check it now" for the saved key
+            self::check($user);
             return;
         }
-        $provider = Http::str($in, 'provider', 16);
-        $key = Http::str($in, 'apiKey', 300);
-        $model = Http::str($in, 'model', 80);
-        if ($mode !== 'own' || !isset(self::PROVIDERS[$provider]) || $key === '') {
+        if ($mode !== 'own' && $mode !== 'ours') {
             throw new HttpError(422, 'Choose a provider and paste your key.');
         }
+        if ($mode === 'own' && $user['ai_mode'] === 'own' && Http::str($in, 'apiKey', 300) === '' && $user['ai_key']) { // only the model
+            $model = self::cleanModel(Http::str($in, 'model', 80));
+            self::test($user, (string) $user['ai_provider'], (string) Crypto::open((string) $user['ai_key']), $model);
+            Db::run('UPDATE users SET ai_model = ? WHERE id = ?', [$model ?: null, $user['id']]);
+            return;
+        }
+        if ($mode !== $user['ai_mode']) {
+            $sub = Plan::subscription((int) $user['id']);
+            if ($sub && Plan::of($user, $sub)['family'] !== $mode) {
+                throw new HttpError(409, $mode === 'own' ? 'Your plan uses our AI. Choose "Use my own AI" to change the plan and the AI together.' : 'Your plan uses your own AI. Choose "Use our AI" to change the plan and the AI together.', ['switch' => $mode]);
+            }
+        }
+        if ($mode === 'ours') {
+            self::apply($user, 'ours', 'chosen in the account');
+            return;
+        }
+        self::connect($user, $in);
+        self::apply($user, 'own', 'chosen in the account');
+    }
+
+    private static function cleanModel(string $model): string
+    {
         if ($model !== '' && !preg_match('/^[A-Za-z0-9._:-]+$/', $model)) {
             throw new HttpError(422, 'That model name has characters we do not accept.');
         }
+        return $model;
+    }
+
+    /** Test a key and keep it (encrypted). Which AI writes is not changed here. */
+    public static function connect(array $user, array $in): void
+    {
+        $provider = Http::str($in, 'provider', 16);
+        $key = Http::str($in, 'apiKey', 300);
+        $model = self::cleanModel(Http::str($in, 'model', 80));
+        if (!isset(self::PROVIDERS[$provider]) || $key === '') {
+            throw new HttpError(422, 'Choose a provider and paste your key.');
+        }
+        self::test($user, $provider, $key, $model);
+        Db::run('UPDATE users SET ai_provider = ?, ai_model = ?, ai_key = ?, ai_key_error = NULL, ai_key_at = UTC_TIMESTAMP() WHERE id = ?', [$provider, $model ?: null, Crypto::seal($key), $user['id']]);
+    }
+
+    private static function test(array $user, string $provider, string $key, string $model): void
+    {
         Http::rateLimit('aikey:' . $user['id'], 10, 900);
         self::testKey($provider, $key, $model ?: self::PROVIDERS[$provider]['model']);
-        Db::run("UPDATE users SET ai_mode = 'own', ai_provider = ?, ai_model = ?, ai_key = ? WHERE id = ?", [$provider, $model ?: null, Crypto::seal($key), $user['id']]);
+    }
+
+    private static function check(array $user): void
+    {
+        $key = $user['ai_key'] ? Crypto::open($user['ai_key']) : null;
+        if (!$key) {
+            throw new HttpError(422, 'There is no key saved yet.');
+        }
+        try {
+            self::test($user, (string) $user['ai_provider'], $key, (string) $user['ai_model']);
+        } catch (HttpError $e) {
+            if ($e->status === 422) {
+                self::keyState((int) $user['id'], $e->getMessage());
+            }
+            throw $e;
+        }
+        self::keyState((int) $user['id'], null);
+    }
+
+    /** What their own AI last said, so the app can show "Fix my key" instead of failing again and again. */
+    public static function keyState(int $userId, ?string $error): void
+    {
+        Db::run('UPDATE users SET ai_key_error = ?, ai_key_at = UTC_TIMESTAMP() WHERE id = ? AND ai_key IS NOT NULL', [$error === null ? null : mb_substr($error, 0, 300), $userId]);
+    }
+
+    /**
+     * The one place that changes which AI writes. Moving to ours deletes the key: keeping it would be storing a
+     * secret nobody asked us to keep.
+     */
+    public static function apply(array $user, string $to, string $how): bool
+    {
+        $id = (int) $user['id'];
+        $from = (string) Db::value('SELECT ai_mode FROM users WHERE id = ?', [$id]);
+        if ($to === 'ours') {
+            Db::run("UPDATE users SET ai_mode = 'ours', next_ai = NULL, ai_provider = NULL, ai_model = NULL, ai_key = NULL, ai_key_error = NULL, ai_key_at = NULL WHERE id = ?", [$id]);
+        } else {
+            Db::run("UPDATE users SET ai_mode = 'own', next_ai = NULL WHERE id = ?", [$id]);
+        }
+        if ($from === $to || $from === '') {
+            return false;
+        }
+        $plan = Plan::of(['id' => $id, 'ai_mode' => $to]);
+        Db::run('INSERT INTO ai_switches (user_id, from_ai, to_ai, plan_code, how) VALUES (?, ?, ?, ?, ?)', [$id, $from, $to, $plan['code'], mb_substr($how, 0, 190)]);
+        return true;
     }
 }

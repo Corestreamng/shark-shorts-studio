@@ -168,7 +168,7 @@ final class Plan
         $level = $l['tokensUsed'] >= $l['tokens'] ? 100 : ($l['tokensUsed'] >= $l['tokens'] * 0.8 ? 80 : 0);
         $mark = substr($l['from'], 0, 10) . ":$level";
         $last = (string) Db::value('SELECT alerted FROM users WHERE id = ?', [$user['id']]);
-        if ($level && $last !== $mark && !(str_starts_with($last, substr($l['from'], 0, 10)) && str_ends_with($last, ':100'))) {
+        if ($level && Db::value('SELECT notify_usage FROM users WHERE id = ?', [$user['id']]) && $last !== $mark && !(str_starts_with($last, substr($l['from'], 0, 10)) && str_ends_with($last, ':100'))) {
             Db::run('UPDATE users SET alerted = ? WHERE id = ?', [$mark, $user['id']]);
             Mailer::template($user['email'], $level === 100 ? 'usage_full' : 'usage_80', ['name' => $user['name'], 'plan' => $l['plan']['name'], 'date' => self::day($l['to'])]);
         }

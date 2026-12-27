@@ -98,12 +98,29 @@ final class App
             case 'POST /auth/logout': Auth::logout(Auth::require()); Http::json(['ok' => true]); return;
             case 'GET /content': Http::json(Account::content()); return;
             case 'GET /account': Http::json(Account::view(Auth::require())); return;
+            case 'PUT /account': $user = Auth::require(); Account::update($user, Http::input()); Http::json(Account::view(Auth::require())); return;
+            case 'POST /account/email': Http::json(Auth::changeEmail(Auth::require(), Http::input())); return;
+            case 'POST /account/password': Auth::changePassword(Auth::require(), Http::input()); Http::json(['ok' => true]); return;
+            case 'GET /account/devices': Http::json(Account::devices(Auth::require())); return;
+            case 'POST /account/signout-others': $user = Auth::require(); Auth::signOutOthers($user); Http::json(Account::devices($user)); return;
+            case 'GET /account/storage': Http::json(Account::storage(Auth::require())); return;
+            case 'GET /account/export': Http::json(Account::export(Auth::require())); return;
+            case 'GET /account/switch': Http::json(Switching::quote(Auth::require(), $_GET)); return;
+            case 'POST /account/switch': Http::json(Switching::start(Auth::require(), Http::input())); return;
+            case 'GET /support': Http::json(Account::messages(Auth::require())); return;
+            case 'GET /auth/email': Auth::emailPage($q('token')); return;
+            case 'POST /auth/email': Auth::confirmEmail(Http::str($_POST, 'token', 100)); return;
             case 'PUT /account/ai':
                 $user = Auth::require();
                 Ai::save($user, Http::input());
                 Http::json(Account::view(Db::row('SELECT * FROM users WHERE id = ?', [$user['id']])));
                 return;
-            case 'DELETE /account': Account::delete((int) Auth::require()['id']); Http::json(['ok' => true]); return;
+            case 'DELETE /account':
+                $user = Auth::require();
+                Auth::mustBeThem($user, Http::input()['password'] ?? null);
+                Account::delete((int) $user['id']);
+                Http::json(['ok' => true]);
+                return;
             case 'GET /plans': Http::json(Billing::catalog() + ['currency' => Billing::defaultCurrency()]); return;
             case 'POST /billing/checkout': Http::json(Billing::checkout(Auth::require(), Http::input())); return;
             case 'POST /billing/cancel': $user = Auth::require(); Billing::cancel($user); Http::json(Account::view($user)); return;

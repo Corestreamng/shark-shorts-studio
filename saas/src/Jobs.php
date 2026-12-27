@@ -30,7 +30,8 @@ final class Jobs
                 throw new HttpError(409, 'You already have something being made. It can continue while you edit; start this when it finishes.');
             }
             $hold = ($payload['ai'] ?? false) ? Plan::hold($user, $stage, 1440) : null;
-            Db::run("INSERT INTO jobs (user_id, slug, stage, payload, priority, hold_id, log) VALUES (?, ?, ?, ?, ?, ?, '')", [$user['id'], $slug, $stage, json_encode($payload), $priority, $hold]);
+            $ai = ($payload['ai'] ?? false) ? Ai::snapshot($user) : null;
+            Db::run("INSERT INTO jobs (user_id, slug, stage, payload, priority, hold_id, log, ai) VALUES (?, ?, ?, ?, ?, ?, '', ?)", [$user['id'], $slug, $stage, json_encode($payload), $priority, $hold, $ai]);
             $id = (int) Db::pdo()->lastInsertId();
         } finally {
             Db::run('SELECT RELEASE_LOCK(?)', [$lock]);
@@ -74,16 +75,22 @@ final class Jobs
     public static function view(array $j): array
     {
         $log = $j['log'] === '' ? [] : explode("\n", rtrim($j['log'], "\n"));
+        $avg = (int) (Db::value("SELECT AVG(TIMESTAMPDIFF(SECOND, started_at, ended_at)) FROM jobs WHERE state = 'done' AND stage = ? AND ended_at > UTC_TIMESTAMP() - INTERVAL 7 DAY", [$j['stage']]) ?? 0);
+        $ahead = 0;
+        $left = null; // seconds, only when there is something real to base it on
         if ($j['state'] === 'queued') {
             $ahead = (int) Db::value("SELECT COUNT(*) FROM jobs WHERE state = 'running'") + array_search((int) $j['id'], array_map('intval', array_column(Db::all("SELECT id FROM jobs WHERE state = 'queued' ORDER BY " . self::ORDER), 'id')), true);
-            $avg = (int) (Db::value("SELECT AVG(TIMESTAMPDIFF(SECOND, started_at, ended_at)) FROM jobs WHERE state = 'done' AND stage = ? AND ended_at > UTC_TIMESTAMP() - INTERVAL 7 DAY", [$j['stage']]) ?? 0);
-            $eta = $avg > 0 ? ' About ' . max(1, (int) ceil(($ahead + 1) * $avg / 60)) . ' min.' : '';
+            $left = $avg > 0 ? ($ahead + 1) * $avg : null;
+            $eta = $left ? ' About ' . max(1, (int) ceil($left / 60)) . ' min.' : '';
             $log = [$ahead ? "Waiting in line: $ahead ahead of you.$eta" : "Starting within a minute.$eta"];
+        } elseif ($j['state'] === 'running' && $avg > 0 && $j['started_at']) {
+            $left = max(0, $avg - (time() - strtotime($j['started_at'] . ' UTC')));
         }
         $iso = fn ($t) => $t ? str_replace(' ', 'T', $t) . 'Z' : null;
         return [
             'id' => (string) $j['id'], 'slug' => $j['slug'], 'stage' => $j['stage'],
             'state' => $j['state'] === 'queued' ? 'running' : $j['state'],
+            'waiting' => $j['state'] === 'queued', 'ahead' => $ahead, 'secondsLeft' => $left,
             'log' => array_slice($log, -200), 'error' => $j['error'], 'ok' => $j['ok'] === null ? null : (bool) $j['ok'],
             'startedAt' => $iso($j['started_at'] ?? $j['created_at']), 'endedAt' => $iso($j['ended_at']),
         ];

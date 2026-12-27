@@ -100,6 +100,10 @@ final class Billing
         if (!$price) {
             throw new HttpError(422, 'That plan is not on sale any more. Reload the page and choose again.');
         }
+        $switch = $plan['family'] !== $user['ai_mode'];
+        if ($switch && $plan['family'] === 'own' && !$user['ai_key']) {
+            throw new HttpError(409, 'Connect your own AI first, then choose this plan.', ['needKey' => true]);
+        }
         $coupon = self::coupon(Http::str($in, 'coupon', 30), (int) $user['id']);
         $due = $coupon ? intdiv($price * (100 - $coupon['percent_off']), 100) : $price;
         $sub = Plan::subscription((int) $user['id']);
@@ -117,10 +121,25 @@ final class Billing
             if ($sub['currency'] !== $currency) {
                 throw new HttpError(409, 'Your plan is paid in ' . Money::CURRENCIES[$sub['currency']][1] . '. Choose that currency to switch now, or cancel and choose another when this period ends.');
             }
+            if ($switch) {
+                $left = self::unused($sub);
+                if ($left >= $due) {
+                    // Nothing paid for is lost: the change waits for the end of what they have.
+                    Db::run('UPDATE subscriptions SET next_plan_id = ?, next_period = ?, cancel_at_end = 0 WHERE id = ?', [$plan['id'], $period, $sub['id']]);
+                    Db::run('UPDATE users SET next_ai = ? WHERE id = ?', [$plan['family'], $user['id']]);
+                    Mailer::template($user['email'], 'switch_later', ['name' => $user['name'], 'ai' => self::aiName($plan['family']), 'plan' => $plan['name'], 'date' => Plan::day($sub['period_end'])]);
+                    return ['done' => true, 'message' => 'You paid for more than the new plan costs, so you keep your current plan until ' . Plan::day($sub['period_end']) . ', then move to ' . self::aiName($plan['family']) . " and {$plan['name']}."];
+                }
+                $due -= $left;
+                $sub = null;
+            }
+        }
+        if ($sub && $sub['status'] === 'active' && strtotime($sub['period_end'] . ' UTC') > time()) {
             $perMonth = fn (int $a, string $p) => $p === 'year' ? $a / 12 : $a;
             $current = Db::row('SELECT sort FROM plans WHERE id = ?', [$sub['plan_id']]);
             if ($plan['sort'] < $current['sort'] || ($plan['sort'] === $current['sort'] && $sub['period'] === 'year' && $period === 'month') || ($plan['sort'] === $current['sort'] && $perMonth($price, $period) < $perMonth((int) $sub['amount'], $sub['period']) && $period === $sub['period'])) {
                 Db::run('UPDATE subscriptions SET next_plan_id = ?, next_period = ?, cancel_at_end = 0 WHERE id = ?', [$plan['id'], $period, $sub['id']]);
+                Db::run('UPDATE users SET next_ai = NULL WHERE id = ?', [$user['id']]);
                 return ['done' => true, 'message' => "You keep your current plan until " . Plan::day($sub['period_end']) . ", then move to {$plan['name']}."];
             }
             $due -= self::unused($sub);
@@ -157,16 +176,17 @@ final class Billing
         return (int) Db::pdo()->lastInsertId();
     }
 
-    private static function price(string $item, int $id, string $period, string $currency): ?int
+    public static function price(string $item, int $id, string $period, string $currency): ?int
     {
         $v = Db::value('SELECT amount FROM prices WHERE item = ? AND item_id = ? AND period = ? AND currency = ?', [$item, $id, $period, $currency]);
         return $v === null ? null : (int) $v;
     }
 
     /** Value of the days already paid for and not used yet. */
-    private static function unused(array $sub): int
+    public static function unused(array $sub): int
     {
-        $paid = (int) (Db::value("SELECT amount FROM payments WHERE subscription_id = ? AND status = 'paid' ORDER BY id DESC LIMIT 1", [$sub['id']]) ?? 0);
+        // What the period is worth: the money paid plus the days carried into it. A coupon is not money.
+        $paid = (int) (Db::value("SELECT IF(coupon_id IS NULL, full_amount, amount) FROM payments WHERE subscription_id = ? AND status = 'paid' ORDER BY id DESC LIMIT 1", [$sub['id']]) ?? 0);
         $start = strtotime($sub['period_start'] . ' UTC');
         $end = strtotime($sub['period_end'] . ' UTC');
         return (int) floor($paid * max(0, $end - time()) / max(1, $end - $start));
@@ -261,6 +281,7 @@ final class Billing
                     "UPDATE subscriptions SET status = 'active', plan_id = ?, period = ?, amount = ?, provider_ref = COALESCE(?, provider_ref), card = COALESCE(?, card), period_start = ?, period_end = ?, next_plan_id = NULL, next_period = NULL, attempts = 0, next_attempt_at = NULL, reminded_at = NULL WHERE id = ?",
                     [$p['plan_id'], $p['period'], $p['full_amount'], $ref, $r['card'], gmdate('Y-m-d H:i:s', $from), gmdate('Y-m-d H:i:s', Plan::addMonths($from, $months)), $s['id']]
                 );
+                self::syncAi($uid, "renewal {$p['reference']}");
                 return;
             }
         }
@@ -272,6 +293,34 @@ final class Billing
             [$uid, $p['plan_id'], $p['provider'], $ref, $r['card'], $p['period'], $p['currency'], $p['full_amount'], gmdate('Y-m-d H:i:s', $now), gmdate('Y-m-d H:i:s', Plan::addMonths($now, $months))]
         );
         Db::run('UPDATE payments SET subscription_id = ? WHERE id = ?', [(int) Db::pdo()->lastInsertId(), $p['id']]);
+        self::syncAi($uid, "payment {$p['reference']}");
+    }
+
+    public static function aiName(string $family): string
+    {
+        return $family === 'own' ? 'your own AI' : 'our AI';
+    }
+
+    /**
+     * Keeps the plan and the AI in use together. Called whenever a subscription starts, renews or ends: a paid plan
+     * decides the AI; without one, a change that was waiting for the end of the paid period happens now.
+     */
+    public static function syncAi(int $userId, string $how): void
+    {
+        $u = Db::row('SELECT * FROM users WHERE id = ?', [$userId]);
+        if (!$u) {
+            return;
+        }
+        $sub = Plan::subscription($userId);
+        $to = $sub ? Plan::of($u, $sub)['family'] : ($u['next_ai'] ?? $u['ai_mode']);
+        if ($sub && $to === $u['ai_mode']) {
+            return; // a change may still be waiting
+        }
+        if ($to !== $u['ai_mode'] || $u['next_ai'] !== null) {
+            if (Ai::apply($u, $to, $how)) {
+                Mailer::template($u['email'], 'switched', ['name' => $u['name'], 'ai' => self::aiName($to), 'plan' => Plan::of(['ai_mode' => $to] + $u)['name']]);
+            }
+        }
     }
 
     /** Signed messages from the provider. Even then, the payment is looked up again rather than believed. */
@@ -308,12 +357,14 @@ final class Billing
         } else {
             Db::run('UPDATE subscriptions SET cancel_at_end = 1, next_plan_id = NULL, next_period = NULL WHERE id = ?', [$s['id']]);
         }
+        Db::run('UPDATE users SET next_ai = NULL WHERE id = ?', [$user['id']]);
         Mailer::template($user['email'], 'cancelled', ['name' => $user['name'], 'date' => Plan::day($s['status'] === 'past_due' ? gmdate('Y-m-d H:i:s') : $s['period_end'])]);
     }
 
     public static function resume(array $user): void
     {
         Db::run("UPDATE subscriptions SET cancel_at_end = 0, next_plan_id = NULL, next_period = NULL WHERE user_id = ? AND status = 'active'", [$user['id']]);
+        Db::run('UPDATE users SET next_ai = NULL WHERE id = ?', [$user['id']]);
     }
 
     public static function refund(int $paymentId): void
@@ -338,6 +389,7 @@ final class Billing
             Plan::addCredits((int) $p['user_id'], -(int) $pack['tokens'], -(int) $pack['videos'], "Refunded: {$pack['name']} ({$p['reference']})");
         } elseif ($p['subscription_id'] && (int) Db::value("SELECT MAX(id) FROM payments WHERE subscription_id = ? AND paid_at IS NOT NULL", [$p['subscription_id']]) === (int) $p['id']) {
             Db::run("UPDATE subscriptions SET status = 'ended' WHERE id = ?", [$p['subscription_id']]);
+            self::syncAi((int) $p['user_id'], "refund {$p['reference']}");
         }
         if ($done) {
             self::refunded($p['reference']);
@@ -361,6 +413,8 @@ final class Billing
             self::quietly(fn () => self::settle($p['reference']));
         }
         Db::run("UPDATE payments SET status = 'failed', error = 'Not finished' WHERE status = 'pending' AND created_at < UTC_TIMESTAMP() - INTERVAL 1 DAY");
+        // A key tested for a change that never happened is not ours to keep.
+        Db::run("UPDATE users SET ai_provider = NULL, ai_model = NULL, ai_key = NULL, ai_key_at = NULL WHERE ai_mode = 'ours' AND next_ai IS NULL AND ai_key IS NOT NULL AND (ai_key_at IS NULL OR ai_key_at < UTC_TIMESTAMP() - INTERVAL 2 DAY)");
         foreach (Db::all("SELECT s.*, u.email, u.name FROM subscriptions s JOIN users u ON u.id = s.user_id WHERE s.status IN ('active', 'past_due') AND s.period_end <= UTC_TIMESTAMP() + INTERVAL 3 DAY AND (s.next_attempt_at IS NULL OR s.next_attempt_at <= UTC_TIMESTAMP()) LIMIT 50") as $s) {
             self::quietly(fn () => isset(Store::LABELS[$s['provider']]) ? self::refreshStore($s) : self::renew($s));
         }
@@ -390,8 +444,11 @@ final class Billing
             }
             return;
         }
-        if ($s['cancel_at_end'] || $amount === null) {
+        // A change of AI that waited, with no card to charge for the new plan: they get the free plan of the new AI.
+        $byHand = !$canCharge && $s['next_plan_id'] !== null && Db::value('SELECT next_ai FROM users WHERE id = ?', [$s['user_id']]) !== null;
+        if ($s['cancel_at_end'] || $amount === null || $byHand) {
             Db::run("UPDATE subscriptions SET status = 'ended' WHERE id = ?", [$s['id']]);
+            self::syncAi((int) $s['user_id'], 'the paid period ended');
             Mailer::template($s['email'], 'ended', ['name' => $s['name'], 'plan' => $plan['name']]);
             return;
         }
@@ -446,11 +503,13 @@ final class Billing
         }
         if ($s && $s['provider'] === $store) {
             self::storeDates((int) $s['id'], $item, $r);
+            self::syncAi((int) $user['id'], "$store purchase");
             return;
         }
         Db::run("UPDATE subscriptions SET status = 'ended' WHERE user_id = ? AND status <> 'ended'", [$user['id']]);
         Db::run("INSERT INTO subscriptions (user_id, plan_id, status, provider, provider_ref, period, currency, amount, period_start, period_end, cancel_at_end) VALUES (?, ?, 'active', ?, ?, ?, 'USD', 0, UTC_TIMESTAMP(), ?, ?)",
             [$user['id'], $item['plan_id'], $store, Crypto::seal($r['ref']), $item['period'], gmdate('Y-m-d H:i:s', $r['until']), (int) !$r['renews']]);
+        self::syncAi((int) $user['id'], "$store purchase");
     }
 
     private static function storeDates(int $subId, array $item, array $r): void
@@ -474,6 +533,7 @@ final class Billing
         } else {
             Db::run("UPDATE subscriptions SET status = 'ended' WHERE id = ?", [$s['id']]);
         }
+        self::syncAi((int) $s['user_id'], "{$s['provider']} said so");
     }
 
     // ---------- receipts

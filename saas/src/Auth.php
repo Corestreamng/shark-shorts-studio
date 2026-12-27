@@ -210,8 +210,8 @@ final class Auth
         $secret = Crypto::token();
         $media = Crypto::token();
         Db::run(
-            'INSERT INTO sessions (id, user_id, token_hash, media_key, csrf, is_admin, expires_at) VALUES (?, ?, ?, ?, ?, ?, UTC_TIMESTAMP() + INTERVAL ? HOUR)',
-            [$id, $user['id'], hash('sha256', $secret), $media, Crypto::token(), (int) $admin, $admin ? 12 : self::SESSION_DAYS * 24]
+            'INSERT INTO sessions (id, user_id, token_hash, media_key, csrf, is_admin, expires_at, device, created_at, last_seen_at) VALUES (?, ?, ?, ?, ?, ?, UTC_TIMESTAMP() + INTERVAL ? HOUR, ?, UTC_TIMESTAMP(), UTC_TIMESTAMP())',
+            [$id, $user['id'], hash('sha256', $secret), $media, Crypto::token(), (int) $admin, $admin ? 12 : self::SESSION_DAYS * 24, self::device()]
         );
         return ['token' => "$id.$secret", 'sessionId' => $id, 'mediaKey' => $media, 'user' => ['email' => $user['email'], 'name' => $user['name']]];
     }
@@ -219,7 +219,7 @@ final class Auth
     private static function session(string $id): ?array
     {
         return Db::row(
-            'SELECT u.*, s.id AS sid, s.token_hash, s.media_key, s.csrf, s.is_admin FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.id = ? AND s.expires_at > UTC_TIMESTAMP() AND u.suspended = 0 AND u.approval = \'approved\'',
+            'SELECT u.*, s.id AS sid, s.token_hash, s.media_key, s.csrf, s.is_admin, s.created_at AS signed_in_at FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.id = ? AND s.expires_at > UTC_TIMESTAMP() AND u.suspended = 0 AND u.approval = \'approved\'',
             [$id]
         );
     }
@@ -260,12 +260,99 @@ final class Auth
             throw new HttpError(401, 'Please sign in again.');
         }
         Db::run('UPDATE users SET last_seen_at = UTC_TIMESTAMP() WHERE id = ? AND (last_seen_at IS NULL OR last_seen_at < UTC_TIMESTAMP() - INTERVAL 5 MINUTE)', [$user['id']]);
+        Db::run('UPDATE sessions SET last_seen_at = UTC_TIMESTAMP() WHERE id = ? AND (last_seen_at IS NULL OR last_seen_at < UTC_TIMESTAMP() - INTERVAL 5 MINUTE)', [$user['sid']]);
         return $user;
+    }
+
+    /** A name a person can recognise in their list of signed-in devices. */
+    private static function device(): string
+    {
+        $ua = $_SERVER['HTTP_USER_AGENT'] ?? '';
+        if (str_starts_with($ua, 'Dart/')) {
+            return 'The app';
+        }
+        $browser = match (true) {
+            str_contains($ua, 'Edg/') => 'Edge', str_contains($ua, 'Firefox/') => 'Firefox', str_contains($ua, 'Chrome/') => 'Chrome', str_contains($ua, 'Safari/') => 'Safari', default => 'A browser',
+        };
+        $on = match (true) {
+            str_contains($ua, 'Android') => 'Android', str_contains($ua, 'iPhone') || str_contains($ua, 'iPad') => 'iPhone or iPad', str_contains($ua, 'Windows') => 'Windows', str_contains($ua, 'Mac OS') => 'Mac', str_contains($ua, 'Linux') => 'Linux', default => '',
+        };
+        return $on === '' ? $browser : "$browser on $on";
     }
 
     public static function logout(array $user): void
     {
         Db::run('DELETE FROM sessions WHERE id = ?', [$user['sid']]);
+    }
+
+    // ---------- the signed-in person changing their own account
+
+    public static function changePassword(array $user, array $in): void
+    {
+        Http::rateLimit("password:{$user['id']}", 10, 900);
+        $new = is_string($in['password'] ?? null) ? $in['password'] : '';
+        self::checkPassword($new);
+        self::mustBeThem($user, $in['current'] ?? null);
+        Db::run('UPDATE users SET password_hash = ? WHERE id = ?', [self::hashPassword($new), $user['id']]);
+        self::signOutOthers($user);
+        Mailer::template($user['email'], 'password_changed', ['name' => $user['name']]);
+    }
+
+    /** The password, or for someone who signs in with Google, a sign-in from the last few minutes. */
+    public static function mustBeThem(array $user, mixed $password): void
+    {
+        if (is_string($password) && $password !== '') {
+            Http::rateLimit("check:{$user['id']}", 10, 900);
+            if ($user['password_hash'] && password_verify($password, $user['password_hash'])) {
+                return;
+            }
+            throw new HttpError(403, 'That password is not right.', ['confirm' => 'password']);
+        }
+        if ($user['google_sub'] && $user['signed_in_at'] && strtotime($user['signed_in_at'] . ' UTC') > time() - 600) {
+            return;
+        }
+        throw new HttpError(403, $user['password_hash'] ? 'Enter your password to continue.' : 'For your safety, sign out, sign in with Google again, then try this within 10 minutes.', ['confirm' => $user['password_hash'] ? 'password' : 'google']);
+    }
+
+    public static function signOutOthers(array $user): void
+    {
+        Db::run('DELETE FROM sessions WHERE user_id = ? AND id <> ?', [$user['id'], $user['sid']]);
+    }
+
+    public static function changeEmail(array $user, array $in): array
+    {
+        Http::rateLimit("email:{$user['id']}", 5, 3600);
+        $email = strtolower(Http::str($in, 'email'));
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL) || $email === $user['email']) {
+            throw new HttpError(422, 'Enter a different, valid email address.');
+        }
+        self::mustBeThem($user, $in['password'] ?? null);
+        // The same answer either way, so nobody learns which addresses have accounts.
+        if (!Db::value('SELECT 1 FROM users WHERE email = ?', [$email])) {
+            Db::run("DELETE FROM one_time WHERE user_id = ? AND kind = 'email'", [$user['id']]);
+            $t = self::oneTime('email', (int) $user['id'], 1440, $email);
+            Mailer::template($email, 'email_change', ['name' => $user['name'], 'link' => self::url("/auth/email?token=$t")]);
+        }
+        return ['message' => "Open the link we sent to $email. Your email changes when you do."];
+    }
+
+    public static function emailPage(string $token): void
+    {
+        Http::page('Confirm your new email', '<form method="post" action="' . Http::e(self::url('/auth/email')) . '"><input type="hidden" name="token" value="' . Http::e($token) . '"><button>Use this email</button></form>');
+    }
+
+    public static function confirmEmail(string $token): void
+    {
+        $row = self::spend('email', $token);
+        $u = $row ? Db::row('SELECT * FROM users WHERE id = ?', [$row['user_id']]) : null;
+        if (!$u || Db::value('SELECT 1 FROM users WHERE email = ?', [$row['data']])) {
+            Http::page('Link expired', '<p>Ask for the change again in your settings.</p>', 400);
+            return;
+        }
+        Db::run('UPDATE users SET email = ? WHERE id = ?', [$row['data'], $u['id']]);
+        Db::run("DELETE FROM one_time WHERE user_id = ? AND kind IN ('reset','verify')", [$u['id']]);
+        Mailer::template($u['email'], 'email_changed', ['name' => $u['name'], 'email' => $row['data']]);
+        Http::page('Email changed', '<p>Use the new address the next time you sign in.</p>');
     }
 
     // ---------- Google (authorization code flow; the app proves it started the sign-in with a verifier)

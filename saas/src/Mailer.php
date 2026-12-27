@@ -21,6 +21,13 @@ final class Mailer
         'refund' => ['A refund is sent', 'Your refund is on its way', "We sent back {amount} for: {item}. Banks usually take 5 to 10 working days to show it."],
         'usage_80' => ['A customer has used 80% of the AI writing in their plan', 'You have used 80% of this month\'s AI writing', "Hello {name},\n\nYou have used 80% of the AI writing in your {plan} plan. You get more on {date}. If you need more before then, you can upgrade:\n{link}"],
         'usage_full' => ['A customer has used all of it', 'You have used all of this month\'s AI writing', "Hello {name},\n\nYou have used all the AI writing in your {plan} plan. You get more on {date}. You can still edit, record voice and make videos from scripts you already have.\n\nNeed more now?\n{link}"],
+        'video_ready' => ['A video is finished', 'Your video is ready: {video}', "Hello {name},\n\nYour video \"{video}\" is ready. Watch it, download it or share it:\n{link}\n\nTo stop these emails, open Settings, then Notifications."],
+        'video_failed' => ['A video could not be made', 'Your video was not made: {video}', "Hello {name},\n\nWe could not finish your video \"{video}\".\n\n{why}\n\nOpen it to try again:\n{link}"],
+        'switched' => ['The AI that writes for a customer changes', 'You now use {ai}', "Hello {name},\n\nYour scripts are now written by {ai}, on the {plan} plan. Your videos, scripts and settings are all where you left them:\n{link}"],
+        'switch_later' => ['A change of AI waits for the paid period to end', 'Your change to {ai} is set for {date}', "Hello {name},\n\nYou keep your current plan until {date}. Then you move to {ai} and the {plan} plan. Nothing you paid for is lost.\n\nChanged your mind? You can cancel the change here:\n{link}"],
+        'email_change' => ['Someone asks to use a new email address', 'Confirm your new email', "Hello {name},\n\nOpen this link to use this address for your account:\n{link}\n\nThe link works for one day. If you did not ask for this, ignore this message."],
+        'email_changed' => ['An account moves to a new email address', 'Your account email was changed', "Hello {name},\n\nYour account now uses {email}. If you did not do this, reply to this email at once."],
+        'password_changed' => ['A password is changed in the account', 'Your password was changed', "Hello {name},\n\nThe password of your account was changed and other devices were signed out. If you did not do this, choose \"Forgot password\" on the sign-in screen."],
         'support_reply' => ['You answer a support message', 'Re: your message to us', "Hello {name},\n\n{reply}\n\nYou wrote:\n{question}"],
     ];
 

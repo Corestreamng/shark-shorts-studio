@@ -29,6 +29,10 @@ export interface Project {
 export interface Brief {
   /** Narrator for this video only; empty means the studio default. */
   kokoroVoice?: string;
+  /** Reading speed for this video only: below 1 is faster, above 1 is slower. */
+  voiceSpeed?: number;
+  /** Channel details this video was made with; empty means the studio's. */
+  channel?: { name?: string; handle?: string; niche?: string };
   format: FormatId;
   topic: string;
   notes?: string;
@@ -152,7 +156,7 @@ export function projectFrom(dir: string, slug: string, over: { config?: Partial<
     ? { ...format, theme, ...(style?.targetSeconds ? { targetSeconds: style.targetSeconds } : {}), ...(customRange ? { targetSeconds: customRange } : {}) }
     : format;
   // A narrator picked for this video alone wins over the studio-wide one.
-  const voice = b.kokoroVoice ? { ...baseCfg.voice, ...over.config?.voice, kokoroVoice: b.kokoroVoice } : null;
+  const voice = b.kokoroVoice || b.voiceSpeed ? { ...baseCfg.voice, ...over.config?.voice, ...(b.kokoroVoice ? { kokoroVoice: b.kokoroVoice } : {}), ...(b.voiceSpeed ? { speed: b.voiceSpeed } : {}) } : null;
   const video = styleOptions.aspect === "16:9" ? { ...baseCfg.video, width: 1920, height: 1080 }
     : styleOptions.aspect === "9:16" ? { ...baseCfg.video, width: 1080, height: 1920 }
     : baseCfg.video;
@@ -163,7 +167,7 @@ export function projectFrom(dir: string, slug: string, over: { config?: Partial<
   const durationSeconds = typeof b.durationSeconds === "number" && Number.isFinite(b.durationSeconds) && b.durationSeconds >= 10 ? b.durationSeconds : undefined;
   return {
     slug, dir, p: (...parts) => join(dir, ...parts),
-    config: { ...baseCfg, ...over.config, video: { ...video, ...(over.config?.video ?? {}) }, ...(voice ? { voice } : {}) } as StudioConfig,
+    config: { ...baseCfg, ...over.config, video: { ...video, ...(over.config?.video ?? {}) }, ...(voice ? { voice } : {}), ...(b.channel ? { channel: { ...baseCfg.channel, ...b.channel } } : {}) } as StudioConfig,
     format: fmt, style, styleOptions, dramaStyle,
     ...(narrativeMode ? { narrativeMode } : {}),
     ...(visualEngine ? { visualEngine } : {}),

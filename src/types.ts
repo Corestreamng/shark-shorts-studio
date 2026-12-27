@@ -144,6 +144,8 @@ export interface StudioConfig {
   channel: { name: string; handle: string; niche: string; watermark: boolean };
   providers: { llm: string; tts: string; image: string };
   voice: { piperModel?: string; kokoroVoice?: string; elevenlabsVoiceId: string; wordsPerSecond: number; language: string;
+    /** This video only: below 1 is faster, above 1 is slower. */
+    speed?: number;
     /** Per-role voices for dialogue formats; missing roles fall back to the main voice. */
     roles?: Partial<Record<"female" | "male" | "narrator", { piperModel?: string; kokoroVoice?: string; elevenlabsVoiceId?: string }>>;
     /** Narration pace (see src/pipeline/pace.ts). Missing fields use the measured defaults. */
@@ -153,4 +155,16 @@ export interface StudioConfig {
   video: { width: number; height: number; fps: number };
   audio: { targetLufs: number; musicVolume: number };
   styleDefaults?: Record<string, string>;
+  /** What each new video starts with. Written into the video when it is created, so changing it never touches older videos. */
+  newVideo?: NewVideoDefaults;
+}
+
+export interface NewVideoDefaults {
+  style?: string;
+  durationSeconds?: number;
+  kokoroVoice?: string;
+  /** Below 1 is faster, above 1 is slower. */
+  voiceSpeed?: number;
+  presenter?: "none" | { id: string; side?: "left" | "right" | "auto"; frequency?: "rare" | "normal" | "often" };
+  channel?: { name?: string; handle?: string; niche?: string };
 }
