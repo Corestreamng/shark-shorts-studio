@@ -71,6 +71,11 @@ function serve(array $cmd, string $log, array $env = []): void
 {
     $p = proc_open($cmd, [1 => ['file', $log, 'a'], 2 => ['file', $log, 'a']], $pipes, null, $env + getenv());
     register_shutdown_function(fn () => proc_terminate($p));
+    usleep(300000);
+    if (!proc_get_status($p)['running']) {
+        echo '  FAIL  a server did not start: ', trim((string) @file_get_contents($log)), "\n";
+        exit(1);
+    }
 }
 
 function fake(string $path, array $in = []): array

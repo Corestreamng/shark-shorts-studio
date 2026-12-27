@@ -13,7 +13,7 @@ trap 'if [ -n "$pid" ]; then kill "$pid" 2>/dev/null; wait "$pid" 2>/dev/null; f
 [ -d "$here/../vendor" ] || (cd "$here/.." && composer install --quiet --no-interaction)
 
 if [ -z "${TEST_DB_PORT:-}" ]; then
-  port=$((20000 + RANDOM % 20000))
+  port=$((20000 + RANDOM % 10000)) # below 32768: Linux gives the ports above to outgoing connections
   mysqld=$(command -v mysqld || echo /usr/sbin/mysqld)
   "$mysqld" --no-defaults --initialize-insecure --innodb-redo-log-capacity=8M --datadir="$db/data" --log-error="$db/init.log" || { cat "$db/init.log"; exit 1; }
   "$mysqld" --no-defaults --datadir="$db/data" --port=$port --bind-address=127.0.0.1 --socket="$db/s" --mysqlx=OFF --skip-log-bin --pid-file="$db/pid" --innodb-redo-log-capacity=8M --innodb-flush-log-at-trx-commit=0 --log-error="$db/run.log" &
@@ -24,7 +24,7 @@ if [ -z "${TEST_DB_PORT:-}" ]; then
 fi
 export TMPDIR="$dir"
 # Side by side, each with its own database and ports.
-bad=0; n=0; port=$((40000 + RANDOM % 9000)); names=(); jobs=()
+bad=0; n=0; port=$((10000 + RANDOM % 9000)); names=(); jobs=()
 for t in ${@:-wording e2e stores remote backup move update}; do
   n=$((n + 10))
   db_name="shark_$t"
