@@ -4,6 +4,10 @@ import '../api.dart';
 import '../main.dart';
 import '../widgets/common.dart';
 import 'connect_ai.dart';
+import 'help.dart';
+import 'plan_screen.dart';
+import '../screens/guide_screen.dart';
+import '../version.dart';
 
 /// Account, AI, usage and deletion. Also the one-time "choose your AI" step right after signing up.
 class AccountScreen extends StatefulWidget {
@@ -24,10 +28,12 @@ class _AccountScreenState extends State<AccountScreen> {
   }
 
   Future<void> _load() async {
-    final s = Scope.read(context).saas!;
+    final state = Scope.read(context), s = state.saas!;
     try {
       final a = await s.api.account(s.token!);
-      if (mounted) setState(() => account = a);
+      if (!mounted) return;
+      state.setAccount(a);
+      setState(() => account = a);
     } on ApiException catch (e) {
       if (e.status == 401 && mounted) {
         await Scope.read(context).signOut();
@@ -38,6 +44,7 @@ class _AccountScreenState extends State<AccountScreen> {
   }
 
   void _saved(Json a) {
+    Scope.read(context).setAccount(a);
     setState(() => account = a);
     toast(context, 'Saved');
     if (widget.firstRun) Scope.read(context).finishAiSetup();
@@ -88,7 +95,7 @@ class _AccountScreenState extends State<AccountScreen> {
                       ] else ...[
                         ListTile(leading: const Icon(Icons.account_circle_outlined), title: Text('${a['user']['name']}'), subtitle: Text('${a['user']['email']}')),
                         SwitchListTile(title: const Text('Pro mode'), subtitle: const Text('Show prompts, fine controls and detailed progress.'), value: state.proMode, onChanged: state.setProMode),
-                        const SizedBox(height: 8),
+                        if (a['plan'] != null) const PlanStrip(),
                         Text('Your AI', style: t.textTheme.titleMedium),
                       ],
                       ConnectAi(account: a, onSaved: _saved),
@@ -101,6 +108,8 @@ class _AccountScreenState extends State<AccountScreen> {
                           title: Text('${((a['storage']['used'] as num) / 1048576).round()} MB of ${((a['storage']['limit'] as num) / 1048576).round()} MB used'),
                           subtitle: Text('Finished videos are kept for ${a['videoDays']} days. Download the ones you want to keep.'),
                         ),
+                        ListTile(leading: const Icon(Icons.help_outline), title: const Text('Guide'), onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const GuideScreen()))),
+                        ListTile(leading: const Icon(Icons.support_agent), title: const Text('Contact support'), onTap: () => contactSupport(context)),
                         ListTile(leading: const Icon(Icons.flag_outlined), title: const Text('Report a problem with a video'), onTap: () => reportContent(context)),
                         ListTile(leading: const Icon(Icons.privacy_tip_outlined), title: const Text('Privacy policy'), onTap: () => launchUrl(Uri.parse('${state.saas!.api.base}/privacy'))),
                         ListTile(leading: const Icon(Icons.gavel_outlined), title: const Text('Terms'), onTap: () => launchUrl(Uri.parse('${state.saas!.api.base}/terms'))),
@@ -113,6 +122,7 @@ class _AccountScreenState extends State<AccountScreen> {
                           },
                         ),
                         ListTile(leading: Icon(Icons.delete_forever_outlined, color: t.colorScheme.error), title: Text('Delete account', style: TextStyle(color: t.colorScheme.error)), onTap: _delete),
+                        Padding(padding: const EdgeInsets.all(16), child: Text('Version $appVersion', style: t.textTheme.bodySmall)),
                       ],
                     ],
                   ),

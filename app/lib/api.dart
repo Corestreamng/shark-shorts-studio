@@ -6,6 +6,9 @@ import 'package:http/http.dart' as http;
 typedef Json = Map<String, dynamic>;
 const _unset = Object();
 
+/// A message already explained in a dialog, so it is not repeated at the bottom of the screen.
+String? explainedInDialog;
+
 class ApiException implements Exception {
   ApiException(this.message, [this.status, this.data]);
   final String message;
@@ -18,12 +21,14 @@ class ApiException implements Exception {
 /// Thin client for the shark-shorts-studio server. Media URLs carry the token as a query param
 /// because browsers can't attach headers to <img>/<video>.
 class Api {
-  Api(String baseUrl, this.token, {this.mediaKey, this.onSignedOut}) : base = baseUrl.replaceAll(RegExp(r'/+$'), '');
+  Api(String baseUrl, this.token, {this.mediaKey, this.onSignedOut, this.onLimit}) : base = baseUrl.replaceAll(RegExp(r'/+$'), '');
   final String base;
   final String token;
   /// Hosted service only: a second key that can do nothing but read, used to sign media links.
   final String? mediaKey;
   final void Function()? onSignedOut;
+  /// Hosted service only: the person's plan stopped something.
+  final void Function(ApiException e)? onLimit;
 
   Map<String, String> get _h => {'Authorization': 'Bearer $token', 'Content-Type': 'application/json'};
 
@@ -51,7 +56,12 @@ class Api {
     if (streamed.statusCode >= 400) {
       final msg = data is Map && data['error'] != null ? '${data['error']}' : 'Server error ${streamed.statusCode}';
       if (streamed.statusCode == 401) onSignedOut?.call();
-      throw ApiException(streamed.statusCode == 401 && mediaKey == null ? 'Wrong token. Copy it from the terminal where the server runs.' : msg, streamed.statusCode, data is Map<String, dynamic> ? data : null);
+      final failure = ApiException(streamed.statusCode == 401 && mediaKey == null ? 'Wrong token. Copy it from the terminal where the server runs.' : msg, streamed.statusCode, data is Map<String, dynamic> ? data : null);
+      if (failure.data?['limit'] != null && onLimit != null) {
+        explainedInDialog = msg;
+        onLimit!(failure);
+      }
+      throw failure;
     }
     return data;
   }

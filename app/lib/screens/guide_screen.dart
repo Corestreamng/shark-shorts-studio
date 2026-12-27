@@ -1,10 +1,17 @@
 import 'package:flutter/material.dart';
+import '../saas/help.dart';
 import '../main.dart';
 import '../widgets/common.dart';
 
 /// The full guide: the same content, in the same place, on phone and desktop.
 class GuideScreen extends StatelessWidget {
   const GuideScreen({super.key});
+
+  /// The same steps for the hosted service, where nothing is installed and the voice is included.
+  static const hostedTips = {
+    '2 · Voice': ('Narration for every scene, in the voice you choose.', ['Pick a voice in the Voice step and play the sample sentence.', 'Changing the voice or pace makes the narration again and keeps your pictures.']),
+    '4 · Video': ('Makes the video with captions and sound, then checks it.', ['A long video takes a while. You can leave the app; we keep working.', 'Anything that fails a check is listed with the scene it belongs to.']),
+  };
 
   static const steps = [
     _G(Icons.edit_note, '1 · Script', 'Say what the video is about. The AI writes a scene-by-scene script and checks every real-world claim against the web before it passes.', [
@@ -45,7 +52,7 @@ class GuideScreen extends StatelessWidget {
           const SizedBox(height: 4),
           Text('From a topic to a finished video in five steps. The app always shows the next action; this page explains the rest.', style: t.textTheme.bodyMedium?.copyWith(color: t.colorScheme.onSurfaceVariant)),
           const SizedBox(height: 14),
-          for (final s in steps) _Step(s),
+          for (final s in steps) _Step(Scope.of(context).isSaas && hostedTips[s.title] != null ? _G(s.icon, s.title, hostedTips[s.title]!.$1, hostedTips[s.title]!.$2) : s),
           const SizedBox(height: 4),
           Section(
             title: 'What the marks mean',
@@ -58,6 +65,20 @@ class GuideScreen extends StatelessWidget {
             ]),
           ),
           const SizedBox(height: 12),
+          if (Scope.of(context).isSaas)
+            Section(
+              title: 'Your plan and your files',
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                _bullet(t, 'You can close the app while a video is being made. It keeps going, and is here when you come back.'),
+                _bullet(t, 'Changing a video and making it again does not use up another one straight away: each video includes five new versions.'),
+                _bullet(t, 'If something fails on our side, it does not use up any of your plan.'),
+                _bullet(t, 'Finished videos are removed after a while. Download the ones you want to keep. Your scripts stay.'),
+                _bullet(t, 'Only use music, footage, pictures and characters you have the rights to.'),
+                const SizedBox(height: 6),
+                FilledButton.tonalIcon(onPressed: () => contactSupport(context), icon: const Icon(Icons.support_agent), label: const Text('Contact support')),
+              ]),
+            )
+          else ...[
           Section(
             title: 'Phone, computer, server',
             help: 'The app is the same everywhere; the engine that makes the video runs on a computer or server.',
@@ -77,6 +98,7 @@ class GuideScreen extends StatelessWidget {
               _bullet(t, 'Only use music, footage, images and characters you have the rights to; platforms demonetize reused or unlicensed content.'),
             ]),
           ),
+          ],
           const SizedBox(height: 24),
         ])),
       ]),

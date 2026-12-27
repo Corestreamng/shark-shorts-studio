@@ -27,12 +27,12 @@ class SaasApi {
     }
     dynamic data;
     try {
-      data = jsonDecode(res.body);
+      data = jsonDecode(utf8.decode(res.bodyBytes)); // always UTF-8, whatever the headers say (₦)
     } catch (_) {
       data = null;
     }
     if (res.statusCode >= 400 || data is! Map) {
-      throw ApiException(data is Map && data['error'] != null ? '${data['error']}' : 'Something went wrong. Please try again.', res.statusCode);
+      throw ApiException(data is Map && data['error'] != null ? '${data['error']}' : 'Something went wrong. Please try again.', res.statusCode, data is Map ? data.cast<String, dynamic>() : null);
     }
     return data.cast<String, dynamic>();
   }
@@ -47,6 +47,12 @@ class SaasApi {
   Future<Json> saveAi(String token, {required String mode, String? provider, String? apiKey, String? model}) =>
       _send('PUT', '/account/ai', token: token, body: {'mode': mode, 'provider': ?provider, 'apiKey': ?apiKey, 'model': ?model});
   Future<void> deleteAccount(String token) => _send('DELETE', '/account', token: token);
+  Future<Json> plans() => _send('GET', '/plans');
+  /// Answers with an address to pay at, or with `done` when no payment is needed.
+  Future<Json> checkout(String token, Json what) => _send('POST', '/billing/checkout', token: token, body: what);
+  Future<Json> cancelPlan(String token) => _send('POST', '/billing/cancel', token: token);
+  Future<Json> resumePlan(String token) => _send('POST', '/billing/resume', token: token);
+  Future<void> support(String token, String slug, String text, String app) => _send('POST', '/support', token: token, body: {'slug': slug, 'text': text, 'app': app});
   Future<void> report(String token, String slug, String text) => _send('POST', '/report', token: token, body: {'slug': slug, 'text': text});
 
   /// A random secret the app keeps, and the hash of it the browser carries: only this app can finish the sign-in.

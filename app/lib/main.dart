@@ -7,6 +7,8 @@ import 'screens/connect_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/setup_screen.dart';
 import 'saas/account_screen.dart';
+import 'saas/help.dart';
+import 'version.dart';
 import 'saas/welcome_screen.dart';
 
 void main() {
@@ -61,12 +63,15 @@ class _StudioAppState extends State<StudioApp> {
       state: state,
       child: MaterialApp(
         title: 'Shark Shorts Studio',
+        navigatorKey: appNavigator,
         debugShowCheckedModeBanner: false,
         theme: _theme(Brightness.light),
         darkTheme: _theme(Brightness.dark),
         home: !ready
             ? _SplashScreen(canStartLocalEngine: state.canStartLocalEngine)
-            : Builder(builder: (c) => Scope.of(c).connected
+            : Builder(builder: (c) => state.isSaas && isOlderThan('${state.saas!.content['min_app_version'] ?? ''}')
+                ? const UpdateScreen()
+                : Scope.of(c).connected
                 ? (state.showAiSetup ? const AccountScreen(firstRun: true) : state.showSetup ? const SetupScreen() : const HomeScreen())
                 : (state.isSaas ? const WelcomeScreen() : const ConnectScreen())),
       ),

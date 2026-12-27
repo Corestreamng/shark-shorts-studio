@@ -1,10 +1,15 @@
 import 'dart:async';
+import 'package:flutter/widgets.dart' show GlobalKey, NavigatorState;
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'api.dart';
 import 'engine_stub.dart' if (dart.library.io) 'engine_io.dart';
+import 'saas/help.dart' show showLimit;
 import 'saas/saas_api.dart';
 import 'saas/session.dart';
+
+/// Lets the app open a page or dialog from outside a screen.
+final appNavigator = GlobalKey<NavigatorState>();
 
 /// App-wide state: connection, project list, and the open project with its running job.
 class AppState extends ChangeNotifier {
@@ -18,9 +23,18 @@ class AppState extends ChangeNotifier {
   bool get isSaas => saas != null;
   /// Right after a first sign-in: ask once which AI should write.
   bool showAiSetup = false;
+  /// Hosted service: plan, what is left, AI choice and receipts.
+  Json? account;
+  void setAccount(Json a) {
+    account = a;
+    notifyListeners();
+  }
 
   Future<void> _signedIn(Json session) async {
-    final a = Api(saas!.api.base, '${session['token']}', mediaKey: '${session['mediaKey']}', onSignedOut: () => signOut(tellServer: false));
+    final a = Api(saas!.api.base, '${session['token']}', mediaKey: '${session['mediaKey']}', onSignedOut: () => signOut(tellServer: false), onLimit: (e) {
+      final c = appNavigator.currentContext;
+      if (c != null) showLimit(c, e);
+    });
     api = a;
     try {
       await refreshProjects();
@@ -43,6 +57,7 @@ class AppState extends ChangeNotifier {
   Future<void> signOut({bool tellServer = true}) async {
     if (api == null) return;
     api = null;
+    account = null;
     projects = [];
     project = null;
     job = null;
@@ -181,6 +196,13 @@ class AppState extends ChangeNotifier {
       projects = await api!.projects();
       health = await api!.health();
       catalog ??= await api!.catalog();
+      if (isSaas && saas!.token != null) {
+        try {
+          account = await saas!.api.account(saas!.token!);
+        } on ApiException {
+          // the home page works without it
+        }
+      }
     } finally {
       loading = false;
       notifyListeners();
@@ -284,7 +306,7 @@ class AppState extends ChangeNotifier {
           job = {
             ...?job,
             'state': 'error',
-            'error': 'Lost connection to studio server while polling job.',
+            'error': isSaas ? 'We lost the connection. Your video is still being made. Check your internet, then open this project again.' : 'Lost connection to studio server while polling job.',
           };
           notifyListeners();
         }

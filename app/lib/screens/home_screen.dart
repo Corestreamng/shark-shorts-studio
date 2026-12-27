@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'guide_screen.dart';
+import '../saas/plan_screen.dart';
 import '../api.dart';
 import '../main.dart';
 import '../state.dart';
@@ -28,6 +29,16 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   final _search = TextEditingController();
   String _filter = 'all'; // all | ready | fix | draft | posted
+
+  @override
+  void initState() {
+    super.initState();
+    // Someone who pressed "Choose Creator" on the website lands on that plan.
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final want = await Scope.read(context).saas?.takeWantedPlan();
+      if (want != null && mounted) await openPlan(context, want: want['plan'], per: want['per'], currency: want['in']);
+    });
+  }
 
   @override
   void dispose() {
@@ -64,7 +75,7 @@ class _HomeScreenState extends State<HomeScreen> {
         titleSpacing: 16,
         title: const StudioBrandTitle(),
         actions: [
-          if (!s.isSaas) IconButton(tooltip: 'Guide', onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const GuideScreen())), icon: const Icon(Icons.help_outline)),
+          IconButton(tooltip: 'Guide', onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const GuideScreen())), icon: const Icon(Icons.help_outline)),
           if (!s.proMode && s.health?['lan'] != null) IconButton(tooltip: 'Use on your phone', onPressed: () => _showAccessSheet(context, s), icon: const Icon(Icons.phonelink)),
           if (s.proMode && !s.isSaas) IconButton(tooltip: 'Resources & models', onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ResourcesScreen())), icon: const Icon(Icons.storage_outlined)),
           if (MediaQuery.sizeOf(context).width > 500) IconButton(tooltip: 'Refresh', onPressed: s.refreshProjects, icon: const Icon(Icons.refresh)),
@@ -91,6 +102,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 children: [
                   const _HeroStrip(),
                   const SizedBox(height: 14),
+                  if (s.isSaas) const PlanStrip(),
                   if (s.isSaas && '${s.saas!.content['announcement'] ?? ''}'.isNotEmpty) ...[
                     Card(child: ListTile(leading: const Icon(Icons.campaign_outlined), title: Text('${s.saas!.content['announcement']}'))),
                     const SizedBox(height: 10),

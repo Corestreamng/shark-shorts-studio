@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'create_short_page.dart';
 import 'editor_screen.dart';
 import 'guide_screen.dart';
+import '../saas/help.dart';
 import '../api.dart';
 import '../main.dart';
 import '../state.dart';
@@ -136,6 +137,7 @@ class _ProjectScreenState extends State<ProjectScreen> {
     final menu = PopupMenuButton<String>(
       onSelected: (v) async {
         if (v == 'mode') { s.setProMode(!s.proMode); return; }
+        if (v == 'support') { await contactSupport(context, slug: s.slug ?? ''); return; }
         if (v == 'guide') { Navigator.push(context, MaterialPageRoute(builder: (_) => const GuideScreen())); return; }
         if (v == 'delete') {
           final ok = await showDialog<bool>(context: context, builder: (c) => AlertDialog(
@@ -156,7 +158,7 @@ class _ProjectScreenState extends State<ProjectScreen> {
           }
         }
       },
-      itemBuilder: (_) => [PopupMenuItem(value: 'mode', child: Text(s.proMode ? 'Switch to Simple view' : 'Switch to Pro view')), const PopupMenuItem(value: 'guide', child: Text('Guide')), const PopupMenuItem(value: 'delete', child: Text('Delete short'))],
+      itemBuilder: (_) => [PopupMenuItem(value: 'mode', child: Text(s.proMode ? 'Switch to Simple view' : 'Switch to Pro view')), const PopupMenuItem(value: 'guide', child: Text('Guide')), if (s.isSaas) const PopupMenuItem(value: 'support', child: Text('Contact support')), const PopupMenuItem(value: 'delete', child: Text('Delete short'))],
     );
 
     Future<void> openEditor() async {
@@ -368,6 +370,12 @@ class _JobBarState extends State<_JobBar> {
     super.dispose();
   }
 
+  /// Hosted service in Simple view: the reason and the next step, without the log.
+  bool get _calm {
+    final s = Scope.read(context);
+    return s.isSaas && !s.proMode;
+  }
+
   String _fmtElapsed() {
     final m = _elapsedSec ~/ 60;
     final s = _elapsedSec % 60;
@@ -383,9 +391,9 @@ class _JobBarState extends State<_JobBar> {
     final isRunning = job['state'] == 'running';
     if (id != _lastJobId) {
       _lastJobId = id;
-      _expanded = isError;
+      _expanded = isError && !_calm;
       _elapsedSec = 0;
-    } else if (isError && !_expanded) {
+    } else if (isError && !_expanded && !_calm) {
       _expanded = true;
     }
     _syncTimer(id, isRunning);
@@ -394,7 +402,9 @@ class _JobBarState extends State<_JobBar> {
     final err = '${job['error'] ?? ''}'.trim();
     final hasLogIssue = log.any((l) => l.startsWith('✗') || l.startsWith('!') || RegExp(r'\b(error|failed|429|quota)\b', caseSensitive: false).hasMatch(l));
     final last = log.isEmpty ? 'Starting…' : log.last.replaceAll(RegExp(r'^[▶✓!✗\s]+'), '');
-    final headline = isError
+    final headline = isError && _calm
+        ? (err.isNotEmpty ? err : 'This did not work. Try again, or contact support.')
+        : isError
         ? 'Failed (${job['stage'] ?? 'job'}) · ${err.isNotEmpty ? err : last}'
         : (hasLogIssue ? 'Recovering · $last' : 'Working${isRunning ? ' (${_fmtElapsed()})' : ''} · $last');
     final accent = isError ? Palette.bad : (hasLogIssue ? Palette.warn : tk.seafoam);
@@ -419,7 +429,7 @@ class _JobBarState extends State<_JobBar> {
                 Expanded(
                   child: SelectableText(
                     headline,
-                    maxLines: isError ? 2 : 1,
+                    maxLines: isError ? (_calm ? 5 : 2) : 1,
                     style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: isError ? Palette.bad : (hasLogIssue ? Palette.warn : null)),
                   ),
                 ),
@@ -436,7 +446,9 @@ class _JobBarState extends State<_JobBar> {
                     icon: const Icon(Icons.stop_circle_outlined, size: 16),
                     label: const Text('Cancel'),
                   ),
-                TextButton.icon(
+                if (isError && Scope.read(context).isSaas)
+                  TextButton(onPressed: () => contactSupport(context, slug: Scope.read(context).slug ?? ''), child: const Text('Get help')),
+                if (!_calm) TextButton.icon(
                   style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
                   onPressed: () => setState(() => _expanded = !_expanded),
                   icon: Icon(_expanded ? Icons.expand_less : Icons.terminal, size: 16),

@@ -83,7 +83,7 @@ final class Plan
     {
         $l = self::limits($user);
         if ($l['videosLeft'] !== null && $l['videosLeft'] < 1 && self::usesOne((int) $user['id'], $slug, $l['from'])) {
-            throw new HttpError(402, "You have made all {$l['videos']} videos your {$l['plan']['name']} plan covers this month. You get more on " . self::day($l['to']) . ', or you can upgrade now.', ['limit' => 'videos']);
+            throw new HttpError(402, "You have made all {$l['videos']} videos your {$l['plan']['name']} plan covers this month. You get more on " . self::day($l['to']) . '.', ['limit' => 'videos']);
         }
     }
 
@@ -101,14 +101,14 @@ final class Plan
     public static function checkProjects(array $user, int $have): void
     {
         if ($have >= self::limits($user)['projects']) {
-            throw new HttpError(403, 'You have reached the project limit of your plan. Delete an old one, or upgrade for more room.', ['limit' => 'projects']);
+            throw new HttpError(403, 'You have reached the project limit of your plan. Delete an old one, or choose a plan with more room.', ['limit' => 'projects']);
         }
     }
 
     public static function checkStorage(array $user): void
     {
         if (Engine::dirSize(Engine::userDir((int) $user['id'])) > self::limits($user)['storage']) {
-            throw new HttpError(403, 'Your storage is full. Delete an old video to make room, or upgrade for more.', ['limit' => 'storage']);
+            throw new HttpError(403, 'Your storage is full. Delete an old project to make room, or choose a plan with more.', ['limit' => 'storage']);
         }
     }
 
@@ -135,7 +135,7 @@ final class Plan
             if ($counts && $l['tokensLeft'] !== null && $l['tokensLeft'] - $held <= 0) {
                 throw new HttpError(402, $held && $l['tokensLeft'] > 0
                     ? 'The rest of this month\'s AI use is set aside for the video being made. Try again when it finishes.'
-                    : "You have used all the AI writing in your {$l['plan']['name']} plan this month. You get more on " . self::day($l['to']) . ', or you can upgrade now.', ['limit' => 'tokens']);
+                    : "You have used all the AI writing in your {$l['plan']['name']} plan this month. You get more on " . self::day($l['to']) . '.', ['limit' => 'tokens']);
             }
             if ($ours) {
                 Ai::checkOurBudget((int) Db::value("SELECT COALESCE(SUM(h.tokens), 0) FROM holds h JOIN users u ON u.id = h.user_id WHERE u.ai_mode = 'ours'"));

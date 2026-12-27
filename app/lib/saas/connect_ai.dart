@@ -58,8 +58,7 @@ class _ConnectAiState extends State<ConnectAi> {
   Widget build(BuildContext context) {
     final t = Theme.of(context);
     final offer = _ai['offer'] as Json;
-    final used = (_ai['used'] as num).toInt(), allowance = (_ai['allowance'] as num).toInt();
-    final left = allowance > used ? allowance - used : 0;
+    final spent = (widget.account['plan'] as Json?)?['aiPercent'] as num?;
     final p = _providers.firstWhere((x) => x['id'] == provider, orElse: () => _providers.first);
     final steps = (p['steps'] as List).cast<String>();
     final connected = _ai['mode'] == 'own' && _ai['hasKey'] == true && _ai['provider'] == provider;
@@ -77,7 +76,7 @@ class _ConnectAiState extends State<ConnectAi> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        choice(false, '${offer['title']}', '${offer['text']}\n${allowance == 0 ? 0 : (left * 100 / allowance).round()}% of this month\'s free allowance is left.'),
+        choice(false, '${offer['title']}', '${offer['text']}${spent == null ? '' : '\n${100 - spent}% of this month\'s AI writing is left.'}'),
         choice(true, 'Use your own AI account', 'No monthly limit from us. The AI company bills you for what you use.'),
         const SizedBox(height: 8),
         if (!own)

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../api.dart' show explainedInDialog;
 import '../theme.dart';
 
 const kMaxContent = 920.0;
@@ -298,6 +299,10 @@ class LogPanel extends StatelessWidget {
 }
 
 void toast(BuildContext c, String msg, {bool error = false}) {
+  if (error && msg == explainedInDialog) {
+    explainedInDialog = null;
+    return;
+  }
   ScaffoldMessenger.of(c)
     ..clearSnackBars()
     ..showSnackBar(SnackBar(

@@ -168,7 +168,7 @@ final class Gateway
         $max = Plan::limits($user)['maxSeconds'];
         $want = $brief['durationSeconds'] ?? null;
         if (is_numeric($want) && $want > $max) {
-            throw new HttpError(402, 'Your plan covers videos up to ' . ($max >= 60 ? rtrim(rtrim(number_format($max / 60, 1), '0'), '.') . ($max === 60 ? ' minute' : ' minutes') : "$max seconds") . '. Choose a shorter length, or upgrade.', ['limit' => 'length']);
+            throw new HttpError(402, 'Your plan covers videos up to ' . ($max >= 60 ? rtrim(rtrim(number_format($max / 60, 1), '0'), '.') . ($max === 60 ? ' minute' : ' minutes') : "$max seconds") . '. Choose a shorter length, or a plan with longer videos.', ['limit' => 'length']);
         }
         if ($want === null && Http::method() === 'POST' && $max < 90) {
             $brief['durationSeconds'] = $max - 10;
