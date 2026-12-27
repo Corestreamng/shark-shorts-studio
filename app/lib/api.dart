@@ -67,7 +67,12 @@ class Api {
   }
 
   Future<Json> health() async => (await _send('GET', '/health')) as Json;
-  Future<List<Json>> projects() async => ((await _send('GET', '/projects')) as List).cast<Json>();
+  /// One page of videos: {items, total (matching), all (every video)}. The server searches and filters.
+  Future<Json> videos({int page = 1, String search = '', String state = ''}) async {
+    final got = await _send('GET', '/projects?${Uri(queryParameters: {'page': '$page', 'q': search, 'state': state}).query}');
+    // An older studio on another computer sends everything at once.
+    return got is List ? {'items': got, 'total': got.length, 'all': got.length} : got as Json;
+  }
   Future<Json> catalog() async => (await _send('GET', '/catalog')) as Json;
   Future<Json> createProject(String format, String topic, String? notes, {String? style, String? dramaStyle, int? durationSeconds, String? narrativeMode, String? visualEngine, bool? skipAutoReview, String? assetsDir, String? docsDir, Json? conversation}) async =>
       (await _send('POST', '/projects', body: {'format': format, 'topic': topic, 'notes': ?notes, 'style': ?style, 'dramaStyle': ?dramaStyle, 'durationSeconds': ?durationSeconds, 'narrativeMode': ?narrativeMode, 'visualEngine': ?visualEngine, 'skipAutoReview': ?skipAutoReview, 'assetsDir': ?assetsDir, 'docsDir': ?docsDir, 'conversation': ?conversation})) as Json;

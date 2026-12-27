@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../api.dart';
 import '../main.dart';
 import '../widgets/common.dart';
+import '../widgets/paged_list.dart';
 import 'connect_ai.dart';
 import 'switch_screen.dart';
 
@@ -116,7 +117,7 @@ class _PlanScreenState extends State<PlanScreen> {
       context: context,
       builder: (c) => AlertDialog(
         title: const Text('Cancel your plan?'),
-        content: Text('You keep ${plan['plan']['name']} until ${dayOf(sub['endsAt'])} and will not be charged again. After that you are on the free plan. Your projects stay.'),
+        content: Text('You keep ${plan['plan']['name']} until ${dayOf(sub['endsAt'])} and will not be charged again. After that you are on the free plan. Your videos stay.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Keep my plan')),
           FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Cancel plan')),
@@ -351,15 +352,40 @@ class _PlanScreenState extends State<PlanScreen> {
         if (list.isNotEmpty) ...[
           const SizedBox(height: 22),
           Text('Receipts', style: t.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
-          for (final r in list)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text('${r['item']}'),
-              subtitle: Text('${dayOf(r['date'])}, ${r['amount']}${r['status'] == 'Paid' ? '' : ', ${r['status']}'}'),
-              trailing: TextButton(onPressed: () => launchUrl(Uri.parse('${r['url']}'), mode: LaunchMode.externalApplication), child: const Text('Open')),
-            ),
+          for (final r in list.take(3)) receiptTile(r),
+          if (list.length > 3)
+            Align(alignment: Alignment.centerLeft, child: TextButton(onPressed: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const ReceiptsScreen())), child: const Text('All receipts'))),
         ],
       ];
+}
+
+Widget receiptTile(Json r) => ListTile(
+      contentPadding: EdgeInsets.zero,
+      title: Text('${r['item']}'),
+      subtitle: Text('${dayOf(r['date'])}, ${r['amount']}${r['status'] == 'Paid' ? '' : ', ${r['status']}'}'),
+      trailing: TextButton(onPressed: () => launchUrl(Uri.parse('${r['url']}'), mode: LaunchMode.externalApplication), child: const Text('Open')),
+    );
+
+class ReceiptsScreen extends StatelessWidget {
+  const ReceiptsScreen({super.key});
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: const Text('Receipts')),
+        body: ListView(padding: const EdgeInsets.only(bottom: 40), children: [
+          Constrained(
+            child: PagedList(
+              items: 'receipts',
+              hint: 'Search by plan or reference…',
+              empty: 'No receipts yet.',
+              load: (page, search, _) {
+                final s = Scope.read(context).saas!;
+                return s.api.receipts(s.token!, page: page, search: search);
+              },
+              item: (context, r) => receiptTile(r),
+            ),
+          ),
+        ]),
+      );
 }
 
 class UsageBar extends StatelessWidget {

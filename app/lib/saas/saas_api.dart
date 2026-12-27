@@ -50,11 +50,13 @@ class SaasApi {
   Future<Json> updateAccount(String token, Json what) => _send('PUT', '/account', token: token, body: what);
   Future<Json> changeEmail(String token, String email, String password) => _send('POST', '/account/email', token: token, body: {'email': email, 'password': password});
   Future<Json> changePassword(String token, String current, String password) => _send('POST', '/account/password', token: token, body: {'current': current, 'password': password});
-  Future<Json> devices(String token) => _send('GET', '/account/devices', token: token);
+  static String _page(int page, [String search = '', String state = '']) => Uri(queryParameters: {'page': '$page', if (search.isNotEmpty) 'q': search, if (state.isNotEmpty) 'state': state}).query;
+  Future<Json> devices(String token, {int page = 1}) => _send('GET', '/account/devices?${_page(page)}', token: token);
+  Future<Json> receipts(String token, {int page = 1, String search = ''}) => _send('GET', '/billing/receipts?${_page(page, search)}', token: token);
   Future<Json> signOutOthers(String token) => _send('POST', '/account/signout-others', token: token);
-  Future<Json> storage(String token) => _send('GET', '/account/storage', token: token);
+  Future<Json> storage(String token, {int page = 1, String search = ''}) => _send('GET', '/account/storage?${_page(page, search)}', token: token);
   Future<Json> exportData(String token) => _send('GET', '/account/export', token: token);
-  Future<Json> messages(String token) => _send('GET', '/support', token: token);
+  Future<Json> messages(String token, {int page = 1, String search = '', String state = ''}) => _send('GET', '/support?${_page(page, search, state)}', token: token);
   /// What changing between our AI and your own would mean, in words, before anything happens.
   Future<Json> switchQuote(String token, Map<String, String> query) => _send('GET', '/account/switch?${Uri(queryParameters: query).query}', token: token);
   /// Plan and AI change together. Answers like [checkout] when there is something to pay.

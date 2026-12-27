@@ -6,6 +6,7 @@ import '../main.dart';
 import '../screens/pace_card.dart' show kokoroLabel;
 import '../screens/project_screen.dart';
 import '../widgets/common.dart';
+import '../widgets/paged_list.dart';
 import 'help.dart';
 import 'plan_screen.dart';
 
@@ -185,6 +186,7 @@ class _AccountForm extends StatefulWidget {
 
 class _AccountFormState extends State<_AccountForm> {
   Json get user => (widget.data['account'] as Json)['user'] as Json;
+  int _signedOut = 0;
   late final name = TextEditingController(text: '${user['name']}');
 
   @override
@@ -278,15 +280,26 @@ class _AccountFormState extends State<_AccountForm> {
       if (hasPassword) ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.lock_outline), title: const Text('Password'), trailing: TextButton(onPressed: _password, child: const Text('Change'))),
       const Divider(height: 32),
       Text('Signed-in devices', style: t.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
-      for (final d in devices)
-        ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.devices_outlined), title: Text('${d['name']}'), subtitle: Text(d['current'] == true ? 'This one' : d['lastUsed'] == null ? 'Signed in' : 'Last used ${dayOf(d['lastUsed'])}')),
-      if (devices.length > 1)
+      PagedList(
+        key: ValueKey(_signedOut),
+        items: 'devices',
+        empty: 'Only this one.',
+        load: (page, _, _) {
+          final s = Scope.read(context).saas!;
+          return s.api.devices(s.token!, page: page);
+        },
+        item: (context, d) => ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.devices_outlined), title: Text('${d['name']}'), subtitle: Text(d['current'] == true ? 'This one' : d['lastUsed'] == null ? 'Signed in' : 'Last used ${dayOf(d['lastUsed'])}')),
+      ),
+      if (((widget.data['total'] as num?) ?? devices.length) > 1)
         Align(
           alignment: Alignment.centerLeft,
           child: OutlinedButton(
             onPressed: () async {
               final s = Scope.read(context).saas!;
-              await _try(context, () async => widget.replace({...widget.data, ...await s.api.signOutOthers(s.token!)}), 'Signed out everywhere else.');
+              await _try(context, () async {
+                widget.replace({...widget.data, ...await s.api.signOutOthers(s.token!)});
+                if (mounted) setState(() => _signedOut++);
+              }, 'Signed out everywhere else.');
             },
             child: const Text('Sign out everywhere else'),
           ),
@@ -339,15 +352,20 @@ class StorageScreen extends StatelessWidget {
         },
         builder: (context, d, replace) {
           final used = d['used'] as num, limit = d['limit'] as num;
-          final videos = (d['videos'] as List).cast<Json>();
           final days = Scope.of(context).account?['videoDays'];
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             UsageBar(label: 'Storage', text: '${size(used)} of ${size(limit)} used', used: limit == 0 ? 0 : used / limit),
             if (days != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text('Finished videos are kept for $days days. Download the ones you want to keep.')),
             const SizedBox(height: 14),
-            if (videos.isEmpty) const Text('Nothing is stored yet.'),
-            for (final v in videos)
-              ListTile(
+            PagedList(
+              items: 'videos',
+              hint: 'Search your videos…',
+              empty: 'Nothing is stored yet.',
+              load: (page, search, _) {
+                final s = Scope.read(context).saas!;
+                return s.api.storage(s.token!, page: page, search: search);
+              },
+              item: (context, v) => ListTile(
                 contentPadding: EdgeInsets.zero,
                 title: Text('${v['title']}', maxLines: 2, overflow: TextOverflow.ellipsis),
                 subtitle: Text(size(v['bytes'] as num)),
@@ -358,38 +376,50 @@ class StorageScreen extends StatelessWidget {
                   await state.open('${v['slug']}');
                 },
               ),
+            ),
           ]);
         },
       );
 }
 
 /// Questions sent to us and the answers, in one place.
-class HelpScreen extends StatelessWidget {
+class HelpScreen extends StatefulWidget {
   const HelpScreen({super.key});
   @override
-  Widget build(BuildContext context) => _Loaded(
-        title: 'Help',
-        load: (c) {
-          final s = Scope.read(c).saas!;
-          return s.api.messages(s.token!);
-        },
-        builder: (context, d, replace) {
-          final t = Theme.of(context);
-          final list = (d['messages'] as List).cast<Json>();
-          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+  State<HelpScreen> createState() => _HelpScreenState();
+}
+
+class _HelpScreenState extends State<HelpScreen> {
+  int sent = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context);
+    return Scaffold(
+      appBar: AppBar(title: const Text('Help')),
+      body: ListView(padding: const EdgeInsets.only(bottom: 40), children: [
+        Constrained(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             FilledButton.icon(
               onPressed: () async {
-                final s = Scope.read(context).saas!;
                 await contactSupport(context);
-                if (context.mounted) await _try(context, () async => replace(await s.api.messages(s.token!)));
+                if (mounted) setState(() => sent++); // read the list again
               },
               icon: const Icon(Icons.support_agent),
               label: const Text('Contact support'),
             ),
             const SizedBox(height: 14),
-            if (list.isEmpty) const Text('No messages yet. Ask us anything about your videos, your plan or your AI.'),
-            for (final m in list)
-              Card(
+            PagedList(
+              key: ValueKey(sent),
+              items: 'messages',
+              hint: 'Search your messages…',
+              filters: const [('', 'All'), ('waiting', 'Waiting for us'), ('answered', 'Answered')],
+              empty: 'No messages yet. Ask us anything about your videos, your plan or your AI.',
+              load: (page, search, filter) {
+                final s = Scope.read(context).saas!;
+                return s.api.messages(s.token!, page: page, search: search, state: filter);
+              },
+              item: (context, m) => Card(
                 child: Padding(
                   padding: const EdgeInsets.all(14),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -405,7 +435,10 @@ class HelpScreen extends StatelessWidget {
                   ]),
                 ),
               ),
-          ]);
-        },
-      );
+            ),
+          ]),
+        ),
+      ]),
+    );
+  }
 }

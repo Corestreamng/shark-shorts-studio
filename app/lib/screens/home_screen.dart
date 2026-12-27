@@ -6,6 +6,7 @@ import '../main.dart';
 import '../state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/paged_list.dart';
 import '../widgets/plain_checks.dart';
 import 'create_short_page.dart';
 import 'editor_screen.dart';
@@ -27,9 +28,6 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  final _search = TextEditingController();
-  String _filter = 'all'; // all | ready | fix | draft | posted
-
   @override
   void initState() {
     super.initState();
@@ -41,35 +39,10 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   @override
-  void dispose() {
-    _search.dispose();
-    super.dispose();
-  }
-
-  bool _matches(Json p) {
-    final q = _search.text.trim().toLowerCase();
-    if (q.isNotEmpty) {
-      final hay = '${p['title'] ?? ''} ${p['topic'] ?? ''} ${p['slug'] ?? ''} ${p['style'] ?? ''}'.toLowerCase();
-      if (!hay.contains(q)) return false;
-    }
-    final hasVideo = p['hasVideo'] == true;
-    final qaOk = p['qaPassed'] == true;
-    final qaFail = p['qaPassed'] == false;
-    return switch (_filter) {
-      'ready' => hasVideo && qaOk,
-      'fix' => qaFail || ((p['staleCount'] as num?)?.toInt() ?? 0) > 0,
-      'draft' => !hasVideo,
-      'posted' => p['posted'] == true,
-      _ => true,
-    };
-  }
-
-  @override
   Widget build(BuildContext context) {
     final s = Scope.of(context);
     final doctor = (s.health?['doctor'] as Json?) ?? {};
     final problems = ((doctor['checks'] as List?) ?? []).cast<Json>().where((c) => c['ok'] != true && c['required'] == true).toList();
-    final filtered = s.projects.where(_matches).toList();
     return Scaffold(
       appBar: AppBar(
         titleSpacing: 16,
@@ -86,7 +59,7 @@ class _HomeScreenState extends State<HomeScreen> {
           const SizedBox(width: 6),
         ],
       ),
-      floatingActionButton: s.projects.isEmpty ? null : FloatingActionButton.extended(
+      floatingActionButton: s.videoCount == 0 ? null : FloatingActionButton.extended(
         onPressed: () => _openCreate(context),
         icon: const Icon(Icons.add),
         label: const Text('New video'),
@@ -100,7 +73,7 @@ class _HomeScreenState extends State<HomeScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  if (s.projects.isEmpty) ...[
+                  if (s.videoCount == 0) ...[
                     const _HeroStrip(),
                     const SizedBox(height: 14),
                   ],
@@ -127,7 +100,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     _SetupBanner(problems: problems),
                     const SizedBox(height: 16),
                   ],
-                  if (s.projects.isEmpty && !s.loading) ...[
+                  if (s.videoCount == 0 && !s.loading) ...[
                     const _Empty(),
                     if (s.catalog != null) ...[
                       const SizedBox(height: 22),
@@ -137,30 +110,19 @@ class _HomeScreenState extends State<HomeScreen> {
                     Row(
                       children: [
                         Expanded(child: Text('Your videos', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800))),
-                        Pill(
-                          '${filtered.length} / ${s.projects.length}',
-                          color: AbyssalTokens.of(context).seafoam,
-                        ),
+                        Pill('${s.videoTotal} / ${s.videoCount}', color: AbyssalTokens.of(context).seafoam),
                       ],
                     ),
                     const SizedBox(height: 10),
-                    TextField(
-                      controller: _search,
-                      onChanged: (_) => setState(() {}),
-                      decoration: InputDecoration(
-                        hintText: 'Search videos…',
-                        prefixIcon: const Icon(Icons.search, size: 18),
-                        isDense: true,
-                        suffixIcon: _search.text.isEmpty ? null : IconButton(tooltip: 'Clear', icon: const Icon(Icons.close, size: 18), onPressed: () => setState(() => _search.clear())),
-                      ),
+                    SearchAndFilter(
+                      hint: 'Search videos…',
+                      filters: const [('', 'All'), ('ready', 'Ready'), ('making', 'Being made'), ('fix', 'Needs attention'), ('draft', 'Draft'), ('posted', 'Posted')],
+                      filter: s.videoFilter,
+                      onChanged: (q, f) => s.findVideos(q, f),
                     ),
-                    const SizedBox(height: 8),
-                    Wrap(spacing: 6, runSpacing: 6, children: [
-                      for (final f in const [('all', 'All'), ('ready', 'Ready'), ('fix', 'Needs fix'), ('draft', 'Draft'), ('posted', 'Posted')])
-                        ChoiceChip(label: Text(f.$2), selected: _filter == f.$1, onSelected: (_) => setState(() => _filter = f.$1)),
-                    ]),
                     const SizedBox(height: 12),
-                    if (filtered.isEmpty)
+                    if (s.videosBusy) const LinearProgressIndicator(minHeight: 2),
+                    if (s.projects.isEmpty && !s.videosBusy)
                       Padding(
                         padding: const EdgeInsets.symmetric(vertical: 16),
                         child: Text('No videos match that filter.', style: Theme.of(context).textTheme.bodySmall),
@@ -172,9 +134,10 @@ class _HomeScreenState extends State<HomeScreen> {
                         return Wrap(
                           spacing: 12,
                           runSpacing: 12,
-                          children: [for (final p in filtered) SizedBox(width: w, child: _ProjectCard(p))],
+                          children: [for (final p in s.projects) SizedBox(width: w, child: _ProjectCard(p, key: ValueKey(p['slug'])))],
                         );
                       }),
+                    ShowMore(shown: s.projects.length, total: s.videoTotal, busy: s.videosBusy, onPressed: s.moreVideos),
                     if (s.catalog != null) ...[
                       const SizedBox(height: 24),
                       _StyleSpotlight(catalog: s.catalog!),
@@ -715,7 +678,7 @@ class _Empty extends StatelessWidget {
 }
 
 class _ProjectCard extends StatelessWidget {
-  const _ProjectCard(this.p);
+  const _ProjectCard(this.p, {super.key});
   final Json p;
 
   @override
@@ -730,11 +693,11 @@ class _ProjectCard extends StatelessWidget {
     final qa = p['qaPassed'];
     // One plain state, the one that matters now.
     final (String word, Color colour, IconData icon) = switch (null) {
-      _ when p['making'] == true => ('Being made', tk.seafoam, Icons.autorenew),
-      _ when p['posted'] == true && upToDate => ('Posted', tk.ok, Icons.send_outlined),
-      _ when !hasScript || !hasVideo => ('Draft', tk.seafoam, Icons.edit_note),
-      _ when !upToDate => ('Needs updating', tk.warn, Icons.sync_problem),
-      _ when qa == false => ('Needs a fix', tk.bad, Icons.flag_outlined),
+      _ when p['state'] == 'making' => ('Being made', tk.seafoam, Icons.autorenew),
+      _ when p['state'] == 'posted' || (p['state'] == null && p['posted'] == true && upToDate) => ('Posted', tk.ok, Icons.send_outlined),
+      _ when p['state'] == 'draft' || (p['state'] == null && (!hasScript || !hasVideo)) => ('Draft', tk.seafoam, Icons.edit_note),
+      _ when p['state'] == 'stale' || (p['state'] == null && !upToDate) => ('Needs updating', tk.warn, Icons.sync_problem),
+      _ when p['state'] == 'fix' || (p['state'] == null && qa == false) => ('Needs a fix', tk.bad, Icons.flag_outlined),
       _ => ('Ready', tk.ok, Icons.check_circle_outline),
     };
     final until = hasVideo ? dayOf(p['keptUntil']) : '';

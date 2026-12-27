@@ -55,6 +55,9 @@ class AppState extends ChangeNotifier {
     api = null;
     account = null;
     projects = [];
+    videoCount = videoTotal = 0;
+    videoSearch = videoFilter = '';
+    _videoPages = 1;
     project = null;
     job = null;
     _poll?.cancel();
@@ -64,7 +67,11 @@ class AppState extends ChangeNotifier {
 
   Api? api;
   String? connectError;
+  /// The videos shown on the home page: the pages asked for, of those matching the search.
   List<Json> projects = [];
+  int videoTotal = 0, videoCount = 0, _videoPages = 1, _videoAsk = 0;
+  String videoSearch = '', videoFilter = '';
+  bool videosBusy = false;
   Json? health;
   Json? catalog;
   bool loading = false;
@@ -125,7 +132,7 @@ class AppState extends ChangeNotifier {
 
   Future<void> _offerSetup() async {
     final p = await SharedPreferences.getInstance();
-    if (api == null || (p.getBool('setupSeen') ?? false) || projects.isNotEmpty) return;
+    if (api == null || (p.getBool('setupSeen') ?? false) || videoCount > 0) return;
     final checks = (((health?['doctor'] as Json?)?['checks'] as List?) ?? const []).cast<Json>();
     showSetup = checks.any((c) => c['ok'] != true && c['required'] == true);
   }
@@ -165,6 +172,9 @@ class AppState extends ChangeNotifier {
     await p.remove('token');
     api = null;
     projects = [];
+    videoCount = videoTotal = 0;
+    videoSearch = videoFilter = '';
+    _videoPages = 1;
     notifyListeners();
   }
 
@@ -193,11 +203,54 @@ class AppState extends ChangeNotifier {
 
   Future<void> stopEngine() => _engine.stop();
 
+  Future<void> _loadVideos() async {
+    final mine = ++_videoAsk;
+    final rows = <Json>[];
+    var total = 0, count = 0;
+    for (var page = 1; page <= _videoPages; page++) {
+      final got = await api!.videos(page: page, search: videoSearch, state: videoFilter);
+      rows.addAll((got['items'] as List).cast<Json>());
+      total = (got['total'] as num).toInt();
+      count = (got['all'] as num).toInt();
+      if (rows.length >= total) break;
+    }
+    // A newer search overtook this one.
+    if (mine != _videoAsk) return;
+    projects = rows;
+    videoTotal = total;
+    videoCount = count;
+  }
+
+  Future<void> _reloadVideos() async {
+    videosBusy = true;
+    notifyListeners();
+    try {
+      await _loadVideos();
+    } on ApiException {
+      // what is shown stays; pulling to refresh says why
+    } finally {
+      videosBusy = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> findVideos(String search, String filter) {
+    videoSearch = search;
+    videoFilter = filter;
+    _videoPages = 1;
+    return _reloadVideos();
+  }
+
+  Future<void> moreVideos() {
+    _videoPages++;
+    return _reloadVideos();
+  }
+
   Future<void> refreshProjects() async {
     loading = true;
     notifyListeners();
     try {
-      projects = await api!.projects();
+      await _loadVideos();
       health = await api!.health();
       catalog ??= await api!.catalog();
       if (isSaas && saas!.token != null) {

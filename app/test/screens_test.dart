@@ -36,6 +36,7 @@ AppState seeded() {
   s.project = fixture('project');
   s.slug = s.project!['slug'] as String;
   s.projects = [fixture('project')];
+  s.videoCount = s.videoTotal = 1;
   return s;
 }
 
