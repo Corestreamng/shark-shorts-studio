@@ -156,7 +156,12 @@ class StepFooter extends StatelessWidget {
     if (s == null) return const SizedBox.shrink();
     final app = Scope.of(context);
     final t = Theme.of(context);
-    final next = (s['next'] as Json?) ?? const {};
+    var next = (s['next'] as Json?) ?? const {};
+    // Simple view on the service: from a written script, one button does the voice, pictures and video.
+    final p = app.project;
+    if (app.isSaas && !app.proMode && step != StepId.publish && p?['hasScript'] == true && (p?['hasVideo'] != true || p?['upToDate'] != true)) {
+      next = {'kind': 'run', 'stage': 'build', 'label': p?['hasVideo'] == true ? 'Update my video' : 'Make my video'};
+    }
     final kind = '${next['kind']}';
     final ready = s['ready'] == true;
     final last = step == StepId.publish;

@@ -4,6 +4,8 @@ import 'package:url_launcher/url_launcher.dart';
 import '../api.dart';
 import '../main.dart';
 import '../widgets/common.dart';
+import 'connect_ai.dart';
+import 'switch_screen.dart';
 
 /// Stores do not let an app send people to another way of paying, so the phone app shows the plan and no prices.
 /// Tests set it to see the other side.
@@ -38,7 +40,8 @@ class PlanScreen extends StatefulWidget {
 
 class _PlanScreenState extends State<PlanScreen> {
   Json? account, shop;
-  String? error, currency, family;
+  String? error, currency;
+  bool wantHandled = false;
   late bool yearly = widget.per == 'year';
   bool busy = false;
   final coupon = TextEditingController();
@@ -69,8 +72,14 @@ class _PlanScreenState extends State<PlanScreen> {
         final open = ((p['currencies'] as List?) ?? const []).cast<String>();
         final first = widget.currency ?? '${a['billing']?['currency'] ?? ''}';
         currency = open.contains(first) ? first : open.firstOrNull;
-        family = _plans.where((x) => x['code'] == widget.want).firstOrNull?['family'] as String? ?? '${a['plan']['plan']['family']}';
       });
+      // A plan for the other AI, chosen on the website: that is a change of AI, so it goes the way every change does.
+      final wanted = _plans.where((x) => x['code'] == widget.want).firstOrNull;
+      final other = '${wanted?['family'] ?? ''}';
+      if (!wantHandled && wanted != null && other != '${a['ai']['mode']}') {
+        wantHandled = true;
+        if (await openSwitch(context, other, want: widget.want, per: widget.per, currency: widget.currency) == true && mounted) await _load();
+      }
     } on ApiException catch (e) {
       if (mounted) setState(() => error = e.message);
     }
@@ -131,7 +140,7 @@ class _PlanScreenState extends State<PlanScreen> {
     final t = Theme.of(context);
     final a = account;
     return Scaffold(
-      appBar: AppBar(title: const Text('Your plan')),
+      appBar: AppBar(title: const Text('AI and plan')),
       body: a == null
           ? Center(
               child: error == null
@@ -142,6 +151,8 @@ class _PlanScreenState extends State<PlanScreen> {
               Constrained(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   _now(t, a['plan'] as Json),
+                  const SizedBox(height: 10),
+                  _ai(t, a),
                   if (canBuyHere) ..._shop(t, a) else ...[
                     const SizedBox(height: 14),
                     Text('Plans cannot be bought or changed in this app. A plan on your account works here too.', style: t.textTheme.bodyMedium),
@@ -201,13 +212,61 @@ class _PlanScreenState extends State<PlanScreen> {
     );
   }
 
+  Future<void> _switch(String to) async {
+    if (await openSwitch(context, to) == true && mounted) await _load();
+  }
+
+  Future<void> _testKey() => _do(() async {
+        final s = Scope.read(context).saas!;
+        try {
+          await s.api.saveAi(s.token!, mode: 'test');
+          if (mounted) toast(context, 'Your key works.');
+        } finally {
+          await _load();
+        }
+      });
+
+  /// Which AI writes, how it is doing, and the one way to change it.
+  Widget _ai(ThemeData t, Json a) {
+    final ai = a['ai'] as Json;
+    final own = ai['mode'] == 'own';
+    final waiting = a['switching'] as Json?;
+    final problem = ai['keyError'] as String?;
+    return Section(
+      title: own ? 'Your own AI: ${aiCompany(ai['provider'])}' : 'Our AI',
+      help: own ? 'Your AI company bills you for the writing. We set no limit on it.' : 'Nothing to set up. The writing is included in your plan.',
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        if (own && problem != null)
+          Padding(padding: const EdgeInsets.only(bottom: 8), child: Text('Your key needs attention. $problem', style: TextStyle(color: t.colorScheme.error, fontWeight: FontWeight.w700)))
+        else if (own && ai['keyCheckedAt'] != null)
+          Padding(padding: const EdgeInsets.only(bottom: 8), child: Text('Your key worked on ${dayOf(ai['keyCheckedAt'])}.')),
+        if (waiting != null) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text('You move to ${waiting['to'] == 'own' ? 'your own AI' : 'our AI'} on ${dayOf(waiting['date'])}.')),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          if (own) ...[
+            FilledButton.tonal(onPressed: busy ? null : _testKey, child: const Text('Test my key')),
+            OutlinedButton(
+              onPressed: busy
+                  ? null
+                  : () async {
+                      await Navigator.push(context, MaterialPageRoute<bool>(builder: (_) => AiKeyScreen(account: a)));
+                      if (mounted) await _load();
+                    },
+              child: Text(problem == null ? 'Change key' : 'Fix my key'),
+            ),
+          ],
+          if (waiting == null) OutlinedButton(onPressed: busy ? null : () => _switch(own ? 'ours' : 'own'), child: Text(own ? 'Change to our AI' : 'Change to your own AI')),
+        ]),
+      ]),
+    );
+  }
+
   List<Widget> _shop(ThemeData t, Json a) {
     final paid = _plans.where((p) => p['free'] != true).toList();
     if (currency == null || paid.isEmpty) {
       return [const SizedBox(height: 14), Text('Paid plans are not open yet. We will email you when they are.', style: t.textTheme.bodyMedium)];
     }
-    final families = {for (final p in paid) '${p['family']}'};
-    final shownFamily = families.contains(family) ? family! : families.first;
+    // Only the plans for the AI in use: moving to the other one is the separate, explained step above.
+    final shownFamily = '${a['ai']['mode']}';
     final currencies = ((shop!['currencies'] as List)).cast<String>();
     final hasYear = paid.any((p) => (p['prices'] as Map)['year']?[currency] != null);
     final current = a['plan'] as Json;
@@ -218,12 +277,6 @@ class _PlanScreenState extends State<PlanScreen> {
       Text(current['subscription'] == null ? 'Get more' : 'Change your plan', style: t.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
       const SizedBox(height: 10),
       Wrap(spacing: 10, runSpacing: 10, children: [
-        if (families.length > 1)
-          SegmentedButton<String>(
-            segments: const [ButtonSegment(value: 'ours', label: Text('With our AI')), ButtonSegment(value: 'own', label: Text('With your own AI'))],
-            selected: {shownFamily},
-            onSelectionChanged: (v) => setState(() => family = v.first),
-          ),
         if (hasYear)
           SegmentedButton<bool>(
             segments: const [ButtonSegment(value: false, label: Text('Monthly')), ButtonSegment(value: true, label: Text('Yearly'))],
@@ -237,8 +290,6 @@ class _PlanScreenState extends State<PlanScreen> {
             onSelectionChanged: (v) => setState(() => currency = v.first),
           ),
       ]),
-      const SizedBox(height: 6),
-      Text(shownFamily == 'own' ? 'You connect your own AI account and pay that company for the writing.' : 'The AI writing is included. Nothing to set up.', style: t.textTheme.bodySmall),
       const SizedBox(height: 10),
       if (plans.isEmpty) const Text('No plan here with that choice. Try another currency or period.'),
       for (final p in plans) _offer(t, p, period, current),

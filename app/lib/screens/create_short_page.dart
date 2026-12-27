@@ -46,6 +46,11 @@ class _CreateShortPageState extends State<CreateShortPage> {
       : {'addressByName': true, 'characterDepth': true};
   List<String> kokoroVoices = const [];
   bool busy = false;
+  /// Hosted service, Simple view: stop after the script so it can be read before the video is made.
+  bool readFirst = true;
+  String? preferredStyle;
+  bool lengthChosen = false;
+  int maxSeconds = 300;
 
   static const _lengthPresets = [
     (30, '30s'),
@@ -117,14 +122,24 @@ class _CreateShortPageState extends State<CreateShortPage> {
       final api = Scope.read(context).api!;
       final c = await api.catalog();
       List<String> voices = const [];
+      Json start = const {};
       try {
         final st = await api.settings();
+        start = Map<String, dynamic>.from(((st['config'] as Json?)?['newVideo'] as Map?) ?? const {});
         voices = (((st['kokoro'] as Json?)?['voices'] as List?) ?? const []).cast<String>();
       } on ApiException { /* ignore if settings unavailable */ }
       if (!mounted) return;
       setState(() {
         catalog = c;
         kokoroVoices = voices;
+        if (!_isEditing && Scope.read(context).isSaas) {
+          maxSeconds = ((Scope.read(context).account?['plan'] as Json?)?['maxSeconds'] as num?)?.toInt() ?? 300;
+          preferredStyle = widget.initialStyle == null ? start['style'] as String? : null;
+          if (preferredStyle != null) style = null;
+          final saved = (start['durationSeconds'] as num?)?.round() ?? durationSeconds;
+          if (!lengthChosen) durationSeconds = saved > maxSeconds ? (maxSeconds < 90 ? maxSeconds - 10 : maxSeconds) : saved;
+          if (!_lengthPresets.any((p) => p.$1 == durationSeconds)) customSec.text = '$durationSeconds';
+        }
         if (widget.initialStyle != null && !_isEditing) {
           final stObj = ((c['artStyles'] as List?) ?? []).cast<Json>().where((x) => x['id'] == widget.initialStyle).firstOrNull;
           final fmts = ((stObj?['formats'] as List?) ?? const []).cast<String>();
@@ -151,7 +166,9 @@ class _CreateShortPageState extends State<CreateShortPage> {
     format = f;
     final def = formats.where((x) => x['id'] == f).firstOrNull?['defaultStyle'] as String?;
     final ok = artStylesFor(catalog, f).map((s) => s['id']).toSet();
-    if (style == null || !ok.contains(style)) {
+    if (autoFormat && preferredStyle != null && ok.contains(preferredStyle)) {
+      style = preferredStyle;
+    } else if (style == null || !ok.contains(style)) {
       style = def ?? (ok.isNotEmpty ? ok.first as String : null);
       if (prevStyle != null && style != prevStyle && mounted) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -261,6 +278,8 @@ class _CreateShortPageState extends State<CreateShortPage> {
       await s.refreshProjects();
       await s.open(p['slug'] as String);
       if (!mounted) return;
+      if (s.isSaas && !s.proMode) await runStage(context, readFirst ? 'script' : 'build');
+      if (!mounted) return;
       Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => const ProjectScreen()));
     } on ApiException catch (e) {
       if (mounted) {
@@ -320,7 +339,11 @@ class _CreateShortPageState extends State<CreateShortPage> {
         titleSpacing: 0,
         title: StudioBrandTitle(subtitle: _isEditing ? 'Step 0 · Edit brief' : 'Step 0 · Create a short'),
       ),
-      bottomNavigationBar: _CreateBar(busy: busy, isEditing: _isEditing, summary: summary, onPressed: _submit),
+      bottomNavigationBar: _CreateBar(
+        busy: busy, isEditing: _isEditing, summary: summary, onPressed: _submit,
+        readFirst: !_isEditing && !proMode && Scope.of(context).isSaas ? readFirst : null,
+        onReadFirst: (v) => setState(() => readFirst = v),
+      ),
       body: SingleChildScrollView(
         padding: EdgeInsets.fromLTRB(16, 12, 16, 28 + MediaQuery.of(context).viewInsets.bottom),
         child: Center(
@@ -355,11 +378,11 @@ class _CreateShortPageState extends State<CreateShortPage> {
                   Text('Target video length: ${durationSeconds}s (~${(durationSeconds / 5.5).round()} scenes)', style: t.textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w700)),
                   const SizedBox(height: 6),
                   Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                    for (final (sec, lbl) in _lengthPresets)
+                    for (final (sec, lbl) in _lengthPresets.where((p) => p.$1 <= maxSeconds))
                       ChoiceChip(
                         label: Text(lbl),
                         selected: durationSeconds == sec && customSec.text.isEmpty,
-                        onSelected: (_) => setState(() { durationSeconds = sec; customSec.clear(); }),
+                        onSelected: (_) => setState(() { lengthChosen = true; durationSeconds = sec; customSec.clear(); }),
                       ),
                     if (allOptions)
                       SizedBox(
@@ -370,7 +393,7 @@ class _CreateShortPageState extends State<CreateShortPage> {
                           decoration: const InputDecoration(isDense: true, hintText: 'Custom (s)', contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8)),
                           onChanged: (v) {
                             final parsed = int.tryParse(v.trim());
-                            if (parsed != null && parsed >= 10 && parsed <= 300) setState(() => durationSeconds = parsed);
+                            if (parsed != null && parsed >= 10 && parsed <= maxSeconds) setState(() { lengthChosen = true; durationSeconds = parsed; });
                           },
                         ),
                       ),
@@ -753,7 +776,10 @@ class _StylePreviewCard extends StatelessWidget {
 
 /// Sticky bottom bar with the Create / Save action so it stays in reach while choosing a style.
 class _CreateBar extends StatelessWidget {
-  const _CreateBar({required this.busy, required this.isEditing, required this.summary, required this.onPressed});
+  const _CreateBar({required this.busy, required this.isEditing, required this.summary, required this.onPressed, this.readFirst, required this.onReadFirst});
+  /// Null where there is no such choice; otherwise the one button makes the whole video.
+  final bool? readFirst;
+  final ValueChanged<bool> onReadFirst;
   final bool busy;
   final bool isEditing;
   final String summary;
@@ -774,7 +800,9 @@ class _CreateBar extends StatelessWidget {
             constraints: const BoxConstraints(maxWidth: 980),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              child: Row(children: [
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                if (readFirst != null) SwitchListTile(dense: true, contentPadding: EdgeInsets.zero, title: const Text('Let me read the script first'), value: readFirst!, onChanged: busy ? null : onReadFirst),
+                Row(children: [
                 Expanded(child: Text(summary, maxLines: 1, overflow: TextOverflow.ellipsis, style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant))),
                 const SizedBox(width: 12),
                 if (isEditing) ...[
@@ -786,8 +814,9 @@ class _CreateBar extends StatelessWidget {
                   icon: busy
                       ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
                       : Icon(isEditing ? Icons.check : Icons.arrow_forward, size: 18),
-                  label: Text(busy ? (isEditing ? 'Saving…' : 'Creating…') : (isEditing ? 'Save brief' : 'Create short')),
+                  label: Text(busy ? (isEditing ? 'Saving…' : 'Creating…') : (isEditing ? 'Save brief' : readFirst != null ? 'Make my video' : 'Create short')),
                 ),
+                ]),
               ]),
             ),
           ),

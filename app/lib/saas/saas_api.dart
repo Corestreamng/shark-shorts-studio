@@ -46,7 +46,19 @@ class SaasApi {
   Future<Json> account(String token) => _send('GET', '/account', token: token);
   Future<Json> saveAi(String token, {required String mode, String? provider, String? apiKey, String? model}) =>
       _send('PUT', '/account/ai', token: token, body: {'mode': mode, 'provider': ?provider, 'apiKey': ?apiKey, 'model': ?model});
-  Future<void> deleteAccount(String token) => _send('DELETE', '/account', token: token);
+  Future<void> deleteAccount(String token, {String? password}) => _send('DELETE', '/account', token: token, body: {'password': ?password});
+  Future<Json> updateAccount(String token, Json what) => _send('PUT', '/account', token: token, body: what);
+  Future<Json> changeEmail(String token, String email, String password) => _send('POST', '/account/email', token: token, body: {'email': email, 'password': password});
+  Future<Json> changePassword(String token, String current, String password) => _send('POST', '/account/password', token: token, body: {'current': current, 'password': password});
+  Future<Json> devices(String token) => _send('GET', '/account/devices', token: token);
+  Future<Json> signOutOthers(String token) => _send('POST', '/account/signout-others', token: token);
+  Future<Json> storage(String token) => _send('GET', '/account/storage', token: token);
+  Future<Json> exportData(String token) => _send('GET', '/account/export', token: token);
+  Future<Json> messages(String token) => _send('GET', '/support', token: token);
+  /// What changing between our AI and your own would mean, in words, before anything happens.
+  Future<Json> switchQuote(String token, Map<String, String> query) => _send('GET', '/account/switch?${Uri(queryParameters: query).query}', token: token);
+  /// Plan and AI change together. Answers like [checkout] when there is something to pay.
+  Future<Json> switchAi(String token, Json what) => _send('POST', '/account/switch', token: token, body: what);
   Future<Json> plans() => _send('GET', '/plans');
   /// Answers with an address to pay at, or with `done` when no payment is needed.
   Future<Json> checkout(String token, Json what) => _send('POST', '/billing/checkout', token: token, body: what);

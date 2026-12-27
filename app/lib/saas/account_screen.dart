@@ -3,22 +3,20 @@ import 'package:url_launcher/url_launcher.dart';
 import '../api.dart';
 import '../main.dart';
 import '../widgets/common.dart';
-import 'connect_ai.dart';
-import 'help.dart';
-import 'plan_screen.dart';
 import '../screens/guide_screen.dart';
 import '../version.dart';
+import 'connect_ai.dart';
+import 'plan_screen.dart';
+import 'settings_pages.dart';
 
-/// Account, AI, usage and deletion. Also the one-time "choose your AI" step right after signing up.
+/// The hosted service's Settings: everything a customer can change, one line each.
 class AccountScreen extends StatefulWidget {
-  const AccountScreen({super.key, this.firstRun = false});
-  final bool firstRun;
+  const AccountScreen({super.key});
   @override
   State<AccountScreen> createState() => _AccountScreenState();
 }
 
 class _AccountScreenState extends State<AccountScreen> {
-  Json? account;
   String? error;
 
   @override
@@ -31,105 +29,69 @@ class _AccountScreenState extends State<AccountScreen> {
     final state = Scope.read(context), s = state.saas!;
     try {
       final a = await s.api.account(s.token!);
-      if (!mounted) return;
-      state.setAccount(a);
-      setState(() => account = a);
+      if (mounted) state.setAccount(a);
     } on ApiException catch (e) {
       if (e.status == 401 && mounted) {
-        await Scope.read(context).signOut();
+        await state.signOut();
       } else if (mounted) {
         setState(() => error = e.message);
       }
     }
   }
 
-  void _saved(Json a) {
-    Scope.read(context).setAccount(a);
-    setState(() => account = a);
-    toast(context, 'Saved');
-    if (widget.firstRun) Scope.read(context).finishAiSetup();
-  }
-
-  Future<void> _delete() async {
-    final state = Scope.read(context);
-    final sure = await showDialog<bool>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: const Text('Delete your account?'),
-        content: const Text('Your videos, scripts and saved AI key are removed for good. This cannot be undone.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Keep it')),
-          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Delete everything')),
-        ],
-      ),
-    );
-    if (sure != true || !mounted) return;
-    try {
-      await state.saas!.api.deleteAccount(state.saas!.token!);
-      if (mounted) Navigator.of(context).popUntil((r) => r.isFirst);
-      await state.signOut(tellServer: false);
-    } on ApiException catch (e) {
-      if (mounted) toast(context, e.message, error: true);
-    }
+  Future<void> _open(Widget page) async {
+    await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => page));
+    if (mounted) await _load();
   }
 
   @override
   Widget build(BuildContext context) {
     final state = Scope.of(context);
     final t = Theme.of(context);
-    final a = account;
+    final a = state.account;
+    Widget tile(IconData icon, String title, String? text, VoidCallback onTap, {Widget? trailing}) =>
+        ListTile(leading: Icon(icon), title: Text(title), subtitle: text == null ? null : Text(text), trailing: trailing ?? const Icon(Icons.chevron_right), onTap: onTap);
     return Scaffold(
-      appBar: AppBar(title: Text(widget.firstRun ? 'Choose your AI' : 'Account')),
+      appBar: AppBar(title: const Text('Settings')),
       body: a == null
           ? Center(child: error == null ? const CircularProgressIndicator() : Text(error!))
-          : ListView(
-              padding: const EdgeInsets.only(bottom: 40),
-              children: [
-                Constrained(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (widget.firstRun) ...[
-                        Text('Who should write your scripts? You can change this any time.', style: t.textTheme.titleMedium),
-                        const SizedBox(height: 12),
-                      ] else ...[
-                        ListTile(leading: const Icon(Icons.account_circle_outlined), title: Text('${a['user']['name']}'), subtitle: Text('${a['user']['email']}')),
-                        SwitchListTile(title: const Text('Pro mode'), subtitle: const Text('Show prompts, fine controls and detailed progress.'), value: state.proMode, onChanged: state.setProMode),
-                        if (a['plan'] != null) const PlanStrip(),
-                        Text('Your AI', style: t.textTheme.titleMedium),
-                      ],
-                      ConnectAi(account: a, onSaved: _saved),
-                      if (widget.firstRun)
-                        TextButton(onPressed: state.finishAiSetup, child: const Text('Skip for now'))
-                      else ...[
-                        const Divider(height: 32),
-                        ListTile(
-                          leading: const Icon(Icons.storage_outlined),
-                          title: Text('${((a['storage']['used'] as num) / 1048576).round()} MB of ${((a['storage']['limit'] as num) / 1048576).round()} MB used'),
-                          subtitle: Text('Finished videos are kept for ${a['videoDays']} days. Download the ones you want to keep.'),
-                        ),
-                        ListTile(leading: const Icon(Icons.help_outline), title: const Text('Guide'), onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const GuideScreen()))),
-                        ListTile(leading: const Icon(Icons.support_agent), title: const Text('Contact support'), onTap: () => contactSupport(context)),
-                        ListTile(leading: const Icon(Icons.flag_outlined), title: const Text('Report a problem with a video'), onTap: () => reportContent(context)),
-                        ListTile(leading: const Icon(Icons.privacy_tip_outlined), title: const Text('Privacy policy'), onTap: () => launchUrl(Uri.parse('${state.saas!.api.base}/privacy'))),
-                        ListTile(leading: const Icon(Icons.gavel_outlined), title: const Text('Terms'), onTap: () => launchUrl(Uri.parse('${state.saas!.api.base}/terms'))),
-                        ListTile(
-                          leading: const Icon(Icons.logout),
-                          title: const Text('Sign out'),
-                          onTap: () async {
-                            Navigator.of(context).popUntil((r) => r.isFirst);
-                            await state.signOut();
-                          },
-                        ),
-                        ListTile(leading: Icon(Icons.delete_forever_outlined, color: t.colorScheme.error), title: Text('Delete account', style: TextStyle(color: t.colorScheme.error)), onTap: _delete),
-                        Padding(padding: const EdgeInsets.all(16), child: Text('Version $appVersion', style: t.textTheme.bodySmall)),
-                      ],
-                    ],
+          : ListView(padding: const EdgeInsets.only(bottom: 40), children: [
+              Constrained(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  tile(Icons.movie_outlined, 'My videos', 'Voice, look, length, presenter and channel for each new video', () => _open(const MyVideosScreen())),
+                  tile(Icons.auto_awesome_outlined, 'AI and plan', _plan(a), () => _open(const PlanScreen())),
+                  tile(Icons.account_circle_outlined, 'Account', '${a['user']['name']}, ${a['user']['email']}', () => _open(const YourAccountScreen())),
+                  tile(Icons.notifications_outlined, 'Notifications', 'Choose which emails you get', () => _open(const NotificationsScreen())),
+                  tile(Icons.storage_outlined, 'Storage', '${StorageScreen.size(a['storage']['used'] as num)} of ${StorageScreen.size(a['storage']['limit'] as num)} used', () => _open(const StorageScreen())),
+                  tile(Icons.support_agent, 'Help and messages', 'Ask us, and read our answers', () => _open(const HelpScreen()),
+                      trailing: ((a['unreadSupport'] as num?) ?? 0) > 0 ? Pill('${a['unreadSupport']} new') : null),
+                  SwitchListTile(
+                    secondary: const Icon(Icons.tune),
+                    title: const Text('Pro view'),
+                    subtitle: const Text('Prompts, fine controls and detailed progress. Off is the simple view.'),
+                    value: state.proMode,
+                    onChanged: state.setProMode,
                   ),
-                ),
-              ],
-            ),
+                  const Divider(height: 24),
+                  tile(Icons.help_outline, 'Guide', null, () => _open(const GuideScreen())),
+                  tile(Icons.privacy_tip_outlined, 'Privacy policy', null, () => launchUrl(Uri.parse('${state.saas!.api.base}/privacy'))),
+                  tile(Icons.gavel_outlined, 'Terms', null, () => launchUrl(Uri.parse('${state.saas!.api.base}/terms'))),
+                  tile(Icons.logout, 'Sign out', null, () async {
+                    Navigator.of(context).popUntil((r) => r.isFirst);
+                    await state.signOut();
+                  }),
+                  Padding(padding: const EdgeInsets.all(16), child: Text('Version $appVersion', style: t.textTheme.bodySmall)),
+                ]),
+              ),
+            ]),
     );
+  }
+
+  String _plan(Json a) {
+    final plan = a['plan'] as Json;
+    final ai = a['ai'] as Json;
+    final with_ = ai['mode'] == 'own' ? 'your own AI (${aiCompany(ai['provider'])})' : 'our AI';
+    return ['${plan['plan']['name']} with $with_', if (ai['keyError'] != null) 'your key needs attention' else ?videosLeftText(plan)].join('. ');
   }
 }
 

@@ -63,7 +63,7 @@ final class Jobs
                 : 'Your AI account says it is out of credit or has had too many requests. Check its billing page, or wait a minute, then try again.',
             (bool) preg_match('/\b(401|403)\b|API key not valid|invalid.*key|unauthorized/i', $error) => $ours
                 ? 'Our AI is not answering right now. We have been told about it. Try again a little later.'
-                : 'Your AI account did not accept the saved key. Paste a new key in Account, then try again.',
+                : 'Your AI account did not accept the saved key. Paste a new key in Settings, under AI and plan, then try again.',
             (bool) preg_match('/\b(5\d\d|overloaded|timed? ?out|ECONN|fetch failed|socket)\b/i', $error) => 'The AI took too long to answer. Try again. It usually works the second time.',
             (bool) preg_match('/EAGAIN|Target crashed|ENOSPC|out of memory|SIGKILL|spawn /i', $error) => 'Our video maker ran out of room. This did not use up any of your plan. Try again in a few minutes.',
             $error === '' || preg_match('/[\/\\\\][\w.-]+[\/\\\\]|Error:|undefined|at \w+ \(|Unexpected token/', $error) => 'Something went wrong on our side while making this. It did not use up any of your plan. Try again, or contact support if it happens twice.',

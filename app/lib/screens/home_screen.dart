@@ -80,7 +80,7 @@ class _HomeScreenState extends State<HomeScreen> {
           if (s.proMode && !s.isSaas) IconButton(tooltip: 'Resources & models', onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ResourcesScreen())), icon: const Icon(Icons.storage_outlined)),
           if (MediaQuery.sizeOf(context).width > 500) IconButton(tooltip: 'Refresh', onPressed: s.refreshProjects, icon: const Icon(Icons.refresh)),
           if (s.isSaas)
-            IconButton(tooltip: 'Account', onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AccountScreen())), icon: const Icon(Icons.account_circle_outlined))
+            IconButton(tooltip: 'Settings', onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AccountScreen())), icon: Badge(isLabelVisible: ((s.account?['unreadSupport'] as num?) ?? 0) > 0, child: const Icon(Icons.account_circle_outlined)))
           else
             IconButton(tooltip: 'Settings', onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsScreen())), icon: const Icon(Icons.tune)),
           const SizedBox(width: 6),
@@ -102,6 +102,16 @@ class _HomeScreenState extends State<HomeScreen> {
                 children: [
                   const _HeroStrip(),
                   const SizedBox(height: 14),
+                  if (s.isSaas && (s.account?['ai'] as Map?)?['keyError'] != null)
+                    Card(
+                      child: ListTile(
+                        leading: Icon(Icons.key_off_outlined, color: Theme.of(context).colorScheme.error),
+                        title: const Text('Your AI key needs attention'),
+                        subtitle: const Text('Writing is paused until it works again. Nothing is charged or moved to our AI without you.'),
+                        trailing: const Text('Fix my key'),
+                        onTap: () => openPlan(context),
+                      ),
+                    ),
                   if (s.isSaas) const PlanStrip(),
                   if (s.isSaas && '${s.saas!.content['announcement'] ?? ''}'.isNotEmpty) ...[
                     Card(child: ListTile(leading: const Icon(Icons.campaign_outlined), title: Text('${s.saas!.content['announcement']}'))),

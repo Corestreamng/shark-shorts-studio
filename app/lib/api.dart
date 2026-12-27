@@ -104,7 +104,8 @@ class Api {
       })) as Json;
   Future<Json> setConversation(String slug, Json? conversation) async =>
       (await _send('PUT', '/projects/$slug/brief', body: {'conversation': conversation})) as Json;
-  Future<Json> setNarrator(String slug, String? voice) async => (await _send('PUT', '/projects/$slug/brief', body: {'kokoroVoice': voice})) as Json;
+  /// [speed] below 1 is faster, above 1 slower; 1 or nothing means the voice's own pace.
+  Future<Json> setNarrator(String slug, String? voice, [double? speed]) async => (await _send('PUT', '/projects/$slug/brief', body: {'kokoroVoice': voice, 'voiceSpeed': speed})) as Json;
   Future<Json> setStyles(String slug, {String? style, String? dramaStyle, Object? styleOptions = _unset}) async =>
       (await _send('PUT', '/projects/$slug/brief', body: {
         'style': ?style,

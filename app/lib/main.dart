@@ -6,7 +6,6 @@ import 'theme.dart';
 import 'screens/connect_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/setup_screen.dart';
-import 'saas/account_screen.dart';
 import 'saas/help.dart';
 import 'version.dart';
 import 'saas/welcome_screen.dart';
@@ -72,7 +71,7 @@ class _StudioAppState extends State<StudioApp> {
             : Builder(builder: (c) => state.isSaas && isOlderThan('${state.saas!.content['min_app_version'] ?? ''}')
                 ? const UpdateScreen()
                 : Scope.of(c).connected
-                ? (state.showAiSetup ? const AccountScreen(firstRun: true) : state.showSetup ? const SetupScreen() : const HomeScreen())
+                ? (state.showSetup ? const SetupScreen() : const HomeScreen())
                 : (state.isSaas ? const WelcomeScreen() : const ConnectScreen())),
       ),
     );

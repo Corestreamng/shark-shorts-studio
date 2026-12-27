@@ -147,8 +147,9 @@ class _VoiceStepState extends State<VoiceStep> {
           VoiceTryCard(
             key: ValueKey('try-${settings!['config']?['voice']?['kokoroVoice']}-${(p['brief'] as Json?)?['kokoroVoice']}'),
             current: (p['brief'] as Json?)?['kokoroVoice'] as String?,
-            saveForVideo: (voice) async {
-              await s.api!.setNarrator(s.slug!, voice);
+            currentSpeed: ((p['brief'] as Json?)?['voiceSpeed'] as num?)?.toDouble(),
+            saveForVideo: (voice, speed) async {
+              await s.api!.setNarrator(s.slug!, voice, speed);
               await s.reload();
             },
             text: firstLines(((script['scenes'] as List).cast<Json>().take(2).map((x) => '${x['narration']}')).join(' ')),
@@ -162,6 +163,14 @@ class _VoiceStepState extends State<VoiceStep> {
             },
             save: (voice, speed) async {
               final api = s.api!;
+              if (s.isSaas) {
+                // The service keeps what each new video starts with, and nothing else about the engine.
+                await api.saveSettings({'newVideo': {'kokoroVoice': voice, 'voiceSpeed': speed}});
+                await api.setNarrator(s.slug!, voice, speed);
+                await _loadSettings();
+                await s.reload();
+                return;
+              }
               await api.saveSettings({'providers': {'tts': 'kokoro'}, 'voice': {'kokoroVoice': voice}});
               if ((p['brief'] as Json?)?['kokoroVoice'] != null) await api.setNarrator(s.slug!, null);
               if (speed != 1.0) {

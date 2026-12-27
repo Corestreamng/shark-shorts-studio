@@ -5,6 +5,7 @@ import 'create_short_page.dart';
 import 'editor_screen.dart';
 import 'guide_screen.dart';
 import '../saas/help.dart';
+import '../saas/plan_screen.dart';
 import '../api.dart';
 import '../main.dart';
 import '../state.dart';
@@ -60,6 +61,22 @@ class _ProjectScreenState extends State<ProjectScreen> {
   StepId step = StepId.script;
   bool _picked = false;
   String? _dismissedJobId;
+  String? _making;
+
+  /// When a video finishes while this page is open, say so and show it.
+  void _announce(Json? job) {
+    final id = '${job?['id'] ?? ''}';
+    if (job?['state'] == 'running' && (job?['stage'] == 'build' || job?['stage'] == 'render')) {
+      _making = id;
+    } else if (_making == id && job?['state'] == 'done') {
+      _making = null;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        go(StepId.video);
+        toast(context, 'Your video is ready. Watch it here, then save or share it.');
+      });
+    }
+  }
 
   @override
   void dispose() {
@@ -114,6 +131,7 @@ class _ProjectScreenState extends State<ProjectScreen> {
       WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted && !_picked) setState(() { step = next; _picked = true; }); });
     }
 
+    _announce(s.job);
     final showJobBar = s.job != null && (s.busy || (s.job!['state'] == 'error' && s.job!['id'] != _dismissedJobId));
     final body = p == null
         ? const Center(child: CircularProgressIndicator())
@@ -376,6 +394,18 @@ class _JobBarState extends State<_JobBar> {
     return s.isSaas && !s.proMode;
   }
 
+  /// Where it stands, how long is left when we have something to base that on, and that waiting here is optional.
+  String _waitText(Json job) {
+    final left = (job['secondsLeft'] as num?)?.toDouble(), ahead = (job['ahead'] as num?)?.toInt() ?? 0;
+    final email = (Scope.read(context).account?['notify'] as Map?)?['video'] == true;
+    final makes = job['stage'] == 'build' || job['stage'] == 'render';
+    return [
+      if (job['waiting'] == true) ahead > 0 ? 'Waiting in line, $ahead ahead of you.' : 'Starting shortly.',
+      if (left != null && left > 0) 'About ${(left / 60).ceil()} min left.',
+      makes && email ? 'You can close this page. We email you when it is ready.' : 'You can close this page. The work carries on.',
+    ].join(' ');
+  }
+
   String _fmtElapsed() {
     final m = _elapsedSec ~/ 60;
     final s = _elapsedSec % 60;
@@ -446,6 +476,8 @@ class _JobBarState extends State<_JobBar> {
                     icon: const Icon(Icons.stop_circle_outlined, size: 16),
                     label: const Text('Cancel'),
                   ),
+                if (isError && err.startsWith('Your AI account'))
+                  FilledButton.tonal(onPressed: () => openPlan(context), child: const Text('Fix my key')),
                 if (isError && Scope.read(context).isSaas)
                   TextButton(onPressed: () => contactSupport(context, slug: Scope.read(context).slug ?? ''), child: const Text('Get help')),
                 if (!_calm) TextButton.icon(
@@ -464,6 +496,11 @@ class _JobBarState extends State<_JobBar> {
               ],
             ),
           ),
+          if (isRunning && Scope.read(context).isSaas)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(38, 0, 14, 8),
+              child: Text(_waitText(job), style: Theme.of(context).textTheme.bodySmall),
+            ),
           if (_expanded)
             Padding(
               padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),

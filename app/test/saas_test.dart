@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shark_shorts_studio/api.dart';
 import 'package:shark_shorts_studio/main.dart';
 import 'package:shark_shorts_studio/saas/account_screen.dart';
+import 'package:shark_shorts_studio/saas/settings_pages.dart';
 import 'package:shark_shorts_studio/saas/saas_api.dart';
 import 'package:shark_shorts_studio/saas/welcome_screen.dart';
 import 'package:shark_shorts_studio/state.dart';
@@ -47,7 +48,10 @@ final shop = {
 };
 
 Map<String, dynamic> account({String mode = 'ours', Map<String, dynamic>? subscription}) => {
-      'user': {'email': 'a@example.com', 'name': 'Ann'},
+      'user': {'email': 'a@example.com', 'name': 'Ann', 'view': 'simple', 'hasPassword': true, 'google': false},
+      'notify': {'video': true, 'usage': true},
+      'switching': null,
+      'unreadSupport': 0,
       'ai': {
         'mode': mode, 'provider': null, 'model': null, 'hasKey': false, 'used': 50000, 'allowance': 200000,
         'offer': {'title': 'Use our AI', 'text': 'Nothing to set up.'},
@@ -72,10 +76,14 @@ void main() {
           if (r.url.path == '/plans') return http.Response.bytes(utf8.encode(jsonEncode(shop)), 200);
           if (r.url.path == '/billing/checkout') return http.Response(jsonEncode({'done': true, 'message': 'Your plan will renew again.'}), 200);
           if (r.url.path == '/billing/cancel') return http.Response.bytes(utf8.encode(jsonEncode(account(subscription: {...paidPlan, 'cancelAtEnd': true}))), 200);
-          if (r.url.path == '/support') return http.Response('{"ok":true}', 200);
+          if (r.url.path == '/support' && r.method == 'POST') return http.Response('{"ok":true}', 200);
           if (r.url.path == '/auth/register') return http.Response(jsonEncode({'message': 'Check your email.'}), 200);
           if (r.url.path == '/account') return http.Response.bytes(utf8.encode(jsonEncode(account(subscription: subscription))), 200);
-          if (r.url.path == '/account/ai') return http.Response(jsonEncode({'error': 'That key was not accepted.'}), 422);
+          if (r.url.path == '/account/switch' && r.method == 'GET') return http.Response(jsonEncode({'title': 'Change to your own AI', 'points': ['Your videos, scripts and settings stay.'], 'when': 'now', 'due': null, 'needsKey': true, 'button': 'Change now'}), 200);
+          if (r.url.path == '/account/switch') return http.Response(jsonEncode({'error': 'That key was not accepted.'}), 422);
+          if (r.url.path == '/account/devices') return http.Response(jsonEncode({'devices': [{'name': 'Chrome on Linux', 'current': true}, {'name': 'Android app', 'current': false, 'lastUsed': '2026-12-20T12:00:00Z'}]}), 200);
+          if (r.url.path == '/account/storage') return http.Response(jsonEncode({'used': 1048576, 'limit': 524288000, 'videos': [{'slug': 'kettle', 'title': 'How kettles work', 'bytes': 900000}]}), 200);
+          if (r.url.path == '/support' && r.method == 'GET') return http.Response(jsonEncode({'messages': [{'text': 'Where is my video?', 'sent': '2026-12-20T12:00:00Z', 'answer': 'On its page.', 'new': true}]}), 200);
           return http.Response(jsonEncode({'error': 'Wrong email or password.'}), 401);
         })),
       );
@@ -109,22 +117,56 @@ void main() {
       expect(t.takeException(), isNull);
     });
 
-    testWidgets('account and guided AI key at $size', (t) async {
+    testWidgets('settings, and moving to your own AI at $size', (t) async {
       final sent = <String>[];
       final state = hosted(sent)..saas!.token = 'id.secret';
       await show(t, state, const AccountScreen(), size);
-      expect(find.textContaining('75% of this month'), findsOneWidget);
-      await t.ensureVisible(find.text('Use your own AI account'));
-      await t.tap(find.text('Use your own AI account'));
+      for (final line in ['My videos', 'AI and plan', 'Account', 'Notifications', 'Storage', 'Help and messages']) {
+        expect(find.text(line), findsOneWidget, reason: line);
+      }
+      expect(find.textContaining('Free with our AI'), findsOneWidget);
+
+      await t.tap(find.text('AI and plan'));
       await t.pumpAndSettle();
-      expect(find.text('1. Get your key'), findsOneWidget);
+      expect(find.text('Our AI'), findsOneWidget);
+      await t.ensureVisible(find.text('Change to your own AI'));
+      await t.tap(find.text('Change to your own AI'));
+      await t.pumpAndSettle();
+      final list = find.byType(Scrollable).first;
+      await t.scrollUntilVisible(find.text('1. Get your key'), 200, scrollable: list);
+      await t.scrollUntilVisible(find.widgetWithText(FilledButton, 'Change now'), 200, scrollable: list);
+      expect(find.text('Your videos, scripts and settings stay.'), findsOneWidget);
       await t.enterText(find.widgetWithText(TextField, '2. Paste your key here'), 'nope');
-      await t.ensureVisible(find.text('3. Check and save'));
-      await t.tap(find.text('3. Check and save'));
+      await t.ensureVisible(find.widgetWithText(FilledButton, 'Change now'));
+      await t.tap(find.widgetWithText(FilledButton, 'Change now'));
       await t.pumpAndSettle();
       expect(find.text('That key was not accepted.'), findsOneWidget);
-      expect(sent.any((s) => s.startsWith('PUT /account/ai') && s.contains('"mode":"own"')), isTrue);
-      await t.scrollUntilVisible(find.text('Delete account'), 200, scrollable: find.byType(Scrollable).first);
+      expect(sent.any((s) => s.startsWith('POST /account/switch') && s.contains('"to":"own"') && s.contains('"apiKey":"nope"')), isTrue);
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('account, notifications, storage and messages at $size', (t) async {
+      final sent = <String>[];
+      final state = hosted(sent)..saas!.token = 'id.secret';
+      await show(t, state, const YourAccountScreen(), size);
+      final list = find.byType(Scrollable).first;
+      await t.scrollUntilVisible(find.text('Sign out everywhere else'), 150, scrollable: list);
+      await t.scrollUntilVisible(find.text('Delete account'), 150, scrollable: list);
+      await t.tap(find.text('Delete account'));
+      await t.pumpAndSettle();
+      await t.enterText(find.widgetWithText(TextField, 'Your password'), 'my password');
+      await t.tap(find.text('Delete everything'));
+      await t.pumpAndSettle();
+      expect(sent.any((s) => s.startsWith('DELETE /account') && s.contains('my password')), isTrue);
+
+      await show(t, state, NotificationsScreen(key: UniqueKey()), size);
+      await t.tap(find.text('When a video is ready or fails'));
+      await t.pumpAndSettle();
+      expect(sent.any((s) => s.startsWith('PUT /account ') && s.contains('"notifyVideo":false')), isTrue);
+      await show(t, state, StorageScreen(key: UniqueKey()), size);
+      expect(find.text('How kettles work'), findsOneWidget);
+      await show(t, state, HelpScreen(key: UniqueKey()), size);
+      expect(find.text('On its page.'), findsOneWidget);
       expect(t.takeException(), isNull);
     });
   }

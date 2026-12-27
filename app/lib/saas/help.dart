@@ -6,7 +6,7 @@ import '../main.dart';
 import '../version.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
-import 'connect_ai.dart';
+import 'switch_screen.dart';
 import 'plan_screen.dart';
 
 /// Shown wherever the person is when their plan stops something: what happened, and the way forward.
@@ -26,52 +26,24 @@ Future<void> showLimit(BuildContext context, ApiException e) async {
       content: Text(e.message),
       actions: [
         TextButton(onPressed: () => Navigator.pop(c), child: const Text('Close')),
-        if (limit == 'ai')
-          FilledButton(
+        if (limit == 'tokens')
+          TextButton(
             onPressed: () {
               Navigator.pop(c);
-              openConnectAi(context);
+              openSwitch(context, 'own');
             },
-            child: const Text('Connect your AI'),
-          )
-        else
-          FilledButton(
-            onPressed: () {
-              Navigator.pop(c);
-              openPlan(context);
-            },
-            child: Text(canBuyHere ? 'See plans' : 'See what is left'),
+            child: const Text('Use your own AI'),
           ),
+        FilledButton(
+          onPressed: () {
+            Navigator.pop(c);
+            openPlan(context);
+          },
+          child: Text(limit == 'ai' ? 'Fix my AI key' : canBuyHere ? 'See plans' : 'See what is left'),
+        ),
       ],
     ),
   );
-}
-
-Future<void> openConnectAi(BuildContext context) => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const _ConnectAiPage()));
-
-class _ConnectAiPage extends StatelessWidget {
-  const _ConnectAiPage();
-  @override
-  Widget build(BuildContext context) {
-    final state = Scope.of(context), a = state.account;
-    return Scaffold(
-      appBar: AppBar(title: const Text('Your AI')),
-      body: a == null
-          ? const Center(child: Text('We could not load your account. Go back and try again.'))
-          : ListView(children: [
-              Constrained(
-                child: ConnectAi(
-                  account: a,
-                  onSaved: (n) {
-                    state.setAccount(n);
-                    toast(context, 'Saved');
-                    Navigator.pop(context);
-                  },
-                ),
-              ),
-            ]),
-    );
-  }
 }
 
 /// A message to the team. With a project open, its last steps go along, so nobody has to describe an error.
@@ -84,7 +56,7 @@ Future<void> contactSupport(BuildContext context, {String slug = ''}) async {
       title: const Text('Contact support'),
       content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
         TextField(controller: text, autofocus: true, minLines: 3, maxLines: 8, maxLength: 4000, decoration: const InputDecoration(labelText: 'What do you need help with?')),
-        Text(slug.isEmpty ? 'We answer by email.' : 'We answer by email. What happened last in this project is sent along, so we can see the problem.', style: Theme.of(c).textTheme.bodySmall),
+        Text(slug.isEmpty ? 'We answer here in the app and by email.' : 'We answer here in the app and by email. What happened last in this project is sent along, so we can see the problem.', style: Theme.of(c).textTheme.bodySmall),
       ]),
       actions: [
         TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
@@ -95,7 +67,7 @@ Future<void> contactSupport(BuildContext context, {String slug = ''}) async {
   if (send != true || text.text.trim().isEmpty) return;
   try {
     await s.api.support(s.token!, slug, text.text.trim(), '$appVersion ${kIsWeb ? 'web' : defaultTargetPlatform.name}');
-    if (context.mounted) toast(context, 'Message sent. We will answer by email.');
+    if (context.mounted) toast(context, 'Message sent. The answer comes to your email and to Help in Settings.');
   } on ApiException catch (e) {
     if (context.mounted) toast(context, e.message, error: true);
   }

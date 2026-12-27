@@ -15,12 +15,13 @@ String firstLines(String narration, {int maxChars = 220}) {
 /// "Hear your own words": pick a narrator and a speed, listen to YOUR script, and only keep it if you like it.
 /// Trying never changes the project; nothing is saved until the person taps "Use this voice".
 class VoiceTryCard extends StatefulWidget {
-  const VoiceTryCard({super.key, required this.text, required this.settings, required this.hear, required this.save, this.onSaved, this.current, this.saveForVideo});
+  const VoiceTryCard({super.key, required this.text, required this.settings, required this.hear, required this.save, this.onSaved, this.current, this.currentSpeed, this.saveForVideo});
 
   /// The narrator this video uses now, when it differs from the studio-wide one.
   final String? current;
+  final double? currentSpeed;
   /// Keep the choice for this video only.
-  final Future<void> Function(String voice)? saveForVideo;
+  final Future<void> Function(String voice, double speed)? saveForVideo;
 
   /// What to say (first lines of the script).
   final String text;
@@ -44,7 +45,7 @@ const _speeds = [('Slower', 1.15), ('Natural', 1.0), ('Faster', 0.88)];
 class _VoiceTryCardState extends State<VoiceTryCard> {
   late String voice;
   late final String saved;
-  double speed = 1.0;
+  late double speed, savedSpeed;
   bool busy = false, hasHeard = false;
 
   List<String> get voices => (((widget.settings['kokoro'] as Json?)?['voices'] as List?) ?? const []).cast<String>();
@@ -54,9 +55,11 @@ class _VoiceTryCardState extends State<VoiceTryCard> {
     super.initState();
     saved = widget.current ?? '${((widget.settings['config'] as Json?)?['voice'] as Json?)?['kokoroVoice'] ?? 'af_heart'}';
     voice = saved;
+    savedSpeed = _speeds.map((s) => s.$2).firstWhere((v) => v == widget.currentSpeed, orElse: () => 1.0);
+    speed = savedSpeed;
   }
 
-  bool get changed => voice != saved || speed != 1.0;
+  bool get changed => voice != saved || speed != savedSpeed;
 
   Future<void> _hear() async {
     setState(() => busy = true);
@@ -78,7 +81,7 @@ class _VoiceTryCardState extends State<VoiceTryCard> {
       if (everywhere) {
         await widget.save(voice, speed);
       } else {
-        await widget.saveForVideo!(voice);
+        await widget.saveForVideo!(voice, speed);
       }
       if (mounted) toast(context, 'Saved. Your narration will be recorded again with this voice.');
       widget.onSaved?.call();
@@ -133,7 +136,7 @@ class _VoiceTryCardState extends State<VoiceTryCard> {
           if (changed && widget.saveForVideo != null)
             OutlinedButton(onPressed: busy ? null : _use, child: const Text('Make it my default')),
           if (changed)
-            TextButton(onPressed: busy ? null : () => setState(() { voice = saved; speed = 1.0; }), child: const Text('Back to the current voice')),
+            TextButton(onPressed: busy ? null : () => setState(() { voice = saved; speed = savedSpeed; }), child: const Text('Back to the current voice')),
         ]),
       ]),
     );

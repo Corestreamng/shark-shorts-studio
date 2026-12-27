@@ -21,13 +21,18 @@ class AppState extends ChangeNotifier {
   /// Set in the hosted (SaaS) build only; null means self-host.
   SaasSession? saas;
   bool get isSaas => saas != null;
-  /// Right after a first sign-in: ask once which AI should write.
-  bool showAiSetup = false;
   /// Hosted service: plan, what is left, AI choice and receipts.
   Json? account;
   void setAccount(Json a) {
     account = a;
+    _followAccount();
     notifyListeners();
+  }
+
+  /// Simple or Pro view is saved to the account, so it follows the customer between devices.
+  void _followAccount() {
+    final view = (account?['user'] as Map?)?['view'];
+    if (view != null) proMode = view == 'pro';
   }
 
   Future<void> _signedIn(Json session) async {
@@ -38,20 +43,11 @@ class AppState extends ChangeNotifier {
     api = a;
     try {
       await refreshProjects();
-      final p = await SharedPreferences.getInstance();
-      showAiSetup = projects.isEmpty && !(p.getBool('saas.aiChosen') ?? false);
     } on ApiException catch (e) {
       saas!.error = e.message;
       api = null;
     }
     notifyListeners();
-  }
-
-  Future<void> finishAiSetup() async {
-    showAiSetup = false;
-    notifyListeners();
-    final p = await SharedPreferences.getInstance();
-    await p.setBool('saas.aiChosen', true);
   }
 
   Future<void> signOut({bool tellServer = true}) async {
@@ -185,6 +181,14 @@ class AppState extends ChangeNotifier {
     notifyListeners();
     final p = await SharedPreferences.getInstance();
     await p.setBool('proMode', value);
+    if (isSaas && saas!.token != null) {
+      (account?['user'] as Map?)?['view'] = value ? 'pro' : 'simple';
+      try {
+        await saas!.api.updateAccount(saas!.token!, {'view': value ? 'pro' : 'simple'});
+      } on ApiException {
+        // kept on this device; saved with the next change
+      }
+    }
   }
 
   Future<void> stopEngine() => _engine.stop();
@@ -199,6 +203,7 @@ class AppState extends ChangeNotifier {
       if (isSaas && saas!.token != null) {
         try {
           account = await saas!.api.account(saas!.token!);
+          _followAccount();
         } on ApiException {
           // the home page works without it
         }
