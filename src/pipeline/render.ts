@@ -18,14 +18,26 @@ export interface RenderOutputs {
   srt?: SrtOutput;
 }
 
+/** A launcher that starts Chrome with about 20 threads fewer. HyperFrames has no setting for extra Chrome options. */
+export function leanChrome(chrome: string, dir: string): string {
+  const file = join(dir, "chrome-few-threads");
+  if (chrome === file) return file;
+  const text = `#!/bin/sh\nexec '${chrome.replaceAll("'", "'\\''")}' "$@" --in-process-gpu --renderer-process-limit=1 --num-raster-threads=1 --no-zygote\n`;
+  if (!existsSync(file) || readFileSync(file, "utf8") !== text) writeFileSync(file, text, { mode: 0o755 });
+  return file;
+}
+
 /** HyperFrames refuses a group-writable ~/.cache, so point it at a private dir and the detected Chrome. */
 export function ensureHyperframesEnv() {
   process.env.HYPERFRAMES_CACHE_DIR ??= join(dataDir(), "hyperframes");
   ensureDir(process.env.HYPERFRAMES_CACHE_DIR);
   const chrome = chromePath() ?? browserStatus().path ?? null;
   if (chrome && !process.env.HYPERFRAMES_BROWSER_PATH && existsSync(chrome)) process.env.HYPERFRAMES_BROWSER_PATH = chrome;
-  // Draw every frame first, encode after: Chrome and ffmpeg side by side pass the thread limit of shared hosting.
-  if (process.env.STUDIO_RENDER_ON_DISK === "1") process.env.PRODUCER_ENABLE_STREAMING_ENCODE ??= "false";
+  if (process.env.STUDIO_RENDER_ON_DISK === "1") {
+    // Draw every frame first, encode after: Chrome and ffmpeg side by side pass the thread limit of shared hosting.
+    process.env.PRODUCER_ENABLE_STREAMING_ENCODE ??= "false";
+    if (process.platform === "linux" && process.env.HYPERFRAMES_BROWSER_PATH) process.env.HYPERFRAMES_BROWSER_PATH = leanChrome(process.env.HYPERFRAMES_BROWSER_PATH, process.env.HYPERFRAMES_CACHE_DIR);
+  }
 }
 
 export async function renderStage(pr: Project, force = false, opts: { quality?: "draft" | "looks" | "delivery"; fps?: number } = {}): Promise<RenderOutputs> {
