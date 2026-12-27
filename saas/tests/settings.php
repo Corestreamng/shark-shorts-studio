@@ -30,6 +30,20 @@ req('PUT', '/api/settings', ['newVideo' => ['style' => null, 'durationSeconds' =
 $s = req('GET', '/api/settings', token: $T)['json']['config']['newVideo'];
 check(!isset($s['style'], $s['durationSeconds']) && $s['kokoroVoice'] === 'am_michael', 'one setting can be cleared', $s);
 
+echo "voices\n";
+@mkdir($piper = "{$env['STORAGE_PATH']}/engine-data/voices/piper", 0700, true);
+touch("$piper/en_US-amy-test.onnx");
+touch("$piper/en_GB-alan-test.onnx");
+$heard = fn () => req('GET', '/api/settings', token: $T)['json']['kokoro']['voices'] ?? [];
+check(in_array('piper:en_US-amy-test', $heard(), true) && in_array('piper:en_GB-alan-test', $heard(), true), 'installed voices are offered', $heard());
+$pdo->exec("INSERT INTO settings (k, v) VALUES ('hidden_voices', 'piper:en_GB-alan-test')");
+check(!in_array('piper:en_GB-alan-test', $heard(), true) && in_array('piper:en_US-amy-test', $heard(), true), 'one the operator took off the list is not', $heard());
+$r = req('PUT', '/api/settings', ['voice' => ['pace' => ['sentencePause' => 0.6, 'sceneTail' => 99], 'piperModel' => '/etc/passwd'], 'providers' => ['tts' => 'elevenlabs']], $T);
+$local = json_decode((string) file_get_contents(glob("{$env['STORAGE_PATH']}/users/*/config/studio.local.json")[0]), true);
+check($r['status'] === 200 && ($local['voice']['pace']['sentencePause'] ?? 0) === 0.6 && $local['voice']['pace']['sceneTail'] < 99, 'a customer sets their own pauses, within limits', $local['voice'] ?? $r['body']);
+check(array_keys($local['voice']) === ['pace'] && !isset($local['providers']), 'but not the engine or a file', $local);
+req('PUT', '/api/settings', ['voice' => ['pace' => null]], $T);
+
 echo "pictures before the video\n";
 req('POST', "/api/projects/$new/run", ['stage' => 'script'], $T);
 work();
@@ -206,5 +220,25 @@ foreach (array_unique($stages[1]) as $stage) {
     check((req('POST', "/api/projects/$slug/run", ['stage' => $stage], $C)['json']['error'] ?? '') !== 'Not available', "allowed stage: $stage");
     req('DELETE', "/api/projects/$slug/job", token: $C);
 }
+
+
+echo "admin voices\n";
+exec(PHP_BINARY . " $root/bin/make-admin.php c@example.com");
+$r = req('POST', '/admin/login', form: ['email' => 'c@example.com', 'password' => 'correct horse battery']);
+$cookie = 'Cookie: ' . explode(';', $r['headers']['set-cookie'] ?? '')[0];
+$page = req('GET', '/admin/voices', headers: [$cookie]);
+check($page['status'] === 200 && str_contains($page['body'], 'en_US-amy-test') && str_contains($page['body'], 'Installed on this server'), 'the Voices page lists what is installed', substr($page['body'], -500));
+preg_match('/name="csrf" value="([^"]+)"/', $page['body'], $m);
+$post = fn (string $p, array $f) => req('POST', "/admin/$p", headers: [$cookie], form: ['csrf' => $m[1]] + $f);
+$all = ['piper:en_US-amy-test', 'piper:en_GB-alan-test'];
+$post('voices-offered', ['all' => $all, 'on' => ['piper:en_GB-alan-test']]);
+check(in_array('piper:en_GB-alan-test', $heard(), true) === true && !in_array('piper:en_US-amy-test', $heard(), true), 'ticking decides what customers get', $heard());
+check($post('voices-offered', ['all' => $all])['status'] === 422, 'at least one voice stays');
+check($post('voice-resource', ['do' => 'install', 'resource' => 'browser'])['status'] === 400 && $post('voice-resource', ['do' => 'install', 'resource' => 'piper-voices', 'option' => 'a;rm -rf /'])['status'] === 400, 'only voices and sounds can be asked for');
+check($post('voice-resource', ['do' => 'remove', 'resource' => 'piper-voices', 'option' => 'en_GB-alan-test'])['status'] === 303, 'a removal is queued');
+check($post('voice-resource', ['do' => 'remove', 'resource' => 'audio-pack'])['status'] === 409, 'one at a time');
+work();
+exec(PHP_BINARY . ' -r ' . escapeshellarg("require '$root/vendor/autoload.php'; App\\Env::load('$root'); App\\Voices::runTask();") . ' 2>&1', $out);
+check(!is_file("$piper/en_GB-alan-test.onnx") && str_contains(req('GET', '/admin/voices', headers: [$cookie])['body'], 'Last finished'), 'and the worker does it', $out);
 
 finish();

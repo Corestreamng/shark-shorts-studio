@@ -587,7 +587,7 @@ void main() {
       final settings = {'config': {'voice': {'kokoroVoice': 'af_heart'}}, 'kokoro': {'installed': true, 'voices': ['af_heart', 'am_michael', 'bf_emma']}, 'pace': {'current': {'lengthScale': 0.95}}};
       await pumpAt(t, size, () => Scaffold(body: SingleChildScrollView(child: VoiceTryCard(
         text: 'Every GPS satellite carries an atomic clock.', settings: settings,
-        hear: (v, sp) async => heard.add('$v@$sp'), save: (v, sp) async => saved = '$v@$sp'))), seeded());
+        hear: (v, sp, w, p) async => heard.add('$v@$sp'), save: (v, sp) async => saved = '$v@$sp'))), seeded());
       expect(find.text('Hear your own words'), findsOneWidget);
       expect(find.textContaining('atomic clock'), findsOneWidget, reason: 'it speaks YOUR words');
       expect(find.text('Use this voice'), findsNothing, reason: 'nothing to keep until something is tried');
@@ -607,7 +607,7 @@ void main() {
 
     testWidgets('hear your own words: going back to the current voice clears the trial at $size', (t) async {
       final settings = {'config': {'voice': {'kokoroVoice': 'af_heart'}}, 'kokoro': {'installed': true, 'voices': ['af_heart', 'am_michael']}, 'pace': {'current': {'lengthScale': 1.0}}};
-      await pumpAt(t, size, () => Scaffold(body: SingleChildScrollView(child: VoiceTryCard(text: 'Hello there.', settings: settings, hear: (v, sp) async {}, save: (v, sp) async {}))), seeded());
+      await pumpAt(t, size, () => Scaffold(body: SingleChildScrollView(child: VoiceTryCard(text: 'Hello there.', settings: settings, hear: (v, sp, w, p) async {}, save: (v, sp) async {}))), seeded());
       await t.tap(find.text('Slower'));
       await t.pump();
       expect(find.text('Back to the current voice'), findsOneWidget);

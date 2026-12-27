@@ -2,7 +2,7 @@
 
 Public answers are on `/help`, written in `saas/src/Site.php` (`FAQ`). In the app, **Guide** explains each step and **Contact support** sends the video's last steps to admin > Support. Your answer goes by email and also shows in the app under Settings > Help and messages.
 
-**Settings** in the app: My videos (what each new video starts with), AI and plan, Account, Notifications, Storage, Help and messages.
+**Settings** in the app: My videos (the voice, heard on their own words, and what each new video starts with), AI and plan, Account, Notifications, Storage, Help and messages.
 
 ## Common questions
 
@@ -11,6 +11,8 @@ Public answers are on `/help`, written in `saas/src/Site.php` (`FAQ`). In the ap
 **It says I used all my videos, but I made only two.** Admin > Customers > their page lists every video counted. Five new versions of the same video are free, the sixth counts. Something looks unfair: add an extra video, with the reason.
 
 **My video failed.** Their page > the job > log. "Did not use up any of your plan" means it was not counted. Start it again from admin > Jobs if the cause is gone.
+
+**How do I change the voice?** For new videos: Settings > My videos. For one video: its Voice step. Both play your own words first. If a voice is missing, check admin > Voices.
 
 **My video disappeared.** Finished videos are kept for the number of days in the plan. The script, voice and pictures are still there; making the video again brings it back.
 

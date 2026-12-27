@@ -4,10 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../api.dart';
 import '../main.dart';
-import '../screens/pace_card.dart' show kokoroLabel;
 import '../screens/project_screen.dart';
 import '../widgets/common.dart';
 import '../widgets/paged_list.dart';
+import '../widgets/sample_player.dart';
+import '../widgets/voice_try_card.dart';
 import 'help.dart';
 import 'plan_screen.dart';
 
@@ -77,8 +78,62 @@ class MyVideosScreen extends StatelessWidget {
           final settings = await api.settings();
           return {'settings': settings, 'catalog': await api.catalog()};
         },
-        builder: (c, d, _) => _NewVideoForm(settings: d['settings'] as Json, catalog: d['catalog'] as Json),
+        builder: (c, d, _) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          _MyVoice(settings: d['settings'] as Json),
+          _NewVideoForm(settings: d['settings'] as Json, catalog: d['catalog'] as Json),
+        ]),
       );
+}
+
+/// Choosing the narrator by ear.
+class _MyVoice extends StatefulWidget {
+  const _MyVoice({required this.settings});
+  final Json settings;
+  @override
+  State<_MyVoice> createState() => _MyVoiceState();
+}
+
+class _MyVoiceState extends State<_MyVoice> {
+  final player = SampleAudioPlayer();
+  int plays = 0;
+  late Json settings = widget.settings;
+
+  @override
+  void dispose() {
+    player.dispose();
+    super.dispose();
+  }
+
+  Json get _pace => ((settings['pace'] as Json?)?['current'] as Json?) ?? const {};
+
+  @override
+  Widget build(BuildContext context) {
+    final voices = ((settings['kokoro'] as Json?)?['voices'] as List?) ?? const [];
+    final config = settings['config'] as Json?;
+    if (voices.isEmpty || (config?['providers'] as Json?)?['tts'] != 'kokoro') return const SizedBox.shrink();
+    final saved = (config?['newVideo'] as Json?) ?? const {};
+    final api = Scope.read(context).api!;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: VoiceTryCard(
+        text: 'Here is how your next video could sound. Listen to the pace, and the pause between two sentences.',
+        settings: settings,
+        allowUsual: true,
+        current: saved['kokoroVoice'] as String?,
+        currentSpeed: (saved['voiceSpeed'] as num?)?.toDouble(),
+        hear: (voice, speed, words, pauses) async {
+          final pace = {..._pace, ...pauses, 'lengthScale': ((_pace['lengthScale'] as num?) ?? 1.0).toDouble() * speed};
+          final r = await api.previewPace(pace, text: words, voice: voice.isEmpty ? null : voice);
+          await player.playUrl(api.mediaUrl('${r['audio']}', ++plays));
+        },
+        save: (voice, speed) => api.saveSettings({'newVideo': {'kokoroVoice': voice.isEmpty ? null : voice, 'voiceSpeed': speed == 1.0 ? null : speed}}),
+        savePauses: (pauses) async {
+          final r = await api.savePace({..._pace, ...pauses});
+          if (mounted) setState(() => settings = r);
+        },
+      ),
+    );
+  }
 }
 
 class _NewVideoForm extends StatefulWidget {
@@ -90,8 +145,6 @@ class _NewVideoForm extends StatefulWidget {
 
 class _NewVideoFormState extends State<_NewVideoForm> {
   late final Json saved = Map<String, dynamic>.from(((widget.settings['config'] as Json?)?['newVideo'] as Map?) ?? const {});
-  late String voice = '${saved['kokoroVoice'] ?? ''}';
-  late double speed = (saved['voiceSpeed'] as num?)?.toDouble() ?? 1.0;
   late String look = '${saved['style'] ?? ''}';
   late int length = (saved['durationSeconds'] as num?)?.round() ?? 0;
   late String presenter = saved['presenter'] is Map ? '${(saved['presenter'] as Map)['id']}' : '${saved['presenter'] ?? ''}';
@@ -113,8 +166,6 @@ class _NewVideoFormState extends State<_NewVideoForm> {
     await _try(context, () async {
       await Scope.read(context).api!.saveSettings({
         'newVideo': {
-          'kokoroVoice': voice.isEmpty ? null : voice,
-          'voiceSpeed': speed == 1.0 ? null : speed,
           'style': look.isEmpty ? null : look,
           'durationSeconds': length == 0 ? null : length,
           'presenter': presenter.isEmpty ? null : presenter == 'none' ? 'none' : {'id': presenter},
@@ -139,15 +190,12 @@ class _NewVideoFormState extends State<_NewVideoForm> {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context);
-    final voices = (((widget.settings['kokoro'] as Json?)?['voices'] as List?) ?? const []).cast<String>();
     final looks = ((widget.catalog['artStyles'] as List?) ?? const []).cast<Json>();
     final people = (((widget.settings['presenters'] as Json?)?['list'] as List?) ?? const []).cast<Json>();
     final max = ((Scope.of(context).account?['plan'] as Json?)?['maxSeconds'] as num?)?.toInt() ?? 300;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Text('Each new video starts with these. You can still change them on any one video.', style: t.textTheme.bodyMedium),
       const SizedBox(height: 16),
-      _pick('Voice', voice, {'': 'The usual voice', for (final v in voices) v: kokoroLabel(v)}, (v) => voice = v),
-      _pick('Speed', speed, {1.15: 'Slower', 1.0: 'Natural', 0.88: 'Faster'}, (v) => speed = v),
       _pick('Look', look, {'': 'The one that suits the idea', for (final s in looks) '${s['id']}': '${s['label']}'}, (v) => look = v),
       _pick('Length', length, {0: 'Usual', for (final s in const [30, 45, 60, 90, 120]) if (s <= max) s: lengthOf(s)}, (v) => length = v),
       _pick('Presenter', presenter, {'': 'The usual', 'none': 'No presenter', for (final p in people) '${p['id']}': '${p['label']}'.split(' \u2014 ').first}, (v) => presenter = v),

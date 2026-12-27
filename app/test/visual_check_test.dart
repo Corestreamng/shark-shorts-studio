@@ -83,7 +83,7 @@ void main() {
             Expanded(child: SingleChildScrollView(child: Constrained(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               StepGuide(step: StepId.voice, go: (_) {}),
               const SizedBox(height: 14),
-              VoiceTryCard(text: 'Every GPS satellite carries an atomic clock. And up there, time runs faster.', settings: settings, hear: (v, s) async {}, save: (v, s) async {}),
+              VoiceTryCard(text: 'Every GPS satellite carries an atomic clock. And up there, time runs faster.', settings: settings, hear: (v, s, w, p) async {}, save: (v, s) async {}),
             ])))),
             StepFooter(step: StepId.voice, go: (_) {}),
           ]))),

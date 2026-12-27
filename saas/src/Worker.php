@@ -10,6 +10,15 @@ final class Worker
     public static function main(): void
     {
         self::tasks();
+        // Its own lock: a long download holds up neither the other chores nor the videos.
+        if (!self::paused() && ($download = self::lock('voices'))) {
+            try {
+                Voices::runTask();
+            } catch (\Throwable $e) {
+                error_log('voice download: ' . $e);
+            }
+            fclose($download);
+        }
         if (Env::get('RENDER_MODE', 'local') !== 'local') {
             return;
         }

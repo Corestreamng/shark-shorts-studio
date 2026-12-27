@@ -159,7 +159,13 @@ class _PaceCardState extends State<PaceCard> {
 
 /// "af_heart" → "Heart · US female".
 String kokoroLabel(String id) {
-  const who = {'af': 'US female', 'am': 'US male', 'bf': 'UK female', 'bm': 'UK male'};
+  const who = {'af': 'US female', 'am': 'US male', 'bf': 'UK female', 'bm': 'UK male', 'ef': 'Spanish female', 'em': 'Spanish male', 'ff': 'French female', 'hf': 'Hindi female', 'hm': 'Hindi male', 'if': 'Italian female', 'im': 'Italian male', 'jf': 'Japanese female', 'jm': 'Japanese male', 'pf': 'Brazilian female', 'pm': 'Brazilian male', 'zf': 'Chinese female', 'zm': 'Chinese male'};
+  if (id.startsWith('piper:')) {
+    // "piper:en_US-amy-medium": the name, then the accent.
+    final p = id.substring(6).split('-');
+    final name = p.length > 1 ? p[1].replaceAll('_', ' ') : p[0];
+    return '${name[0].toUpperCase()}${name.substring(1)} · ${p[0].replaceAll('_', ' ')}, lighter voice';
+  }
   final parts = id.split('_');
   if (parts.length < 2) return id;
   final name = parts.sublist(1).join(' ');

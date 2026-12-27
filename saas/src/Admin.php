@@ -10,7 +10,7 @@ final class Admin
     public const MENU = [
         '/admin' => ['Today', true], '/admin/approvals' => ['Approvals', true], '/admin/customers' => ['Customers', true], '/admin/support' => ['Support', true], '/admin/jobs' => ['Jobs', true],
         '/admin/payments' => ['Payments', false], '/admin/plans' => ['Plans', false], '/admin/coupons' => ['Coupons', false], '/admin/tokens' => ['Tokens', false],
-        '/admin/payment-settings' => ['Payment settings', false], '/admin/ai' => ['AI', false], '/admin/content' => ['Content', false], '/admin/emails' => ['Emails', false],
+        '/admin/payment-settings' => ['Payment settings', false], '/admin/ai' => ['AI', false], '/admin/voices' => ['Voices', false], '/admin/content' => ['Content', false], '/admin/emails' => ['Emails', false],
         '/admin/staff' => ['Staff', false], '/admin/security' => ['My sign-in', true], '/admin/log' => ['Activity log', false],
     ];
 
@@ -19,7 +19,7 @@ final class Admin
         'Today' => ['/admin'],
         'Customers' => ['/admin/customers', '/admin/approvals', '/admin/support', '/admin/jobs'],
         'Money' => ['/admin/payments', '/admin/plans', '/admin/coupons', '/admin/payment-settings'],
-        'AI' => ['/admin/ai', '/admin/tokens'],
+        'AI' => ['/admin/ai', '/admin/voices', '/admin/tokens'],
         'Site' => ['/admin/content', '/admin/emails'],
         'Team' => ['/admin/staff', '/admin/security', '/admin/log'],
     ];
@@ -336,6 +336,28 @@ final class Admin
                 self::go('/admin/ai', 'It answered. Our AI works.');
                 return;
 
+            case 'voices-offered':
+                $all = array_filter((array) ($_POST['all'] ?? []), 'is_string');
+                $on = array_filter((array) ($_POST['on'] ?? []), 'is_string');
+                $off = array_values(array_filter(array_diff($all, $on), fn ($v) => preg_match('/^[\w.+:-]{1,100}$/', $v) === 1));
+                if ($all && count($off) === count($all)) {
+                    throw new HttpError(422, 'Leave at least one voice offered.');
+                }
+                Settings::set('hidden_voices', implode(',', $off));
+                self::log($me, 'Changed which voices are offered', count($off) . ' hidden');
+                self::go('/admin/voices', 'Saved.');
+                return;
+
+            case 'voice-resource':
+                Voices::queue($post('do', 10), $post('resource', 20), $post('option', 80));
+                self::log($me, ucfirst($post('do', 10)) . ' voice download', $post('resource', 20), $post('option', 80));
+                self::go('/admin/voices', 'Queued. It starts within a minute.');
+                return;
+
+            case 'voice-sample':
+                self::voiceSample($post('voice', 100), $post('text', 300));
+                return;
+
             case 'model-price':
                 if (!empty($_POST['delete'])) {
                     Db::run('DELETE FROM model_prices WHERE provider = ? AND model = ?', [$post('provider', 16), $post('model', 80)]);
@@ -410,6 +432,22 @@ final class Admin
                 return;
         }
         throw new HttpError(404, 'No such page');
+    }
+
+    /** Speaks a sentence in one voice and sends the recording to the browser. */
+    private static function voiceSample(string $voice, string $text): void
+    {
+        $r = Voices::ask('POST', '/api/settings/pace-preview', ['voice' => $voice, 'text' => $text]);
+        $j = json_decode((string) file_get_contents($r['body']), true);
+        @unlink($r['body']);
+        if ($r['status'] !== 200 || !preg_match('#^/settings/pace-preview\.(wav|mp3)$#', (string) ($j['audio'] ?? ''), $m)) {
+            throw new HttpError(422, (string) ($j['error'] ?? 'That voice could not be played.'));
+        }
+        $a = Voices::ask('GET', "/api{$j['audio']}");
+        header('Content-Type: ' . ($m[1] === 'mp3' ? 'audio/mpeg' : 'audio/wav'));
+        header('Content-Length: ' . filesize($a['body']));
+        readfile($a['body']);
+        @unlink($a['body']);
     }
 
     private static function savePlan(array $me, int $id): void

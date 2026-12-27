@@ -16,6 +16,7 @@ The menu has six groups. Every list pages, searches and filters. On a phone the 
 | | Coupons | percent off the first payment |
 | | Payment settings | Paystack keys and test or live, Google Play, App Store |
 | AI | AI | which AI writes, its key, the monthly cap and price per million tokens |
+| | Voices | which voices customers are offered, hear any of them, install or remove voices and the sound pack |
 | | Tokens | AI use per customer, day and model, with cost; download |
 | Site | Content | texts, announcement (with a preview), legal pages, hidden looks, oldest app version, approval on or off |
 | | Emails | the wording of every email, with a preview before saving |
@@ -24,6 +25,14 @@ The menu has six groups. Every list pages, searches and filters. On a phone the 
 | | Activity log | who changed what |
 
 **Support staff** see Today (without money), Approvals, Customers, Support and Jobs. They cannot see payments, keys or settings.
+
+## Voices
+
+Customers choose among the voices ticked on **AI > Voices**, try each one on their own words, and set the speed, the pause between sentences and the beat after each scene. Untick a voice to stop offering it; videos already made keep theirs.
+
+Installing downloads large files, so the worker does it within a minute, one at a time. Reload the page to see how it went. The Kokoro voice model is about 330 MB (there is a half-size one). Piper voices are extra and smaller; **each has its own licence**, so read its model card on huggingface.co/rhasspy/piper-voices before offering it for videos people earn from. If videos are made on another machine (`RENDER_MODE`), that machine needs the same voices.
+
+Paid voices (ElevenLabs) are not part of the hosted service.
 
 ## Each day
 

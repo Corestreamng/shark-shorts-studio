@@ -103,7 +103,8 @@ class _VoiceStepState extends State<VoiceStep> {
     final t = Theme.of(context);
     final script = p['script'] as Json?;
     final timing = p['timing'] as Json?;
-    final tts = (((s.health?['doctor'] as Json?)?['resolved'] as Json?)?['tts']) ?? '';
+    // The hosted service's health says "auto"; the settings say which engine that turned out to be.
+    final tts = '${((settings?['config'] as Json?)?['providers'] as Json?)?['tts'] ?? ((s.health?['doctor'] as Json?)?['resolved'] as Json?)?['tts'] ?? ''}';
     final fmt = p['format'] as Json;
     final range = (fmt['targetSeconds'] as List).cast<num>();
     final total = (timing?['total'] as num?)?.toDouble();
@@ -154,11 +155,17 @@ class _VoiceStepState extends State<VoiceStep> {
             },
             text: firstLines(((script['scenes'] as List).cast<Json>().take(2).map((x) => '${x['narration']}')).join(' ')),
             settings: settings!,
-            hear: (voice, speed) async {
+            savePauses: !s.isSaas ? null : (pauses) async {
+              final cur = ((settings!['pace'] as Json?)?['current'] as Json?) ?? const {};
+              await s.api!.savePace({...cur, ...pauses});
+              await _loadSettings();
+              await s.reload();
+            },
+            hear: (voice, speed, words, pauses) async {
               final api = s.api!;
               final cur = ((settings!['pace'] as Json?)?['current'] as Json?) ?? const {};
-              final pace = {...cur, 'lengthScale': ((cur['lengthScale'] as num?) ?? 1.0).toDouble() * speed};
-              final r = await api.previewPace(pace, text: firstLines(((script['scenes'] as List).cast<Json>().take(2).map((x) => '${x['narration']}')).join(' ')), voice: voice, engine: 'kokoro');
+              final pace = {...cur, ...pauses, 'lengthScale': ((cur['lengthScale'] as num?) ?? 1.0).toDouble() * speed};
+              final r = await api.previewPace(pace, text: words, voice: voice, engine: 'kokoro');
               await player.playUrl(api.mediaUrl('${r['audio']}', ++plays));
             },
             save: (voice, speed) async {

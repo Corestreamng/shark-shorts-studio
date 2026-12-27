@@ -19,6 +19,8 @@ final class Settings
         'privacy' => '',
         'terms' => '',
         'hidden_looks' => '',
+        'hidden_voices' => '',
+        'voice_task' => '',
         'refunds' => '',
         'support_email' => '',
         'faq' => '',

@@ -35,9 +35,11 @@ final class Gateway
         } elseif ($a === 'settings' && $b === null && $read) {
             self::forward($user, $method, $path, filter: self::publicSettings(...));
         } elseif ($a === 'settings' && $b === null && $method === 'PUT') {
-            // Only what a new video starts with. Which AI, voices engine, folders and keys are not the customer's to set here.
+            // What a new video starts with, and how the narrator paces itself. Which AI, voice engine, folders and keys are
+            // not the customer's to set here.
             Plan::checkStorage($user);
-            self::forward($user, 'PUT', $path, filter: self::publicSettings(...), change: fn (array $u, array $in) => array_intersect_key($in, ['newVideo' => 1, 'presenter' => 1]));
+            self::forward($user, 'PUT', $path, filter: self::publicSettings(...), change: fn (array $u, array $in) => array_intersect_key($in, ['newVideo' => 1, 'presenter' => 1])
+                + (is_array($in['voice'] ?? null) && array_key_exists('pace', $in['voice']) ? ['voice' => ['pace' => $in['voice']['pace']]] : []));
         } elseif ($a === 'settings' && $b === 'pace-preview' && $method === 'POST') {
             Http::rateLimit("voice:$uid", 30, 600);
             self::forward($user, $method, $path);
@@ -243,6 +245,9 @@ final class Gateway
 
     private static function publicSettings(array $s): array
     {
+        if (isset($s['kokoro']['voices'])) {
+            $s['kokoro']['voices'] = array_values(array_diff($s['kokoro']['voices'], Voices::hidden()));
+        }
         $s['keys'] = new \stdClass();
         $s['llmProviders'] = [];
         $s['piperVoices'] = array_map(fn ($v) => ['name' => $v['name'], 'path' => $v['name']], $s['piperVoices'] ?? []);

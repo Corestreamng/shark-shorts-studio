@@ -18,7 +18,7 @@ import { checklistFor } from "./engine/checklist.ts";
 import { CLI_NAME, cliInstall, cliRemove, cliStatus } from "./lib/cli-install.ts";
 import { toolEnv } from "./lib/runtime.ts";
 import { kokoroFiles } from "./lib/paths.ts";
-import { kokoroVoices } from "./providers/tts.ts";
+import { allVoices } from "./providers/tts.ts";
 import { piperVoiceDirs } from "./lib/paths.ts";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { createReadStream, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -211,7 +211,7 @@ function settingsView() {
   const voices = piperVoiceDirs().flatMap(d => readdirSync(d).filter(f => f.endsWith(".onnx")).map(f => ({ name: f.replace(/\.onnx$/, ""), path: join(d, f) })));
   return {
     config: cfg, keys: Object.fromEntries(KEYS.map(k => [k, PLAIN_KEYS.has(k) ? (process.env[k] ?? "") : !!process.env[k]])),
-    llmProviders: listProviders(cfg.providers.llm), piperVoices: voices, kokoro: { installed: !!kokoroFiles(), voices: kokoroVoices() }, doctor: runDoctor(),
+    llmProviders: listProviders(cfg.providers.llm), piperVoices: voices, kokoro: { installed: !!kokoroFiles(), voices: allVoices() }, doctor: runDoctor(),
     formats: FORMAT_IDS.map(loadFormat),
     artStyles: listArtStyles(), styleCategories: listCategories(), dramaStyles: listDramaStyles(),
     presenters: presentersView(cfg),

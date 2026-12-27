@@ -565,6 +565,64 @@ final class AdminPages
             . self::form($me, 'model-price', '<label class="in">Provider<br>' . self::select('provider', array_map(fn ($p) => $p['label'], Ai::PROVIDERS), $now) . '</label><label class="in">Model<br><input name="model" required value="' . self::e(Settings::get('ai_model')) . '"></label><label class="in">In<br><input name="in" size="8" required></label><label class="in">Out<br><input name="out" size="8" required></label><button>Save price</button>'));
     }
 
+    public static function voices(array $me): void
+    {
+        $settings = Voices::json('/api/settings');
+        $res = Voices::json('/api/resources');
+        if (!$settings || !$res) {
+            self::page($me, 'Voices', '<p class="warn">The engine did not answer. Check NODE_BIN and ENGINE_DIR in .env.</p>');
+            return;
+        }
+        $task = Voices::task();
+        $busy = $task && in_array($task['state'], ['waiting', 'running'], true);
+        $said = '';
+        if ($task) {
+            $what = self::e("{$task['action']} {$task['id']} {$task['option']}");
+            $said = $busy ? "<p class=\"warn\">Working on: $what. Reload this page in a minute.</p>"
+                : ($task['state'] === 'failed' ? "<p class=\"warn\">Did not finish: $what</p><pre>" . self::e($task['log']) . '</pre>' : "<p class=\"mute\">Last finished: $what</p>");
+        }
+        $button = fn (string $do, string $id, string $option, string $label) => $busy ? '' : self::form($me, 'voice-resource', self::hid('do', $do) . self::hid('resource', $id) . self::hid('option', $option) . "<button class=\"plain\">$label</button>", true);
+
+        $voices = $settings['kokoro']['voices'] ?? [];
+        $hidden = Voices::hidden();
+        $who = ['af' => 'US female', 'am' => 'US male', 'bf' => 'UK female', 'bm' => 'UK male'];
+        $name = function (string $v) use ($who) {
+            if (str_starts_with($v, 'piper:')) {
+                return substr($v, 6) . ' (Piper)';
+            }
+            [$p, $n] = array_pad(explode('_', $v, 2), 2, '');
+            return $n === '' ? $v : ucfirst($n) . ', ' . ($who[$p] ?? $p);
+        };
+        $boxes = implode('', array_map(fn ($v) => '<label class="in">' . self::hid('all[]', $v) . '<input type="checkbox" name="on[]" value="' . self::e($v) . '"' . (in_array($v, $hidden, true) ? '' : ' checked') . '> ' . self::e($name($v)) . '</label>', $voices));
+        $offered = $voices ? self::form($me, 'voices-offered', "<div class=\"box\">$boxes<br><button>Save</button></div>") : '<p class="warn">No voice is installed yet, so videos would be silent. Install the Kokoro voice model below.</p>';
+        $listen = $voices ? '<h2>Listen</h2>' . str_replace('<form ', '<form target="_blank" ', self::form($me, 'voice-sample', '<label class="in">Voice<br>' . self::select('voice', array_combine($voices, array_map($name, $voices)), $voices[0]) . '</label><label class="in">Words<br><input name="text" size="60" value="Here is how your next video could sound."></label><button>Hear it</button>', true)) : '';
+
+        $rows = [];
+        foreach ($res['items'] ?? [] as $it) {
+            if (!in_array($it['id'], ['kokoro-model', 'kokoro-voices', 'piper', 'audio-pack'], true)) {
+                continue;
+            }
+            $act = match ($it['id']) {
+                'kokoro-model' => $it['status'] === 'installed' ? '' : $button('install', 'kokoro', 'full', 'Install (about 330 MB)') . ' ' . $button('install', 'kokoro', 'small', 'Install the half-size one'),
+                'kokoro-voices' => implode(' ', array_map(fn ($p) => !empty($p['base']) ? '' : $button($p['installed'] ? 'remove' : 'install', 'kokoro-voices', $p['id'], ($p['installed'] ? 'Remove ' : 'Add ') . self::e($p['label'])), $it['packs'] ?? [])),
+                default => $it['status'] === 'installed' ? $button('remove', $it['id'], '', 'Remove') : $button('install', $it['id'], '', 'Install'),
+            };
+            $rows[] = [self::e($it['title']) . '<br><span class="mute">' . self::e($it['description']) . '</span>', $it['status'] === 'installed' ? '<span class="ok">installed</span>' : '<span class="mute">not installed</span>', $act];
+        }
+
+        $q = self::get('q');
+        $found = '';
+        if ($q !== '') {
+            $list = Voices::json('/api/resources/piper-voices?q=' . rawurlencode($q))['voices'] ?? [];
+            $found = self::table(['Voice', 'Language', 'Quality', '#MB', ''], array_map(fn ($v) => [self::e($v['key']), self::e($v['language']), self::e($v['quality']), (int) $v['sizeMB'],
+                $button($v['installed'] ? 'remove' : 'install', 'piper-voices', $v['key'], $v['installed'] ? 'Remove' : 'Install')], array_slice($list, 0, 40)), 'Nothing found, or the voice list could not be loaded.');
+        }
+        $remote = Env::get('RENDER_MODE', 'local') !== 'local' ? '<p class="warn">Videos are made on another machine (RENDER_MODE). It needs the same voices installed.</p>' : '';
+        self::page($me, 'Voices', $said . $remote . '<p>Customers choose among the voices ticked here, and can hear each one on their own words. A video already made keeps its voice.</p>' . $offered . $listen
+            . '<h2>Installed on this server</h2>' . self::table(['', 'State', ''], $rows) . '<p class="mute">Disk used by voices and tools: ' . (int) ($res['dataSizeMB'] ?? 0) . ' MB' . (isset($res['freeGB']) ? ', ' . (float) $res['freeGB'] . ' GB free' : '') . '.</p>'
+            . '<h2>Add a Piper voice</h2><p>Each Piper voice has its own licence. Read its model card on huggingface.co/rhasspy/piper-voices before offering it for videos people earn from. It needs the Piper engine above.</p>' . self::search('Language or name, for example english') . $found);
+    }
+
     /** $draft: what was typed but not saved, to look at first. */
     public static function content(array $me, array $draft = []): void
     {

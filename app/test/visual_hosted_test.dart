@@ -69,10 +69,17 @@ void main() {
     'video': (() => hosted()..project = fixture('project')..slug = 'demo', () => const ProjectScreen()),
   };
 
+  // What the studio API answers in these pictures.
+  http.Client studio() => MockClient((r) async => http.Response.bytes(utf8.encode(jsonEncode(switch (r.url.path) {
+        '/api/settings' => {'config': {'providers': {'tts': 'kokoro'}, 'voice': {}, 'newVideo': {'kokoroVoice': 'bf_emma'}}, 'kokoro': {'installed': true, 'voices': ['af_heart', 'bf_emma', 'piper:en_US-amy-medium']}, 'pace': {'current': {'lengthScale': 0.95, 'sentencePause': 0.15, 'sceneTail': 0.25, 'wordsPerSecond': 2.65}, 'limits': {'lengthScale': [0.6, 2], 'sentencePause': [0, 1.5], 'sceneTail': [0, 2], 'wordsPerSecond': [1.5, 3.5]}}, 'presenters': {'list': []}},
+        '/api/catalog' => fixture('catalog'),
+        _ => <String, dynamic>{},
+      })), 200));
+
   for (final (at, size) in const [('phone', Size(390, 844)), ('desktop', Size(1280, 800))]) {
     for (final b in Brightness.values) {
       for (final e in screens.entries) {
-        testWidgets('${e.key} $at ${b.name}', skip: !shown, (t) async {
+        testWidgets('${e.key} $at ${b.name}', skip: !shown, (t) => http.runWithClient(() async {
           await loadFonts();
           t.view.physicalSize = size;
           t.view.devicePixelRatio = 1;
@@ -85,7 +92,7 @@ void main() {
             await t.pump(const Duration(milliseconds: 300));
           }
           await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/hosted_${e.key}_${at}_${b.name}.png'));
-        });
+        }, studio));
       }
     }
   }

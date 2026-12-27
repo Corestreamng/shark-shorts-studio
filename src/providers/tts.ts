@@ -1,10 +1,10 @@
-import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { makeSilence, probeDuration } from "../lib/media.ts";
 import { run } from "../lib/util.ts";
 import { toolEnv } from "../lib/runtime.ts";
 import { join } from "node:path";
-import { kokoroFiles, piperManagedBin, venvBin, voicesDir } from "../lib/paths.ts";
+import { kokoroFiles, piperManagedBin, piperVoiceDirs, venvBin, voicesDir } from "../lib/paths.ts";
 import { kokoroLangOf } from "../resources.ts";
 import type { Word } from "../types.ts";
 
@@ -12,6 +12,9 @@ export interface SceneVoice { file: string; duration: number; words: Word[] /* r
 export interface TtsOpts { voiceId: string; wordsPerSecond: number; language: string; piperModel?: string; /** Kokoro voice id or blend, e.g. "af_heart" or "af_heart:0.7,am_michael:0.3" */ kokoroVoice?: string; /** >1 = slower (Piper length-scale; Kokoro speed = 1/x) */ lengthScale?: number; /** seconds of silence between sentences */ sentencePause?: number }
 
 export async function synthesize(provider: string, text: string, outBase: string, o: TtsOpts): Promise<SceneVoice> {
+  // A voice named "piper:<name>" is spoken by Piper, so one list can offer both free engines.
+  const piped = (provider === "kokoro" || provider === "piper") && o.kokoroVoice?.startsWith(PIPER_VOICE);
+  if (piped) return piper(text, outBase, { ...o, piperModel: piperModelFor(o.kokoroVoice!) });
   switch (provider) {
     case "silent": return silent(text, outBase, o);
     case "elevenlabs": return elevenlabs(text, outBase, o);
@@ -20,6 +23,21 @@ export async function synthesize(provider: string, text: string, outBase: string
     case "kokoro": return kokoro(text, outBase, o);
     default: throw new Error(`Unknown tts provider "${provider}" (silent | espeak | piper | kokoro | elevenlabs)`);
   }
+}
+
+const PIPER_VOICE = "piper:";
+
+function piperModelFor(voice: string): string {
+  const name = voice.slice(PIPER_VOICE.length);
+  const f = /^[\w.+-]+$/.test(name) ? piperVoiceDirs().map(d => join(d, `${name}.onnx`)).find(existsSync) : undefined;
+  if (!f) throw new Error("That voice is no longer available. Choose another one.");
+  return f;
+}
+
+/** Every voice a video can be given while Kokoro is the engine: its own, then the installed Piper voices. */
+export function allVoices(): string[] {
+  const piped = piperVoiceDirs().flatMap(d => readdirSync(d).filter(f => f.endsWith(".onnx")).map(f => PIPER_VOICE + f.replace(/\.onnx$/, "")));
+  return [...kokoroVoices(), ...[...new Set(piped)].sort()];
 }
 
 /** Distribute words across a duration proportional to their length (+ punctuation pauses). */
