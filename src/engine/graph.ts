@@ -135,6 +135,7 @@ export function nodeInputs(pr: Project, id: string): Record<string, string> {
       // The presenter's place in this scene shapes the composition (only when it is on screen, so toggling it elsewhere doesn't redraw).
       ...(effectiveVisualEngine(pr) === "scenes" && s && sid && presenterBrief(pr, s, sid) ? { presenter: hashOf(presenterBrief(pr, s, sid)) } : {}),
       // Explainer-video film mode authors ONE continuous film from all scenes + exact voice timing.
+      // Not which AI wrote it: the hosted website reads this state without one, and would call every film out of date.
       ...(effectiveVisualEngine(pr) === "film" ? {
         film: hashOf({
           title: s?.title ?? "",
@@ -143,7 +144,6 @@ export function nodeInputs(pr: Project, id: string): Record<string, string> {
           topic: existsSync(pr.p("brief.json")) ? (readJson<any>(pr.p("brief.json"))?.topic ?? null) : null,
           style: pr.style.explainerExample,
           label: pr.style.label,
-          llm: pr.config.providers.llm,
           video: pr.config.video,
         }),
       } : {}),

@@ -43,7 +43,7 @@ export async function visualsStage(pr: Project, force = false) {
     const timing = existsSync(pr.p("timing.json")) ? readJson<Timing>(pr.p("timing.json")) : null;
     const existingMeta = loadFilmMeta(pr);
     const inputsFresh = script.scenes.every(sc => isFresh(pr, `visual:${sc.id}`));
-    const upToDate = !force && existsSync(filmHtmlPath(pr)) && existingMeta?.probeOk && inputsFresh && existingMeta.styleId === pr.style?.id && existingMeta.shots === script.scenes.length;
+    const upToDate = !force && existsSync(filmHtmlPath(pr)) && existingMeta?.probeOk && inputsFresh && (existingMeta.provider !== "mock" || pr.config.providers.llm === "mock") && existingMeta.styleId === pr.style?.id && existingMeta.shots === script.scenes.length;
     if (upToDate) {
       log.ok(`continuous film up to date (${pr.style?.label}, ${existingMeta!.shots} beats)`);
     } else {

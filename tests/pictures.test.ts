@@ -124,3 +124,19 @@ test("a film look draws scenes the writer marked for a clip, and is not done bef
   assert.deepEqual([v.film, v.filmReady], [true, true]);
   assert.deepEqual(loadVideoGuides(pr, readScript(pr)), {});
 });
+
+test("whoever looks at a project sees the same state, with or without an AI connected", async () => {
+  // The hosted website reads projects with STUDIO_LLM=mock, and the worker makes them with the real AI.
+  for (const style of ["revenue-milestone-log", "blueprint", "photo-real"]) {
+    const slug = createProject({ format: "explainer", topic: `Who can fire a founder, ${style}`, style } as any);
+    const site = openProject(slug);
+    for (const stage of ["script", "voice", "visuals", "compose"]) await runStage(site, stage, {});
+    process.env.STUDIO_LLM = "gemini";
+    const worker = openProject(slug);
+    process.env.STUDIO_LLM = "mock";
+    assert.equal(worker.config.providers.llm, "gemini");
+    for (const n of plan(site).nodes) assert.deepEqual(nodeInputs(worker, n.id), nodeInputs(site, n.id), `${style} ${n.id}`);
+    assert.deepEqual(plan(worker).nodes.map(n => [n.id, n.status]), plan(site).nodes.map(n => [n.id, n.status]));
+    assert.ok(plan(site).nodes.filter(n => n.kind === "visual").every(n => n.status === "fresh"), style);
+  }
+});
