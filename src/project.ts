@@ -27,6 +27,8 @@ export interface Project {
 }
 
 export interface Brief {
+  /** Narrator for this video only; empty means the studio default. */
+  kokoroVoice?: string;
   format: FormatId;
   topic: string;
   notes?: string;
@@ -127,6 +129,8 @@ export function projectFrom(dir: string, slug: string, over: { config?: Partial<
   const fmt = style || Object.keys(styleOptions).length || customRange
     ? { ...format, theme, ...(style?.targetSeconds ? { targetSeconds: style.targetSeconds } : {}), ...(customRange ? { targetSeconds: customRange } : {}) }
     : format;
+  // A narrator picked for this video alone wins over the studio-wide one.
+  const voice = b.kokoroVoice ? { ...baseCfg.voice, ...over.config?.voice, kokoroVoice: b.kokoroVoice } : null;
   const video = styleOptions.aspect === "16:9" ? { ...baseCfg.video, width: 1920, height: 1080 }
     : styleOptions.aspect === "9:16" ? { ...baseCfg.video, width: 1080, height: 1920 }
     : baseCfg.video;
@@ -137,7 +141,7 @@ export function projectFrom(dir: string, slug: string, over: { config?: Partial<
   const durationSeconds = typeof b.durationSeconds === "number" && Number.isFinite(b.durationSeconds) && b.durationSeconds >= 10 ? b.durationSeconds : undefined;
   return {
     slug, dir, p: (...parts) => join(dir, ...parts),
-    config: { ...baseCfg, ...over.config, video: { ...video, ...(over.config?.video ?? {}) } } as StudioConfig,
+    config: { ...baseCfg, ...over.config, video: { ...video, ...(over.config?.video ?? {}) }, ...(voice ? { voice } : {}) } as StudioConfig,
     format: fmt, style, styleOptions, dramaStyle,
     ...(narrativeMode ? { narrativeMode } : {}),
     ...(visualEngine ? { visualEngine } : {}),

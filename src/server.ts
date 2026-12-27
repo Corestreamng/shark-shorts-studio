@@ -2,9 +2,16 @@
  * Local API for the Flutter studio. Zero dependencies.
  *   npm run serve            → http://127.0.0.1:8787 (this machine only)
  *   npm run serve -- --lan   → reachable from your phone on the same Wi-Fi
- * Every /api call needs the token printed at startup (Authorization: Bearer … or ?token=…).
+ * Every /api call needs the token printed at startup (Authorization: Bearer …). Media and downloads, which
+ * cannot send headers, use an expiring signature for that one path instead (?s=…, lib/signed.ts).
  * If app/build/web exists it is served at "/", so the phone can simply open the printed URL.
  */
+import { validSignature } from "./lib/signed.ts";
+import { bundleEntries, bundleName, downloadSize, listDownloads, writeZip } from "./engine/downloads.ts";
+import { editPublishKit } from "./pipeline/meta.ts";
+import { keepPrevious, picturePrompts, picturesView, previewPath, stillPath, undoPicture } from "./engine/pictures.ts";
+import { addNote, deleteNote, setNoteDone } from "./engine/notes.ts";
+import { graphicPath } from "./pipeline/graphics.ts";
 import { cachedPreview, previewFile } from "./engine/preview.ts";
 import { checklistFor } from "./engine/checklist.ts";
 import { CLI_NAME, cliInstall, cliRemove, cliStatus } from "./lib/cli-install.ts";
@@ -34,7 +41,7 @@ import { applyVariant, listVariants } from "./engine/variants.ts";
 import { estimate } from "./engine/estimate.ts";
 import { referencePath } from "./engine/benchmark.ts";
 import { factDebt, loadLedger } from "./engine/ledger.ts";
-import { createProject, setBriefDetails, setConversation, setDuration, setHarnessOptions, setMediaFolders, setRenderQuality, setStyles } from "./engine/brief.ts";
+import { createProject, setBriefDetails, setConversation, setNarrator, setDuration, setHarnessOptions, setMediaFolders, setRenderQuality, setStyles } from "./engine/brief.ts";
 import { buildImagePromptBundle, importProjectAssets, loadVideoGuides, scanAssetsFolder } from "./engine/assets.ts";
 import { bundledStylePreviewVideoPath, installedStylePreviews, listPiperVoices, resourcesView, runResource, stylePreviewPosterPath, stylePreviewVideoPath } from "./resources.ts";
 import { STYLE_OPTIONS_META, cleanStyleOptions, listArtStyles, listCategories, listDramaStyles, loadArtStyle } from "./styles.ts";
@@ -43,6 +50,8 @@ import type { FormatId } from "./types.ts";
 
 loadEnv();
 const PORT = Number(process.env.PORT ?? 8787);
+// Set only by src/saas/call.ts: one request over a private socket, on behalf of the SaaS backend.
+const SOCKET = process.env.STUDIO_SOCKET;
 const LAN = process.argv.includes("--lan");
 const TOKEN_FILE = join(WORK, ".server-token");
 // Never an empty or short token: an empty one would let every request in.
@@ -61,7 +70,7 @@ const KEYS = ["ANTHROPIC_API_KEY", "GEMINI_API_KEY", "OPENAI_API_KEY", "OPENAI_B
 const PLAIN_KEYS = new Set(["OPENAI_BASE_URL", "OPENAI_MODEL", "CLAUDE_CLI_MODEL", "SCRIPT_MODEL", "GEMINI_MODEL", "GEMINI_CLI_MODEL", "AGY_MODEL", "OPENCODE_MODEL", "GROK_MODEL", "CODEX_MODEL", "AIDER_MODEL", "LLM_COMMAND"]);
 
 class HttpError extends Error { status: number; data?: unknown; constructor(status: number, msg: string, data?: unknown) { super(msg); this.status = status; this.data = data; } }
-const MIME: Record<string, string> = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".json": "application/json", ".css": "text/css", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".gif": "image/gif", ".mp4": "video/mp4", ".wav": "audio/wav", ".m4a": "audio/mp4", ".mp3": "audio/mpeg", ".mov": "video/quicktime", ".webm": "video/webm", ".svg": "image/svg+xml", ".wasm": "application/wasm", ".ico": "image/x-icon", ".otf": "font/otf", ".ttf": "font/ttf", ".srt": "application/x-subrip" };
+const MIME: Record<string, string> = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".json": "application/json", ".css": "text/css", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".gif": "image/gif", ".mp4": "video/mp4", ".wav": "audio/wav", ".m4a": "audio/mp4", ".mp3": "audio/mpeg", ".mov": "video/quicktime", ".webm": "video/webm", ".svg": "image/svg+xml", ".wasm": "application/wasm", ".ico": "image/x-icon", ".otf": "font/otf", ".ttf": "font/ttf", ".srt": "application/x-subrip", ".md": "text/markdown; charset=utf-8" };
 
 // ---------- jobs (one at a time: renders are heavy and stages share process state)
 interface Job { id: string; slug: string; stage: string; state: "running" | "done" | "error"; log: string[]; error?: string; ok?: boolean; startedAt: string; endedAt?: string }
@@ -71,6 +80,7 @@ process.on("exit", () => { try { jobChild?.kill(); } catch { /* already gone */ 
 const jobView = (slug?: string) => (job && (!slug || job.slug === slug) ? job : null);
 
 function startJob(slug: string, stage: string, o: { force: boolean; confirm: boolean; n?: number; a?: number; b?: number; [k: string]: unknown }): Job {
+  if (SOCKET) throw new HttpError(403, "Not available");   // SaaS jobs wait in the backend's queue
   if (job?.state === "running") throw new HttpError(409, `Busy: "${job.stage}" is running on ${job.slug}.`);
   const systemJob = stage === "setup-voice" || stage === "resource" || stage === "move-data-dir";   // not tied to a project
   const pr = systemJob ? null : openProject(slug);
@@ -111,6 +121,8 @@ const readJsonBody = async (req: IncomingMessage) => { const b = await readBody(
 function sendFile(req: IncomingMessage, res: ServerResponse, file: string) {
   if (!existsSync(file) || !statSync(file).isFile()) throw new HttpError(404, "Not found");
   const size = statSync(file).size, type = MIME[extname(file).toLowerCase()] ?? "application/octet-stream";
+  // The SaaS backend streams files itself (with seeking), so it only needs to know which one.
+  if (SOCKET) { res.writeHead(200, { "content-type": type, "x-studio-file": encodeURIComponent(file) }); return res.end(); }
   const range = /bytes=(\d*)-(\d*)/.exec(req.headers.range ?? "");
   if (range) {
     const start = range[1] ? Number(range[1]) : Math.max(0, size - Number(range[2]));
@@ -123,8 +135,11 @@ function sendFile(req: IncomingMessage, res: ServerResponse, file: string) {
   createReadStream(file).pipe(res);
 }
 
+const attachment = (name: string) => `attachment; filename="${name.replace(/[^\w.-]/g, "_")}"; filename*=UTF-8''${encodeURIComponent(name)}`;
+
 const authed = (req: IncomingMessage, url: URL) => {
-  const got = (req.headers.authorization?.replace(/^Bearer\s+/i, "") ?? url.searchParams.get("token") ?? "");
+  if ((req.method === "GET" || req.method === "HEAD") && validSignature(TOKEN, url.pathname, url.searchParams.get("s"))) return true;
+  const got = req.headers.authorization?.replace(/^Bearer\s+/i, "") ?? "";
   const a = Buffer.from(got), b = Buffer.from(TOKEN);
   return b.length >= 16 && a.length === b.length && timingSafeEqual(a, b);
 };
@@ -140,6 +155,8 @@ function projectSummary(slug: string) {
     style: pr.style?.id ?? null, dramaStyle: pr.dramaStyle?.id ?? null,
     hasScript: !!script, upToDate: p?.upToDate ?? false, staleCount: p?.stale.length ?? 0,
     hasVideo: existsSync(join(dir, "out", `${slug}.mp4`)),
+    posted: existsSync(join(dir, "out", "posted.json")),
+    thumb: script?.scenes.find(sc => previewPath(pr, sc.id))?.id ?? null,
     qaPassed: existsSync(join(dir, "qa.json")) ? !(readJson<{ checks: { level: string }[] }>(join(dir, "qa.json")).checks.some(c => c.level === "fail")) : null,
     qaWarnings: existsSync(join(dir, "qa.json")) ? readJson<{ checks: { level: string }[] }>(join(dir, "qa.json")).checks.filter(c => c.level === "warn").length : 0,
   };
@@ -160,7 +177,7 @@ function projectDetail(slug: string) {
   for (const sc of script?.scenes ?? []) {
     const f = assetFile(pr, sc.id);
     if (f) assets[sc.id] = { source: assetSource(pr, sc.id)!, ext: extname(f).slice(1) };
-    else if (existsSync(pr.p("video", "graphics", `${sc.id}.html`))) assets[sc.id] = { source: "graphic", ext: "html" };
+    else if (existsSync(graphicPath(pr, sc.id))) assets[sc.id] = { source: "graphic", ext: "json" };
     else assets[sc.id] = null;
   }
   const pl = script ? plan(pr) : null;
@@ -176,7 +193,8 @@ function projectDetail(slug: string) {
     polish: existsSync(pr.p("polish.json")) ? readJson(pr.p("polish.json")) : null,
     compare: existsSync(pr.p("compare.json")) ? readJson(pr.p("compare.json")) : null,
     facts: (() => { const s = readScript(pr); if (!s) return null; const d = factDebt(s, loadLedger(pr)); return { debt: d.total, false: d.false, unverified: d.unverified, unchecked: d.unchecked, items: d.items.map(i => ({ scene: i.scene, text: i.text, status: i.status, basis: i.basis, sources: loadLedger(pr)[i.key]?.sources ?? [] })) }; })(),
-    frames: (script?.scenes ?? []).map(sc => sc.id).filter(id => existsSync(pr.p("out", "frames", `${id}.jpg`))),
+    frames: (script?.scenes ?? []).map(sc => sc.id).filter(id => previewPath(pr, id)),
+    pictures: picturesView(pr, script),
     format: pr.format,
     artStyle: pr.style, styleOptions: pr.styleOptions, dramaStyleInfo: pr.dramaStyle,
     direction: loadDirection(pr),
@@ -447,6 +465,26 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL) {
       if (!/^[a-f0-9]{16}$/.test(key)) throw new HttpError(404, "Not found");
       return sendFile(req, res, previewFile(slug, key, kind));
     }
+    case "downloads": {
+      if (m !== "GET") break;
+      return send(res, 200, { files: listDownloads(pr).map(d => ({ key: d.key, label: d.label, group: d.group, name: d.name, size: downloadSize(d) })), bundle: bundleName(pr) });
+    }
+    case "download": {
+      if (m !== "GET") break;
+      if (seg[3] === "all") {
+        const entries = bundleEntries(pr);
+        if (!entries.length) throw new HttpError(404, "Nothing to download yet");
+        res.writeHead(200, { "content-type": "application/zip", "content-disposition": attachment(bundleName(pr)) });
+        writeZip(entries, c => res.write(c));
+        return res.end();
+      }
+      const d = listDownloads(pr).find(x => x.key === seg[3]);
+      if (!d) throw new HttpError(404, "Not made yet");
+      res.setHeader("content-disposition", attachment(d.name));
+      if (d.path) return sendFile(req, res, d.path);
+      res.writeHead(200, { "content-type": "text/plain; charset=utf-8", "content-length": d.data!.length });
+      return res.end(d.data);
+    }
     case "checklist": return send(res, 200, checklistFor(pr, job?.state === "running" && job.slug === slug));
     case "outputs": {
       const pr = openProject(slug);
@@ -460,6 +498,12 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL) {
       const srtPath = pr.p("out", `${slug}.srt`);
       if (existsSync(srtPath)) return sendFile(req, res, srtPath);
       return send(res, 200, { path: srtPath, mime: "application/x-subrip", exists: false });
+    }
+    case "posted": {
+      if (m !== "PUT") break;
+      const path = pr.p("out", "posted.json");
+      if ((await readJsonBody(req)).posted) { ensureDir(pr.p("out")); writeJson(path, { at: new Date().toISOString() }); } else rmSync(path, { force: true });
+      return send(res, 200, { ok: true });
     }
     case "publish": {
       if (seg[3] === "checklist" && m === "PUT") {
@@ -510,6 +554,7 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL) {
             topic: "topic" in b ? String(b.topic ?? "") : undefined,
             notes: "notes" in b ? (b.notes == null ? null : String(b.notes)) : undefined,
             format: "format" in b ? String(b.format ?? "") : undefined,
+            style: b.style, dramaStyle: b.dramaStyle,
           });
         }
         if (b.style !== undefined || b.dramaStyle !== undefined || "styleOptions" in b) {
@@ -529,6 +574,7 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL) {
           });
         }
         if ("conversation" in b) setConversation(slug, b.conversation);
+        if ("kokoroVoice" in b) setNarrator(slug, b.kokoroVoice ? String(b.kokoroVoice) : null);
       } catch (e: any) { throw new HttpError(400, e.message); }
       return send(res, 200, { brief: readJson(join(WORK, "projects", slug, "brief.json")), plan: plan(openProject(slug)) });
     }
@@ -630,13 +676,19 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL) {
       }
       if (!sid || !SCENE.test(sid) || !readScript(pr)?.scenes.some(s => s.id === sid)) throw new HttpError(404, "No such scene");
       if (m === "GET") { const f = assetFile(pr, sid); if (!f) throw new HttpError(404, "No asset"); return sendFile(req, res, f); }
-      if (m === "DELETE") { const f = assetFile(pr, sid); if (f) rmSync(f); rmSync(assetMetaPath(pr, sid), { force: true }); return send(res, 200, { plan: plan(pr) }); }
+      if (m === "DELETE") {
+        keepPrevious(pr, sid);
+        const f = assetFile(pr, sid); if (f) rmSync(f); rmSync(assetMetaPath(pr, sid), { force: true }); rmSync(stillPath(pr, sid), { force: true });
+        return send(res, 200, { plan: plan(pr) });
+      }
       if (m === "PUT") {
         const type = String(req.headers["content-type"] ?? "").split(";")[0];
         const ext = ({ "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "image/gif": "gif", "video/mp4": "mp4", "video/webm": "webm", "video/quicktime": "mov" } as Record<string, string>)[type];
         if (!ext) throw new HttpError(415, "Use PNG, JPG, WebP, GIF, MP4, WebM or MOV.");
         const body = await readBody(req, 300 << 20);
+        keepPrevious(pr, sid);
         const old = assetFile(pr, sid); if (old) rmSync(old);
+        rmSync(stillPath(pr, sid), { force: true });
         mkdirSync(pr.p("assets"), { recursive: true });
         writeFileSync(pr.p("assets", `${sid}.${ext}`), body);
         writeFileSync(assetMetaPath(pr, sid), JSON.stringify({ source: "upload" }));
@@ -644,7 +696,39 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL) {
       }
       break;
     }
-    case "frame": { if (!SCENE.test(seg[3] ?? "")) throw new HttpError(400, "Bad scene"); return sendFile(req, res, pr.p("out", "frames", `${seg[3]}.jpg`)); }
+    case "publish-kit": {
+      if (m !== "PUT") break;
+      try { editPublishKit(pr, await readJsonBody(req)); } catch (e: any) { throw new HttpError(400, e.message); }
+      return send(res, 200, { ok: true });
+    }
+    case "voice-clip": {
+      if (seg[3] === "all") return sendFile(req, res, pr.p("audio", "mix.m4a"));
+      if (!SCENE.test(seg[3] ?? "")) throw new HttpError(400, "Bad scene");
+      return sendFile(req, res, pr.p("audio", `${seg[3]}.wav`));
+    }
+    case "pictures": {
+      const sid = seg[3] ?? "", what = seg[4];
+      if (!SCENE.test(sid) || !readScript(pr)?.scenes.some(s => s.id === sid)) throw new HttpError(404, "No such scene");
+      try {
+        if (what === "prompt" && m === "GET") return send(res, 200, picturePrompts(pr, sid));
+        if (what === "notes") {
+          if (m === "POST" && !seg[5]) return send(res, 200, addNote(pr, sid, String((await readJsonBody(req)).text ?? "")));
+          if (m === "PUT" && seg[5]) { setNoteDone(pr, sid, seg[5], !!(await readJsonBody(req)).done); return send(res, 200, { ok: true }); }
+          if (m === "DELETE" && seg[5]) { deleteNote(pr, sid, seg[5]); return send(res, 200, { ok: true }); }
+        }
+        if (what === "redraw" && m === "POST") {
+          const b = await readJsonBody(req);
+          return send(res, 202, startJob(slug, "redraw", { force: false, confirm: !!b.confirm, id: sid, params: { instruction: String(b.instruction ?? "").slice(0, 600), fresh: !!b.fresh } }));
+        }
+        if (what === "undo" && m === "POST") {
+          if (job?.state === "running" && job.slug === slug) throw new HttpError(409, "Wait for the current job to finish.");
+          undoPicture(pr, sid);
+          return send(res, 200, { plan: plan(pr) });
+        }
+      } catch (e: any) { throw e instanceof HttpError ? e : new HttpError(400, e.message); }
+      break;
+    }
+    case "frame": { if (!SCENE.test(seg[3] ?? "")) throw new HttpError(400, "Bad scene"); return sendFile(req, res, previewPath(pr, seg[3]) ?? pr.p("out", "frames", `${seg[3]}.jpg`)); }
     case "video": return sendFile(req, res, pr.p("out", `${slug}.mp4`));
     case "silent": return sendFile(req, res, pr.p("out", `${slug}.silent.mp4`));
     case "audio": return sendFile(req, res, pr.p("out", `${slug}.audio.m4a`));
@@ -682,7 +766,8 @@ const server = createServer(async (req, res) => {
   }
 });
 server.requestTimeout = 0;
-server.listen(PORT, LAN ? "0.0.0.0" : "127.0.0.1", () => {
+if (SOCKET) server.listen(SOCKET);
+else server.listen(PORT, LAN ? "0.0.0.0" : "127.0.0.1", () => {
   const lan = Object.values(networkInterfaces()).flat().find(i => i && i.family === "IPv4" && !i.internal)?.address;
   console.log(`\nshark-shorts-studio server\n  token: ${TOKEN}\n  open:  http://127.0.0.1:${PORT}/?token=${TOKEN}`);
   if (LAN && lan) console.log(`  phone: http://${lan}:${PORT}/?token=${TOKEN}   (same Wi-Fi; anyone with this link can use the server)`);

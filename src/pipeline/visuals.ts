@@ -1,11 +1,13 @@
 import { existsSync, rmSync, writeFileSync } from "node:fs";
 import { ensureDir, log, readJson } from "../lib/util.ts";
-import { generateImage } from "../providers/image.ts";
+import { generateImage, hasConfiguredImageGenerator } from "../providers/image.ts";
+import { keepPrevious } from "../engine/pictures.ts";
 import { QuotaError, isQuota } from "../providers/llm.ts";
 import { assetFile, assetMetaPath, assetSource, isFresh, isPinnedAsset, nodeInputs, record } from "../engine/graph.ts";
 import { buildVideoGuide, importProjectAssets, saveImagePrompts, saveVideoGuide, scanAssetsFolder } from "../engine/assets.ts";
 import { buildImagePrompt } from "./prompts.ts";
-import { generateGraphic, usesCodeGraphics } from "./graphics.ts";
+import { generateGraphic, loadGraphic, usesCodeGraphics } from "./graphics.ts";
+import { changeList, markNotesDone, withChanges } from "../engine/notes.ts";
 import { filmHtmlPath, generateFilm, loadFilmMeta, usesFilmMode } from "./film.ts";
 import { directStage, loadDirection } from "./direction.ts";
 import { directPresenter, presenterFor } from "./presenters.ts";
@@ -61,8 +63,12 @@ export async function visualsStage(pr: Project, force = false) {
   for (const sc of script.scenes) {
     const id = `visual:${sc.id}`;
     if (isPinnedAsset(assetSource(pr, sc.id))) { pinned++; continue; }
-    if (!force && isFresh(pr, id)) { kept++; continue; }
+    // A scene with open comments is drawn again, as long as something here can draw it.
+    const commented = changeList(pr, sc.id).ids.length > 0 && sc.visual.mediaKind !== "video" &&
+      (effectiveVisualEngine(pr) === "scenes" || hasConfiguredImageGenerator(provider));
+    if (!force && !commented && isFresh(pr, id)) { kept++; continue; }
     const inputs = nodeInputs(pr, id);
+    keepPrevious(pr, sc.id);                        // so "Undo" can bring back what was there
     const old = assetFile(pr, sc.id);               // a previously *generated* file that is now outdated
     if (old) { rmSync(old); rmSync(assetMetaPath(pr, sc.id), { force: true }); }
     if (sc.visual.mediaKind === "video") {
@@ -79,7 +85,9 @@ export async function visualsStage(pr: Project, force = false) {
         const t0 = Date.now();
         try {
           // generateGraphic only overwrites the file on success, so a failure keeps the previous diagram.
-          const g = await generateGraphic(pr, script, sc.id); made++;
+          const c = changeList(pr, sc.id);            // the user's open comments are applied whenever the scene is drawn again
+          const g = await generateGraphic(pr, script, sc.id, c.ids.length ? { previous: loadGraphic(pr, sc.id), feedback: c.items } : {}); made++;
+          markNotesDone(pr, sc.id, c.ids);
           log.info(`${sc.id}: animated diagram drawn in ${((Date.now() - t0) / 1000).toFixed(1)}s (${(g.notes ?? "").slice(0, 120)})`);
           record(pr, id, nodeInputs(pr, id));         // recompute after directStage / directPresenter wrote direction.json
         } catch (e: any) {
@@ -91,9 +99,10 @@ export async function visualsStage(pr: Project, force = false) {
       continue;
     }
     const aspect: "9:16" | "16:9" = pr.config.video.width > pr.config.video.height ? "16:9" : "9:16";
-    const prompt = buildImagePrompt(script, sc.id, pr.style?.imagePrompt, aspect);
+    const changes = changeList(pr, sc.id);
+    const prompt = withChanges(buildImagePrompt(script, sc.id, pr.style?.imagePrompt, aspect), changes.items);
     const f = await generateImage(provider, prompt, `${assets}/${sc.id}`, { aspect });
-    if (f) { writeFileSync(assetMetaPath(pr, sc.id), JSON.stringify({ source: "generated", provider })); made++; log.info(`${sc.id}: generated`); }
+    if (f) { markNotesDone(pr, sc.id, changes.ids); writeFileSync(assetMetaPath(pr, sc.id), JSON.stringify({ source: "generated", provider })); made++; log.info(`${sc.id}: generated`); }
     else art++;
     record(pr, id, inputs);
   }

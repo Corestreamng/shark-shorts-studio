@@ -30,6 +30,11 @@ android {
 
     defaultConfig {
         applicationId = "com.corestreamng.sharkshorts"
+        // SHARK_SAAS=1 builds the hosted-service app beside the self-host one (see scripts/build-saas.sh).
+        val saas = System.getenv("SHARK_SAAS") == "1"
+        if (saas) applicationId = "com.corestreamng.sharkshorts.cloud"
+        manifestPlaceholders["appLabel"] = if (saas) "Shark Shorts" else "Shark Shorts Studio"
+        manifestPlaceholders["cleartext"] = (!saas).toString()
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
@@ -37,7 +42,15 @@ android {
         versionCode = flutter.versionCode
         versionName = flutter.versionName
         ndk {
-            abiFilters += listOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
+            abiFilters += listOf("armeabi-v7a", "arm64-v8a", "x86_64")
+        }
+    }
+
+    // fvp is only switched on for Linux and Windows. Android plays video with its own player, so the
+    // plugin's decoder (about 50 MB across processor types) is left out of the app.
+    packaging {
+        jniLibs {
+            excludes += listOf("**/libmdk*.so", "**/libffmpeg.so", "**/libfvp.so", "**/libass.so")
         }
     }
 

@@ -4,34 +4,55 @@ import 'package:flutter/material.dart';
 import '../../api.dart';
 import '../../main.dart';
 import '../../widgets/common.dart';
-import '../../widgets/video_opener.dart';
+import '../../widgets/look_try_card.dart';
 import '../create_short_page.dart';
 import '../presenter_picker.dart';
 import '../project_screen.dart';
 import '../sheets.dart';
+import 'scene_studio.dart';
+import '../style_picker.dart';
 import '../step_guide.dart';
 import '../../widgets/style_customize_card.dart';
-
-const _mime = {'png': 'image/png', 'jpg': 'image/jpeg', 'jpeg': 'image/jpeg', 'webp': 'image/webp', 'gif': 'image/gif', 'mp4': 'video/mp4', 'webm': 'video/webm', 'mov': 'video/quicktime'};
 
 class PicturesStep extends StatelessWidget {
   const PicturesStep({super.key, required this.go});
   final void Function(StepId) go;
 
-  Future<void> upload(BuildContext context, String scene) async {
-    final s = Scope.read(context);
-    final f = await FilePicker.pickFile(type: FileType.custom, allowedExtensions: _mime.keys.toList());
-    if (f == null) return;
-    final mime = _mime[(f.extension ?? '').toLowerCase()];
-    if (mime == null) return;
-    try {
-      await s.api!.uploadAsset(s.slug!, scene, await f.readAsBytes(), mime);
-      s.mediaVersion++;
-      await s.reload();
-      if (context.mounted) toast(context, 'Pinned your file to scene $scene');
-    } on ApiException catch (e) {
-      if (context.mounted) toast(context, e.message, error: true);
-    }
+  /// Try another look on the first scene before switching to it.
+  List<Widget> _lookTry(BuildContext context) {
+    final s = Scope.of(context);
+    final p = s.project!;
+    final format = formatIdOf(p['format']);
+    final current = '${(p['artStyle'] as Json?)?['id'] ?? ''}';
+    final styles = ((s.catalog?['artStyles'] as List?) ?? const []).cast<Json>().where((x) => (x['formats'] as List?)?.contains(format) ?? true).toList();
+    if (styles.length < 2 || !styles.any((x) => x['id'] == current)) return const [];
+    return [
+      Card(
+        margin: EdgeInsets.zero,
+        clipBehavior: Clip.antiAlias,
+        child: ExpansionTile(
+          title: const Text('Try another look'),
+          subtitle: const Text('See your first scene in it before you switch'),
+          shape: const Border(),
+          childrenPadding: const EdgeInsets.all(12),
+          children: [
+            LookTryCard(
+              key: ValueKey('${s.slug} $current'),
+              styles: styles,
+              currentId: current,
+              request: (id, peek) => s.api!.previewRequest(s.slug!, kind: 'look', style: id, peek: peek),
+              poll: () => s.api!.job(s.slug!),
+              imageUrl: (key) => s.api!.previewUrl(s.slug!, key, 'look'),
+              onUse: (id) async {
+                await s.api!.setStyles(s.slug!, style: id);
+                await s.reload();
+              },
+            ),
+          ],
+        ),
+      ),
+      const SizedBox(height: 14),
+    ];
   }
 
   @override
@@ -41,30 +62,43 @@ class PicturesStep extends StatelessWidget {
     if (p == null) return const SizedBox.shrink();
     final t = Theme.of(context);
     final script = p['script'] as Json?;
-    final assets = (p['assets'] as Json?) ?? {};
-    final frames = ((p['frames'] as List?) ?? const []).cast<String>().toSet();
-    final videoGuides = (p['videoGuides'] as Json?) ?? {};
     final imageGuides = p['imageGuides'] as Json?;
-    final imageScenes = (imageGuides?['scenes'] as Json?) ?? {};
     final hasImageGen = imageGuides?['hasImageGenerator'] == true;
     final castSheet = imageGuides?['castSheetPrompt'] as String?;
     final allBriefs = imageGuides?['allMarkdown'] as String?;
     final art = p['artStyle'] as Json?;
     final needsPictures = art?['graphics'] != 'code';
+    // One continuous film has no picture per scene: drawing it again changes nothing, so say where it shows.
+    final pictures = p['pictures'] as Json?;
+    final film = pictures?['film'] == true;
+    final filmReady = film && pictures?['filmReady'] == true;
     return ListView(padding: const EdgeInsets.only(bottom: 40), children: [
       Constrained(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         StepGuide(step: StepId.pictures, go: go, checklist: false),
         const SizedBox(height: 10),
         Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+          const StyleChip(),
           const PresenterChip(),
-          Pill(needsPictures ? 'Needs pictures' : 'Drawn by code', color: needsPictures ? Palette.warn : Palette.ok, icon: needsPictures ? Icons.image_outlined : Icons.auto_awesome),
-          if (script != null)
-            FilledButton.tonalIcon(
-              onPressed: s.busy ? null : () => runStage(context, 'visuals'),
-              icon: const Icon(Icons.auto_awesome, size: 16),
-              label: Text(needsPictures ? 'Make the pictures' : 'Draw the pictures'),
-            ),
+          if (needsPictures || s.proMode) Pill(needsPictures ? 'Needs pictures' : 'Drawn by code', color: needsPictures ? Palette.warn : Palette.ok, icon: needsPictures ? Icons.image_outlined : Icons.auto_awesome),
         ]),
+        if (filmReady) ...[
+          const SizedBox(height: 12),
+          Section(
+            title: 'Your film is drawn',
+            help: 'This look is one continuous film, so there are no separate pictures. You see it when you make the video.',
+            child: FilledButton.icon(onPressed: () => go(StepId.video), icon: const Icon(Icons.arrow_forward, size: 18), label: const Text('Go to Video')),
+          ),
+        ] else if (script != null) ...[
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              onPressed: s.busy ? null : () => runStage(context, 'visuals'),
+              icon: const Icon(Icons.auto_awesome, size: 18),
+              label: Text(film ? 'Draw the film' : needsPictures ? 'Make the pictures' : 'Draw the pictures'),
+            ),
+          ),
+        ],
         const SizedBox(height: 14),
         if (script != null && needsPictures && !hasImageGen) ...[
           Container(
@@ -113,7 +147,26 @@ class PicturesStep extends StatelessWidget {
           ),
           const SizedBox(height: 14),
         ],
-        const _MediaFolderCard(),
+        if (script == null)
+          const Section(title: 'Pictures', help: 'Write the script first — each scene gets a picture.', child: SizedBox.shrink())
+        else
+          Section(
+            title: 'Pictures and clips per scene',
+            help: film ? 'Want your own picture or clip for a scene? Tap it and upload the file.' : 'Tap a scene to see it large, say what should change, redraw it, or use your own file.',
+            child: _SceneGrid(script: script),
+          ),
+        const SizedBox(height: 14),
+        if (script != null) ..._lookTry(context),
+        if (s.proMode && !s.isSaas) Card(
+          margin: EdgeInsets.zero,
+          clipBehavior: Clip.antiAlias,
+          child: ExpansionTile(
+            title: const Text('Project media folder'),
+            subtitle: const Text('Use your own screenshots, images or clips from a folder'),
+            shape: const Border(),
+            children: const [_MediaFolderCard()],
+          ),
+        ),
         const SizedBox(height: 14),
         if (s.proMode) ...[
           const StyleCustomizeCard(),
@@ -121,62 +174,6 @@ class PicturesStep extends StatelessWidget {
           const DirectionCard(),
           const SizedBox(height: 14),
         ],
-        if (script == null)
-          const Section(title: 'Pictures', help: 'Write the script first — each scene gets a picture.', child: SizedBox.shrink())
-        else
-          Section(
-            title: 'Pictures and clips per scene',
-            help: needsPictures
-                ? 'This look expects pictures or short clips. Attach a folder above, upload images, GIFs or clips per scene, or let the studio make still pictures.'
-                : 'This look draws itself in code, and you can still upload or match your own image, GIF or clip on any scene to show it there instead.',
-            child: LayoutBuilder(builder: (c, box) {
-              final scenes = (script['scenes'] as List).cast<Json>();
-              final pinnedCount = scenes.where((sc) {
-                final src = (assets['${sc['id']}'] as Json?)?['source'];
-                return src == 'upload' || src == 'folder';
-              }).length;
-              final genCount = scenes.where((sc) {
-                final id = '${sc['id']}';
-                final src = (assets[id] as Json?)?['source'];
-                return (src != 'upload' && src != 'folder') && (src == 'generated' || src == 'graphic' || frames.contains(id));
-              }).length;
-              final emptyCount = scenes.length - pinnedCount - genCount;
-              final cols = box.maxWidth > 640 ? 3 : 2;
-              final w = (box.maxWidth - (cols - 1) * 12) / cols;
-              return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: Wrap(spacing: 8, runSpacing: 6, children: [
-                    Pill('$pinnedCount pinned (yours)', color: Palette.ok, icon: Icons.push_pin),
-                    Pill('$genCount generated', color: Palette.seafoam, icon: Icons.auto_awesome),
-                    if (emptyCount > 0) Pill('$emptyCount empty', color: Palette.warn, icon: Icons.image_outlined),
-                  ]),
-                ),
-                Wrap(spacing: 12, runSpacing: 12, children: [
-                  for (final sc in scenes)
-                    SizedBox(width: w, child: _Tile(
-                      sc: sc,
-                      asset: assets['${sc['id']}'] as Json?,
-                      frameUrl: frames.contains('${sc['id']}') ? s.api!.frameUrl(s.slug!, '${sc['id']}', s.mediaVersion) : null,
-                      guide: videoGuides['${sc['id']}'] as Json?,
-                      imageGuide: imageScenes['${sc['id']}'] as Json?,
-                      url: s.api!.assetUrl(s.slug!, '${sc['id']}', s.mediaVersion),
-                      onUpload: () => upload(context, '${sc['id']}'),
-                      onRemove: () async {
-                        try {
-                          await s.api!.removeAsset(s.slug!, '${sc['id']}');
-                          s.mediaVersion++;
-                          await s.reload();
-                          if (context.mounted) toast(context, 'Removed your file from scene ${sc['id']}');
-                        } on ApiException catch (e) {
-                          if (context.mounted) toast(context, e.message, error: true);
-                        }
-                      },
-                    )),
-                ]),
-              ]);
-            }),
-          ),
         const SizedBox(height: 8),
         Text('Tip: 9:16 portrait images, GIFs or clips (1080×1920) fit best.', style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant)),
         const SizedBox(height: 8),
@@ -296,157 +293,41 @@ class _MediaFolderCardState extends State<_MediaFolderCard> {
   }
 }
 
-class _Tile extends StatelessWidget {
-  const _Tile({required this.sc, required this.asset, required this.frameUrl, required this.guide, this.imageGuide, required this.url, required this.onUpload, required this.onRemove});
-  final Json sc;
-  final Json? asset;
-  final String? frameUrl;
-  final Json? guide;
-  final Json? imageGuide;
-  final String url;
-  final VoidCallback onUpload;
-  final Future<void> Function() onRemove;
+class _SceneGrid extends StatelessWidget {
+  const _SceneGrid({required this.script});
+  final Json script;
+
   @override
   Widget build(BuildContext context) {
-    final t = Theme.of(context);
-    final cs = t.colorScheme;
-    final ext = asset?['ext'] as String?;
-    final isVideo = ext != null && {'mp4', 'webm', 'mov'}.contains(ext);
-    final idea = '${(sc['visual'] as Json)['prompt']}';
-    final clipGuideText = guide?['prompt'] as String?;
-    final fullImageBrief = imageGuide?['prompt'] as String?;
-    final copyBody = clipGuideText ?? fullImageBrief ?? idea;
-    final copyTip = clipGuideText != null ? 'Copy clip guide' : fullImageBrief != null ? 'Copy full scene brief' : 'Copy the picture idea';
-    final copyDone = clipGuideText != null ? 'Clip guide copied' : fullImageBrief != null ? 'Full scene brief copied' : 'Picture idea copied';
-    final source = asset?['source'] as String?;
-    final pinned = source == 'upload' || source == 'folder';
-    final isGraphic = source == 'graphic';
-    final isGeneratedImage = source == 'generated';
-    final generated = isGeneratedImage || isGraphic || (asset == null && frameUrl != null);
-    final placeholder = Container(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [const Color(0xFF0A1626), const Color(0xFF0E5B66).withValues(alpha: .85)]),
-      ),
-      padding: const EdgeInsets.all(10),
-      child: Center(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          if (isGraphic) ...[
-            const Icon(Icons.auto_awesome, color: Palette.seafoam, size: 28),
-            const SizedBox(height: 6),
-            Text('Animated diagram drawn', style: t.textTheme.labelSmall?.copyWith(color: Palette.seafoam, fontWeight: FontWeight.w700)),
-            const SizedBox(height: 4),
-          ] else if (clipGuideText != null) ...[
-            const Icon(Icons.videocam_outlined, color: Color(0xFFFFD166), size: 28),
-            const SizedBox(height: 6),
-            Text('Needs a ${guide?['durationSeconds'] ?? 4}s clip', style: t.textTheme.labelSmall?.copyWith(color: const Color(0xFFFFD166), fontWeight: FontWeight.w700)),
-            const SizedBox(height: 4),
-          ],
-          Text(clipGuideText ?? idea, maxLines: 5, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: t.textTheme.bodySmall?.copyWith(fontStyle: FontStyle.italic, color: const Color(0xFFBFEEE8))),
+    final s = Scope.of(context);
+    final views = [for (final sc in (script['scenes'] as List).cast<Json>()) SceneArtView.of(s, sc)];
+    final mine = views.where((v) => v.mine).length;
+    final made = views.where((v) => v.kind == 'drawn' || v.kind == 'generated').length;
+    final empty = s.project?['pictures']?['film'] == true ? 0 : views.length - mine - made;
+    final outdated = views.where((v) => v.outdated).length;
+    final comments = views.fold<int>(0, (n, v) => n + v.openNotes.length);
+    final missingPreview = views.any((v) => v.kind == 'drawn' && (v.previewUrl == null || v.previewOld));
+    final voiced = s.project?['timing'] != null;
+    return LayoutBuilder(builder: (c, box) {
+      final cols = box.maxWidth > 640 ? 3 : 2;
+      final w = (box.maxWidth - (cols - 1) * 12) / cols;
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+            if (mine > 0) Pill('$mine yours', color: Palette.ok, icon: Icons.push_pin),
+            if (made > 0) Pill('$made made for you', color: Palette.seafoam, icon: Icons.auto_awesome),
+            if (empty > 0) Pill('$empty not drawn yet', color: Palette.warn, icon: Icons.image_outlined),
+            if (outdated > 0) Pill('$outdated out of date', color: Palette.warn, icon: Icons.update),
+            if (comments > 0) Pill('$comments comment${comments == 1 ? '' : 's'} to apply', color: Palette.warn, icon: Icons.comment_outlined),
+            if (missingPreview && voiced)
+              TextButton.icon(onPressed: s.busy ? null : () => runStage(context, 'stills'), icon: const Icon(Icons.visibility_outlined, size: 16), label: const Text('Show how they look')),
+          ]),
+        ),
+        Wrap(spacing: 12, runSpacing: 16, children: [
+          for (var i = 0; i < views.length; i++) SizedBox(width: w, child: SceneTile(view: views[i], number: i + 1)),
         ]),
-      ),
-    );
-    Widget pic;
-    if (isGraphic && frameUrl != null) {
-      pic = Image.network(frameUrl!, fit: BoxFit.cover, errorBuilder: (_, _, _) => placeholder);
-    } else if (isGraphic) {
-      pic = placeholder;
-    } else if (asset == null && frameUrl != null) {
-      pic = Image.network(frameUrl!, fit: BoxFit.cover, errorBuilder: (_, _, _) => placeholder);
-    } else if (asset == null) {
-      pic = placeholder;
-    } else if (isVideo) {
-      pic = InkWell(
-        onTap: () async {
-          final opened = await openExternalUrl(url);
-          if (!opened && context.mounted) {
-            await copyText(context, url, 'Clip link copied — open in your browser to preview');
-          }
-        },
-        child: Container(
-          color: cs.surfaceContainerHighest,
-          child: Center(
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              const Icon(Icons.play_circle_outline, size: 40, color: Palette.seafoam),
-              const SizedBox(height: 6),
-              Text('Tap to preview clip', style: t.textTheme.labelSmall?.copyWith(color: t.colorScheme.onSurfaceVariant)),
-            ]),
-          ),
-        ),
-      );
-    } else {
-      pic = Image.network(url, fit: BoxFit.cover, errorBuilder: (_, _, _) => frameUrl != null ? Image.network(frameUrl!, fit: BoxFit.cover, errorBuilder: (_, _, _) => placeholder) : const Center(child: Icon(Icons.broken_image_outlined)));
-    }
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Container(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: pinned ? Palette.ok.withValues(alpha: .6) : clipGuideText != null && asset == null ? Palette.warn : Palette.seafoam.withValues(alpha: .28)),
-        ),
-        child: ClipRRect(borderRadius: BorderRadius.circular(13), child: AspectRatio(aspectRatio: 9 / 14, child: Stack(fit: StackFit.expand, children: [
-          pic,
-          Positioned(
-            left: 8, bottom: 8,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(color: Colors.black.withValues(alpha: .76), borderRadius: BorderRadius.circular(99)),
-              child: Text('Scene ${sc['id']}', style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
-            ),
-          ),
-          if (pinned)
-            Positioned(
-              right: 8, top: 8,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(color: Colors.black.withValues(alpha: .76), borderRadius: BorderRadius.circular(99)),
-                child: const Row(mainAxisSize: MainAxisSize.min, children: [
-                  Icon(Icons.push_pin, size: 12, color: Palette.ok),
-                  SizedBox(width: 4),
-                  Text('Pinned', style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
-                ]),
-              ),
-            ),
-          if (!pinned && generated)
-            Positioned(
-              right: 8, top: 8,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(color: Colors.black.withValues(alpha: .76), borderRadius: BorderRadius.circular(99)),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  const Icon(Icons.auto_awesome, size: 12, color: Palette.seafoam),
-                  const SizedBox(width: 4),
-                  Text(isGraphic && frameUrl == null ? 'Diagram' : 'Generated', style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
-                ]),
-              ),
-            ),
-          if (ext == 'gif')
-            Positioned(
-              right: 8, bottom: 8,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(color: Colors.black.withValues(alpha: .76), borderRadius: BorderRadius.circular(99)),
-                child: const Text('GIF', style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
-              ),
-            ),
-        ]))),
-      ),
-      const SizedBox(height: 8),
-      Row(children: [
-        Expanded(child: OutlinedButton(onPressed: onUpload, child: Text(pinned ? 'Replace' : (clipGuideText != null ? 'Upload clip' : (generated ? 'Replace' : 'Upload'))))),
-        IconButton(
-          tooltip: copyTip,
-          icon: const Icon(Icons.copy_outlined, size: 18),
-          visualDensity: VisualDensity.compact,
-          onPressed: () => copyText(context, copyBody, copyDone),
-        ),
-        if (pinned)
-          PopupMenuButton<String>(
-            tooltip: 'More',
-            onSelected: (_) => onRemove(),
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: 'remove', child: Text('Remove my file')),
-            ],
-          ),
-      ]),
-    ]);
+      ]);
+    });
   }
 }

@@ -269,11 +269,11 @@ export function plan(pr: Project): Plan {
 
 function describeChange(id: string, key: string): string {
   const kind = kindOf(id);
-  if (kind === "voice") return key === "narration" ? "The narration for this scene was edited." : key === "lines" ? "A line, its speaker or a cast voice changed." : "The voice engine or voice model changed.";
-  if (kind === "visual") return key === "prompt" ? "The picture prompt was edited." : key === "style" ? "The style guide changed." : key === "locks" ? "A character/look lock used in this scene changed." : key === "artStyle" ? "The art style changed." : key === "graphics" ? "The narration or on-screen text the diagram is timed to changed." : "The image provider changed.";
+  if (kind === "voice") return key === "narration" ? "The narration for this scene was edited." : key === "lines" ? "A line, its speaker or a cast voice changed." : "The narrator or voice settings changed.";
+  if (kind === "visual") return key === "prompt" ? "The picture idea was edited." : key === "style" ? "The style guide changed." : key === "locks" ? "A character used in this scene changed." : key === "artStyle" ? "The art style changed." : key === "graphics" ? "The narration or on-screen text the diagram is timed to changed." : "The picture maker changed.";
   if (kind === "mix") return key.startsWith("voice:") ? `Voice for scene ${key.slice(6)} changed.` : key === "music" ? "The music bed changed." : "Audio settings changed.";
-  if (kind === "compose") return key.startsWith("visual:") ? `Picture for scene ${key.slice(7)} changed.` : key === "mix" ? "Audio changed." : key === "look" ? "On-screen text or camera motion was edited." : key === "theme" ? "The art style, theme, size or channel settings changed." : "The layout engine was updated.";
-  if (kind === "render") return key === "quality" ? "The render quality preset changed." : "The layout changed.";
+  if (kind === "compose") return key.startsWith("visual:") ? `Picture for scene ${key.slice(7)} changed.` : key === "mix" ? "Audio changed." : key === "look" ? "On-screen text or camera motion was edited." : key === "theme" ? "The art style, theme, size or channel settings changed." : "The layout was updated.";
+  if (kind === "render") return key === "quality" ? "The video quality setting changed." : "The layout changed.";
   if (kind === "qa") return key === "render" ? "The video changed." : "The script or timing changed.";
   if (kind === "meta") return "The script or channel details changed.";
   return `${key} changed.`;

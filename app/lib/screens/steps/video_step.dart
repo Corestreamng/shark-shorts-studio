@@ -9,6 +9,7 @@ import '../project_screen.dart';
 import '../step_guide.dart';
 import '../../widgets/try_preview.dart';
 import '../sheets.dart';
+import 'scene_studio.dart';
 
 class VideoStep extends StatefulWidget {
   const VideoStep({super.key, required this.go});
@@ -46,6 +47,29 @@ class _VideoStepState extends State<VideoStep> {
     }
   }
 
+  /// From a moment in the video to the place that fixes it.
+  Future<void> _fixScene(BuildContext context, String id) async {
+    final s = Scope.read(context);
+    final picked = await showSheet<String>(
+      context,
+      (c) => Padding(
+        padding: const EdgeInsets.fromLTRB(12, 0, 12, 20),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text('Scene ${sceneNo(s.project?['script'], id)}', style: Theme.of(c).textTheme.titleMedium),
+          ListTile(leading: const Icon(Icons.image_outlined), title: const Text('Change the picture'), subtitle: const Text('Comment on it, redraw it or use your own'), onTap: () => Navigator.pop(c, 'picture')),
+          ListTile(leading: const Icon(Icons.edit_note), title: const Text('Change the words'), subtitle: const Text('Open this scene in the script'), onTap: () => Navigator.pop(c, 'words')),
+        ]),
+      ),
+    );
+    if (!context.mounted || picked == null) return;
+    if (picked == 'picture') {
+      await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => SceneStudio(sceneId: id)));
+    } else {
+      s.showScene(id);
+      go(StepId.script);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = Scope.of(context);
@@ -63,64 +87,10 @@ class _VideoStepState extends State<VideoStep> {
       Constrained(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         StepGuide(step: StepId.video, go: go, checklist: false),
         const SizedBox(height: 10),
-        if (p['hasScript'] == true) ...[
-          TryPreview(
-            title: 'Watch a short draft first',
-            help: 'The first few seconds with your voice, made quickly at low quality. Good for checking the feel before the full video.',
-            buttonLabel: 'Make a draft',
-            busyLabel: 'Making your draft…',
-            optionKey: '${p['slug']}-draft-${(p['history'] as List?)?.length ?? 0}-${(s.plan['stale'] as List?)?.length ?? 0}',
-            request: (peek) => s.api!.previewRequest(s.slug!, kind: 'draft', scenes: 3, peek: peek),
-            poll: () => s.api!.job(s.slug!),
-            show: (key, type) => ClipPlayer(key: ValueKey(key), url: s.api!.previewUrl(s.slug!, key, 'draft')),
-          ),
-          const SizedBox(height: 4),
-        ],
-        Section(
-          title: 'Build',
-          help: 'Only what you changed is made again: new voices, layout and captions, then the video and the final check.',
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            if (p['hasScript'] != true) const Text('Write the script first.') else ...[
-              if (s.proMode) ...[
-                Wrap(spacing: 8, runSpacing: 8, children: [
-                  for (final n in nodes.where((n) => n['kind'] != 'script' && n['kind'] != 'visual' && n['kind'] != 'voice' || n['id'] == 'mix'))
-                    _NodeChip(n),
-                ]),
-                const SizedBox(height: 12),
-              ],
-              Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: Wrap(spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                  Text('Quality:', style: t.textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w700)),
-                  for (final (qId, qLabel) in const [('draft', 'Draft (fast)'), ('looks', 'Standard'), ('delivery', 'Delivery (best)')])
-                    ChoiceChip(
-                      label: Text(qLabel),
-                      selected: _quality == qId,
-                      onSelected: s.busy ? null : (_) => _setQuality(qId),
-                    ),
-                ]),
-              ),
-              Row(children: [
-                Expanded(child: FilledButton.icon(
-                  onPressed: s.busy ? null : () => runStage(context, 'build', quality: _quality),
-                  icon: const Icon(Icons.movie_creation_outlined),
-                  label: Text(s.busy ? 'Making your video…' : todo.isEmpty ? (hasVideo ? 'Everything is up to date' : 'Make my video') : 'Make the video (${todo.length} part${todo.length == 1 ? '' : 's'} to update)'),
-                )),
-                if (todo.isNotEmpty && hasVideo) ...[const SizedBox(width: 8), OutlinedButton(onPressed: () => showSheet(context, (_) => const WhySheet()), child: const Text('Why?'))],
-              ]),
-              if (hasVideo && todo.isEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: TextButton(onPressed: s.busy ? null : () => runStage(context, 'build', force: true, quality: _quality), child: const Text('Start over and make everything again'))),
-            ],
-            if (log.isNotEmpty && (failed || s.proMode)) ...[
-              const SizedBox(height: 14),
-              if (failed) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text('Making the video stopped: ${s.job?['error']}', style: const TextStyle(color: Palette.bad, fontWeight: FontWeight.w600))),
-              LogPanel(log, height: 160),
-            ],
-          ]),
-        ),
         if (hasVideo) ...[
           const SizedBox(height: 12),
           Section(
-            title: 'Preview',
+            title: 'Your video',
             trailing: s.busy ? const Pill('updating…', color: Palette.warn) : (todo.isEmpty ? const Pill('matches your script', color: Palette.ok, icon: Icons.check) : const Pill('out of date', color: Palette.warn)),
             child: Column(children: [
               Container(
@@ -147,18 +117,19 @@ class _VideoStepState extends State<VideoStep> {
                   ),
                 ),
               ),
-              if (frames.isNotEmpty) ...[
+              if (p['script'] != null) ...[
                 const SizedBox(height: 14),
-                Align(alignment: Alignment.centerLeft, child: Text('Frame → script line', style: t.textTheme.labelLarge)),
+                Align(alignment: Alignment.centerLeft, child: Text('Something not right? Tap that moment', style: t.textTheme.labelLarge)),
                 const SizedBox(height: 8),
                 SizedBox(height: 120, child: ListView(scrollDirection: Axis.horizontal, children: [
-                  for (final f in frames)
+                  for (final f in [for (final sc in ((p['script'] as Json)['scenes'] as List).cast<Json>()) '${sc['id']}'])
                     Padding(padding: const EdgeInsets.only(right: 10), child: InkWell(
                       borderRadius: BorderRadius.circular(10),
-                      onTap: () { go(StepId.script); toast(context, 'Scene $f — edit its narration, picture or text in the script'); },
+                      onTap: () => _fixScene(context, f),
                       child: ClipRRect(borderRadius: BorderRadius.circular(10), child: Stack(children: [
-                        Image.network(s.api!.frameUrl(s.slug!, f, s.mediaVersion), height: 120, errorBuilder: (_, _, _) => const SizedBox(width: 68, height: 120)),
-                        Positioned(left: 4, bottom: 4, child: Pill(f, color: Colors.white)),
+                        if (frames.contains(f)) Image.network(s.api!.frameUrl(s.slug!, f, s.mediaVersion), height: 120, width: 68, fit: BoxFit.cover, errorBuilder: (_, _, _) => const SizedBox(width: 68, height: 120))
+                        else Container(width: 68, height: 120, color: const Color(0xFF12313A), child: const Icon(Icons.image_outlined, color: Colors.white38)),
+                        Positioned(left: 4, bottom: 4, child: Pill(sceneNo(p['script'], f), color: Colors.white)),
                       ])),
                     )),
                 ])),
@@ -166,6 +137,61 @@ class _VideoStepState extends State<VideoStep> {
             ]),
           ),
         ],
+        const SizedBox(height: 12),
+        if (p['hasScript'] == true && s.proMode) ...[
+          TryPreview(
+            title: 'Watch a short draft first',
+            help: 'The first few seconds with your voice, made quickly at low quality. Good for checking the feel before the full video.',
+            buttonLabel: 'Make a draft',
+            busyLabel: 'Making your draft…',
+            optionKey: '${p['slug']}-draft-${(p['history'] as List?)?.length ?? 0}-${(s.plan['stale'] as List?)?.length ?? 0}',
+            request: (peek) => s.api!.previewRequest(s.slug!, kind: 'draft', scenes: 3, peek: peek),
+            poll: () => s.api!.job(s.slug!),
+            show: (key, type) => ClipPlayer(key: ValueKey(key), url: s.api!.previewUrl(s.slug!, key, 'draft')),
+          ),
+          const SizedBox(height: 4),
+        ],
+        Section(
+          title: hasVideo ? 'Update your video' : 'Make your video',
+          help: 'Only what you changed is made again.',
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            if (p['hasScript'] != true) const Text('Write the script first.') else ...[
+              if (s.proMode) ...[
+                Wrap(spacing: 8, runSpacing: 8, children: [
+                  for (final n in nodes.where((n) => n['kind'] != 'script' && n['kind'] != 'visual' && n['kind'] != 'voice' || n['id'] == 'mix'))
+                    _NodeChip(n),
+                ]),
+                const SizedBox(height: 12),
+              ],
+              if (s.proMode) Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Wrap(spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                  Text('Quality:', style: t.textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w700)),
+                  for (final (qId, qLabel) in const [('draft', 'Draft (fast)'), ('looks', 'Standard'), ('delivery', 'Delivery (best)')])
+                    ChoiceChip(
+                      label: Text(qLabel),
+                      selected: _quality == qId,
+                      onSelected: s.busy ? null : (_) => _setQuality(qId),
+                    ),
+                ]),
+              ),
+              Row(children: [
+                Expanded(child: FilledButton.icon(
+                  onPressed: s.busy ? null : () => runStage(context, 'build', quality: _quality),
+                  icon: const Icon(Icons.movie_creation_outlined),
+                  label: Text(s.busy ? 'Making your video…' : todo.isEmpty ? (hasVideo ? 'Everything is up to date' : 'Make my video') : (hasVideo ? 'Update my video' : 'Make my video')),
+                )),
+                if (todo.isNotEmpty && hasVideo) ...[const SizedBox(width: 8), OutlinedButton(onPressed: () => showSheet(context, (_) => const WhySheet()), child: const Text('Why?'))],
+              ]),
+              if (hasVideo && todo.isEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: TextButton(onPressed: s.busy ? null : () => runStage(context, 'build', force: true, quality: _quality), child: const Text('Start over and make everything again'))),
+            ],
+            if (log.isNotEmpty && (failed || s.proMode)) ...[
+              const SizedBox(height: 14),
+              if (failed) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text('Making the video stopped: ${s.job?['error']}', style: const TextStyle(color: Palette.bad, fontWeight: FontWeight.w600))),
+              LogPanel(log, height: 160),
+            ],
+          ]),
+        ),
         const SizedBox(height: 8),
         StepChecklist(step: StepId.video, go: go),
       ])),
@@ -312,16 +338,16 @@ class _PlayerState extends State<ClipPlayer> {
       return AspectRatio(
         aspectRatio: 9 / 16,
         child: Padding(
-          padding: const EdgeInsets.all(18),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
+          padding: const EdgeInsets.all(10),
+          child: FittedBox(fit: BoxFit.scaleDown, child: SizedBox(width: 220, child: Column(
+            mainAxisSize: MainAxisSize.min,
             children: [
               const Icon(Icons.play_circle_outline, size: 52, color: Palette.seafoam),
               const SizedBox(height: 12),
-              Text(isStyleClip ? 'See this look in motion' : 'Your video is ready', textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleSmall?.copyWith(color: Colors.white, fontWeight: FontWeight.w800)),
+              Text(isStyleClip ? 'See this look in motion' : 'Watch your video', textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleSmall?.copyWith(color: Colors.white, fontWeight: FontWeight.w800)),
               const SizedBox(height: 6),
               Text(
-                isStyleClip ? 'Opens the 5-second sample in your player.' : 'Inline video preview uses your system player on desktop.',
+                isStyleClip ? 'Opens the 5-second sample in your player.' : 'Opens in your video player.',
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(color: const Color(0xFFBFEEE8)),
               ),
@@ -331,16 +357,8 @@ class _PlayerState extends State<ClipPlayer> {
                 icon: opening ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.open_in_new),
                 label: Text(opening ? 'Opening…' : (isStyleClip ? 'Play sample' : 'Watch video')),
               ),
-              if (widget.url != null) ...[
-                const SizedBox(height: 8),
-                TextButton.icon(
-                  onPressed: () => copyText(context, widget.url!, 'Copied video URL'),
-                  icon: const Icon(Icons.copy, size: 16),
-                  label: const Text('Copy video URL'),
-                ),
-              ],
             ],
-          ),
+          ))),
         ),
       );
     }

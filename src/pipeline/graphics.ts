@@ -59,6 +59,12 @@ export function lintGraphic(
   if (/>\s*\.\.\.\s*</.test(g.html)) out.push("html contains a placeholder ellipsis (...) instead of real elements");
   if (/background\s*:\s*var\(--ground\)/i.test(g.html) && /\bK\.(scene3d|canvas2d)\b/.test(g.js)) out.push("remove opaque background:var(--ground) from html so K.scene3d / K.canvas2d stays visible behind labels");
   if (/\bd3\b\s*[?.]/.test(g.js)) out.push("d3 is not loaded — never reference d3");
+  for (const m of g.js.matchAll(/\b(?:var|let|const)\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*=\s*info\.rng\s*\(\s*\)/g)) {
+    const fnUse = new RegExp(`\\b${m[1].replace(/\$/g, "\\$")}\\s*\\(`);
+    if (fnUse.test(g.js)) {
+      out.push(`info.rng() returns a float (0..1), not a function — use K.rng(seed) or "var ${m[1]} = info.rng" instead of "var ${m[1]} = info.rng()"`);
+    }
+  }
   const ALLOWED_KIT = new Set(["C", "label", "grid", "on", "globe", "clock", "tick", "plot", "at", "arrow", "orbit", "along", "draw", "count", "show", "hide", "pulse", "bars", "isoBox", "badge", "panel", "stickman", "stampCard", "token", "pitch", "tacticalArrow", "map", "flag", "chapterCard", "legendHud", "gauge", "termWindow", "rubberStamp", "specSheet", "chip", "gpuCard", "thermometer", "shieldCard", "rng", "ease", "palette", "canvas2d", "scene3d"]);
   for (const m of g.js.matchAll(/\bK\.([A-Za-z_][A-Za-z0-9_]*)\b/g)) {
     if (!ALLOWED_KIT.has(m[1])) out.push(`unknown diagram kit helper K.${m[1]}`);
@@ -198,7 +204,7 @@ DIAGRAM KIT (K) — tested building blocks; prefer them over hand-drawing the sa
 - Geography, flags, chapter cards & concept HUD primitives (use for stickman documentaries & deep math lessons!): K.map({id,region:"nigeria"|"africa"|"eurasia"|"europe"|"antarctica-ross"|"world",x,y,w,h,highlight,pins:[{x,y,label,color}],routes:[{points:[[x,y]...],color,dashed}]}) [pins/routes in 0..100 normalized region coords], K.flag({id,country:"nigeria"|"biafra"|"norway"|"uk"|"france"|"usa",x,y,w,h,pole}), K.chapterCard({id,step,title,x,y,w,h}), K.legendHud({id,items:[{text,color,textColor}],x,y,gap}) [color-locked persistent concept pills].
 - Retro desktop/hardware UI primitives (CRT/arcade HUD styles): K.termWindow({id,x,y,w,h,title,cornerColor}) [(x,y) top-left], K.specSheet({id,x,y,w,header,rows:[{label,value,highlight}]}) [(x,y) top-left], K.rubberStamp({id,x,y,w,h,text,color,angle}) [centred at (x,y)], K.chip({id,x,y,w,h}), K.gpuCard({id,x,y,w,h,title}), K.gauge({id,cx,cy,r,zones:true,valueText,label}), K.thermometer({id,x,y,h,level,color}), K.shieldCard({id,x,y,w,scale,label,pill,color}) [x is horizontal CENTRE, y is top edge, height ~455*scale; use scale:0.55 inside CRT screen].
 - HiDPI Canvas2D & Shared Three.js 3D Studio Stage (USE THESE when the selected style uses Canvas2D, GLSL-like shaders, or Three.js PBR 3D objects/worlds!):
-  * K.canvas2d(tl, (ctx, p, t, info) => { ... }, { seed: 42 }): mounts a crisp WxH HiDPI <canvas> animated deterministically from p=0..1 over the scene's full duration. info gives { W, H, D, colors: { ground, ink, accent, accent2, dim, grid }, rng, ease: { clamp, lerp, smoothstep, outCubic, outBack } }. Draw smooth gradients, Bezier ribbons, multi-pass glows, particle fields (var rand = info.rng() / K.rng(17)), stipple/chalk grain, architectural silhouettes, radial telemetry, or isometric prisms, keeping typography crisp in SVG overlay!
+  * K.canvas2d(tl, (ctx, p, t, info) => { ... }, { seed: 42 }): mounts a crisp WxH HiDPI <canvas> animated deterministically from p=0..1 over the scene's full duration. info gives { W, H, D, colors: { ground, ink, accent, accent2, dim, grid }, rng, ease: { clamp, lerp, smoothstep, outCubic, outBack } }. Draw smooth gradients, Bezier ribbons, multi-pass glows, particle fields (info.rng() returns a 0..1 float; for a generator function use var rand = info.rng or var rand = K.rng(17)), stipple/chalk grain, architectural silhouettes, radial telemetry, or isometric prisms, keeping typography crisp in SVG overlay!
   * K.scene3d(tl, (THREE, scene, cam, info) => { ...; return { hero, orbit }; }, (THREE, scene, cam, p, t, state, info) => { ... }, { fov: 32, hemi: 0.9, keyIntensity: 2.3 }): renders real PBR Three.js 3D geometry (beveled billets, cutaway rotors/cylinders, glowing cores, terrain slabs, planetary spheres, orbital rings, studio ground shadows, rim lighting) on a single shared WebGL canvas behind SVG/Canvas2D callout labels. Set cam.position & cam.lookAt in both setup and render (smooth orbital drift!), use THREE.MeshStandardMaterial / THREE.MeshPhysicalMaterial, and ALWAYS include a subtle <svg id="g-stage"> foreground layer with K.label / K.badge / callouts pointing cleanly to key parts!
 - Deterministic PRNG: NEVER call Math.random(); use K.rng(seed) (returns deterministic 0..1 generator).
 - Animation helpers: K.draw(tl,sel,at,dur) draws strokes on; K.count(tl,sel,from,to,at,dur,{digits,suffix,prefix}) counts text; K.show(tl,sel,at,{y,scale,stagger}); K.hide(tl,sel,at); K.pulse(tl,sel,at).
@@ -252,7 +258,8 @@ function systemFor(pr: Project, dir: Direction, grammar: StyleGrammar): string {
 }
 
 /** Build (or rebuild) the graphic for one scene. Retries with lint + style-drift problems fed back. */
-export async function generateGraphic(pr: Project, script: Script, sceneId: string, o: { previous?: Graphic | null; feedback?: string[] } = {}): Promise<Graphic> {
+/** Exactly what the drawing AI is sent for one scene (also shown to the user as the full drawing brief). */
+export function graphicPrompt(pr: Project, script: Script, sceneId: string, o: { previous?: Graphic | null; feedback?: string[] } = {}) {
   const i = script.scenes.findIndex(s => s.id === sceneId);
   const sc = script.scenes[i];
   const prevSc = i > 0 ? script.scenes[i - 1] : null;
@@ -295,6 +302,11 @@ ${words.map((w, k) => `${k}:${w}`).join(" ")}
 
 ${o.previous && o.feedback?.length ? `\nYOUR PREVIOUS VERSION OF THIS SCENE (rendered and reviewed):\nHTML:\n${o.previous.html}\nJS:\n${o.previous.js}\n\nREVIEW OF THE RENDERED FRAMES — fix every point, keep what works:\n${o.feedback.map(f => `- ${f}`).join("\n")}\n` : ""}
 Return ONLY the JSON.`;
+  return { system: sys, user, words: words.length, grammar, topicText };
+}
+
+export async function generateGraphic(pr: Project, script: Script, sceneId: string, o: { previous?: Graphic | null; feedback?: string[] } = {}): Promise<Graphic> {
+  const { system: sys, user, words, grammar, topicText } = graphicPrompt(pr, script, sceneId, o);
   let feedback = "";
   let last: string[] = [];
   for (let attempt = 0; attempt < 3; attempt++) {
@@ -302,7 +314,7 @@ Return ONLY the JSON.`;
       const html = String((raw as any)?.html ?? ""), js = String((raw as any)?.js ?? "");
       return { html, js, notes: String((raw as any)?.notes ?? "").slice(0, 300) };
     });
-    last = lintGraphic(r.value, words.length, { grammar, topicText });
+    last = lintGraphic(r.value, words, { grammar, topicText });
     if (/\btransformOrigin\s*:\s*['"][^'"]*px['"]/i.test(r.value.js) && /#g-/.test(r.value.js)) {
       last.push(`use svgOrigin: "cx cy" instead of pixel transformOrigin on SVG #g- elements`);
     }

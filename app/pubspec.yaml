@@ -7,12 +7,16 @@ environment:
   sdk: ^3.11.4
 
 dependencies:
+  app_links: ^7.0.0
+  crypto: ^3.0.8
   file_picker: ^13.5.0
   flutter:
     sdk: flutter
   flutter_svg: ^2.3.4
+  fvp: ^0.41.0
   http: ^1.6.0
   shared_preferences: ^2.5.6
+  url_launcher: ^6.3.3
   video_player: ^2.11.1
 
 dev_dependencies:

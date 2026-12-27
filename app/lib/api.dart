@@ -1,3 +1,4 @@
+import 'package:crypto/crypto.dart';
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:http/http.dart' as http;
@@ -17,9 +18,12 @@ class ApiException implements Exception {
 /// Thin client for the shark-shorts-studio server. Media URLs carry the token as a query param
 /// because browsers can't attach headers to <img>/<video>.
 class Api {
-  Api(String baseUrl, this.token) : base = baseUrl.replaceAll(RegExp(r'/+$'), '');
+  Api(String baseUrl, this.token, {this.mediaKey, this.onSignedOut}) : base = baseUrl.replaceAll(RegExp(r'/+$'), '');
   final String base;
   final String token;
+  /// Hosted service only: a second key that can do nothing but read, used to sign media links.
+  final String? mediaKey;
+  final void Function()? onSignedOut;
 
   Map<String, String> get _h => {'Authorization': 'Bearer $token', 'Content-Type': 'application/json'};
 
@@ -35,7 +39,7 @@ class Api {
     try {
       streamed = await req.send().timeout(const Duration(minutes: 5));
     } catch (_) {
-      throw ApiException("Can't reach the studio server at $base. Is `npm run serve` running?");
+      throw ApiException(mediaKey != null ? "We can't reach the service. Check your internet connection and try again." : "Can't reach the studio server at $base. Is `npm run serve` running?");
     }
     final text = await streamed.stream.bytesToString();
     dynamic data;
@@ -46,7 +50,8 @@ class Api {
     }
     if (streamed.statusCode >= 400) {
       final msg = data is Map && data['error'] != null ? '${data['error']}' : 'Server error ${streamed.statusCode}';
-      throw ApiException(streamed.statusCode == 401 ? 'Wrong token. Copy it from the terminal where the server runs.' : msg, streamed.statusCode, data is Map<String, dynamic> ? data : null);
+      if (streamed.statusCode == 401) onSignedOut?.call();
+      throw ApiException(streamed.statusCode == 401 && mediaKey == null ? 'Wrong token. Copy it from the terminal where the server runs.' : msg, streamed.statusCode, data is Map<String, dynamic> ? data : null);
     }
     return data;
   }
@@ -89,6 +94,7 @@ class Api {
       })) as Json;
   Future<Json> setConversation(String slug, Json? conversation) async =>
       (await _send('PUT', '/projects/$slug/brief', body: {'conversation': conversation})) as Json;
+  Future<Json> setNarrator(String slug, String? voice) async => (await _send('PUT', '/projects/$slug/brief', body: {'kokoroVoice': voice})) as Json;
   Future<Json> setStyles(String slug, {String? style, String? dramaStyle, Object? styleOptions = _unset}) async =>
       (await _send('PUT', '/projects/$slug/brief', body: {
         'style': ?style,
@@ -125,6 +131,13 @@ class Api {
   Future<void> uploadAsset(String slug, String scene, Uint8List bytes, String mime) =>
       _send('PUT', '/projects/$slug/assets/$scene', bytes: bytes, headers: {'Content-Type': mime});
   Future<void> removeAsset(String slug, String scene) => _send('DELETE', '/projects/$slug/assets/$scene');
+  Future<Json> picturePrompts(String slug, String scene) async => (await _send('GET', '/projects/$slug/pictures/$scene/prompt')) as Json;
+  Future<void> addPictureNote(String slug, String scene, String text) => _send('POST', '/projects/$slug/pictures/$scene/notes', body: {'text': text});
+  Future<void> setPictureNote(String slug, String scene, String id, bool done) => _send('PUT', '/projects/$slug/pictures/$scene/notes/$id', body: {'done': done});
+  Future<void> deletePictureNote(String slug, String scene, String id) => _send('DELETE', '/projects/$slug/pictures/$scene/notes/$id');
+  Future<Json> redrawPicture(String slug, String scene, {bool fresh = false, bool confirm = false}) async =>
+      (await _send('POST', '/projects/$slug/pictures/$scene/redraw', body: {'fresh': fresh, 'confirm': confirm})) as Json;
+  Future<void> undoPicture(String slug, String scene) => _send('POST', '/projects/$slug/pictures/$scene/undo', body: {});
   Future<Json> settings() async => (await _send('GET', '/settings')) as Json;
   Future<Json> llmModels({String? provider, String? baseUrl}) async {
     final q = <String, String>{if (provider != null && provider.isNotEmpty) 'provider': provider, if (baseUrl != null && baseUrl.trim().isNotEmpty) 'baseUrl': baseUrl.trim()};
@@ -176,7 +189,21 @@ class Api {
       (await _send('POST', '/resources/data-dir', body: {'to': to, 'move': move})) as Json;
   Future<Json> savePace(Json? pace) async => (await _send('PUT', '/settings', body: {'voice': {'pace': pace}})) as Json;
 
-  String mediaUrl(String path, [int bust = 0]) => '$base/api$path?token=${Uri.encodeComponent(token)}${bust > 0 ? '&v=$bust' : ''}';
+  /// A link a player, image or browser can open without the token in it: signed for this one path
+  /// and expiring within six hours (src/lib/signed.ts checks it). The expiry moves once an hour, so
+  /// a picture keeps the same URL, and stays cached, between rebuilds.
+  String mediaUrl(String path, [int bust = 0]) {
+    final q = path.indexOf('?');
+    final route = '/api${q < 0 ? path : path.substring(0, q)}';
+    final url = Uri.parse('$base$route');
+    final exp = (DateTime.now().millisecondsSinceEpoch ~/ 3600000 + 6) * 3600;
+    // The server signs the path it receives, which includes any prefix only the proxy knows about: so sign from /api.
+    final mac = Hmac(sha256, utf8.encode(mediaKey ?? token)).convert(utf8.encode('${Uri.parse('http://x$route').path}\n$exp'));
+    final sig = base64Url.encode(mac.bytes).replaceAll('=', '');
+    return '$url?${q < 0 ? '' : '${path.substring(q + 1)}&'}${mediaKey != null ? 'u=${token.split('.').first}&' : ''}s=$exp.$sig${bust > 0 ? '&v=$bust' : ''}';
+  }
+  String downloadUrl(String slug, String key) => mediaUrl('/projects/$slug/download/$key');
+  Future<Json> downloads(String slug) async => (await _send('GET', '/projects/$slug/downloads')) as Json;
   /// Ask for a "try it" preview. peek:true only checks whether one already exists; nothing is started.
   Future<Json> previewRequest(String slug, {required String kind, String? style, int? scenes, bool peek = false}) async =>
       (await _send('POST', '/projects/$slug/preview', body: {'kind': kind, 'style': ?style, 'scenes': ?scenes, if (peek) 'peek': true})) as Json;
@@ -187,10 +214,13 @@ class Api {
   String silentVideoUrl(String slug, int bust) => mediaUrl('/projects/$slug/silent', bust);
   String audioOnlyUrl(String slug, int bust) => mediaUrl('/projects/$slug/audio', bust);
   String srtUrl(String slug, int bust) => mediaUrl('/projects/$slug/srt', bust);
+  Future<void> editPublishKit(String slug, Json changes) => _send('PUT', '/projects/$slug/publish-kit', body: changes);
+  String voiceClipUrl(String slug, String scene, int bust) => mediaUrl('/projects/$slug/voice-clip/$scene', bust);
   String frameUrl(String slug, String scene, int bust) => mediaUrl('/projects/$slug/frame/$scene', bust);
   String assetUrl(String slug, String scene, int bust) => mediaUrl('/projects/$slug/assets/$scene', bust);
   Future<Json> outputs(String slug) async => (await _send('GET', '/projects/$slug/outputs')) as Json;
   Future<Json> srt(String slug) async => (await _send('GET', '/projects/$slug/srt')) as Json;
+  Future<void> setPosted(String slug, bool posted) => _send('PUT', '/projects/$slug/posted', body: {'posted': posted});
   Future<Json> setChecklist(String slug, String title, List<String> completed) async =>
       (await _send('PUT', '/projects/$slug/publish/checklist', body: {'title': title, 'completed': completed})) as Json;
 }

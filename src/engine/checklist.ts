@@ -6,6 +6,7 @@
  * Wording rule: written for someone who has never made a video. No "render", "stale", "hash", "scene lock", "TTS", "LLM".
  * Technical detail belongs in the app's collapsed "Details" and in the CLI.
  */
+import { loadReview } from "./review.ts";
 import { existsSync } from "node:fs";
 import { loadLedger, factDebt } from "./ledger.ts";
 import { assetFile, plan, readScript } from "./graph.ts";
@@ -20,7 +21,7 @@ export const STEP_ORDER: StepId[] = ["script", "voice", "pictures", "video", "pu
 export type ItemStatus = "ready" | "attention" | "blocked" | "todo";
 
 /** What the person (or `next`) can do to fix an item: run a stage, or go to another step. */
-export type Fix = { label: string; action: "run"; stage: "script" | "voice" | "visuals" | "build" | "review" } | { label: string; action: "go"; step: StepId } | { label: string; action: "install-voice" };
+export type Fix = { label: string; action: "run"; stage: "script" | "voice" | "visuals" | "build" | "review" } | { label: string; action: "go"; step: StepId; view?: "review" } | { label: string; action: "install-voice" };
 
 export interface CheckItem { id: string; label: string; status: ItemStatus; required: boolean; detail?: string; fix?: Fix }
 export interface StepView {
@@ -48,11 +49,14 @@ export interface ChecklistInput {
   targetSeconds: [number, number];
   wordsPerSecond: number;
   timingTotal: number | null;
+  /** Measured seconds per scene, from the last time the voice was made. */
+  timingScenes?: { id: string; duration: number }[];
   nodes: { kind: string; status: string }[];
   /** QA results by check name; null = QA hasn't run. */
   qa: { name: string; level: "pass" | "warn" | "fail"; detail?: string }[] | null;
   facts: { total: number; false: number; unverified: number; unchecked: number; claims: number } | null;
   voice: { ok: boolean; engine: string; installable: boolean };
+  review?: { total: number; passed: boolean; issues: number } | null;
   lookLabel: string | null;
   lookScore: { average: number; passed: boolean } | null;
   hasDirection: boolean;
@@ -101,6 +105,8 @@ export function buildChecklist(i: ChecklistInput): Checklist {
       else if (f.false > 0) items.push({ id: "facts", label: "Facts are checked", status: "blocked", required: false, detail: `${plural(f.false, "line")} look wrong and should be fixed`, fix: { label: "Check the facts", action: "run", stage: "review" } });
       else if (f.unverified + f.unchecked > 0) items.push({ id: "facts", label: "Facts are checked", status: "attention", required: false, detail: f.unchecked === f.claims ? "Not checked yet" : `${plural(f.unverified + f.unchecked, "line")} still need a source`, fix: { label: "Check the facts", action: "run", stage: "review" } });
       else items.push({ id: "facts", label: "Facts are checked", status: "ready", required: false, detail: `All ${plural(f.claims, "claim")} have a source` });
+      if (i.review && !i.review.passed) items.push({ id: "review", label: "Quality review", status: "attention", required: false,
+        detail: `Scored ${i.review.total}/100 with ${plural(i.review.issues, "thing")} to look at`, fix: { label: "See what to fix", action: "go", step: "script", view: "review" } });
       const hw = words(i.script!.hook);
       items.push({ id: "hook", label: "Opening line grabs attention", status: hw <= 10 ? "ready" : "attention", required: false, detail: hw <= 10 ? `"${i.script!.hook}"` : `The first line is ${hw} words. Shorter lands better.` });
       const est = i.script!.scenes.reduce((s, sc) => s + words(sc.narration), 0) / Math.max(1, i.wordsPerSecond);
@@ -123,7 +129,7 @@ export function buildChecklist(i: ChecklistInput): Checklist {
     items.push({ id: "spoken", label: "Every part is spoken", status: !hasScript ? "todo" : p.total && p.done === p.total ? "ready" : p.done ? "attention" : "todo", required: true,
       detail: !hasScript ? "Write the script first." : p.total && p.done === p.total ? `All ${plural(p.total, "part")} are spoken` : p.done ? `${p.done} of ${p.total} parts are spoken` : "Not spoken yet",
       fix: hasScript && p.done < p.total ? { label: "Make the voices", action: "run", stage: "voice" } : undefined });
-    if (i.timingTotal !== null) items.push(lengthItem(i.timingTotal, i.targetSeconds, false));
+    if (i.timingTotal !== null && (!p.total || p.done === p.total)) items.push(lengthItem(i.timingTotal, i.targetSeconds, false));
     steps.push(mk("voice", 2, "Voice", "Choose who reads it and how fast. Listen to a sample of your own words before you decide.",
       [{ text: "Pick a narrator", required: true }, { text: "Set the speed", required: false }], items,
       { label: "Next: choose the look", kind: "go", target: "pictures" }));
@@ -196,9 +202,19 @@ export function buildChecklist(i: ChecklistInput): Checklist {
     else s.next = { label: unmet ? `Next: ${unmet.label.toLowerCase()}` : s.next.label, kind: unmet?.fix?.action === "go" ? "go" : "none", target: unmet?.fix?.action === "go" ? unmet.fix.step : undefined, because: unmet?.detail };
   }
   const est: Estimate | null = hasScript ? (() => {
-    const per = i.script!.scenes.map(sc => ({ id: sc.id, seconds: Math.round((words(sc.narration) / Math.max(1, i.wordsPerSecond)) * 10) / 10 }));
-    return { perScene: per, total: Math.round(per.reduce((s, x) => s + x.seconds, 0) * 10) / 10, target: i.targetSeconds };
+    // Every screen quotes the same length: the recording's when it is current, otherwise the word count.
+    const voice = nodeProgress(i.nodes, ["voice"]);
+    const measured = voice.total && voice.done === voice.total ? new Map((i.timingScenes ?? []).map(x => [x.id, x.duration])) : new Map<string, number>();
+    const per = i.script!.scenes.map(sc => ({ id: sc.id, seconds: Math.round((measured.get(sc.id) ?? words(sc.narration) / Math.max(1, i.wordsPerSecond)) * 10) / 10 }));
+    const all = i.script!.scenes.every(sc => measured.has(sc.id));
+    return { perScene: per, total: Math.round((all && i.timingTotal !== null ? i.timingTotal : per.reduce((t, x) => t + x.seconds, 0)) * 10) / 10, target: i.targetSeconds };
   })() : null;
+  // The script step's length line agrees with that estimate.
+  const scriptStep = steps.find(x => x.id === "script");
+  if (est && scriptStep) {
+    const at = scriptStep.items.findIndex(x => x.id === "length");
+    if (at >= 0) scriptStep.items[at] = lengthItem(est.total, est.target, true);
+  }
   return { steps, current, allDone: steps.every(s => s.ready), estimate: est };
 }
 
@@ -241,10 +257,12 @@ export function checklistFor(pr: Project, busy = false): Checklist {
     targetSeconds: pr.style?.targetSeconds ?? target ?? [30, 60],
     wordsPerSecond: paceOf(pr.config, pr.style?.delivery).wordsPerSecond,
     timingTotal: timing?.total ?? null,
+    timingScenes: timing?.scenes,
     nodes: (pl?.nodes ?? []).map(n => ({ kind: n.kind, status: n.status })),
     qa: qaRaw ? (qaRaw.checks as any[]).map(c => ({ name: c.name, level: c.level, detail: c.detail })) : null,
     facts: debt ? { total: debt.total, false: debt.false, unverified: debt.unverified, unchecked: debt.unchecked, claims: debt.items.filter(x => x.status !== "none").length } : null,
     voice: { ok: !!tts?.ok && engine !== "silent", engine, installable: engine === "kokoro" },
+    review: (() => { const r = script ? loadReview(pr) : null; return r?.fresh ? { total: r.total, passed: r.verdict === "PASS", issues: r.issues.length } : null; })(),
     lookLabel: pr.style?.label ?? null,
     lookScore: look,
     hasDirection: existsSync(pr.p("direction.json")),

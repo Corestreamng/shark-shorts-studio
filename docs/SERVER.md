@@ -46,3 +46,16 @@ Small VPS plans (1 vCPU) work but are slow. GPU engines (local image/video model
 docker build -t shark-shorts-studio .                    # downloads the prebuilt web app from the latest release
 docker build --build-arg VOICE_SIZE= -t shark-shorts-studio .   # full-size voice model instead of the half-size one
 ```
+
+## Links and downloads
+
+API calls send the token in the `Authorization` header. Players, images and browser downloads cannot,
+so the app gives them a link signed for one file (`?s=…`, see `src/lib/signed.ts`) that stops working
+within a day. A `?token=` on an `/api` address is refused; the `/?token=` pairing address for the
+web app still works, and still gives full control, so treat it like a password.
+
+## Video playback in the desktop app
+
+Linux and Windows play video with the `fvp` Flutter plugin. Its decoder (mdk-sdk, pinned by checksum in
+`app/linux/CMakeLists.txt` and `app/windows/CMakeLists.txt`) is downloaded at build time and shipped inside
+the app. Its licence is free for `fvp` users, commercial apps included.

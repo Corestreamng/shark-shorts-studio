@@ -72,6 +72,17 @@ set_target_properties(${BINARY_NAME}
 
 # Generated plugin build rules, which manage building the plugins and adding
 # them to the application.
+# The video decoder (fvp) is downloaded at build time and shipped inside the app. Pinned to one
+# release with its checksum, so every build gets the same one (default is a moving nightly).
+set(FVP_DEPS_URL "https://github.com/wang-bin/mdk-sdk/releases/download/v0.41.0")
+if(CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|AMD64")
+  set(FVP_DEPS_ARCHIVE "mdk-sdk-linux-x64.tar.xz")
+  set(FVP_DEPS_SHA256 "bda670d954f2b3ae0f0317294b1208e5eb9868f33ee1e9a3d51a054bbee32a2d")
+else()
+  set(FVP_DEPS_ARCHIVE "mdk-sdk-linux.tar.xz")
+  set(FVP_DEPS_SHA256 "1b94397a3f914a6c3a6cdf0e895fb18d7a1384a33797ac8b82c35cc52c347742")
+endif()
+
 include(flutter/generated_plugins.cmake)
 
 

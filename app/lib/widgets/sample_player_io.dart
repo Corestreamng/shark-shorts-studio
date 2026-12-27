@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:http/http.dart' as http;
 import 'sample_player_video.dart';
+import 'video_opener_io.dart';
 
 /// Desktop-safe audio sample player:
 /// Uses [VideoSampleAudioPlayer] on macOS/Android/iOS, and native process playback on Linux/Windows
@@ -10,7 +11,8 @@ class SampleAudioPlayer {
   Process? _proc;
   File? _tempFile;
 
-  static bool get _isLinuxOrWindows => Platform.isLinux || Platform.isWindows;
+  /// True only when the in-app player is not available: then a system sound player is used.
+  static bool get _isLinuxOrWindows => desktopVideoUnsupported;
 
   bool get canReplay => _isLinuxOrWindows ? _tempFile != null : (_video?.canReplay ?? false);
 

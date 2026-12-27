@@ -32,8 +32,22 @@ try {
     console.log(`PREVIEW ${r.key} ${r.type}`);   // the server and app read this line
     process.exit(0);
   }
+  if (a.stage === "redraw") {
+    const { redrawScene } = await import("./engine/pictures.ts");
+    await redrawScene(openProject(String(a.slug)), String(a.id), a.params ?? {});
+    process.exit(0);
+  }
+  if (a.stage === "stills") {
+    const { captureStills } = await import("./engine/pictures.ts");
+    await captureStills(openProject(String(a.slug)));
+    process.exit(0);
+  }
   const quality = a.quality === "draft" || a.quality === "looks" || a.quality === "delivery" ? a.quality : undefined;
   const r = await runStage(openProject(String(a.slug)), String(a.stage ?? "build"), { force: !!a.force, n: a.n, a: a.a, b: a.b, quality });
+  if (a.stage === "visuals") {
+    const { captureStills } = await import("./engine/pictures.ts");
+    await captureStills(openProject(String(a.slug)));   // so the new pictures can be seen before the video is made
+  }
   process.exit(r.ok === false ? 2 : 0);
 } catch (e: any) {
   console.error(`✗ ${String(e?.message ?? e)}`);

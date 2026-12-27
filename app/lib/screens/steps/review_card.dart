@@ -10,7 +10,9 @@ const _dimLabels = {
   'causality': 'Logic',
   'specificity': 'Specific',
   'voice': 'Voice',
-  'visual': 'Visual',
+  'grounding_depth': 'Depth',
+  'visual_storytelling': 'Visual',
+  'visual': 'Visual', // reviews saved by older versions
   'pacing': 'Pacing',
   'fidelity': 'Honest',
   'format_fit': 'Format fit',
@@ -19,9 +21,46 @@ const _dimLabels = {
 Color _sev(String s) => switch (s) { 'blocker' => Palette.bad, 'major' => Palette.warn, _ => Colors.blueGrey };
 
 /// Independent 100-point review: score, 8 dimensions, and fixable issues.
-class ReviewCard extends StatelessWidget {
+class ReviewCard extends StatefulWidget {
   const ReviewCard({super.key, required this.onFix});
   final Future<void> Function(List<String> scenes, String instruction, bool allowGlobal, String title) onFix;
+
+  @override
+  State<ReviewCard> createState() => _ReviewCardState();
+}
+
+class _ReviewCardState extends State<ReviewCard> {
+  bool all = false;
+  final Set<int> picked = {};
+  /// Issues the person chose to leave as they are (until the screen is reopened).
+  final Set<int> kept = {};
+  static const _first = 3;
+
+  Future<void> Function(List<String>, String, bool, String) get onFix => widget.onFix;
+
+  /// One edit that deals with every ticked issue.
+  void _fixPicked(List<Json> issues) {
+    final chosen = [for (final i in picked.toList()..sort()) if (i < issues.length) issues[i]];
+    onFix(
+      {for (final i in chosen) if (i['scene'] != null) '${i['scene']}'}.toList(),
+      chosen.map((i) => '- ${i['scene'] == null ? 'whole script' : 'scene ${i['scene']}'} ${i['field']}: ${i['fix']}').join('\n'),
+      chosen.any((i) => i['scene'] == null),
+      'Fix ${chosen.length} picked issue${chosen.length == 1 ? '' : 's'}',
+    );
+    setState(picked.clear);
+  }
+
+  Widget _claim(ThemeData t, Json c) => Padding(
+        padding: const EdgeInsets.only(bottom: 6),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Icon(c['status'] == 'verified' ? Icons.check_circle : (c['status'] == 'false' ? Icons.cancel : (c['status'] == 'unchecked' ? Icons.hourglass_empty : Icons.help)), size: 18, color: c['status'] == 'verified' ? Palette.ok : (c['status'] == 'false' ? Palette.bad : Palette.warn)),
+          const SizedBox(width: 8),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('${c['text']}${'${c['basis']}'.isEmpty ? '' : ' — ${c['basis']}'}', style: t.textTheme.bodySmall),
+            for (final u in ((c['sources'] as List?) ?? []).take(2)) SelectableText('$u', style: t.textTheme.labelSmall?.copyWith(color: t.colorScheme.primary)),
+          ])),
+        ]),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -35,7 +74,7 @@ class ReviewCard extends StatelessWidget {
         help: 'A second AI that did not write the script scores it on hook, logic, specificity, voice, visuals, pacing, honesty and format fit — and lists exactly what to fix.',
         child: Wrap(spacing: 10, runSpacing: 10, children: [
           FilledButton.icon(onPressed: s.busy ? null : () => runStage(context, 'review'), icon: const Icon(Icons.fact_check_outlined), label: const Text('Review my script')),
-          OutlinedButton.icon(onPressed: s.busy ? null : () => runStage(context, 'variants', n: 3), icon: const Icon(Icons.auto_awesome_motion), label: const Text('Try 3 versions')),
+          if (s.proMode) OutlinedButton.icon(onPressed: s.busy ? null : () => runStage(context, 'variants', n: 3), icon: const Icon(Icons.auto_awesome_motion), label: const Text('Try 3 versions')),
         ]),
       );
     }
@@ -55,12 +94,12 @@ class ReviewCard extends StatelessWidget {
 
     return Section(
       title: 'Quality review',
-      help: fresh ? 'Judged by ${r['provider']}. Edits are always shown as a before/after before they are saved.' : 'The script changed since this review. Run it again to refresh.',
-      trailing: fresh ? Pill(pass ? 'ready' : 'needs work', color: color) : const Pill('out of date', color: Palette.warn, icon: Icons.sync_problem),
+      help: fresh ? '${s.proMode ? 'Judged by ${r['provider']}. ' : ''}You see every change before it is saved.' : 'The script changed since this review. Run it again to refresh.',
+      trailing: fresh ? Pill(pass ? 'ready' : 'could be better', color: color) : const Pill('out of date', color: Palette.warn, icon: Icons.sync_problem),
       child: Opacity(
         opacity: fresh ? 1 : .55,
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(
+          if (s.proMode) Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               ScoreGauge(score: total, color: color, size: 74),
@@ -84,48 +123,58 @@ class ReviewCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 14),
-          LayoutBuilder(builder: (c, box) {
+          if (s.proMode) LayoutBuilder(builder: (c, box) {
             final cols = box.maxWidth > 560 ? 4 : 2;
             final w = (box.maxWidth - (cols - 1) * 12) / cols;
             return Wrap(spacing: 12, runSpacing: 10, children: [
-              for (final e in _dimLabels.entries) SizedBox(width: w, child: _Dim(label: e.value, score: (scores[e.key]['score'] as num).toInt(), max: (scores[e.key]['max'] as num).toInt(), evidence: '${scores[e.key]['evidence']}')),
+              for (final e in _dimLabels.entries) if (scores[e.key] != null) SizedBox(width: w, child: _Dim(label: e.value, score: (scores[e.key]['score'] as num).toInt(), max: (scores[e.key]['max'] as num).toInt(), evidence: '${scores[e.key]['evidence']}')),
             ]);
           }),
-          if (claims.isNotEmpty) ...[
+          if (claims.isNotEmpty && s.proMode) ...[
             const SizedBox(height: 14),
             Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [Text('Fact check', style: t.textTheme.labelLarge), r['factCheck'] == 'web' ? const Pill('checked on the web', color: Palette.ok, icon: Icons.public) : const Pill('memory only', color: Palette.warn, icon: Icons.memory), if (facts != null) Pill((facts['debt'] as num) == 0 ? 'every claim verified' : '${facts['debt']} to fix', color: (facts['debt'] as num) == 0 ? Palette.ok : Palette.bad)]),
             const SizedBox(height: 6),
-            for (final c in claims) Padding(
-              padding: const EdgeInsets.only(bottom: 6),
-              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Icon(c['status'] == 'verified' ? Icons.check_circle : (c['status'] == 'false' ? Icons.cancel : (c['status'] == 'unchecked' ? Icons.hourglass_empty : Icons.help)), size: 18, color: c['status'] == 'verified' ? Palette.ok : (c['status'] == 'false' ? Palette.bad : Palette.warn)),
-                const SizedBox(width: 8),
-                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('${c['text']}${'${c['basis']}'.isEmpty ? '' : ' — ${c['basis']}'}', style: t.textTheme.bodySmall),
-                  for (final u in ((c['sources'] as List?) ?? []).take(2)) SelectableText('$u', style: t.textTheme.labelSmall?.copyWith(color: t.colorScheme.primary)),
-                ])),
-              ]),
-            ),
+            for (final c in claims.where((c) => c['status'] != 'verified')) _claim(t, c),
+            if (claims.any((c) => c['status'] == 'verified'))
+              ExpansionTile(
+                tilePadding: EdgeInsets.zero,
+                shape: const Border(),
+                title: Text('${claims.where((c) => c['status'] == 'verified').length} checked and confirmed', style: t.textTheme.bodySmall),
+                children: [for (final c in claims.where((c) => c['status'] == 'verified')) _claim(t, c)],
+              ),
           ],
-          if (overfit.isNotEmpty) ...[
+          if (overfit.isNotEmpty && s.proMode) ...[
             const SizedBox(height: 12),
             Wrap(spacing: 6, runSpacing: 4, children: [for (final o in overfit) Tooltip(message: '${o['evidence']}', child: Pill('${o['tag']}'.replaceAll('_', ' '), color: Palette.warn, icon: Icons.copy_all))]),
           ],
           if (issues.isNotEmpty) ...[
             const SizedBox(height: 16),
-            for (final i in issues.take(8)) _Issue(i, onFix: () => onFix(i['scene'] == null ? [] : ['${i['scene']}'], '${i['fix']}', i['scene'] == null, 'Fix: ${i['field']}${i['scene'] != null ? ' · scene ${i['scene']}' : ''}')),
+            for (final (n, i) in issues.indexed.where((e) => !kept.contains(e.$1)).take(all ? issues.length : _first))
+              _Issue(
+                i,
+                script: s.project?['script'],
+                picked: picked.contains(n),
+                pro: s.proMode,
+                onKeep: () => setState(() { kept.add(n); picked.remove(n); }),
+                onPick: (on) => setState(() => on ? picked.add(n) : picked.remove(n)),
+                onFix: () => onFix(i['scene'] == null ? [] : ['${i['scene']}'], '${i['fix']}', i['scene'] == null, 'Fix: ${i['field']}${i['scene'] != null ? ' · scene ${sceneNo(s.project?['script'], i['scene'])}' : ''}'),
+              ),
+            if (issues.length - kept.length > _first)
+              TextButton(onPressed: () => setState(() => all = !all), child: Text(all ? 'Show fewer' : 'Show all ${issues.length}')),
           ],
           const SizedBox(height: 14),
           Wrap(spacing: 10, runSpacing: 10, children: [
+            if (fresh && picked.isNotEmpty)
+              FilledButton.icon(onPressed: s.busy ? null : () => _fixPicked(issues), icon: const Icon(Icons.checklist), label: Text('Fix ${picked.length} picked')),
             if (fresh && (fix['count'] as int) > 0)
               FilledButton.icon(
                 onPressed: s.busy ? null : () => onFix(((fix['scenes'] as List?) ?? []).cast<String>(), '${fix['instruction']}', fix['allowGlobal'] == true, 'Fix ${fix['count']} review issue${fix['count'] == 1 ? '' : 's'}'),
                 icon: const Icon(Icons.auto_fix_high),
                 label: Text('Fix ${fix['count']} main issue${fix['count'] == 1 ? '' : 's'}'),
               ),
-            if (!pass) Tooltip(message: 'Tries one edit at a time and keeps it only if the facts stay verified and a blind A/B judge prefers it.', child: FilledButton.tonalIcon(onPressed: s.busy ? null : () => runStage(context, 'polish', n: 4), icon: const Icon(Icons.auto_mode), label: const Text('Improve safely'))),
+            if (!pass && s.proMode) Tooltip(message: 'Tries one edit at a time and keeps it only if the facts stay verified and a blind A/B judge prefers it.', child: FilledButton.tonalIcon(onPressed: s.busy ? null : () => runStage(context, 'polish', n: 4), icon: const Icon(Icons.auto_mode), label: const Text('Improve safely'))),
             OutlinedButton.icon(onPressed: s.busy ? null : () => runStage(context, 'review'), icon: const Icon(Icons.refresh), label: Text(fresh ? 'Review again' : 'Run review')),
-            OutlinedButton.icon(onPressed: s.busy ? null : () => runStage(context, 'variants', n: 3), icon: const Icon(Icons.auto_awesome_motion), label: const Text('Try 3 versions')),
+            if (s.proMode) OutlinedButton.icon(onPressed: s.busy ? null : () => runStage(context, 'variants', n: 3), icon: const Icon(Icons.auto_awesome_motion), label: const Text('Try 3 versions')),
           ]),
         ]),
       ),
@@ -153,9 +202,22 @@ class _Dim extends StatelessWidget {
   }
 }
 
+/// Swap internal character ids ("lock1") for the names the person gave them.
+String _named(String text, dynamic script) {
+  for (final l in (((script as Map?)?['locks'] as List?) ?? const [])) {
+    text = text.replaceAll('${l['id']}', '${l['label']}');
+  }
+  return text;
+}
+
 class _Issue extends StatelessWidget {
-  const _Issue(this.i, {required this.onFix});
+  const _Issue(this.i, {required this.onFix, required this.picked, required this.onPick, required this.pro, required this.onKeep, this.script});
+  final bool pro;
+  final VoidCallback onKeep;
   final Json i;
+  final dynamic script;
+  final bool picked;
+  final void Function(bool) onPick;
   final VoidCallback onFix;
   @override
   Widget build(BuildContext context) {
@@ -167,14 +229,24 @@ class _Issue extends StatelessWidget {
       decoration: BoxDecoration(color: c.withValues(alpha: .07), border: Border.all(color: c.withValues(alpha: .3)), borderRadius: BorderRadius.circular(12)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Wrap(spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
-          Pill('${i['severity']}', color: c),
-          Pill(i['scene'] == null ? 'whole script' : 'scene ${i['scene']}', color: t.colorScheme.outline),
-          Text('${i['field']}', style: t.textTheme.labelSmall?.copyWith(color: t.colorScheme.onSurfaceVariant)),
+          if (pro) Pill('${i['severity']}', color: c),
+          Pill(i['scene'] == null ? 'whole script' : 'scene ${sceneNo(script, i['scene'])}', color: t.colorScheme.outline),
+          if (pro) Text('${i['field']}', style: t.textTheme.labelSmall?.copyWith(color: t.colorScheme.onSurfaceVariant)),
         ]),
         const SizedBox(height: 8),
-        Text('${i['fix']}', style: t.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600)),
-        if ('${i['impact']}'.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text('${i['impact']}', style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant))),
-        Align(alignment: Alignment.centerRight, child: TextButton.icon(onPressed: onFix, icon: const Icon(Icons.auto_fix_high, size: 16), label: const Text('Fix this'))),
+        Text(_named('${i['fix']}', script), style: t.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600)),
+        if ('${i['impact']}'.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text(_named('${i['impact']}', script), style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant))),
+        if (pro) Row(children: [
+          Checkbox(value: picked, semanticLabel: 'Pick this issue', onChanged: (v) => onPick(v == true)),
+          Expanded(child: Text('Pick to fix together', style: t.textTheme.bodySmall)),
+        ]),
+        Align(
+          alignment: Alignment.centerRight,
+          child: Wrap(spacing: 4, children: [
+            TextButton(onPressed: onKeep, child: const Text('Keep mine')),
+            TextButton.icon(onPressed: onFix, icon: const Icon(Icons.auto_fix_high, size: 16), label: const Text('Fix this')),
+          ]),
+        ),
       ]),
     );
   }
@@ -193,6 +265,7 @@ class _VersionsCardState extends State<VersionsCard> {
     final s = Scope.read(context);
     setState(() => busy = id);
     try {
+      await s.flushEdits();
       await s.api!.applyVariant(s.slug!, id);
       await s.reload();
       if (mounted) toast(context, 'Now using $id. The parts that changed will be made again.');

@@ -87,7 +87,7 @@ function snapshotFailure(stdout: string, stderr: string, status: number | null):
 }
 
 /** Parse the snapshot JSON even when the process exits non-zero after writing a runtime error. */
-function parseSnapshot(stdout: string, stderr: string, status: number | null): { frames: { path: string; time: number }[] } {
+export function parseSnapshot(stdout: string, stderr: string, status: number | null): { frames: { path: string; time: number }[] } {
   const i = stdout.indexOf("{");
   if (i < 0) throw new Error(snapshotFailure(stdout, stderr, status));
   let j: any;

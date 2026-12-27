@@ -110,7 +110,7 @@ void main() {
   });
 
   testWidgets('VideoStep shows Draft, Standard, and Delivery quality presets', (t) async {
-    final s = _seeded();
+    final s = _seeded()..proMode = true;
     await _pump(t, Scaffold(body: VideoStep(go: (_) {})), s);
     expect(find.text('Draft (fast)'), findsOneWidget);
     expect(find.text('Standard'), findsOneWidget);

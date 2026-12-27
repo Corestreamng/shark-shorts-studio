@@ -606,7 +606,7 @@ class _StyleSheetState extends State<StyleSheet> {
   Widget build(BuildContext context) {
     final t = Theme.of(context);
     final p = Scope.of(context).project!;
-    final format = '${p['format']}';
+    final format = formatIdOf(p['format']);
     final dramaOk = const ['drama', 'mythic', 'animated-story'].contains(format);
     final maxH = MediaQuery.sizeOf(context).height * 0.85;
     return SizedBox(

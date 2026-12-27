@@ -3,9 +3,54 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'api.dart';
 import 'engine_stub.dart' if (dart.library.io) 'engine_io.dart';
+import 'saas/saas_api.dart';
+import 'saas/session.dart';
 
 /// App-wide state: connection, project list, and the open project with its running job.
 class AppState extends ChangeNotifier {
+  AppState({SaasApi? service}) {
+    final hosted = service ?? (saasApiUrl.isEmpty ? null : SaasApi(saasApiUrl));
+    if (hosted != null) saas = SaasSession(hosted, onSignedIn: _signedIn);
+  }
+
+  /// Set in the hosted (SaaS) build only; null means self-host.
+  SaasSession? saas;
+  bool get isSaas => saas != null;
+  /// Right after a first sign-in: ask once which AI should write.
+  bool showAiSetup = false;
+
+  Future<void> _signedIn(Json session) async {
+    final a = Api(saas!.api.base, '${session['token']}', mediaKey: '${session['mediaKey']}', onSignedOut: () => signOut(tellServer: false));
+    api = a;
+    try {
+      await refreshProjects();
+      final p = await SharedPreferences.getInstance();
+      showAiSetup = projects.isEmpty && !(p.getBool('saas.aiChosen') ?? false);
+    } on ApiException catch (e) {
+      saas!.error = e.message;
+      api = null;
+    }
+    notifyListeners();
+  }
+
+  Future<void> finishAiSetup() async {
+    showAiSetup = false;
+    notifyListeners();
+    final p = await SharedPreferences.getInstance();
+    await p.setBool('saas.aiChosen', true);
+  }
+
+  Future<void> signOut({bool tellServer = true}) async {
+    if (api == null) return;
+    api = null;
+    projects = [];
+    project = null;
+    job = null;
+    _poll?.cancel();
+    notifyListeners();
+    await saas!.forget(tellServer: tellServer);
+  }
+
   Api? api;
   String? connectError;
   List<Json> projects = [];
@@ -14,6 +59,8 @@ class AppState extends ChangeNotifier {
   bool loading = false;
   /// When false (Simple mode), hides technical prompts/locks/raw logs; errors and progress stay visible.
   bool proMode = false;
+  /// True on the first launch of a studio that still needs connecting, until the person moves on.
+  bool showSetup = false;
 
   // open project
   Json? project;
@@ -36,8 +83,15 @@ class AppState extends ChangeNotifier {
   Future<void> restore() async {
     final p = await SharedPreferences.getInstance();
     proMode = p.getBool('proMode') ?? false;
+    if (isSaas) {
+      final saved = await saas!.restore();
+      if (saved != null) await _signedIn(saved);
+      notifyListeners();
+      return;
+    }
     final local = await _engine.start();
     if (local != null && await connect(local.url, local.token, quiet: false, persist: false)) {
+      await _offerSetup();
       notifyListeners();
       return;
     }
@@ -54,7 +108,22 @@ class AppState extends ChangeNotifier {
       }
     }
     if (url != null && token != null) await connect(url, token, quiet: true);
+    await _offerSetup();
     notifyListeners();
+  }
+
+  Future<void> _offerSetup() async {
+    final p = await SharedPreferences.getInstance();
+    if (api == null || (p.getBool('setupSeen') ?? false) || projects.isNotEmpty) return;
+    final checks = (((health?['doctor'] as Json?)?['checks'] as List?) ?? const []).cast<Json>();
+    showSetup = checks.any((c) => c['ok'] != true && c['required'] == true);
+  }
+
+  Future<void> finishSetup() async {
+    showSetup = false;
+    notifyListeners();
+    final p = await SharedPreferences.getInstance();
+    await p.setBool('setupSeen', true);
   }
 
   Future<bool> connect(String url, String token, {bool quiet = false, bool persist = true}) async {
@@ -120,6 +189,7 @@ class AppState extends ChangeNotifier {
 
   Future<void> open(String s) async {
     slug = s;
+    focusScene = null;
     project = null;
     job = null;
     notifyListeners();
@@ -141,9 +211,34 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// The script editor registers these, so nothing changes the script over the top of unsaved typing.
+  bool Function()? hasEdits;
+  Future<bool> Function()? saveEdits;
+
+  /// Save anything typed but not saved. Throws when it can't be saved, so the caller stops.
+  Future<void> flushEdits() async {
+    if ((hasEdits?.call() ?? false) && !await saveEdits!()) throw ApiException('Save or discard your script edits first.');
+  }
+
+  /// A scene another screen asked the script editor to show.
+  String? focusScene;
+  void showScene(String id) {
+    focusScene = id;
+    notifyListeners();
+  }
+
   /// Start a pipeline job and follow it until it ends.
   Future<void> run(String stage, {bool force = false, bool confirm = false, int? n, int? a, int? b, String? quality}) async {
+    await flushEdits();
     job = await api!.run(slug!, stage, force: force, confirm: confirm, n: n, a: a, b: b, quality: quality);
+    notifyListeners();
+    _startPolling();
+  }
+
+  /// Draw one scene again (its open comments are applied) and follow the job.
+  Future<void> redraw(String scene, {bool fresh = false, bool confirm = false}) async {
+    await flushEdits();
+    job = await api!.redrawPicture(slug!, scene, fresh: fresh, confirm: confirm);
     notifyListeners();
     _startPolling();
   }

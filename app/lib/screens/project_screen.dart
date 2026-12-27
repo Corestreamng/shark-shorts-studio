@@ -2,9 +2,11 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'create_short_page.dart';
+import 'editor_screen.dart';
 import 'guide_screen.dart';
 import '../api.dart';
 import '../main.dart';
+import '../state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'step_guide.dart';
@@ -66,6 +68,37 @@ class _ProjectScreenState extends State<ProjectScreen> {
 
   void go(StepId s) => setState(() { step = s; _picked = true; });
 
+  bool _leaving = false;
+
+  /// Back to the list of shorts, asking first when the script has unsaved typing.
+  Future<void> _leave(AppState s) async {
+    if (_leaving) return;
+    _leaving = true;
+    if (s.hasEdits?.call() ?? false) {
+      final choice = await showDialog<String>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: const Text('Save your script edits?'),
+          content: const Text('You changed the script and have not saved yet.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c), child: const Text('Stay')),
+            TextButton(onPressed: () => Navigator.pop(c, 'discard'), child: const Text('Discard')),
+            FilledButton(onPressed: () => Navigator.pop(c, 'save'), child: const Text('Save')),
+          ],
+        ),
+      );
+      if (choice == null || (choice == 'save' && !await s.saveEdits!())) {
+        _leaving = false;
+        return;
+      }
+    }
+    if (!mounted) return;
+    s.hasEdits = null;
+    Navigator.pop(context);
+    s.close();
+    s.refreshProjects();
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = Scope.of(context);
@@ -102,6 +135,7 @@ class _ProjectScreenState extends State<ProjectScreen> {
     final title = '${p?['title'] ?? p?['brief']?['topic'] ?? 'Loading…'}';
     final menu = PopupMenuButton<String>(
       onSelected: (v) async {
+        if (v == 'mode') { s.setProMode(!s.proMode); return; }
         if (v == 'guide') { Navigator.push(context, MaterialPageRoute(builder: (_) => const GuideScreen())); return; }
         if (v == 'delete') {
           final ok = await showDialog<bool>(context: context, builder: (c) => AlertDialog(
@@ -112,6 +146,7 @@ class _ProjectScreenState extends State<ProjectScreen> {
           if (ok == true && context.mounted) {
             try {
               await s.api!.deleteProject(s.slug!);
+              s.hasEdits = null;
               s.close();
               await s.refreshProjects();
               if (context.mounted) Navigator.pop(context);
@@ -121,9 +156,20 @@ class _ProjectScreenState extends State<ProjectScreen> {
           }
         }
       },
-      itemBuilder: (_) => const [PopupMenuItem(value: 'guide', child: Text('Guide')), PopupMenuItem(value: 'delete', child: Text('Delete short'))],
+      itemBuilder: (_) => [PopupMenuItem(value: 'mode', child: Text(s.proMode ? 'Switch to Simple view' : 'Switch to Pro view')), const PopupMenuItem(value: 'guide', child: Text('Guide')), const PopupMenuItem(value: 'delete', child: Text('Delete short'))],
     );
 
+    Future<void> openEditor() async {
+      try {
+        await s.flushEdits();
+      } on ApiException catch (e) {
+        if (context.mounted) toast(context, e.message, error: true);
+        return;
+      }
+      if (context.mounted) await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const EditorScreen()));
+    }
+
+    final hasScript = p?['script'] != null;
     if (wide) {
       return CallbackShortcuts(
         bindings: {
@@ -137,7 +183,7 @@ class _ProjectScreenState extends State<ProjectScreen> {
           autofocus: true,
           child: Scaffold(
             appBar: AppBar(
-              leading: BackButton(onPressed: () { s.close(); Navigator.pop(context); s.refreshProjects(); }),
+              leading: BackButton(onPressed: () => _leave(s)),
               title: Row(
                 children: [
                   const BrandMark(size: 26),
@@ -145,7 +191,10 @@ class _ProjectScreenState extends State<ProjectScreen> {
                   Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800))),
                 ],
               ),
-              actions: [menu],
+              actions: [
+                if (hasScript) Padding(padding: const EdgeInsets.only(right: 8), child: FilledButton.tonalIcon(onPressed: openEditor, icon: const Icon(Icons.movie_edit), label: const Text('Editor'))),
+                menu,
+              ],
             ),
             body: Row(children: [
               SizedBox(width: 248, child: _Sidebar(step: step, statuses: statuses, onTap: go)),
@@ -157,9 +206,10 @@ class _ProjectScreenState extends State<ProjectScreen> {
       );
     }
     return PopScope(
-      onPopInvokedWithResult: (_, _) { s.close(); s.refreshProjects(); },
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) { if (!didPop) _leave(s); },
       child: Scaffold(
-        appBar: AppBar(title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800)), actions: [menu]),
+        appBar: AppBar(title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800)), actions: [if (hasScript) IconButton(tooltip: 'Editor', onPressed: openEditor, icon: const Icon(Icons.movie_edit)), menu]),
         body: body,
         bottomNavigationBar: NavigationBar(
           selectedIndex: step.index,
@@ -213,7 +263,7 @@ class _Sidebar extends StatelessWidget {
                       editSlug: s.slug,
                       initialBrief: p?['brief'] as Json?,
                       initialStyle: p?['style'] as String?,
-                      initialFormat: p?['format'] as String?,
+                      initialFormat: formatIdOf(p?['format']),
                     ),
                   ),
                 );

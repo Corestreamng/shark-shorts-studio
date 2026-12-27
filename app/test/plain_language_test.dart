@@ -13,6 +13,7 @@ const plainFiles = [
   'lib/screens/steps/script_step.dart',
   'lib/screens/steps/voice_step.dart',
   'lib/screens/steps/pictures_step.dart',
+  'lib/screens/steps/scene_studio.dart',
   'lib/screens/steps/video_step.dart',
   'lib/screens/steps/publish_step.dart',
   'lib/screens/steps/review_card.dart',

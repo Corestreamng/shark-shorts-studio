@@ -5,7 +5,7 @@
  * providers.llm in config:  "auto" (default chain) | "claude-cli" | "claude-cli,gemini" (explicit chain)
  */
 import { homedir, tmpdir } from "node:os";
-import { existsSync, readFileSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { hasBin, runAsync } from "../lib/util.ts";
 import { extractJson } from "../pipeline/validate.ts";
@@ -238,6 +238,11 @@ export class QuotaError extends Error { transient = false; quota = true; }
 export const isQuota = (s: string) => /hit your .{0,20}limit|usage limit|quota exceeded|exceeded your current quota|RESOURCE_EXHAUSTED|insufficient_quota|credit[s]? balance|too low to continue/i.test(s);
 export const isTransient = (s: string) => !isQuota(s) && /\b(429|5\d\d|529)\b|rate.?limit|overloaded|timeout|timed out|ECONNRESET|ETIMEDOUT|EAI_AGAIN|socket hang up|network|temporarily|try again/i.test(s);
 const sleep = (ms: number) => new Promise(res => setTimeout(res, ms));
+/** Token counts per model call, one JSON line each, for whoever set STUDIO_USAGE_FILE (the SaaS backend). */
+export function recordUsage(provider: string, model: string, input: unknown, output: unknown) {
+  const f = process.env.STUDIO_USAGE_FILE;
+  if (f) appendFileSync(f, JSON.stringify({ provider, model, input: Number(input) || 0, output: Number(output) || 0 }) + "\n");
+}
 /** Backoff for transient provider errors (ms). Override with LLM_RETRY_MS="1000,2000" (tests use "0"). */
 const backoff = () => (process.env.LLM_RETRY_MS ?? "15000,60000,180000").split(",").map(Number).filter(n => n >= 0);
 
@@ -252,7 +257,8 @@ registerProvider({
       signal: AbortSignal.timeout(45_000),
     });
     if (!res.ok) throw new Error(`Anthropic API ${res.status}: ${(await res.text()).slice(0, 300)}`);
-    const b = await res.json() as { content: { type: string; text?: string }[] };
+    const b = await res.json() as { content: { type: string; text?: string }[]; usage?: { input_tokens?: number; output_tokens?: number } };
+    recordUsage("anthropic", process.env.SCRIPT_MODEL ?? "claude-sonnet-5-5", b.usage?.input_tokens, b.usage?.output_tokens);
     return b.content.filter(x => x.type === "text").map(x => x.text).join("");
   },
 });
@@ -280,7 +286,8 @@ registerProvider({
         signal: AbortSignal.timeout(45_000),
       });
       if (res.ok) {
-        const j = await res.json() as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
+        const j = await res.json() as { candidates?: { content?: { parts?: { text?: string }[] } }[]; usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number; thoughtsTokenCount?: number } };
+        recordUsage("gemini", model, j.usageMetadata?.promptTokenCount, (j.usageMetadata?.candidatesTokenCount ?? 0) + (j.usageMetadata?.thoughtsTokenCount ?? 0));
         return j.candidates?.[0]?.content?.parts?.map(p => p.text ?? "").join("") ?? "";
       }
       const body = (await res.text()).slice(0, 400);
@@ -407,7 +414,8 @@ registerProvider({
           signal: AbortSignal.timeout(150_000),
         });
         if (res.ok) {
-          const j = await res.json() as { choices?: { message?: { content?: string } }[] };
+          const j = await res.json() as { choices?: { message?: { content?: string } }[]; usage?: { prompt_tokens?: number; completion_tokens?: number } };
+          recordUsage("openai", m, j.usage?.prompt_tokens, j.usage?.completion_tokens);
           return j.choices?.[0]?.message?.content ?? "";
         }
         const detail = (await res.text()).slice(0, 350);
@@ -444,7 +452,12 @@ registerProvider({
 
 registerProvider({
   id: "mock", label: "Offline mock", available: () => true,
-  async complete(r) { if (!r.mock) throw new Error("mock provider has nothing to return"); return JSON.stringify(r.mock()); },
+  async complete(r) {
+    if (!r.mock) throw new Error("mock provider has nothing to return");
+    const text = JSON.stringify(r.mock());
+    recordUsage("mock", "mock", Math.ceil((r.system.length + r.user.length) / 4), Math.ceil(text.length / 4));   // so allowances can be tested offline
+    return text;
+  },
 });
 
 // ---- chain resolution

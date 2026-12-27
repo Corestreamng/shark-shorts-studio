@@ -1,0 +1,15 @@
+{
+  "name": "shark-shorts-studio/saas",
+  "description": "SaaS backend: accounts, projects, job queue, admin and CMS. Runs on cPanel.",
+  "type": "project",
+  "license": "proprietary",
+  "require": {
+    "php": ">=8.1",
+    "ext-pdo_mysql": "*",
+    "ext-curl": "*",
+    "ext-sodium": "*",
+    "vlucas/phpdotenv": "^5.6",
+    "phpmailer/phpmailer": "^7.0"
+  },
+  "autoload": { "psr-4": { "App\\": "src/" } }
+}

@@ -107,7 +107,7 @@ jobs:
       - name: boots and answers with a token
         run: |
           docker run -d --name studio-ci -p 8787:8787 -e STUDIO_TOKEN=ci-token-0123456789abcdef shark-shorts-studio:ci
-          for i in $(seq 1 30); do curl -sf "http://127.0.0.1:8787/api/settings?token=ci-token-0123456789abcdef" -o /tmp/s.json && break; sleep 2; done
+          for i in $(seq 1 30); do curl -sf -H "Authorization: Bearer ci-token-0123456789abcdef" "http://127.0.0.1:8787/api/settings" -o /tmp/s.json && break; sleep 2; done
           docker logs studio-ci | tail -20
           python3 -c "import json; j=json.load(open('/tmp/s.json')); assert j['kokoro']['installed'], 'kokoro missing'; print('settings ok, tts =', j['config']['providers']['tts'])"
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8787/api/settings)" = 401

@@ -524,10 +524,12 @@
         var pal = K.palette();
         var info = { W: cw, H: ch, D: dur, colors: pal, rng: K.rng(opts.seed || 42), ease: K.ease };
         var state = { p: 0 };
+        var loggedErr = false;
         var paint = function (p) {
+          info.rng = K.rng(opts.seed || 42);
           ctx.save();
           if (opts.clear !== false) ctx.clearRect(0, 0, cw, ch);
-          try { fn(ctx, p, p * dur, info); } catch (e) { console.error("canvas2d", sid, e); }
+          try { fn(ctx, p, p * dur, info); } catch (e) { if (!loggedErr) { loggedErr = true; console.error("canvas2d", sid, e); } }
           ctx.restore();
         };
         paint(0);

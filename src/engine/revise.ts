@@ -14,6 +14,20 @@ export interface ReviseRequest {
 }
 export interface Proposal { proposal: Script; changes: Change[]; provider: string; repaired: boolean; warnings: string[]; reverted: string[] }
 
+/** A scoped edit keeps out-of-scope scenes as they were, so a lock or cast member they still use must survive too. */
+function keepReferenced(out: Script, current: Script, warnings: string[]) {
+  const used = new Set(out.scenes.flatMap(s => s.visual.uses ?? []));
+  for (const l of current.locks ?? []) if (used.has(l.id) && !out.locks?.some(x => x.id === l.id)) {
+    (out.locks ??= []).push(l);
+    warnings.push(`Kept the "${l.label}" lock because another scene still uses it.`);
+  }
+  const speakers = new Set(out.scenes.flatMap(s => (s.lines ?? []).map(x => x.speaker)));
+  for (const c of current.cast ?? []) if (speakers.has(c.id) && !out.cast?.some(x => x.id === c.id)) {
+    (out.cast ??= []).push(c);
+    warnings.push(`Kept ${c.name} in the cast because another scene still uses that voice.`);
+  }
+}
+
 /**
  * Ask the LLM for an edit and return a *proposal* — nothing is written. Anything the model changed outside the
  * requested scope is mechanically reverted, so a scoped edit can never touch other scenes.
@@ -50,6 +64,7 @@ export async function reviseScript(pr: Project, current: Script, req: ReviseRequ
   }
   out.format = current.format;
   const warnings: string[] = [];
+  if (scoped) keepReferenced(out, current, warnings);
   const open = out.hook.toLowerCase().replace(/[.!?]$/, "").slice(0, 12);
   if (!out.scenes[0].narration.toLowerCase().startsWith(open)) warnings.push("Scene 1 no longer opens with the hook.");
   return { proposal: out, changes: diffScripts(current, out), provider, repaired, warnings, reverted };

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../api.dart';
 import '../main.dart';
 import '../widgets/common.dart';
+import '../widgets/plain_checks.dart';
 import '../widgets/video_opener.dart';
 import 'resources_screen.dart';
 import 'settings/ai_writer_tab.dart';
@@ -404,14 +405,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Section(
         title: 'Interface mode',
-        help: 'Simple mode hides raw prompts, continuity locks, and technical logs. Errors, warnings, and live progress are always visible.',
-        child: SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: Text(s.proMode ? 'Pro mode (all controls visible)' : 'Simple mode (streamlined)'),
-          subtitle: Text(s.proMode ? 'Shows prompts, locks, raw logs, and engine badges.' : 'Best for fast, everyday video creation.'),
-          value: s.proMode,
-          onChanged: s.setProMode,
-        ),
+        help: 'Errors, warnings and progress are always shown in both.',
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          SegmentedButton<bool>(
+            segments: const [ButtonSegment(value: false, label: Text('Simple')), ButtonSegment(value: true, label: Text('Pro'))],
+            selected: {s.proMode},
+            showSelectedIcon: false,
+            onSelectionChanged: (v) => s.setProMode(v.first),
+          ),
+          const SizedBox(height: 6),
+          Text(s.proMode ? 'Every control, including full instructions, logs and scoring.' : 'Just what you need to make a video.'),
+        ]),
       ),
       const SizedBox(height: 12),
       Section(
@@ -421,7 +425,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
             : 'Complete the items below to start making real videos.',
         trailing: Pill(d['ready'] == true ? 'Ready' : 'Needs setup', color: d['ready'] == true ? Palette.ok : Palette.warn),
         child: Column(children: [
-          for (final c in checks)
+          // Simple shows only what is left to do, in everyday words.
+          for (final c in s.proMode ? checks : checks.where((c) => c['ok'] != true && c['required'] == true))
             ListTile(
               dense: true,
               contentPadding: EdgeInsets.zero,
@@ -429,8 +434,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 c['ok'] == true ? Icons.check_circle : (c['required'] == true ? Icons.error_outline : Icons.info_outline),
                 color: c['ok'] == true ? Palette.ok : (c['required'] == true ? Palette.warn : t.colorScheme.outline),
               ),
-              title: Text('${c['label']}'),
-              subtitle: c['ok'] == true || c['hint'] == null ? null : Text('${c['hint']}'),
+              title: Text(s.proMode ? '${c['label']}' : plainCheck(c).$1),
+              subtitle: c['ok'] == true || c['hint'] == null ? null : Text(s.proMode ? '${c['hint']}' : plainCheck(c).$2),
               trailing: c['ok'] == true ? null : _fixButtonFor('${c['label']}'),
             ),
         ]),
@@ -459,13 +464,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget? _fixButtonFor(String label) {
     final l = label.toLowerCase();
     if (l.contains('script') || l.contains('llm') || l.contains('ai')) {
-      return TextButton(onPressed: () => setState(() => section = _SettingsSection.ai), child: const Text('Fix AI →'));
+      return TextButton(onPressed: () => setState(() => section = _SettingsSection.ai), child: const Text('Fix AI'));
     }
     if (l.contains('voice') || l.contains('kokoro') || l.contains('piper')) {
-      return TextButton(onPressed: () => setState(() => section = _SettingsSection.voice), child: const Text('Fix Voice →'));
+      return TextButton(onPressed: () => setState(() => section = _SettingsSection.voice), child: const Text('Fix Voice'));
     }
     if (l.contains('chrome') || l.contains('browser') || l.contains('ffmpeg')) {
-      return TextButton(onPressed: _openResources, child: const Text('Resources →'));
+      return TextButton(onPressed: _openResources, child: const Text('Resources'));
     }
     return null;
   }

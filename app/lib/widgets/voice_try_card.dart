@@ -15,7 +15,12 @@ String firstLines(String narration, {int maxChars = 220}) {
 /// "Hear your own words": pick a narrator and a speed, listen to YOUR script, and only keep it if you like it.
 /// Trying never changes the project; nothing is saved until the person taps "Use this voice".
 class VoiceTryCard extends StatefulWidget {
-  const VoiceTryCard({super.key, required this.text, required this.settings, required this.hear, required this.save, this.onSaved});
+  const VoiceTryCard({super.key, required this.text, required this.settings, required this.hear, required this.save, this.onSaved, this.current, this.saveForVideo});
+
+  /// The narrator this video uses now, when it differs from the studio-wide one.
+  final String? current;
+  /// Keep the choice for this video only.
+  final Future<void> Function(String voice)? saveForVideo;
 
   /// What to say (first lines of the script).
   final String text;
@@ -47,7 +52,7 @@ class _VoiceTryCardState extends State<VoiceTryCard> {
   @override
   void initState() {
     super.initState();
-    saved = '${((widget.settings['config'] as Json?)?['voice'] as Json?)?['kokoroVoice'] ?? 'af_heart'}';
+    saved = widget.current ?? '${((widget.settings['config'] as Json?)?['voice'] as Json?)?['kokoroVoice'] ?? 'af_heart'}';
     voice = saved;
   }
 
@@ -67,10 +72,14 @@ class _VoiceTryCardState extends State<VoiceTryCard> {
     }
   }
 
-  Future<void> _use() async {
+  Future<void> _use({bool everywhere = true}) async {
     setState(() => busy = true);
     try {
-      await widget.save(voice, speed);
+      if (everywhere) {
+        await widget.save(voice, speed);
+      } else {
+        await widget.saveForVideo!(voice);
+      }
       if (mounted) toast(context, 'Saved. Your narration will be recorded again with this voice.');
       widget.onSaved?.call();
     } on ApiException catch (e) {
@@ -86,7 +95,7 @@ class _VoiceTryCardState extends State<VoiceTryCard> {
     final list = voices.contains(voice) ? voices : [voice, ...voices];
     return Section(
       title: 'Hear your own words',
-      help: 'Try voices and speeds on your script. Nothing changes until you tap "Use this voice".',
+      help: widget.saveForVideo == null ? 'Try voices and speeds on your script. "Use this voice" makes it the narrator for all your videos.' : 'Try voices and speeds on your script. Nothing changes until you choose.',
       trailing: changed ? Pill('Trying: not saved yet', color: Palette.warn) : null,
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Container(
@@ -120,7 +129,9 @@ class _VoiceTryCardState extends State<VoiceTryCard> {
             label: Text(busy ? 'One moment…' : hasHeard ? 'Hear it again' : 'Hear it'),
           ),
           if (changed)
-            FilledButton(onPressed: busy ? null : _use, child: const Text('Use this voice')),
+            FilledButton(onPressed: busy ? null : () => _use(everywhere: widget.saveForVideo == null), child: const Text('Use this voice')),
+          if (changed && widget.saveForVideo != null)
+            OutlinedButton(onPressed: busy ? null : _use, child: const Text('Make it my default')),
           if (changed)
             TextButton(onPressed: busy ? null : () => setState(() { voice = saved; speed = 1.0; }), child: const Text('Back to the current voice')),
         ]),

@@ -77,7 +77,8 @@ class _VoiceStepState extends State<VoiceStep> {
     if (api == null || s.slug == null) return;
     setState(() => savingCast = true);
     try {
-      final next = jsonDecode(jsonEncode(script)) as Json;
+      await s.flushEdits();
+      final next = jsonDecode(jsonEncode(s.project!['script'] ?? script)) as Json;
       final cast = ((next['cast'] as List?) ?? const []).cast<Json>();
       for (final c in cast) {
         if (c['id'] == speakerId) {
@@ -107,6 +108,13 @@ class _VoiceStepState extends State<VoiceStep> {
     final range = (fmt['targetSeconds'] as List).cast<num>();
     final total = (timing?['total'] as num?)?.toDouble();
     Json? node(String id) => s.nodes.cast<Json?>().firstWhere((n) => n!['id'] == id, orElse: () => null);
+    final ids = [for (final sc in ((script?['scenes'] as List?) ?? const []).cast<Json>()) '${sc['id']}'];
+    final waiting = ids.where((id) => node('voice:$id')?['status'] != 'fresh').toList();
+    // One reason shared by every waiting line is said once, above the list.
+    final reasons = {for (final id in waiting) ((node('voice:$id')?['reasons'] as List?)?.join(' ') ?? 'Not recorded yet')};
+    final shared = waiting.length > 1 && reasons.length == 1 ? reasons.first : null;
+    // A measured length only means something while the recording matches the script.
+    final current = waiting.isEmpty && total != null;
 
     return ListView(padding: const EdgeInsets.only(bottom: 40), children: [
       Constrained(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -137,7 +145,12 @@ class _VoiceStepState extends State<VoiceStep> {
         ],
         if (script != null && settings != null && ((settings!['kokoro'] as Json?)?['installed'] == true) && tts == 'kokoro') ...[
           VoiceTryCard(
-            key: ValueKey('try-${settings!['config']?['voice']?['kokoroVoice']}'),
+            key: ValueKey('try-${settings!['config']?['voice']?['kokoroVoice']}-${(p['brief'] as Json?)?['kokoroVoice']}'),
+            current: (p['brief'] as Json?)?['kokoroVoice'] as String?,
+            saveForVideo: (voice) async {
+              await s.api!.setNarrator(s.slug!, voice);
+              await s.reload();
+            },
             text: firstLines(((script['scenes'] as List).cast<Json>().take(2).map((x) => '${x['narration']}')).join(' ')),
             settings: settings!,
             hear: (voice, speed) async {
@@ -150,6 +163,7 @@ class _VoiceStepState extends State<VoiceStep> {
             save: (voice, speed) async {
               final api = s.api!;
               await api.saveSettings({'providers': {'tts': 'kokoro'}, 'voice': {'kokoroVoice': voice}});
+              if ((p['brief'] as Json?)?['kokoroVoice'] != null) await api.setNarrator(s.slug!, null);
               if (speed != 1.0) {
                 final cur = ((settings!['pace'] as Json?)?['current'] as Json?) ?? const {};
                 await api.savePace({...cur, 'lengthScale': ((cur['lengthScale'] as num?) ?? 1.0).toDouble() * speed});
@@ -166,14 +180,30 @@ class _VoiceStepState extends State<VoiceStep> {
           Section(
             title: 'Narration',
             help: 'Each part is recorded on its own. Change one line and only that part is recorded again.',
-            trailing: total == null ? null : Pill('${total.toStringAsFixed(1)}s', color: total >= range[0] * 0.9 && total <= range[1] * 1.1 ? Palette.ok : Palette.warn),
+            trailing: !current ? null : Pill('${total.toStringAsFixed(1)}s', color: total >= range[0] * 0.9 && total <= range[1] * 1.1 ? Palette.ok : Palette.warn),
             child: Column(children: [
               if (tts == 'silent')
-                _Warn('No voice is selected, so the video would be silent.', action: 'Choose voice', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsScreen()))),
-              if (total != null && (total < range[0] * 0.9 || total > range[1] * 1.1))
-                _Warn('Length ${total.toStringAsFixed(0)}s is outside the ${range[0]}–${range[1]}s best range for this kind of video.'),
+                _Warn('No voice is selected, so the video would be silent.', action: s.isSaas ? null : 'Choose voice', onTap: s.isSaas ? null : () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsScreen()))),
+              if (current && (total < range[0] * 0.9 || total > range[1] * 1.1))
+                _Warn(
+                  'Length ${total.toStringAsFixed(0)}s is outside the ${range[0]}–${range[1]}s best range for this kind of video.',
+                  action: total > range[1] ? 'Shorten it' : 'Lengthen it',
+                  onTap: () => showSheet(context, (_) => ReviseSheet(
+                        allowGlobal: true,
+                        title: total > range[1] ? 'Shorten the script' : 'Lengthen the script',
+                        initial: '${total > range[1] ? 'Shorten' : 'Lengthen'} the spoken lines so the whole video runs about ${((range[0] + range[1]) / 2).round()} seconds instead of ${total.round()}. Keep every fact and the meaning.',
+                      )),
+                ),
+              if (shared != null) _Warn('${waiting.length} lines need recording. $shared'),
+              if (current) Align(alignment: Alignment.centerLeft, child: TextButton.icon(onPressed: () => player.playUrl(s.api!.voiceClipUrl(s.slug!, 'all', ++plays)), icon: const Icon(Icons.play_circle_outline), label: const Text('Play the whole narration'))),
               for (final sc in (script['scenes'] as List).cast<Json>())
                 _SceneRow(
+                  quiet: shared != null,
+                  onHear: node('voice:${sc['id']}')?['status'] == 'fresh' ? () => player.playUrl(s.api!.voiceClipUrl(s.slug!, '${sc['id']}', ++plays)) : null,
+                  onEdit: () {
+                    s.showScene('${sc['id']}');
+                    go(StepId.script);
+                  },
                   sc: sc,
                   cast: ((script['cast'] as List?) ?? const []).cast<Json>(),
                   node: node('voice:${sc['id']}'),
@@ -181,9 +211,8 @@ class _VoiceStepState extends State<VoiceStep> {
                 ),
               const SizedBox(height: 12),
               Row(children: [
-                Expanded(child: FilledButton.icon(onPressed: s.busy ? null : () => runStage(context, 'voice'), icon: const Icon(Icons.record_voice_over), label: Text(s.busy ? 'Working…' : 'Voice what changed'))),
-                const SizedBox(width: 8),
-                Text('Voice: ${tts == 'kokoro' ? 'free natural voice' : tts}', style: t.textTheme.bodySmall),
+                Expanded(child: FilledButton.icon(onPressed: s.busy ? null : () => runStage(context, 'voice'), icon: const Icon(Icons.record_voice_over), label: Text(s.busy ? 'Working…' : waiting.isEmpty ? 'Everything is recorded' : 'Record ${waiting.length} line${waiting.length == 1 ? '' : 's'}'))),
+                if (s.proMode) ...[const SizedBox(width: 8), Text('Voice: ${tts == 'kokoro' ? 'free natural voice' : tts}', style: t.textTheme.bodySmall)],
               ]),
             ]),
           ),
@@ -294,7 +323,10 @@ class _CastVoicesCard extends StatelessWidget {
 }
 
 class _SceneRow extends StatelessWidget {
-  const _SceneRow({required this.sc, required this.cast, required this.node, required this.seconds});
+  const _SceneRow({this.quiet = false, required this.sc, required this.cast, required this.node, required this.seconds, required this.onHear, required this.onEdit});
+  final VoidCallback? onHear;
+  final VoidCallback onEdit;
+  final bool quiet;
   final Json sc;
   final List<Json> cast;
   final Json? node;
@@ -329,8 +361,10 @@ class _SceneRow extends StatelessWidget {
             const SizedBox(height: 4),
           ],
           Text('${sc['narration']}'),
-          Text(fresh ? '${seconds?.toStringAsFixed(1) ?? '–'}s · up to date' : ((node?['reasons'] as List?)?.join(' ') ?? 'Not voiced yet'), style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant)),
+          if (fresh || !quiet) Text(fresh ? '${seconds?.toStringAsFixed(1) ?? '–'}s · up to date' : ((node?['reasons'] as List?)?.join(' ') ?? 'Not recorded yet'), style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant)),
         ])),
+        if (onHear != null) IconButton(tooltip: 'Play this line', visualDensity: VisualDensity.compact, icon: const Icon(Icons.play_arrow), onPressed: onHear),
+        IconButton(tooltip: 'Edit line', visualDensity: VisualDensity.compact, icon: const Icon(Icons.edit_outlined, size: 18), onPressed: onEdit),
       ]),
     );
   }

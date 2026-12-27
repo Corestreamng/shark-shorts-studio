@@ -50,7 +50,7 @@ Version: $VERSION
 Section: video
 Priority: optional
 Architecture: $DEB_ARCH
-Depends: libgtk-3-0, libgl1, libstdc++6
+Depends: libgtk-3-0, libgl1, libstdc++6, libasound2 | libasound2t64, libpulse0, libdrm2, libgbm1, liblz4-1, liblzma5, libfribidi0, libwayland-client0, libx11-xcb1
 Maintainer: walshak & Corestreamng <https://github.com/Corestreamng/shark-shorts-studio>
 Description: Shark Shorts Studio — script-to-video studio for explainers and shorts
  Complete desktop app with bundled Node.js, FFmpeg, and local voice runtime.
@@ -71,6 +71,7 @@ if command -v rpmbuild >/dev/null 2>&1; then
 %global debug_package %{nil}
 %define _binary_payload w4.gzdio
 AutoReqProv: no
+Requires:       gtk3, alsa-lib, pulseaudio-libs, libdrm, mesa-libgbm, lz4-libs, xz-libs, fribidi, libwayland-client
 
 Name:           shark-shorts-studio
 Version:        ${VERSION//-/.}

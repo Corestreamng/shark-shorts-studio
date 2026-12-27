@@ -24,7 +24,7 @@ import type { Script } from "../types.ts";
 
 export const STAGES = ["build", "draft", "script", "review", "polish", "compare", "variants", "voice", "visuals", "compose", "look", "render", "qa", "meta", "benchmark"] as const;
 export type Stage = (typeof STAGES)[number];
-const PAID_STAGES = new Set(["build", "draft", "voice", "visuals"]);
+const PAID_STAGES = new Set(["build", "draft", "voice", "visuals", "redraw"]);
 
 export class PaidConfirmRequired extends Error {
   estimate: Estimate;

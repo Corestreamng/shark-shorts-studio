@@ -15,7 +15,8 @@ import 'style_picker.dart';
 /// the style picker and a live preview of each style's short sample clip.
 /// When [editSlug] is provided, it edits the existing project's brief in place instead of creating a new one.
 class CreateShortPage extends StatefulWidget {
-  const CreateShortPage({super.key, this.initialStyle, this.initialFormat, this.editSlug, this.initialBrief});
+  const CreateShortPage({super.key, this.initialStyle, this.initialFormat, this.editSlug, this.initialBrief, this.initialTopic});
+  final String? initialTopic;
   final String? initialStyle;
   final String? initialFormat;
   final String? editSlug;
@@ -31,6 +32,7 @@ class _CreateShortPageState extends State<CreateShortPage> {
   late String format = widget.initialBrief?['format'] as String? ?? widget.initialFormat ?? 'explainer';
   late String? style = widget.initialBrief?['style'] as String? ?? widget.initialStyle;
   late String? dramaStyle = widget.initialBrief?['dramaStyle'] as String?;
+  bool moreOptions = false;
   late int durationSeconds = (widget.initialBrief?['durationSeconds'] as num?)?.round() ?? 60;
   late String? narrativeMode = widget.initialBrief?['narrativeMode'] as String?;
   late String visualEngine = (widget.initialBrief?['visualEngine'] as String?) ?? 'auto';
@@ -53,6 +55,27 @@ class _CreateShortPageState extends State<CreateShortPage> {
     (120, '2 min'),
   ];
 
+  /// Which kind of video an idea reads like. A starting guess the person can change.
+  static String guessFormat(String idea) {
+    final s = idea.toLowerCase();
+    bool has(String pattern) => RegExp(pattern).hasMatch(s);
+    if (has(r'^how (to|do i|can i)\b|\b(tips|ways to|step by step)\b')) return 'howto';
+    if (has(r'\b(myth|legend|goddess|god of|spirit|dragon)\b')) return 'mythic';
+    if (has(r'\b(betray\w*|heiress|revenge|billionaire|divorce|affair)\b')) return 'drama';
+    if (has(r'\b(story|tale|who never|once upon|learned to)\b')) return 'animated-story';
+    if (has(r'\b(why did|how did|history|ancient|before \w+ (were|was)|invented|century)\b')) return 'stickman-doc';
+    return 'explainer';
+  }
+
+  /// Off once the person chooses a kind or a look themselves, and for anything that already has one.
+  late bool autoFormat = widget.editSlug == null && widget.initialStyle == null && widget.initialFormat == null;
+
+  void _guess() {
+    if (!autoFormat || catalog == null || (Scope.maybeOf(context)?.proMode ?? false)) return;
+    final f = guessFormat(topic.text);
+    if (f != format && formats.any((x) => x['id'] == f)) setState(() { style = null; _pickFormat(f); });
+  }
+
   static const ideas = {
     'explainer': ['how noise-cancelling headphones work', 'the new iPhone Action Button, explained', 'what this paper found about sleep'],
     'howto': ['how to peel garlic in 10 seconds', 'why your phone battery dies fast', 'fold a fitted sheet properly'],
@@ -66,6 +89,7 @@ class _CreateShortPageState extends State<CreateShortPage> {
   void initState() {
     super.initState();
     final b = widget.initialBrief;
+    if (widget.initialTopic != null) topic.text = widget.initialTopic!;
     if (b != null) {
       topic.text = '${b['topic'] ?? ''}';
       notes.text = '${b['notes'] ?? ''}';
@@ -75,6 +99,7 @@ class _CreateShortPageState extends State<CreateShortPage> {
         customSec.text = '$sec';
       }
     }
+    topic.addListener(_guess);
     _load();
   }
 
@@ -100,7 +125,7 @@ class _CreateShortPageState extends State<CreateShortPage> {
       setState(() {
         catalog = c;
         kokoroVoices = voices;
-        if (widget.initialStyle != null) {
+        if (widget.initialStyle != null && !_isEditing) {
           final stObj = ((c['artStyles'] as List?) ?? []).cast<Json>().where((x) => x['id'] == widget.initialStyle).firstOrNull;
           final fmts = ((stObj?['formats'] as List?) ?? const []).cast<String>();
           if (fmts.isNotEmpty && !fmts.contains(format)) format = fmts.first;
@@ -111,6 +136,7 @@ class _CreateShortPageState extends State<CreateShortPage> {
           if (ok.contains(widget.initialStyle)) style = widget.initialStyle;
         }
       });
+      _guess();
     } on ApiException catch (e) {
       if (mounted) setState(() => loadError = e.message);
     }
@@ -149,7 +175,7 @@ class _CreateShortPageState extends State<CreateShortPage> {
         final prevTopic = '${prev['topic'] ?? ''}'.trim();
         final prevNotes = '${prev['notes'] ?? ''}'.trim();
         final prevFormat = '${prev['format'] ?? format}';
-        final prevDuration = (prev['durationSeconds'] as num?)?.round();
+        final prevDuration = (prev['durationSeconds'] as num?)?.round() ?? 60;
         final prevStyle = prev['style'] as String?;
         final prevDrama = prev['dramaStyle'] as String?;
         final prevMode = prev['narrativeMode'] as String?;
@@ -170,8 +196,8 @@ class _CreateShortPageState extends State<CreateShortPage> {
           notes: nextNotes.isEmpty ? null : nextNotes,
           format: format,
           style: style,
-          dramaStyle: dramaStyle,
-          durationSeconds: durationSeconds,
+          dramaStyle: dramaStyle ?? '', // empty clears it
+          durationSeconds: durationSeconds == prevDuration ? null : durationSeconds, // null leaves it alone
           narrativeMode: narrativeMode,
           visualEngine: visualEngine,
           skipAutoReview: skipAutoReview,
@@ -244,6 +270,33 @@ class _CreateShortPageState extends State<CreateShortPage> {
     }
   }
 
+  Widget _formatSection(BuildContext context) {
+    final t = Theme.of(context);
+    return Section(
+                title: 'Format',
+                help: 'The kind of story shapes how it is written, paced and drawn.',
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  LayoutBuilder(builder: (c, box) {
+                    final cols = box.maxWidth > 620 ? 2 : 1;
+                    final w = (box.maxWidth - (cols - 1) * 10) / cols;
+                    return Wrap(spacing: 10, runSpacing: 10, children: [
+                      for (final f in formats)
+                        SizedBox(width: w, child: _FormatTile(f: f, selected: format == f['id'], onTap: () => setState(() { autoFormat = false; _pickFormat(f['id'] as String); }))),
+                    ]);
+                  }),
+                  if (needsDrama) ...[
+                    const SizedBox(height: 18),
+                    Row(children: [
+                      Text('What kind of story?', style: t.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+                      if (format != 'drama') ...[const SizedBox(width: 8), const Pill('optional')],
+                    ]),
+                    const SizedBox(height: 8),
+                    DramaStylePicker(catalog: catalog!, selected: dramaStyle, allowNone: format != 'drama', onPick: (id) => setState(() => dramaStyle = id)),
+                  ],
+                ]),
+              );
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context);
@@ -260,6 +313,7 @@ class _CreateShortPageState extends State<CreateShortPage> {
     final styles = artStylesFor(catalog, format);
     final sel = styles.where((s) => s['id'] == style).firstOrNull;
     final proMode = Scope.of(context).proMode;
+    final allOptions = proMode || _isEditing || moreOptions;
     final summary = [if (sel != null) '${sel['label']}', '${fmt?['label'] ?? format}', '${durationSeconds}s'].join(' · ');
     return Scaffold(
       appBar: AppBar(
@@ -307,7 +361,7 @@ class _CreateShortPageState extends State<CreateShortPage> {
                         selected: durationSeconds == sec && customSec.text.isEmpty,
                         onSelected: (_) => setState(() { durationSeconds = sec; customSec.clear(); }),
                       ),
-                    if (proMode)
+                    if (allOptions)
                       SizedBox(
                         width: 112,
                         child: TextField(
@@ -323,50 +377,18 @@ class _CreateShortPageState extends State<CreateShortPage> {
                   ]),
                 ]),
               ),
-              const SizedBox(height: 16),
-              Section(
-                title: 'Format',
-                help: 'The kind of story shapes how it is written, paced and drawn.',
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  LayoutBuilder(builder: (c, box) {
-                    final cols = box.maxWidth > 620 ? 2 : 1;
-                    final w = (box.maxWidth - (cols - 1) * 10) / cols;
-                    return Wrap(spacing: 10, runSpacing: 10, children: [
-                      for (final f in formats)
-                        SizedBox(width: w, child: _FormatTile(f: f, selected: format == f['id'], onTap: () => setState(() => _pickFormat(f['id'] as String)))),
-                    ]);
-                  }),
-                  if (needsDrama) ...[
-                    const SizedBox(height: 18),
-                    Row(children: [
-                      Text('What kind of story?', style: t.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
-                      if (format != 'drama') ...[const SizedBox(width: 8), const Pill('optional')],
-                    ]),
-                    const SizedBox(height: 8),
-                    DramaStylePicker(catalog: catalog!, selected: dramaStyle, allowNone: format != 'drama', onPick: (id) => setState(() => dramaStyle = id)),
-                  ],
-                ]),
-              ),
-              const SizedBox(height: 16),
-              Section(
-                title: 'Style & preview',
-                help: 'Pick the look for your short. Watch a 5-second sample clip to see how each style moves before you choose.',
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  if (sel != null) ...[
-                    _StylePreviewCard(style: sel),
-                    const SizedBox(height: 16),
-                  ],
-                  ArtStylePicker(
-                    catalog: catalog!,
-                    format: format,
-                    selected: style,
-                    recommended: fmt?['defaultStyle'] as String?,
-                    onPick: (id) => setState(() => style = id),
-                    onCatalogRefresh: _load,
+              if (!proMode && !_isEditing) ...[
+                const SizedBox(height: 8),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    onPressed: () => setState(() => moreOptions = !moreOptions),
+                    icon: Icon(moreOptions ? Icons.expand_less : Icons.expand_more),
+                    label: Text(moreOptions ? 'Fewer options' : 'More options: notes, characters, your own pictures'),
                   ),
-                ]),
-              ),
-              if (proMode || narrativeMode != null || visualEngine != 'auto' || skipAutoReview) ...[
+                ),
+              ],
+              if (allOptions) ...[
                 const SizedBox(height: 16),
                 Section(
                   title: 'Writing & quality controls',
@@ -433,7 +455,7 @@ class _CreateShortPageState extends State<CreateShortPage> {
                   ]),
                 ),
               ],
-              if (proMode || (_isEditing && (notes.text.isNotEmpty || assetsDir.text.isNotEmpty))) ...[
+              if (allOptions) ...[
                 const SizedBox(height: 16),
                 Section(
                   title: 'Script & voices',
@@ -450,7 +472,7 @@ class _CreateShortPageState extends State<CreateShortPage> {
                       onChanged: (v) => setState(() => conversation = v),
                     ),
                     const SizedBox(height: 12),
-                    Row(children: [
+                    if (!Scope.of(context).isSaas) Row(children: [
                       Expanded(child: TextField(controller: assetsDir, decoration: const InputDecoration(labelText: 'Pictures & clips folder (optional)', hintText: 'Folder of screenshots, GIFs, video clips or .md guides'))),
                       if (!kIsWeb) ...[
                         const SizedBox(width: 8),
@@ -473,6 +495,39 @@ class _CreateShortPageState extends State<CreateShortPage> {
                   ]),
                 ),
               ],
+              const SizedBox(height: 16),
+              if (proMode || _isEditing) _formatSection(context)
+              else Card(
+                margin: EdgeInsets.zero,
+                clipBehavior: Clip.antiAlias,
+                child: ExpansionTile(
+                  leading: const Icon(Icons.auto_awesome, color: Palette.seafoam),
+                  title: Text('Kind of video: ${fmt?['label'] ?? format}'),
+                  subtitle: Text(autoFormat ? 'Chosen from your idea. Tap to change it.' : 'Tap to change it.'),
+                  shape: const Border(),
+                  childrenPadding: const EdgeInsets.all(8),
+                  children: [_formatSection(context)],
+                ),
+              ),
+              const SizedBox(height: 16),
+              Section(
+                title: 'Style & preview',
+                help: 'Pick the look for your short. Watch a 5-second sample clip to see how each style moves before you choose.',
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  if (sel != null) ...[
+                    _StylePreviewCard(style: sel),
+                    const SizedBox(height: 16),
+                  ],
+                  _LookShortlist(
+                    catalog: catalog!,
+                    format: format,
+                    selected: style,
+                    recommended: fmt?['defaultStyle'] as String?,
+                    onPick: (id) => setState(() { autoFormat = false; style = id; }),
+                    onCatalogRefresh: _load,
+                  ),
+                ]),
+              ),
             ]),
           ),
         ),
@@ -485,15 +540,6 @@ class _CreateShortPageState extends State<CreateShortPage> {
 class _StageHeader extends StatelessWidget {
   const _StageHeader({required this.isEditing});
   final bool isEditing;
-
-  static const _stages = [
-    ('0', 'Brief'),
-    ('1', 'Script'),
-    ('2', 'Voice'),
-    ('3', 'Pictures'),
-    ('4', 'Video'),
-    ('5', 'Publish'),
-  ];
 
   @override
   Widget build(BuildContext context) {
@@ -515,29 +561,89 @@ class _StageHeader extends StatelessWidget {
           Text(
             isEditing
                 ? 'Changes here update this project directly — no duplicate project is created, and your existing script is kept until you rewrite it.'
-                : 'Give your short a title, pick the look you like and watch its sample clip. Then the studio walks you through Script, Voice, Pictures, Video and Publish.',
+                : 'Say what it is about and pick a look. You can change everything afterwards.',
             style: t.textTheme.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
           ),
-          const SizedBox(height: 14),
-          Wrap(spacing: 8, runSpacing: 8, children: [
-            for (var i = 0; i < _stages.length; i++)
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                decoration: BoxDecoration(
-                  color: i == 0 ? cs.primaryContainer.withValues(alpha: .7) : null,
-                  borderRadius: BorderRadius.circular(99),
-                  border: Border.all(color: i == 0 ? cs.primary : cs.outlineVariant, width: i == 0 ? 1.5 : 1),
-                ),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Text(_stages[i].$1, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: i == 0 ? cs.primary : cs.onSurfaceVariant, fontFeatures: const [FontFeature.tabularFigures()])),
-                  const SizedBox(width: 6),
-                  Text(_stages[i].$2, style: TextStyle(fontSize: 12.5, fontWeight: i == 0 ? FontWeight.w800 : FontWeight.w600, color: i == 0 ? cs.onSurface : cs.onSurfaceVariant)),
-                ]),
-              ),
-          ]),
         ]),
       ),
     );
+  }
+}
+
+/// A handful of looks to choose from; the whole gallery is one tap away.
+class _LookShortlist extends StatelessWidget {
+  const _LookShortlist({required this.catalog, required this.format, required this.selected, required this.recommended, required this.onPick, required this.onCatalogRefresh});
+  final Json catalog;
+  final String format;
+  final String? selected, recommended;
+  final ValueChanged<String> onPick;
+  final VoidCallback onCatalogRefresh;
+  static const _count = 6;
+
+  Future<void> _browse(BuildContext context) async {
+    final picked = await Navigator.of(context).push(MaterialPageRoute<String>(
+      builder: (c) => Scaffold(
+        appBar: AppBar(title: const Text('All looks')),
+        body: SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: ArtStylePicker(catalog: catalog, format: format, selected: selected, recommended: recommended, onCatalogRefresh: onCatalogRefresh, onPick: (id) => Navigator.pop(c, id)),
+        ),
+      ),
+    ));
+    if (picked != null) onPick(picked);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context);
+    final all = artStylesFor(catalog, format);
+    if (all.isEmpty) return Text('This format uses its own look.', style: t.textTheme.bodySmall);
+    final byId = {for (final s in all) '${s['id']}': s};
+    // What is chosen and what suits the format first, then looks that have a sample to watch.
+    final ids = <String>{
+      for (final id in [selected, recommended]) if (id != null && byId.containsKey(id)) id,
+      // Rendered samples show what a look really does; they beat plain title cards.
+      for (final s in all) if (s['hasPreview'] == true && s['explainerExample'] != null) '${s['id']}',
+      for (final s in all) if (s['hasPreview'] == true) '${s['id']}',
+      ...byId.keys,
+    }.take(_count).toList();
+    final api = Scope.maybeOf(context)?.api;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      LayoutBuilder(builder: (context, box) {
+        final cols = box.maxWidth > 620 ? 6 : 3;
+        final w = (box.maxWidth - (cols - 1) * 8) / cols;
+        return Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final id in ids)
+            SizedBox(
+              width: w,
+              child: InkWell(
+                onTap: () => onPick(id),
+                borderRadius: BorderRadius.circular(12),
+                child: Column(children: [
+                  Container(
+                    decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: id == selected ? Palette.seafoam : t.colorScheme.outlineVariant, width: id == selected ? 2 : 1)),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(11),
+                      child: AspectRatio(
+                        aspectRatio: 9 / 14,
+                        child: api != null && byId[id]!['hasPoster'] == true
+                            ? Image.network(api.stylePosterUrl(id), fit: BoxFit.cover, errorBuilder: (_, _, _) => const Icon(Icons.palette_outlined))
+                            : Image.asset('assets/styles/$id.webp', fit: BoxFit.cover, errorBuilder: (_, _, _) => const Icon(Icons.palette_outlined)),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text('${byId[id]!['label']}', maxLines: 2, textAlign: TextAlign.center, overflow: TextOverflow.ellipsis, style: t.textTheme.labelSmall),
+                ]),
+              ),
+            ),
+        ]);
+      }),
+      if (all.length > _count) ...[
+        const SizedBox(height: 10),
+        OutlinedButton.icon(onPressed: () => _browse(context), icon: const Icon(Icons.grid_view), label: Text('Browse all ${all.length} looks')),
+      ],
+    ]);
   }
 }
 

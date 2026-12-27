@@ -334,7 +334,8 @@ export function loadRepoCatalog(force = false): { styles: ArtStyle[]; byId: Map<
   const byRepo = new Map<string, ArtStyle>();
   for (const ref of refs) {
     const mapped = byRepoSlug.get(ref.slug);
-    if (!mapped) throw new Error(`Missing style-map.json entry for explainer-video style "${ref.slug}".`);
+    // A newer copy of the library can bring styles we have not named yet: leave them out, never fail the app.
+    if (!mapped) continue;
     const st = buildArtStyle(ref, mapped);
     styles.push(st);
     byId.set(st.id, st);

@@ -65,7 +65,7 @@ export function createProject(b: { format: FormatId; topic: string; notes?: stri
   const opts = cleanStyleOptions(b.styleOptions);
   const conv = cleanConversation(b.conversation);
   const durRaw = b.durationSeconds != null ? Number(b.durationSeconds) : NaN;
-  const durationSeconds = Number.isFinite(durRaw) ? Math.max(10, Math.min(900, Math.round(durRaw))) : undefined;
+  const durationSeconds = Number.isFinite(durRaw) ? Math.max(10, Math.min(300, Math.round(durRaw))) : undefined;
   const narrativeMode: NarrativeMode | undefined = b.narrativeMode === "teaching" || b.narrativeMode === "documentary" || b.narrativeMode === "story" ? b.narrativeMode : undefined;
   const visualEngine: VisualEngine | undefined = b.visualEngine === "auto" || b.visualEngine === "scenes" || b.visualEngine === "film" ? b.visualEngine : undefined;
   const skipAutoReview = b.skipAutoReview === true ? true : undefined;
@@ -113,7 +113,7 @@ export function setHarnessOptions(slug: string, o: { narrativeMode?: NarrativeMo
 }
 
 /** Update a project's topic, notes, and/or format on its brief without creating a new project. */
-export function setBriefDetails(slug: string, o: { topic?: string; notes?: string | null; format?: string }) {
+export function setBriefDetails(slug: string, o: { topic?: string; notes?: string | null; format?: string; style?: string | null; dramaStyle?: string | null }) {
   const p = join(WORK, "projects", slug, "brief.json");
   const b = readJson<Brief>(p);
   const next = { ...b };
@@ -128,7 +128,10 @@ export function setBriefDetails(slug: string, o: { topic?: string; notes?: strin
     else delete next.notes;
   }
   if (o.format !== undefined && o.format !== b.format) {
-    next.format = String(o.format);
+    next.format = String(o.format) as FormatId;
+    // Check against the styles arriving in the same save, not the ones being replaced.
+    if (o.style !== undefined) next.style = o.style || undefined;
+    if (o.dramaStyle !== undefined) next.dramaStyle = o.dramaStyle || undefined;
     checkStyles(next.format, next.style, next.dramaStyle);
   }
   writeJson(p, next);
@@ -153,6 +156,17 @@ export function setRenderQuality(slug: string, quality: "draft" | "looks" | "del
   const next = { ...b };
   if (!quality || quality === "looks") delete next.renderQuality;
   else next.renderQuality = quality;
+  writeJson(p, next);
+  return next;
+}
+
+/** Choose the narrator for this video only, or go back to the studio default with null. */
+export function setNarrator(slug: string, voice: string | null) {
+  const p = join(WORK, "projects", slug, "brief.json");
+  const next = { ...readJson<Brief>(p) };
+  if (voice && /^[\w.+:,/-]{1,128}$/.test(voice)) next.kokoroVoice = voice;
+  else if (voice) throw new Error("That is not a voice name.");
+  else delete next.kokoroVoice;
   writeJson(p, next);
   return next;
 }

@@ -322,6 +322,12 @@ Future<T?> showSheet<T>(BuildContext c, Widget Function(BuildContext) b) => show
       builder: b,
     );
 
+/// The number people see for a scene: its position, not its internal id (ids keep their value when scenes are added).
+String sceneNo(dynamic script, Object? id) {
+  final i = (((script as Map?)?['scenes'] as List?) ?? const []).indexWhere((x) => x['id'] == id);
+  return i < 0 ? '$id' : '${i + 1}';
+}
+
 String formatIdOf(dynamic raw) => raw is Map ? '${raw['id'] ?? ''}' : '${raw ?? ''}';
 
 String prettyFormat(String id) => switch (id) {

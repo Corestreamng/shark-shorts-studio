@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
 import '../../main.dart';
+import '../../saas/account_screen.dart';
 import '../../widgets/common.dart';
-import '../../widgets/video_opener.dart';
+import '../../widgets/downloads_card.dart';
 import '../../api.dart';
 import '../project_screen.dart';
 import '../step_guide.dart';
@@ -19,14 +20,10 @@ class PublishStep extends StatefulWidget {
 
 class _PublishStepState extends State<PublishStep> {
   Set<String> _checked = {};
+  String _platform = 'YouTube';
+  /// Longest caption each one accepts. YouTube also limits the title to 100.
+  static const _limits = {'YouTube': 5000, 'TikTok': 2200, 'Instagram': 2200};
   String? _loadedSlug;
-
-  Future<void> _download(BuildContext context, String url) async {
-    final opened = await openExternalUrl(url);
-    if (!opened && context.mounted) {
-      await copyText(context, url, 'Link copied — open in your browser to download');
-    }
-  }
 
   @override
   void didChangeDependencies() {
@@ -39,6 +36,19 @@ class _PublishStepState extends State<PublishStep> {
     final state = p['checklistState'] as Json?;
     final completed = (state?['completed'] as List?) ?? const [];
     _checked = completed.map((e) => '$e').toSet();
+  }
+
+  /// Change the wording of the post. Clearing the box goes back to what was written for you.
+  Future<void> _editKit(String field, String label, String current) async {
+    final s = Scope.read(context);
+    final text = await showDialog<String>(context: context, builder: (_) => _EditText(label: label, initial: current));
+    if (text == null || !mounted) return;
+    try {
+      await s.api!.editPublishKit(s.slug!, {field: text});
+      await s.reload();
+    } on ApiException catch (e) {
+      if (mounted) toast(context, e.message, error: true);
+    }
   }
 
   Future<void> _toggleChecklistItem(String item) async {
@@ -82,13 +92,9 @@ class _PublishStepState extends State<PublishStep> {
     columnChildren.add(const SizedBox(height: 14));
 
     if (p['hasVideo'] == true) {
-      final outputs = (p['outputs'] as Json?) ?? const {};
-      final hasSilent = outputs['silent'] != null;
-      final hasAudio = outputs['audio'] != null;
-      final hasSrt = p['srt'] != null;
       columnChildren.add(Section(
-        title: 'Your finished short',
-        help: 'Watch it once before you post, then copy the title, description, sources and exports below.',
+        title: upToDate ? 'Your finished short' : 'Your last video (changes not included yet)',
+        help: 'Watch it once before you post, then save your files and copy the post text below.',
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Center(
             child: ConstrainedBox(
@@ -96,41 +102,29 @@ class _PublishStepState extends State<PublishStep> {
               child: ClipPlayer(key: ValueKey('publish-${s.slug}-${s.mediaVersion}'), url: s.api!.videoUrl(s.slug!, s.mediaVersion)),
             ),
           ),
-          const SizedBox(height: 12),
-          Wrap(spacing: 8, runSpacing: 8, children: [
-            FilledButton.tonalIcon(
-              onPressed: () => _download(context, s.api!.videoUrl(s.slug!, s.mediaVersion)),
-              icon: const Icon(Icons.download_outlined, size: 18),
-              label: const Text('Video (.mp4)'),
-            ),
-            if (hasSilent)
-              OutlinedButton.icon(
-                onPressed: () => _download(context, s.api!.silentVideoUrl(s.slug!, s.mediaVersion)),
-                icon: const Icon(Icons.volume_off_outlined, size: 18),
-                label: const Text('Silent (.mp4)'),
-              ),
-            if (hasAudio)
-              OutlinedButton.icon(
-                onPressed: () => _download(context, s.api!.audioOnlyUrl(s.slug!, s.mediaVersion)),
-                icon: const Icon(Icons.audiotrack_outlined, size: 18),
-                label: const Text('Audio only (.m4a)'),
-              ),
-            if (hasSrt)
-              OutlinedButton.icon(
-                onPressed: () => _download(context, s.api!.srtUrl(s.slug!, s.mediaVersion)),
-                icon: const Icon(Icons.closed_caption_outlined, size: 18),
-                label: const Text('Captions (.srt)'),
-              ),
-          ]),
-          if (!hasSilent || !hasAudio || !hasSrt)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Text(
-                'Make the video again to create missing silent, audio-only, or captions (.srt) files.',
-                style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant),
-              ),
-            ),
         ]),
+      ));
+      columnChildren.add(const SizedBox(height: 12));
+      columnChildren.add(const DownloadsCard());
+      if (s.isSaas) {
+        columnChildren.add(Align(alignment: Alignment.centerLeft, child: TextButton.icon(onPressed: () => reportContent(context, slug: s.slug ?? ''), icon: const Icon(Icons.flag_outlined, size: 18), label: const Text('Report a problem with this video'))));
+      }
+      columnChildren.add(const SizedBox(height: 12));
+      columnChildren.add(Card(
+        child: SwitchListTile(
+          title: const Text('I have posted this video'),
+          subtitle: const Text('Your shorts list then shows it as Posted.'),
+          value: p['posted'] == true,
+          onChanged: (v) async {
+            try {
+              await s.api!.setPosted(s.slug!, v);
+              await s.reload();
+              await s.refreshProjects();
+            } on ApiException catch (e) {
+              if (context.mounted) toast(context, e.message, error: true);
+            }
+          },
+        ),
       ));
       columnChildren.add(const SizedBox(height: 12));
     }
@@ -141,13 +135,19 @@ class _PublishStepState extends State<PublishStep> {
         help: 'Make the video first. Then the studio checks the opening line, pacing, loudness and every scene.',
         child: SizedBox.shrink(),
       ));
+    } else if (!upToDate) {
+      columnChildren.add(Section(
+        title: 'Quality check',
+        help: 'You changed something since the last check. Update the video to check it again.',
+        child: Align(alignment: Alignment.centerLeft, child: FilledButton.tonalIcon(onPressed: s.busy ? null : () => runStage(context, 'build'), icon: const Icon(Icons.refresh), label: const Text('Update the video'))),
+      ));
     } else {
       columnChildren.add(Section(
         title: 'Quality check',
-        help: !upToDate ? 'This check is for an older version of the video. Make the video again to refresh it.' : 'Each issue points at the exact line to change. "Fix with AI" proposes an edit you review first.',
+        help: 'Each issue points at the exact line to change. "Fix with AI" proposes an edit you review first.',
         trailing: issues.isEmpty ? const Pill('all clear', color: Palette.ok, icon: Icons.check) : Pill('${issues.length} to look at', color: issues.any((c) => c['level'] == 'fail') ? Palette.bad : Palette.warn),
         child: Column(children: [
-          for (final c in issues) _Issue(c: c, go: widget.go, stale: !upToDate),
+          for (final c in issues) _Issue(c: c, go: widget.go),
           if (passed.isNotEmpty) Theme(
             data: t.copyWith(dividerColor: Colors.transparent),
             child: ExpansionTile(
@@ -171,9 +171,9 @@ class _PublishStepState extends State<PublishStep> {
       final doneCount = items.where(_checked.contains).length;
       final sources = ((kit['sources'] as List?) ?? const []).map((e) => '$e').where((e) => e.isNotEmpty).toList();
 
-      final fullPost = [
-        '${kit['title'] ?? ''}',
-        '',
+      // YouTube has its own title box; TikTok and Instagram do not, so the title leads the caption there.
+      final post = [
+        if (_platform != 'YouTube') ...['${kit['title'] ?? ''}', ''],
         '${kit['description'] ?? ''}',
         if (sources.isNotEmpty) ...[
           '',
@@ -181,23 +181,36 @@ class _PublishStepState extends State<PublishStep> {
           for (final src in sources) '- $src',
         ],
       ].join('\n').trim();
-
+      final limit = _limits[_platform]!;
       columnChildren.add(Section(
         title: 'Publish kit',
-        help: 'Copy these into YouTube Shorts, TikTok or Reels.',
+        help: 'Pick where you are posting, then copy.',
         trailing: Pill('$doneCount / ${items.length} done', color: items.isNotEmpty && doneCount == items.length ? Palette.ok : t.colorScheme.secondary),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          SegmentedButton<String>(
+            segments: [for (final k in _limits.keys) ButtonSegment(value: k, label: Text(k))],
+            selected: {_platform},
+            showSelectedIcon: false,
+            onSelectionChanged: (v) => setState(() => _platform = v.first),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Text(
+              '${post.length} of $limit characters${_platform == 'YouTube' ? ' · title ${'${kit['title']}'.length} of 100' : ''}',
+              style: t.textTheme.bodySmall?.copyWith(color: post.length > limit || (_platform == 'YouTube' && '${kit['title']}'.length > 100) ? Palette.bad : t.colorScheme.onSurfaceVariant),
+            ),
+          ),
           Padding(
             padding: const EdgeInsets.only(bottom: 12),
             child: FilledButton.tonalIcon(
-              onPressed: () => copyText(context, fullPost, 'Full post copied'),
+              onPressed: () => copyText(context, post, '$_platform text copied'),
               icon: const Icon(Icons.content_copy, size: 18),
-              label: const Text('Copy full post (title + description + sources)'),
+              label: Text(_platform == 'YouTube' ? 'Copy description and sources' : 'Copy $_platform caption'),
             ),
           ),
-          _Copy('Title', '${kit['title']}'),
-          _Copy('Description', '${kit['description']}'),
-          _Copy('Pinned comment', '${kit['pinnedComment']}'),
+          _Copy('Title', '${kit['title']}', onEdit: () => _editKit('title', 'Title', '${kit['title']}')),
+          _Copy('Description', '${kit['description']}', onEdit: () => _editKit('description', 'Description', '${kit['description']}')),
+          _Copy('Pinned comment', '${kit['pinnedComment']}', onEdit: () => _editKit('pinnedComment', 'Pinned comment', '${kit['pinnedComment']}')),
           if (sources.isNotEmpty) ...[
             const SizedBox(height: 4),
             Text('Sources (${sources.length})', style: t.textTheme.titleSmall),
@@ -238,11 +251,37 @@ class _PublishStepState extends State<PublishStep> {
   }
 }
 
+class _EditText extends StatefulWidget {
+  const _EditText({required this.label, required this.initial});
+  final String label, initial;
+  @override
+  State<_EditText> createState() => _EditTextState();
+}
+
+class _EditTextState extends State<_EditText> {
+  late final ctl = TextEditingController(text: widget.initial);
+
+  @override
+  void dispose() {
+    ctl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        title: Text(widget.label),
+        content: SizedBox(width: 480, child: TextField(controller: ctl, minLines: 1, maxLines: 10, autofocus: true, decoration: const InputDecoration(helperText: 'Clear the box to go back to the written one.'))),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(context, ctl.text), child: const Text('Save')),
+        ],
+      );
+}
+
 class _Issue extends StatelessWidget {
-  const _Issue({required this.c, required this.go, this.stale = false});
+  const _Issue({required this.c, required this.go});
   final Json c;
   final void Function(StepId) go;
-  final bool stale;
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context);
@@ -263,13 +302,16 @@ class _Issue extends StatelessWidget {
     } else {
       if (fix != null) {
         actions.add(FilledButton.tonal(
-          onPressed: stale ? null : () => showSheet(context, (_) => ReviseSheet(scenes: scenes, initial: fix, allowGlobal: true, title: 'Fix: $name')),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.auto_fix_high, size: 16), const SizedBox(width: 6), Text(stale ? 'Make it again first' : 'Fix with AI')]),
+          onPressed: () => showSheet(context, (_) => ReviseSheet(scenes: scenes, initial: fix, allowGlobal: true, title: 'Fix: $name')),
+          child: const Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.auto_fix_high, size: 16), SizedBox(width: 6), Flexible(child: Text('Fix with AI'))]),
         ));
       }
       actions.add(TextButton(
-        onPressed: () => go(switch (field) { 'voice' => StepId.voice, 'visual' => StepId.pictures, _ => StepId.script }),
-        child: Text(switch (field) { 'voice' => 'Open voice', 'visual' => 'Open pictures', _ => scenes.isEmpty ? 'Open script' : 'Go to scene ${scenes.first}' }),
+        onPressed: () {
+          if (scenes.isNotEmpty && field != 'voice' && field != 'visual') s.showScene(scenes.first);
+          go(switch (field) { 'voice' => StepId.voice, 'visual' => StepId.pictures, _ => StepId.script });
+        },
+        child: Text(switch (field) { 'voice' => 'Open voice', 'visual' => 'Open pictures', _ => scenes.isEmpty ? 'Open script' : 'Go to scene ${sceneNo(s.project?['script'], scenes.first)}' }),
       ));
     }
     return Container(
@@ -292,6 +334,7 @@ class _Issue extends StatelessWidget {
   }
 
   String _title(String n) => switch (n) {
+        'review-run' => 'The script has not been reviewed',
         'hook-length' => 'Hook is too long',
         'hook-first' => 'Scene 1 should open with the hook',
         'no-generic-opener' => 'Generic opener',
@@ -320,8 +363,9 @@ class _Issue extends StatelessWidget {
 }
 
 class _Copy extends StatelessWidget {
-  const _Copy(this.label, this.text);
+  const _Copy(this.label, this.text, {this.onEdit});
   final String label, text;
+  final VoidCallback? onEdit;
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context);
@@ -336,6 +380,7 @@ class _Copy extends StatelessWidget {
             const SizedBox(height: 2),
             SelectableText(text),
           ])),
+          if (onEdit != null) IconButton(tooltip: 'Edit', onPressed: onEdit, icon: const Icon(Icons.edit_outlined, size: 20)),
           IconButton(tooltip: 'Copy', onPressed: () => copyText(context, text, '$label copied'), icon: const Icon(Icons.copy_outlined, size: 20)),
         ]),
       ),

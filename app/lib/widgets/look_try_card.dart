@@ -47,6 +47,19 @@ class _LookTryCardState extends State<LookTryCard> {
         help: 'Tap a look, then make a sample to see your own first scene in it. Nothing changes until you tap "Use this look".',
         trailing: changed ? Pill('Trying: not saved yet', color: Palette.warn) : null,
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          // A handful of looks fit as chips; a long catalog is easier to search.
+          if (widget.styles.length > 12)
+            DropdownMenu<String>(
+              initialSelection: selected,
+              enableFilter: true,
+              requestFocusOnTap: true,
+              menuHeight: 320,
+              width: 320,
+              label: const Text('Search looks'),
+              onSelected: (v) { if (v != null) setState(() => selected = v); },
+              dropdownMenuEntries: [for (final s in widget.styles) DropdownMenuEntry(value: '${s['id']}', label: '${s['label']}')],
+            )
+          else
           Wrap(spacing: 8, runSpacing: 8, children: [
             for (final s in widget.styles)
               ChoiceChip(

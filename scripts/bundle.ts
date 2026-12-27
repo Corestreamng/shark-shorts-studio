@@ -245,8 +245,8 @@ async function main() {
     if (!existsSync(pyBin)) throw new Error(`bundled Python missing at ${pyBin}`);
     const cleanPyEnv: NodeJS.ProcessEnv = { ...process.env, PYTHONNOUSERSITE: "1", PYTHONDONTWRITEBYTECODE: "1" };
     for (const k of ["PYTHONPATH", "PYTHONHOME", "PYTHONSTARTUP", "PYTHONUSERBASE"]) delete cleanPyEnv[k];
-    console.log("  installing kokoro-onnx + soundfile into bundled Python…");
-    sh(pyBin, ["-I", "-m", "pip", "install", "-q", "--no-cache-dir", "--disable-pip-version-check", "kokoro-onnx==0.6.1", "soundfile==0.13.1"], { env: cleanPyEnv });
+    console.log("  installing kokoro-onnx + numpy + soundfile into bundled Python…");
+    sh(pyBin, ["-I", "-m", "pip", "install", "-q", "--no-cache-dir", "--disable-pip-version-check", "kokoro-onnx==0.6.1", "numpy", "soundfile==0.13.1"], { env: cleanPyEnv });
     sh(pyBin, ["-I", "-c", "import kokoro_onnx, soundfile; print('python deps ok')"], { env: cleanPyEnv });
     console.log(`  ✓ Python ${PY_VER} + kokoro-onnx`);
 

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../main.dart';
 import '../widgets/common.dart';
 
 /// The full guide: the same content, in the same place, on phone and desktop.
@@ -6,7 +7,7 @@ class GuideScreen extends StatelessWidget {
   const GuideScreen({super.key});
 
   static const steps = [
-    _G(Icons.edit_note, '1 · Script', 'Say what the video is about. Claude writes a scene-by-scene script and checks every real-world claim against the web before it passes.', [
+    _G(Icons.edit_note, '1 · Script', 'Say what the video is about. The AI writes a scene-by-scene script and checks every real-world claim against the web before it passes.', [
       'Tap any scene to edit it. Only the steps that depend on your edit rebuild; "Why?" shows the chain.',
       '"Edit with AI" proposes a change you review as a diff, limited to the scenes you pick.',
       '"Try 3 versions" writes alternatives and scores them blind; "Quality review" scores the script out of 100 and lists fixable issues.',
@@ -50,7 +51,7 @@ class GuideScreen extends StatelessWidget {
             title: 'What the marks mean',
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               _mark(t, Icons.check_circle, Palette.ok, 'Done and up to date.'),
-              _mark(t, Icons.sync_problem, Palette.warn, 'Needs a rebuild because something it depends on changed.'),
+              _mark(t, Icons.sync_problem, Palette.warn, 'Needs updating because something it depends on changed.'),
               _mark(t, Icons.radio_button_unchecked, t.colorScheme.outline, 'Not done yet.'),
               const SizedBox(height: 6),
               Text('On a phone the same marks appear as dots on the bottom bar.', style: t.textTheme.bodySmall),
@@ -61,8 +62,8 @@ class GuideScreen extends StatelessWidget {
             title: 'Phone, computer, server',
             help: 'The app is the same everywhere; the engine that makes the video runs on a computer or server.',
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              _bullet(t, 'Same Wi-Fi: on the computer run "npm run serve -- --lan", then open the "phone:" address, or enter it with the token on the connect screen.'),
-              _bullet(t, 'From anywhere: run the Docker server on an always-on machine and connect over Tailscale or HTTPS. See docs/SERVER.md in the repository.'),
+              if (Scope.of(context).proMode) _bullet(t, 'Same Wi-Fi: on the computer run "npm run serve -- --lan", then open the "phone:" address, or enter it with the token on the connect screen.'),
+              if (Scope.of(context).proMode) _bullet(t, 'From anywhere: run the Docker server on an always-on machine and connect over Tailscale or HTTPS. See docs/SERVER.md in the repository.'),
               _bullet(t, 'The token is the only lock. Keep it private and use a long one on a public server.'),
             ]),
           ),
@@ -71,7 +72,7 @@ class GuideScreen extends StatelessWidget {
             title: 'Costs, limits and problems',
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               _bullet(t, 'Free by default: Kokoro voice and placeholder pictures. Paid engines always ask for confirmation first and show an estimate.'),
-              _bullet(t, 'If your Claude plan hits its usage limit, the step stops with the reset time. Nothing already made is lost; run it again after the reset.'),
+              _bullet(t, 'If your AI plan hits its usage limit, the step stops with the reset time. Nothing already made is lost; run it again after the reset.'),
               _bullet(t, 'Settings → the first card lists what is missing on the server (ffmpeg, Chrome, voice) and how to fix it.'),
               _bullet(t, 'Only use music, footage, images and characters you have the rights to; platforms demonetize reused or unlicensed content.'),
             ]),

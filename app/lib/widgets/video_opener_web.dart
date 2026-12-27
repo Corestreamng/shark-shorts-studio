@@ -3,6 +3,8 @@ import 'dart:js_interop';
 @JS('window.open')
 external void _windowOpen(JSString url, JSString target);
 
+void enableInAppVideo() {}
+
 bool get desktopVideoUnsupported => false;
 
 Future<void> openDesktopVideo(String url) async {

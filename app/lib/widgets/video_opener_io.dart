@@ -1,8 +1,22 @@
 import 'dart:io';
 import 'package:flutter/services.dart';
+import 'package:fvp/fvp.dart' as fvp;
 import 'package:http/http.dart' as http;
 
-bool get desktopVideoUnsupported => Platform.isLinux || Platform.isWindows;
+bool _inApp = false;
+
+/// video_player has no Linux or Windows side of its own. fvp supplies one, with its decoder shipped
+/// inside the app's own lib folder, so an installed copy plays video with nothing else installed.
+/// Until this has run (and in tests) the system player is used instead.
+void enableInAppVideo() {
+  if (!Platform.isLinux && !Platform.isWindows) return;
+  try {
+    fvp.registerWith(options: {'platforms': ['linux', 'windows']});
+    _inApp = true;
+  } catch (_) { /* the system player still works */ }
+}
+
+bool get desktopVideoUnsupported => (Platform.isLinux || Platform.isWindows) && !_inApp;
 
 Future<void> _openFile(String path) async {
   if (Platform.isLinux) {

@@ -8,6 +8,10 @@ import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { ROOT, log, runAsync, slugify } from "../lib/util.ts";
+import { chromePath } from "../lib/paths.ts";
+
+/** The version of the library this project is tested against (style-map.json names its styles). */
+const EXPLAINER_COMMIT = "47369c4ae24036b039a5edf14ee260b03a516355";
 
 export interface RepoStyleRef {
   /** Upstream style slug under styles/<slug>/. */
@@ -58,6 +62,10 @@ export async function ensureExplainerRepo(o: { root?: string; bootstrap?: boolea
     mkdirSync(dirname(root), { recursive: true });
     const r = await runAsync("git", ["clone", "--depth", "1", "https://github.com/doorlessai/explainer-video.git", root], { timeout: 180_000 });
     if (r.status !== 0) throw new Error(`git clone failed: ${(r.stderr || r.stdout).slice(-500)}`);
+    for (const args of [["fetch", "--depth", "1", "origin", EXPLAINER_COMMIT], ["checkout", "--quiet", EXPLAINER_COMMIT]]) {
+      const pin = await runAsync("git", ["-C", root, ...args], { timeout: 180_000 });
+      if (pin.status !== 0) throw new Error(`git ${args[0]} failed: ${(pin.stderr || pin.stdout).slice(-500)}`);
+    }
   }
   if (!existsSync(join(root, "node_modules", "three", "build", "three.module.js"))) {
     if (o.logSteps !== false) log.step("installing explainer-video dependencies");
@@ -135,6 +143,10 @@ export function readSkillDoc(name: "SKILL.md" | "references/director-playbook.md
 
 /** Import an ES module living inside the explainer-video repo (resolves its own node_modules). */
 export async function importRepoModule<T = any>(root: string, relPath: string): Promise<T> {
+  // The library looks for Chrome under its own variable: hand it the one the rest of the engine uses, or
+  // Playwright goes looking for a download of its own.
+  const chrome = chromePath();
+  if (chrome) process.env.CHROME_PATH ??= chrome;
   return await import(pathToFileURL(join(root, relPath)).href) as T;
 }
 

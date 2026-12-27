@@ -2,7 +2,7 @@
 import { readJson } from "../lib/util.ts";
 import { assetSource, plan, readScript } from "./graph.ts";
 import { buildImagePrompt } from "../pipeline/prompts.ts";
-import type { Project } from "../project.ts";
+import { effectiveVisualEngine, type Project } from "../project.ts";
 
 export interface Estimate { paid: boolean; items: { label: string; count: number; detail: string }[]; prompts: { scene: string; prompt: string }[] }
 
@@ -22,6 +22,9 @@ export function estimate(pr: Project, stage: string, force = false): Estimate {
       out.prompts.push({ scene: n.sceneId!, prompt: buildImagePrompt(script, n.sceneId!, pr.style?.imagePrompt) });
     }
     if (out.prompts.length) out.items.push({ label: "OpenAI images", count: out.prompts.length, detail: "1024×1536 each" });
+  }
+  if (stage === "redraw" && pr.config.providers.image === "openai" && effectiveVisualEngine(pr) === "images") {
+    out.items.push({ label: "OpenAI images", count: 1, detail: "1024×1536" });
   }
   out.paid = out.items.length > 0;
   return out;

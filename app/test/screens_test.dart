@@ -2,12 +2,15 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shark_shorts_studio/screens/editor_screen.dart';
 import 'package:shark_shorts_studio/api.dart';
 import 'package:shark_shorts_studio/main.dart';
 import 'package:shark_shorts_studio/theme.dart';
 import 'package:shark_shorts_studio/widgets/common.dart';
 import 'package:shark_shorts_studio/screens/connect_screen.dart';
 import 'package:shark_shorts_studio/screens/project_screen.dart';
+import 'package:shark_shorts_studio/screens/steps/scene_studio.dart';
+import 'package:shark_shorts_studio/screens/steps/pictures_step.dart';
 import 'package:shark_shorts_studio/screens/home_screen.dart';
 import 'package:shark_shorts_studio/state.dart';
 import 'package:shark_shorts_studio/screens/style_picker.dart';
@@ -69,8 +72,53 @@ void main() {
   }
 
   for (final size in const [Size(390, 844), Size(1280, 800)]) {
-    testWidgets('script step shows review, versions and locks at $size', (t) async {
+    testWidgets('simple mode shows the words first and no expert tools at $size', (t) async {
       await pumpAt(t, size, () => const ProjectScreen(), seeded());
+      final tab = find.textContaining('Script').evaluate().isNotEmpty ? find.textContaining('Script') : find.text('Script');
+      if (tab.evaluate().isNotEmpty) await t.tap(tab.last);
+      await t.pump(const Duration(milliseconds: 300));
+      expect(find.text('Hook & title'), findsOneWidget);
+      expect(find.text('Review & Facts'), findsNothing);
+      expect(find.text('Cast & Locks'), findsNothing);
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('the editor shows the video, a timeline and the words of one scene at $size', (t) async {
+      final s = seeded();
+      await pumpAt(t, size, () => const EditorScreen(), s);
+      expect(find.text('Scene 1 of 6'), findsOneWidget);
+      expect(find.text('Change picture'), findsOneWidget);
+      expect(find.text('Ask AI'), findsOneWidget);
+      expect(find.text('Camera motion'), findsNothing, reason: 'simple mode');
+      expect(find.text('Save change'), findsNothing);
+      await t.enterText(find.widgetWithText(TextField, 'What is said'), 'A better line.');
+      await t.pump();
+      expect(find.text('Save change'), findsOneWidget);
+      expect(s.hasEdits!(), isTrue);
+      await t.ensureVisible(find.text('Undo typing'));
+      await t.tap(find.text('Undo typing'));
+      await t.pump();
+      expect(find.text('Save change'), findsNothing);
+      await t.ensureVisible(find.byTooltip('Next scene'));
+      await t.tap(find.byTooltip('Next scene'));
+      await t.pump(const Duration(milliseconds: 300));
+      expect(find.text('Scene 2 of 6'), findsOneWidget);
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('the pro editor adds camera, picture idea and scene order at $size', (t) async {
+      final s = seeded()..proMode = true;
+      await pumpAt(t, size, () => const EditorScreen(), s);
+      final list = find.byType(Scrollable).first;
+      await t.scrollUntilVisible(find.text('Move later'), 200, scrollable: list);
+      expect(find.text('Camera motion'), findsOneWidget);
+      expect(find.text('Duplicate'), findsOneWidget);
+      expect(find.text('Delete'), findsOneWidget);
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('script step shows review, versions and locks at $size', (t) async {
+      await pumpAt(t, size, () => const ProjectScreen(), seeded()..proMode = true);
       final tab = find.textContaining('Script').evaluate().isNotEmpty ? find.textContaining('Script') : find.text('Script');
       if (tab.evaluate().isNotEmpty) await t.tap(tab.last);
       await t.pump(const Duration(milliseconds: 300));
@@ -119,7 +167,7 @@ void main() {
   for (final b in const [Brightness.dark, Brightness.light]) {
     for (final size in const [Size(390, 844), Size(1280, 800)]) {
       testWidgets('home lists projects and status bar ($b) at $size', (t) async {
-        final s = seeded();
+        final s = seeded()..proMode = true;
         s.health = {
           ...s.health!,
           'workspace': '/tmp/shark-ws',
@@ -460,9 +508,7 @@ void main() {
     testWidgets('step guide says where you are, what to do and what is ready at $size', (t) async {
       await pumpAt(t, size, () => Scaffold(body: SingleChildScrollView(child: StepGuide(step: StepId.script, go: (_) {}))), withChecklist(allSteps()));
       expect(find.text('Step 1 of 5 · Script'), findsOneWidget);
-      expect(find.text('Your turn'), findsOneWidget);
-      expect(find.text('Required'), findsOneWidget);
-      expect(find.text('Optional'), findsOneWidget);
+      expect(find.text('Your turn'), findsNothing, reason: 'the checklist is the one list of things to do');
       expect(find.text('Ready to move on?'), findsOneWidget);
       expect(find.text('1 of 2 ready'), findsOneWidget);
       expect(find.text('Do the second thing'), findsOneWidget, reason: 'an unfinished item offers its fix');
@@ -680,6 +726,10 @@ void main() {
       await t.pump(const Duration(milliseconds: 300));
       expect(find.text('Needs pictures'), findsOneWidget);
       expect(find.text('Project media folder'), findsOneWidget);
+      await t.ensureVisible(find.text('Project media folder'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Project media folder'));
+      await t.pumpAndSettle();
       expect(find.text('Match and pin files'), findsOneWidget);
       await t.scrollUntilVisible(find.text('Needs a 4s clip'), 300, scrollable: find.byType(Scrollable).first);
       expect(find.text('Upload clip'), findsOneWidget);
@@ -691,6 +741,55 @@ void main() {
       await t.pumpAndSettle();
       expect(find.text('Wide 16:9'), findsOneWidget);
       expect(find.text('Save look choices'), findsOneWidget);
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('a continuous film says it is drawn and points to the video at $size', (t) async {
+      final s = seeded();
+      s.project = {
+        ...s.project!,
+        'pictures': {'engine': 'film', 'film': true, 'filmReady': true, 'imageAI': false, 'scenes': <String, dynamic>{}},
+      };
+      StepId? went;
+      await pumpAt(t, size, () => Scaffold(body: PicturesStep(go: (x) => went = x)), s);
+      expect(find.text('Your film is drawn'), findsOneWidget);
+      expect(find.text('Draw the pictures'), findsNothing);
+      expect(find.textContaining('not drawn yet'), findsNothing);
+      await t.ensureVisible(find.text('Go to Video'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Go to Video'));
+      expect(went, StepId.video);
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('a scene opens in its own studio with comments, redraw, undo and full instructions at $size', (t) async {
+      final s = seeded()..proMode = true;
+      s.project = {
+        ...s.project!,
+        'pictures': {'engine': 'scenes', 'film': false, 'imageAI': false, 'scenes': {
+          's1': {'kind': 'drawn', 'canUndo': true, 'outdated': true, 'previewOld': false, 'notes': [{'id': 'n1', 'text': 'Warmer background', 'done': false}]},
+          's2': {'kind': 'upload', 'canUndo': false, 'outdated': false, 'previewOld': false, 'notes': []},
+        }},
+        'assets': {...(s.project!['assets'] as Json), 's2': {'source': 'upload', 'ext': 'png'}},
+      };
+      await pumpAt(t, size, () => const SceneStudio(sceneId: 's1'), s);
+      expect(find.text('Scene 1 of 6'), findsOneWidget);
+      final list = find.byType(Scrollable).first;
+      await t.scrollUntilVisible(find.text('Redraw with 1 comment'), 200, scrollable: list);
+      expect(find.text('Warmer background'), findsOneWidget);
+      expect(find.text('Start over'), findsOneWidget);
+      expect(find.text('Undo last change'), findsOneWidget);
+      await t.scrollUntilVisible(find.text('Picture idea'), 250, scrollable: list);
+      expect(find.text('Full instructions'), findsOneWidget);
+      await t.tap(find.byTooltip('Next scene'));
+      await t.pump(const Duration(milliseconds: 300));
+      // Back to the top: a drag would be taken by whichever text box happens to sit mid-screen.
+      t.state<ScrollableState>(find.byType(Scrollable).first).position.jumpTo(0);
+      await t.pump();
+      await t.scrollUntilVisible(find.text('Draw it instead'), 200, scrollable: find.byType(Scrollable).first);
+      await t.scrollUntilVisible(find.text('Remove my file'), 100, scrollable: find.byType(Scrollable).first);
+      expect(find.text('Remove my file'), findsOneWidget);
+      expect(find.textContaining('cannot edit it'), findsOneWidget);
       expect(t.takeException(), isNull);
     });
 
@@ -757,7 +856,7 @@ void main() {
     });
 
     testWidgets('script and voice steps manage cast voices and scene dialogue tags at $size', (t) async {
-      final s = seeded();
+      final s = seeded()..proMode = true;
       s.project = {
         ...s.project!,
         'script': {

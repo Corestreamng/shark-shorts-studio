@@ -1,0 +1,9 @@
+Options -Indexes
+DirectoryIndex index.html index.php
+RewriteEngine On
+# PHP does not receive the Authorization header on some cPanel setups without this.
+RewriteCond %{HTTP:Authorization} .
+RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^ index.php [L]

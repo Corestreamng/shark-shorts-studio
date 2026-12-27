@@ -18,3 +18,4 @@ presenters/
 /dist-stage/
 /dist-desktop/
 app/test/goldens/
+__pycache__/

@@ -9,6 +9,7 @@ import '../project_screen.dart';
 import '../step_guide.dart';
 import '../../widgets/storyboard_card.dart';
 import '../sheets.dart';
+import 'scene_studio.dart';
 import 'review_card.dart';
 import '../style_picker.dart';
 import '../pace_card.dart' show kokoroLabel;
@@ -16,6 +17,7 @@ import '../../widgets/sample_player.dart';
 import '../../widgets/conversation_options.dart';
 
 const motions = ['push-in', 'pull-out', 'pan-left', 'pan-right', 'rise', 'static'];
+const motionLabels = {'push-in': 'Slow zoom in', 'pull-out': 'Slow zoom out', 'pan-left': 'Glide left', 'pan-right': 'Glide right', 'rise': 'Rise', 'static': 'Hold still'};
 const _speakerPalette = [Color(0xFFFB7185), Color(0xFF4ADE80), Color(0xFF38BDF8), Color(0xFFFBBF24)];
 
 class _LineEdit {
@@ -51,14 +53,22 @@ class _ScriptStepState extends State<ScriptStep> {
   String _serverStrippedSig = '';
   Json? server;
   bool saving = false;
+  AppState? _app;
+  bool? _proSeen;
+  final Map<String, GlobalKey> _sceneKeys = {};
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (!_viewInitialized) {
+    final pro = Scope.of(context).proMode;
+    if (!_viewInitialized || pro != _proSeen) {
       _viewInitialized = true;
-      _view = Scope.of(context).proMode ? 'all' : 'storyboard';
+      _proSeen = pro;
+      _view = pro ? 'all' : 'storyboard';
     }
+    _app = Scope.read(context)
+      ..hasEdits = (() => mounted && dirty)
+      ..saveEdits = save;
   }
 
   @override
@@ -69,6 +79,8 @@ class _ScriptStepState extends State<ScriptStep> {
 
   @override
   void dispose() {
+    _app?.hasEdits = null;
+    _app?.saveEdits = null;
     _castPlayer.dispose();
     for (final x in c.values) { x.dispose(); }
     for (final ls in sceneLines.values) { for (final l in ls) { l.text.dispose(); } }
@@ -213,6 +225,9 @@ class _ScriptStepState extends State<ScriptStep> {
     try {
       final r = await s.api!.saveScript(s.slug!, _draft(), reason);
       await s.reload();
+      // What was saved is now the baseline, so the save bar goes away.
+      final saved = s.project?['script'] as Json?;
+      if (mounted && saved != null) setState(() => _load(saved));
       final n = (((r['plan'] as Json)['stale']) as List).length;
       if (mounted) toast(context, n == 0 ? 'Saved' : 'Saved. $n part${n == 1 ? '' : 's'} of your video will be made again.');
       return true;
@@ -353,15 +368,39 @@ class _ScriptStepState extends State<ScriptStep> {
     if (script != null && jsonEncode(script) != sig && (server == null || !dirty)) {
       WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) setState(() => _load(script)); });
     }
+    final changedUnderneath = script != null && server != null && jsonEncode(script) != sig && dirty;
+    final wanted = s.focusScene;
+    if (wanted != null && server != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || s.focusScene != wanted) return;
+        s.focusScene = null;
+        setState(() => _view = wanted == 'review' ? 'review' : 'storyboard');
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          final at = _sceneKeys[wanted]?.currentContext;
+          if (at != null) Scrollable.ensureVisible(at, duration: const Duration(milliseconds: 300), alignment: .05);
+        });
+      });
+    }
     return Stack(children: [
       ListView(padding: const EdgeInsets.only(bottom: 120), children: [
         Constrained(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           StepGuide(step: StepId.script, go: widget.go, checklist: script == null),
           const SizedBox(height: 10),
-          if (script != null && p['checklist']?['estimate'] is Map) ...[
+          if (changedUnderneath) ...[
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                  const Icon(Icons.warning_amber, color: Palette.warn),
+                  const Text('The script changed while you were typing. Saving keeps your version instead.'),
+                  TextButton(onPressed: () => setState(() => _load(script)), child: const Text('Load the new one')),
+                ]),
+              ),
+            ),
+            const SizedBox(height: 10),
+          ],
+          if (s.proMode && script != null && p['checklist']?['estimate'] is Map) ...[
             StoryboardCard(scenes: (script['scenes'] as List).cast<Json>(), estimate: p['checklist']['estimate'] as Json),
-            const SizedBox(height: 4),
-            StepChecklist(step: StepId.script, go: widget.go),
             const SizedBox(height: 10),
           ],
           if (script == null)
@@ -376,6 +415,7 @@ class _ScriptStepState extends State<ScriptStep> {
               },
             )
           else ..._editor(context, script, s),
+          if (script != null) ...[const SizedBox(height: 8), StepChecklist(step: StepId.script, go: widget.go)],
         ])),
       ]),
       if (dirty)
@@ -388,7 +428,7 @@ class _ScriptStepState extends State<ScriptStep> {
             words: _totalWords(script),
             target: ((p['checklist']?['estimate'] as Json?)?['target'] as List?)?.cast<num>(),
             onSave: save,
-            onDiscard: () => setState(() => _load(server!)),
+            onDiscard: () => setState(() => _load(script ?? server!)),
           ),
         ),
     ]);
@@ -399,18 +439,22 @@ class _ScriptStepState extends State<ScriptStep> {
     final scenes = (server?['scenes'] as List?)?.cast<Json>() ?? const [];
     if (server == null) return const [Center(child: CircularProgressIndicator())];
     final hist = ((s.project!['history'] as List?) ?? []).length;
-    final showReview = _view == 'all' || _view == 'review' || (!s.proMode && _view == 'storyboard');
+    final showReview = _view == 'all' || _view == 'review';
     final showBoard = _view == 'all' || _view == 'storyboard';
-    final showCast = _view == 'all' || _view == 'cast';
+    final showCast = _view == 'cast' || (_view == 'all' && castIds.isNotEmpty) || (_view == 'all' && s.proMode);
     final showLocks = _view == 'cast' || (_view == 'all' && s.proMode);
     return [
       Row(children: [
         Expanded(child: FilledButton.tonalIcon(onPressed: () => aiEdit(allowGlobal: true), icon: const Icon(Icons.auto_fix_high), label: const Text('Edit with AI'))),
         const SizedBox(width: 8),
-        OutlinedButton.icon(onPressed: () => showSheet(context, (_) => const HistorySheet()), icon: const Icon(Icons.history), label: Text(hist > 1 ? 'History ($hist)' : 'History')),
+        if (MediaQuery.sizeOf(context).width < 500)
+          IconButton.outlined(tooltip: 'History', onPressed: () => showSheet(context, (_) => const HistorySheet()), icon: const Icon(Icons.history))
+        else
+          OutlinedButton.icon(onPressed: () => showSheet(context, (_) => const HistorySheet()), icon: const Icon(Icons.history), label: Text(hist > 1 ? 'History ($hist)' : 'History')),
       ]),
       const SizedBox(height: 10),
-      SingleChildScrollView(
+      if (!s.proMode && _view == 'review') Align(alignment: Alignment.centerLeft, child: TextButton.icon(onPressed: () => setState(() => _view = 'storyboard'), icon: const Icon(Icons.arrow_back, size: 18), label: const Text('Back to the script'))),
+      if (s.proMode) SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         child: Row(children: [
           for (final v in const [('all', 'All'), ('storyboard', 'Storyboard'), ('cast', 'Cast & Locks'), ('review', 'Review & Facts')])
@@ -440,7 +484,7 @@ class _ScriptStepState extends State<ScriptStep> {
                   editSlug: app.slug,
                   initialBrief: proj?['brief'] as Json?,
                   initialStyle: proj?['style'] as String?,
-                  initialFormat: proj?['format'] as String?,
+                  initialFormat: formatIdOf(proj?['format']),
                 ),
               ),
             );
@@ -448,12 +492,14 @@ class _ScriptStepState extends State<ScriptStep> {
         ),
       ]),
       const SizedBox(height: 12),
-      if (showReview) ...[
-        ReviewCard(onFix: (scenes, instruction, allowGlobal, title) => aiEdit(scenes: scenes, initial: instruction, allowGlobal: allowGlobal, title: title)),
-        if (_view == 'all' || _view == 'review') ...[
-          const PolishCard(),
-          if (s.variants.isNotEmpty) ...[const SizedBox(height: 12), const VersionsCard()],
-        ],
+      if (showBoard && _view != 'review' && ((s.review?['issues'] as List?)?.isNotEmpty ?? false)) ...[
+        Card(
+          child: ListTile(
+            leading: const Icon(Icons.fact_check_outlined, color: Palette.warn),
+            title: Text('${(s.review!['issues'] as List).length} thing${(s.review!['issues'] as List).length == 1 ? '' : 's'} you could improve'),
+            trailing: TextButton(onPressed: () => setState(() => _view = 'review'), child: const Text('See them')),
+          ),
+        ),
         const SizedBox(height: 12),
       ],
       if (showBoard) ...[
@@ -466,6 +512,35 @@ class _ScriptStepState extends State<ScriptStep> {
             const SizedBox(height: 12),
             TextField(controller: c['title'], decoration: const InputDecoration(labelText: 'Video title')),
           ]),
+        ),
+        const SizedBox(height: 12),
+      ],
+      if (showBoard) ...[
+        for (final (n, sc) in scenes.indexed) ...[
+          _SceneCard(
+            key: _sceneKeys.putIfAbsent('${sc['id']}', () => GlobalKey()),
+            number: n + 1,
+            pro: s.proMode,
+            thumb: ((s.project!['frames'] as List?) ?? const []).contains(sc['id']) ? s.api!.frameUrl(s.slug!, '${sc['id']}', s.mediaVersion) : null,
+            onHear: node('voice:${sc['id']}')?['status'] == 'fresh' ? () => _castPlayer.playUrl(s.api!.voiceClipUrl(s.slug!, '${sc['id']}', ++_auditionSeq)) : null,
+            onPicture: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => SceneStudio(sceneId: '${sc['id']}'))),
+            sc: sc, c: c, motion: motion, node: node, lockIds: lockIds, uses: uses['${sc['id']}'] ?? <String>{},
+            castIds: castIds, lines: sceneLines['${sc['id']}'] ?? const [],
+            onToggleLock: (l, on) => setState(() { final u = uses.putIfAbsent('${sc['id']}', () => <String>{}); on ? u.add(l) : u.remove(l); }),
+            onMotion: (v) => setState(() => motion['${sc['id']}'] = v),
+            onAddLine: () => addDialogueLine('${sc['id']}'),
+            onRemoveLine: (idx) => removeDialogueLine('${sc['id']}', idx),
+            onLineSpeaker: (idx, sp) => setState(() { sceneLines['${sc['id']}']![idx].speaker = sp; }),
+            onTagAll: (sp) => tagSceneWithSpeaker('${sc['id']}', sp),
+            onClearLines: () => clearDialogueLines('${sc['id']}'),
+            onAi: () => aiEdit(scenes: ['${sc['id']}'], title: 'Edit scene ${n + 1}'),
+          ),
+          const SizedBox(height: 12),
+        ],
+        Section(
+          title: 'Ending',
+          help: 'End with one question, or a line that loops back to the hook. Avoid "like and subscribe".',
+          child: TextField(controller: c['cta'], maxLines: null, decoration: const InputDecoration(labelText: 'Call to action')),
         ),
         const SizedBox(height: 12),
       ],
@@ -498,30 +573,7 @@ class _ScriptStepState extends State<ScriptStep> {
         ),
         const SizedBox(height: 12),
       ],
-      if (showBoard) ...[
-        for (final sc in scenes) ...[
-          _SceneCard(
-            sc: sc, c: c, motion: motion, node: node, lockIds: lockIds, uses: uses['${sc['id']}'] ?? <String>{},
-            castIds: castIds, lines: sceneLines['${sc['id']}'] ?? const [],
-            onToggleLock: (l, on) => setState(() { final u = uses.putIfAbsent('${sc['id']}', () => <String>{}); on ? u.add(l) : u.remove(l); }),
-            onMotion: (v) => setState(() => motion['${sc['id']}'] = v),
-            onAddLine: () => addDialogueLine('${sc['id']}'),
-            onRemoveLine: (idx) => removeDialogueLine('${sc['id']}', idx),
-            onLineSpeaker: (idx, sp) => setState(() { sceneLines['${sc['id']}']![idx].speaker = sp; }),
-            onTagAll: (sp) => tagSceneWithSpeaker('${sc['id']}', sp),
-            onClearLines: () => clearDialogueLines('${sc['id']}'),
-            onAi: () => aiEdit(scenes: ['${sc['id']}'], title: 'Edit scene ${sc['id']}'),
-          ),
-          const SizedBox(height: 12),
-        ],
-        Section(
-          title: 'Ending',
-          help: 'End with one question, or a line that loops back to the hook. Avoid "like and subscribe".',
-          child: TextField(controller: c['cta'], maxLines: null, decoration: const InputDecoration(labelText: 'Call to action')),
-        ),
-        const SizedBox(height: 12),
-      ],
-      if (showCast || (_view == 'all' && s.proMode)) ...[
+      if (s.proMode && showCast) ...[
         ConversationOptionsCard(
           value: ((s.project?['brief'] as Json?)?['conversation'] as Json?) ?? const {'addressByName': true, 'characterDepth': true},
           artStyle: s.project?['artStyle'] as Json?,
@@ -532,6 +584,14 @@ class _ScriptStepState extends State<ScriptStep> {
             await s.reload();
           },
         ),
+        const SizedBox(height: 12),
+      ],
+      if (showReview) ...[
+        ReviewCard(onFix: (scenes, instruction, allowGlobal, title) => aiEdit(scenes: scenes, initial: instruction, allowGlobal: allowGlobal, title: title)),
+        if (_view == 'all' || _view == 'review') ...[
+          const PolishCard(),
+          if (s.variants.isNotEmpty) ...[const SizedBox(height: 12), const VersionsCard()],
+        ],
         const SizedBox(height: 12),
       ],
       Center(child: TextButton.icon(
@@ -619,7 +679,7 @@ class _WriteState extends State<_Write> {
                     editSlug: s.slug,
                     initialBrief: proj?['brief'] as Json?,
                     initialStyle: proj?['style'] as String?,
-                    initialFormat: proj?['format'] as String?,
+                    initialFormat: formatIdOf(proj?['format']),
                   ),
                 ),
               );
@@ -656,7 +716,7 @@ class _WriteState extends State<_Write> {
         Text(
           llm == 'none'
               ? 'No AI writer is connected yet. Open Settings to connect one.'
-              : 'Written with $llm',
+              : s.proMode ? 'Written with $llm' : 'The AI writer is ready.',
           style: t.textTheme.bodySmall?.copyWith(color: llm == 'none' ? Palette.bad : t.colorScheme.onSurfaceVariant),
         ),
       ]),
@@ -666,11 +726,18 @@ class _WriteState extends State<_Write> {
 
 class _SceneCard extends StatelessWidget {
   const _SceneCard({
+    super.key, required this.number, required this.pro, this.thumb, this.onHear, required this.onPicture,
     required this.sc, required this.c, required this.motion, required this.node, required this.onMotion, required this.onAi,
     required this.lockIds, required this.uses, required this.onToggleLock,
     required this.castIds, required this.lines, required this.onAddLine, required this.onRemoveLine,
     required this.onLineSpeaker, required this.onTagAll, required this.onClearLines,
   });
+  final int number;
+  /// Pro shows every control; Simple keeps the words up front and tucks the rest away.
+  final bool pro;
+  final String? thumb;
+  final VoidCallback? onHear;
+  final VoidCallback onPicture;
   final List<String> lockIds;
   final Set<String> uses;
   final void Function(String, bool) onToggleLock;
@@ -709,14 +776,16 @@ class _SceneCard extends StatelessWidget {
     final needs = voice != null && (voice['status'] == 'stale' || voice['status'] == 'missing');
     final speakers = ['narrator', ...castIds];
     return Section(
-      title: 'Scene $id',
+      title: 'Scene $number',
       trailing: Row(mainAxisSize: MainAxisSize.min, children: [
         if (lines.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(right: 6),
             child: Pill('${lines.length} turn${lines.length == 1 ? '' : 's'}', color: Palette.seafoam),
           ),
-        if (needs) Tooltip(message: ((voice['reasons'] as List?)?.join(' ')) ?? '', child: const Pill('voice to update', color: Palette.warn, icon: Icons.sync_problem)),
+        if (pro && needs) Tooltip(message: ((voice['reasons'] as List?)?.join(' ')) ?? '', child: const Pill('voice to update', color: Palette.warn, icon: Icons.sync_problem)),
+        if (onHear != null) IconButton(tooltip: 'Play this line', onPressed: onHear, icon: const Icon(Icons.play_arrow)),
+        if (!pro) IconButton(tooltip: 'Picture for this scene', onPressed: onPicture, icon: const Icon(Icons.image_outlined)),
         IconButton(tooltip: 'Edit this scene with AI', onPressed: onAi, icon: const Icon(Icons.auto_fix_high)),
       ]),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -785,12 +854,32 @@ class _SceneCard extends StatelessWidget {
             ]),
           ],
         ],
+        if (pro) ..._details(context, id) else
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            if (thumb != null) Padding(padding: const EdgeInsets.only(right: 10, top: 8), child: InkWell(onTap: onPicture, child: ClipRRect(borderRadius: BorderRadius.circular(8), child: Image.network(thumb!, height: 80, errorBuilder: (_, _, _) => const SizedBox.shrink())))),
+            Expanded(
+              child: ExpansionTile(
+                tilePadding: EdgeInsets.zero,
+                shape: const Border(),
+                maintainState: true,
+                title: const Text('On-screen text and picture idea'),
+                children: _details(context, id),
+              ),
+            ),
+          ]),
+      ]),
+    );
+  }
+
+  List<Widget> _details(BuildContext context, String id) {
+    final t = Theme.of(context);
+    return [
         const SizedBox(height: 12),
         TextField(controller: c['$id.onScreen'], decoration: const InputDecoration(labelText: 'Big on-screen text (optional)')),
         const SizedBox(height: 12),
         TextField(controller: c['$id.prompt'], maxLines: null, decoration: const InputDecoration(labelText: 'Picture — what the viewer sees')),
         const SizedBox(height: 12),
-        if (lockIds.isNotEmpty) ...[
+        if (pro && lockIds.isNotEmpty) ...[
           Align(alignment: Alignment.centerLeft, child: Text('Who/what is in this picture', style: t.textTheme.labelMedium?.copyWith(color: t.colorScheme.onSurfaceVariant))),
           const SizedBox(height: 4),
           Align(alignment: Alignment.centerLeft, child: Wrap(spacing: 8, runSpacing: 4, children: [
@@ -798,15 +887,14 @@ class _SceneCard extends StatelessWidget {
           ])),
           const SizedBox(height: 12),
         ],
-        DropdownButtonFormField<String>(
+        if (pro) DropdownButtonFormField<String>(
           initialValue: motions.contains(motion[id]) ? motion[id] : 'push-in',
           decoration: const InputDecoration(labelText: 'Camera motion'),
-          items: [for (final m in motions) DropdownMenuItem(value: m, child: Text(m))],
+          items: [for (final m in motions) DropdownMenuItem(value: m, child: Text(motionLabels[m]!))],
           onChanged: (v) => v == null ? null : onMotion(v),
         ),
         Align(alignment: Alignment.centerLeft, child: Padding(padding: const EdgeInsets.only(top: 6), child: Text('Change anything here and only this scene is re-voiced.', style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant)))),
-      ]),
-    );
+    ];
   }
 }
 

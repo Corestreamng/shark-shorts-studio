@@ -1,11 +1,19 @@
+import 'widgets/video_opener.dart';
 import 'dart:ui' show AppExitResponse;
 import 'package:flutter/material.dart';
 import 'state.dart';
 import 'theme.dart';
 import 'screens/connect_screen.dart';
 import 'screens/home_screen.dart';
+import 'screens/setup_screen.dart';
+import 'saas/account_screen.dart';
+import 'saas/welcome_screen.dart';
 
-void main() => runApp(const StudioApp());
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  enableInAppVideo();
+  runApp(const StudioApp());
+}
 
 /// Gives every widget access to [AppState] and rebuilds when it changes.
 class Scope extends InheritedNotifier<AppState> {
@@ -58,7 +66,9 @@ class _StudioAppState extends State<StudioApp> {
         darkTheme: _theme(Brightness.dark),
         home: !ready
             ? _SplashScreen(canStartLocalEngine: state.canStartLocalEngine)
-            : Builder(builder: (c) => Scope.of(c).connected ? const HomeScreen() : const ConnectScreen()),
+            : Builder(builder: (c) => Scope.of(c).connected
+                ? (state.showAiSetup ? const AccountScreen(firstRun: true) : state.showSetup ? const SetupScreen() : const HomeScreen())
+                : (state.isSaas ? const WelcomeScreen() : const ConnectScreen())),
       ),
     );
   }

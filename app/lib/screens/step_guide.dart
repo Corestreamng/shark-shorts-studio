@@ -21,6 +21,7 @@ Future<void> doFix(BuildContext context, Json fix, void Function(StepId) go) asy
     case 'run':
       await runStage(context, '${fix['stage']}');
     case 'go':
+      if (fix['view'] == 'review') Scope.read(context).showScene('review');
       go(StepId.values.byName('${fix['step']}'));
     case 'install-voice':
       await showSheet(context, (c) => Padding(
@@ -45,7 +46,6 @@ class StepGuide extends StatelessWidget {
     if (s == null) return const SizedBox.shrink();
     final t = Theme.of(context);
     final steps = ((Scope.of(context).project?['checklist']?['steps'] as List?) ?? const []).cast<Json>();
-    final turn = ((s['yourTurn'] as List?) ?? const []).cast<Json>();
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Semantics(
         label: 'Step ${s['number']} of 5, ${s['title']}',
@@ -66,20 +66,6 @@ class StepGuide extends StatelessWidget {
       const SizedBox(height: 2),
       Text('${s['goal']}', style: t.textTheme.bodyMedium),
       const SizedBox(height: 12),
-      Card(child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Your turn', style: t.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
-          const SizedBox(height: 6),
-          for (final y in turn)
-            Padding(padding: const EdgeInsets.symmetric(vertical: 3), child: Row(children: [
-              Icon(y['required'] == true ? Icons.edit_outlined : Icons.tune, size: 16, color: t.colorScheme.outline),
-              const SizedBox(width: 8),
-              Expanded(child: Text('${y['text']}')),
-              Pill(y['required'] == true ? 'Required' : 'Optional', color: y['required'] == true ? t.colorScheme.primary : t.colorScheme.outline),
-            ])),
-        ]),
-      )),
       if (checklist) ...[const SizedBox(height: 8), StepChecklist(step: step, go: go)],
     ]);
   }
@@ -101,19 +87,22 @@ class StepChecklist extends StatelessWidget {
     final qaChecks = ((Scope.of(context).project?['qa'] as Json?)?['checks'] as List?)?.cast<Json>() ?? const [];
     final warnCount = step == StepId.publish ? qaChecks.where((c) => c['level'] != 'pass').length : 0;
     final hasPublishWarnings = ready && warnCount > 0;
+    // Optional things that still need a look must not hide behind a green tick.
+    final open = ready && !hasPublishWarnings ? items.where((i) => i['status'] == 'attention').length : 0;
+    final caution = hasPublishWarnings || open > 0;
     return Card(child: Theme(
         data: t.copyWith(dividerColor: Colors.transparent),
         child: ExpansionTile(
-          key: ValueKey('${step.name}-$ready-$warnCount'),
-          initiallyExpanded: !ready,
+          key: ValueKey('${step.name}-$ready-$warnCount-$open'),
+          initiallyExpanded: !ready || open > 0,
           title: Text(
-            hasPublishWarnings ? 'Ready with $warnCount to look at' : (ready ? 'All set' : 'Ready to move on?'),
+            hasPublishWarnings ? 'Ready with $warnCount to look at' : (open > 0 ? 'Ready, with $open to look at' : (ready ? 'All set' : (step == StepId.publish ? 'Before you post' : 'Ready to move on?'))),
             style: t.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
           ),
           subtitle: Text(hasPublishWarnings ? '${s['readyCount']} of ${s['total']} ready · check warnings above' : '${s['readyCount']} of ${s['total']} ready'),
           leading: Icon(
-            hasPublishWarnings ? Icons.warning_amber_rounded : (ready ? Icons.check_circle : Icons.checklist),
-            color: hasPublishWarnings ? Palette.warn : (ready ? Palette.ok : t.colorScheme.primary),
+            caution ? Icons.warning_amber_rounded : (ready ? Icons.check_circle : Icons.checklist),
+            color: caution ? Palette.warn : (ready ? Palette.ok : t.colorScheme.primary),
           ),
           childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
           children: [for (final i in items) _ItemRow(item: i, go: go)],

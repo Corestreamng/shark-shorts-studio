@@ -5,10 +5,13 @@ import '../main.dart';
 import '../state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/plain_checks.dart';
 import 'create_short_page.dart';
+import 'editor_screen.dart';
 import 'project_screen.dart';
 import 'resources_screen.dart';
 import 'settings_screen.dart';
+import '../saas/account_screen.dart';
 import 'steps/video_step.dart';
 import 'style_picker.dart';
 
@@ -24,7 +27,7 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   final _search = TextEditingController();
-  String _filter = 'all'; // all | ready | fix | draft
+  String _filter = 'all'; // all | ready | fix | draft | posted
 
   @override
   void dispose() {
@@ -45,6 +48,7 @@ class _HomeScreenState extends State<HomeScreen> {
       'ready' => hasVideo && qaOk,
       'fix' => qaFail || ((p['staleCount'] as num?)?.toInt() ?? 0) > 0,
       'draft' => !hasVideo,
+      'posted' => p['posted'] == true,
       _ => true,
     };
   }
@@ -60,14 +64,18 @@ class _HomeScreenState extends State<HomeScreen> {
         titleSpacing: 16,
         title: const StudioBrandTitle(),
         actions: [
-          IconButton(tooltip: 'Guide', onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const GuideScreen())), icon: const Icon(Icons.help_outline)),
-          IconButton(tooltip: 'Resources & models', onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ResourcesScreen())), icon: const Icon(Icons.storage_outlined)),
-          IconButton(tooltip: 'Refresh', onPressed: s.refreshProjects, icon: const Icon(Icons.refresh)),
-          IconButton(tooltip: 'Settings', onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsScreen())), icon: const Icon(Icons.tune)),
+          if (!s.isSaas) IconButton(tooltip: 'Guide', onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const GuideScreen())), icon: const Icon(Icons.help_outline)),
+          if (!s.proMode && s.health?['lan'] != null) IconButton(tooltip: 'Use on your phone', onPressed: () => _showAccessSheet(context, s), icon: const Icon(Icons.phonelink)),
+          if (s.proMode && !s.isSaas) IconButton(tooltip: 'Resources & models', onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ResourcesScreen())), icon: const Icon(Icons.storage_outlined)),
+          if (MediaQuery.sizeOf(context).width > 500) IconButton(tooltip: 'Refresh', onPressed: s.refreshProjects, icon: const Icon(Icons.refresh)),
+          if (s.isSaas)
+            IconButton(tooltip: 'Account', onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AccountScreen())), icon: const Icon(Icons.account_circle_outlined))
+          else
+            IconButton(tooltip: 'Settings', onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsScreen())), icon: const Icon(Icons.tune)),
           const SizedBox(width: 6),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
+      floatingActionButton: s.projects.isEmpty ? null : FloatingActionButton.extended(
         onPressed: () => _openCreate(context),
         icon: const Icon(Icons.add),
         label: const Text('New short'),
@@ -81,10 +89,16 @@ class _HomeScreenState extends State<HomeScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _HeroStrip(problems: problems),
-                  const SizedBox(height: 12),
-                  _StudioStatusBar(problems: problems),
+                  const _HeroStrip(),
                   const SizedBox(height: 14),
+                  if (s.isSaas && '${s.saas!.content['announcement'] ?? ''}'.isNotEmpty) ...[
+                    Card(child: ListTile(leading: const Icon(Icons.campaign_outlined), title: Text('${s.saas!.content['announcement']}'))),
+                    const SizedBox(height: 10),
+                  ],
+                  if (s.proMode && !s.isSaas) ...[
+                    _StudioStatusBar(problems: problems),
+                    const SizedBox(height: 14),
+                  ],
                   if (problems.isNotEmpty) ...[
                     _SetupBanner(problems: problems),
                     const SizedBox(height: 16),
@@ -118,7 +132,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                     const SizedBox(height: 8),
                     Wrap(spacing: 6, runSpacing: 6, children: [
-                      for (final f in const [('all', 'All'), ('ready', 'Ready'), ('fix', 'Needs fix'), ('draft', 'Draft')])
+                      for (final f in const [('all', 'All'), ('ready', 'Ready'), ('fix', 'Needs fix'), ('draft', 'Draft'), ('posted', 'Posted')])
                         ChoiceChip(label: Text(f.$2), selected: _filter == f.$1, onSelected: (_) => setState(() => _filter = f.$1)),
                     ]),
                     const SizedBox(height: 12),
@@ -152,98 +166,50 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
-class _HeroStrip extends StatelessWidget {
-  const _HeroStrip({required this.problems});
-  final List<Json> problems;
+/// The first thing on screen: say what the video is about and start.
+class _HeroStrip extends StatefulWidget {
+  const _HeroStrip();
+  @override
+  State<_HeroStrip> createState() => _HeroStripState();
+}
+
+class _HeroStripState extends State<_HeroStrip> {
+  final idea = TextEditingController();
+
+  @override
+  void dispose() {
+    idea.dispose();
+    super.dispose();
+  }
+
+  void _start() {
+    final text = idea.text.trim();
+    idea.clear();
+    Navigator.push(context, MaterialPageRoute(builder: (_) => CreateShortPage(initialTopic: text.isEmpty ? null : text)));
+  }
 
   @override
   Widget build(BuildContext context) {
-    final s = Scope.of(context);
     final t = Theme.of(context);
-    final ready = problems.isEmpty;
-    final resolved = ((s.health?['doctor'] as Json?)?['resolved'] as Json?) ?? {};
-    final tts = '${resolved['tts'] ?? 'silent'}';
-    final llm = '${resolved['llm'] ?? 'auto'}';
-
     return WaveBanner(
       padding: const EdgeInsets.all(20),
-      child: LayoutBuilder(
-        builder: (context, box) {
-          final wide = box.maxWidth > 540;
-          final copy = Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Wrap(
-                spacing: 8,
-                runSpacing: 6,
-                children: [
-                  Pill(
-                    ready ? 'Studio Ready' : '${problems.length} Setup Item(s)',
-                    color: ready ? Palette.ok : Palette.warn,
-                    icon: ready ? Icons.check_circle_outline : Icons.warning_amber_rounded,
-                  ),
-                  Pill(
-                    'Writer: $llm · Voice: $tts',
-                    color: const Color(0xFFBFEEE8),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Text(
-                'Cut sharper vertical stories.',
-                style: t.textTheme.headlineSmall?.copyWith(color: Colors.white, fontWeight: FontWeight.w800, letterSpacing: -0.3),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                s.hasLocalEngine
-                    ? 'Desktop studio, LAN phone server, and CLI running together on one shared workspace.'
-                    : 'Connected to ${s.api?.base ?? ''} for script writing, voicing, rendering, and QA.',
-                style: t.textTheme.bodyMedium?.copyWith(color: const Color(0xFFBFEEE8).withValues(alpha: .88)),
-              ),
-            ],
-          );
-
-          final actions = Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              FilledButton.icon(
-                style: FilledButton.styleFrom(
-                  backgroundColor: Palette.seafoam,
-                  foregroundColor: const Color(0xFF042229),
-                ),
-                onPressed: () => _openCreate(context),
-                icon: const Icon(Icons.add),
-                label: const Text('New short'),
-              ),
-              OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: const Color(0xFFBFEEE8),
-                  side: BorderSide(color: const Color(0xFF5FE3D2).withValues(alpha: .45)),
-                ),
-                onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ResourcesScreen())),
-                icon: const Icon(Icons.storage_outlined, size: 18),
-                label: const Text('Resources'),
-              ),
-            ],
-          );
-
-          if (!wide) {
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [copy, const SizedBox(height: 14), actions],
-            );
-          }
-          return Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Expanded(child: copy),
-              const SizedBox(width: 16),
-              actions,
-            ],
-          );
-        },
-      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text("What's your video about?", style: t.textTheme.headlineSmall?.copyWith(color: Colors.white, fontWeight: FontWeight.w800, letterSpacing: -0.3)),
+        const SizedBox(height: 12),
+        TextField(
+          controller: idea,
+          onSubmitted: (_) => _start(),
+          textInputAction: TextInputAction.go,
+          decoration: const InputDecoration(hintText: 'For example: how noise-cancelling headphones work'),
+        ),
+        const SizedBox(height: 12),
+        FilledButton.icon(
+          style: FilledButton.styleFrom(backgroundColor: Palette.seafoam, foregroundColor: const Color(0xFF042229)),
+          onPressed: _start,
+          icon: const Icon(Icons.auto_awesome),
+          label: const Text('Create video'),
+        ),
+      ]),
     );
   }
 }
@@ -426,7 +392,7 @@ class _SetupBanner extends StatelessWidget {
                   children: [
                     Text('Finish setup for real videos', style: t.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
                     const SizedBox(height: 2),
-                    Text(problems.map((p) => p['label']).join(' · '), style: t.textTheme.bodySmall),
+                    Text(problems.map((p) => Scope.of(context).proMode ? p['label'] : plainCheck(p).$1).join(' · '), style: t.textTheme.bodySmall),
                   ],
                 ),
               ),
@@ -486,27 +452,28 @@ class _StyleSpotlightState extends State<_StyleSpotlight> {
     }
 
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Row(children: [
-        const Icon(Icons.movie_filter_outlined, size: 20, color: Palette.seafoam),
-        const SizedBox(width: 8),
-        Expanded(child: Text('${all.length} Style Templates', style: t.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800))),
-        SizedBox(
-          width: 260,
-          child: TextField(
-            controller: searchCtrl,
-            onChanged: (_) => setState(() {}),
-            decoration: InputDecoration(
-              hintText: 'Search ${all.length} templates…',
-              prefixIcon: const Icon(Icons.search, size: 18),
-              isDense: true,
-              contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-              suffixIcon: q.isEmpty ? null : IconButton(tooltip: 'Clear', icon: const Icon(Icons.close, size: 16), onPressed: () => setState(() => searchCtrl.clear())),
-            ),
+      LayoutBuilder(builder: (context, box) {
+        final title = Row(mainAxisSize: MainAxisSize.min, children: [
+          const Icon(Icons.movie_filter_outlined, size: 20, color: Palette.seafoam),
+          const SizedBox(width: 8),
+          Flexible(child: Text('${all.length} Style Templates', style: t.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800))),
+        ]);
+        final search = TextField(
+          controller: searchCtrl,
+          onChanged: (_) => setState(() {}),
+          decoration: InputDecoration(
+            hintText: 'Search ${all.length} templates…',
+            prefixIcon: const Icon(Icons.search, size: 18),
+            isDense: true,
+            contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            suffixIcon: q.isEmpty ? null : IconButton(tooltip: 'Clear', icon: const Icon(Icons.close, size: 16), onPressed: () => setState(() => searchCtrl.clear())),
           ),
-        ),
-      ]),
+        );
+        if (box.maxWidth < 560) return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [title, const SizedBox(height: 8), search]);
+        return Row(children: [Expanded(child: title), SizedBox(width: 260, child: search)]);
+      }),
       const SizedBox(height: 6),
-      Text('Pick any template below, set your topic and desired video length, and render in that exact craft.', style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant)),
+      Text('Pick a look to start a video with it.', style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant)),
       const SizedBox(height: 10),
       SingleChildScrollView(
         scrollDirection: Axis.horizontal,
@@ -704,7 +671,7 @@ class _Empty extends StatelessWidget {
               Text('Make your first short', style: t.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
               const SizedBox(height: 6),
               Text(
-                'Pick a format, give a topic, and the studio guides you from script to a ready-to-post video.',
+                'Type your idea above. You get a script, a voice, pictures and a video you can change.',
                 textAlign: TextAlign.center,
                 style: t.textTheme.bodyMedium?.copyWith(color: t.colorScheme.onSurfaceVariant),
               ),
@@ -739,12 +706,14 @@ class _ProjectCard extends StatelessWidget {
     final qa = p['qaPassed'];
     final qaWarns = (p['qaWarnings'] as num?)?.toInt() ?? 0;
     Widget status;
-    if (!hasScript) {
+    if (p['posted'] == true && upToDate) {
+      status = Pill('Posted', color: tk.ok, icon: Icons.send_outlined);
+    } else if (!hasScript) {
       status = Pill('Needs script', color: tk.warn, icon: Icons.edit_note);
     } else if (!hasVideo) {
       status = Pill('Draft', color: tk.seafoam, icon: Icons.construction);
     } else if (!upToDate) {
-      status = Pill('${p['staleCount']} to rebuild', color: tk.warn, icon: Icons.sync_problem);
+      status = Pill('Needs updating', color: tk.warn, icon: Icons.sync_problem);
     } else if (qa == false) {
       status = Pill('Fix issues', color: tk.bad, icon: Icons.flag_outlined);
     } else if (qaWarns > 0) {
@@ -758,7 +727,8 @@ class _ProjectCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         onTap: () async {
           final s = Scope.read(context);
-          Navigator.push(context, MaterialPageRoute(builder: (_) => const ProjectScreen()));
+          // A finished video opens in the editor; one still being made opens on its next step.
+          Navigator.push(context, MaterialPageRoute(builder: (_) => p['hasVideo'] == true ? const EditorScreen(standalone: true) : const ProjectScreen()));
           await s.open(p['slug'] as String);
         },
         child: Padding(
@@ -781,7 +751,10 @@ class _ProjectCard extends StatelessWidget {
                       borderRadius: BorderRadius.circular(13),
                       border: Border.all(color: tint.withValues(alpha: .55)),
                     ),
-                    child: Icon(formatIcon(formatId), color: tint),
+                    clipBehavior: Clip.antiAlias,
+                    child: p['thumb'] == null || Scope.of(context).api == null
+                        ? Icon(formatIcon(formatId), color: tint)
+                        : Image.network(Scope.of(context).api!.frameUrl('${p['slug']}', '${p['thumb']}', 0), fit: BoxFit.cover, errorBuilder: (_, _, _) => Icon(formatIcon(formatId), color: tint)),
                   ),
                   const SizedBox(width: 14),
                   Expanded(

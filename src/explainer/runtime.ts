@@ -3,7 +3,7 @@
  * Uses the upstream repo's static server and Playwright browser, but owns the
  * navigation timeouts and waits so heavy Three.js scenes can finish booting.
  */
-import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { spawn } from "node:child_process";
 import { tmpdir } from "node:os";
 import { dirname, join, normalize } from "node:path";
@@ -427,6 +427,7 @@ export async function renderExplainerScene(o: {
   const totalFrames = Math.max(1, Math.round(duration * fps));
   const ffBin = resolveTool("ffmpeg");
   const errors: string[] = [];
+  let framesDir = "";
   try {
     const context = await browser.newContext({ viewport: { width: baseW, height: baseH }, deviceScaleFactor: scale });
     const page = await context.newPage();
@@ -441,35 +442,49 @@ export async function renderExplainerScene(o: {
     }));
 
     const hasAudio = Boolean(o.audioPath && existsSync(o.audioPath));
-    const ffArgs = [
-      "-y", "-v", "error",
-      "-f", "image2pipe", "-vcodec", "mjpeg", "-framerate", String(fps), "-i", "-",
-      ...(hasAudio ? ["-i", o.audioPath!] : []),
-      "-vf", `scale=${outW}:${outH}:flags=lanczos,pad=ceil(iw/2)*2:ceil(ih/2)*2`,
-      "-c:v", "libx264", "-preset", "fast", "-crf", String(o.crf ?? 20), "-pix_fmt", "yuv420p",
-      "-movflags", "+faststart",
-      ...(hasAudio ? ["-c:a", "aac", "-b:a", "160k", "-shortest"] : ["-an"]),
-      "-t", String(duration),
-      outMp4,
-    ];
-    const ff = spawn(ffBin, ffArgs, { stdio: ["pipe", "ignore", "pipe"], env: toolEnv() });
-    let ffErr = "";
-    ff.stderr?.on("data", d => { ffErr += String(d); });
-    const ffDone = new Promise<void>((resolve, reject) => {
-      ff.on("error", reject);
-      ff.on("close", code => code === 0 ? resolve() : reject(new Error(`ffmpeg exited ${code}: ${ffErr.slice(-400)}`)));
-    });
+    // Hosting that caps threads per account cannot run Chrome and ffmpeg together: there, keep every frame on
+    // disk, close Chrome, then encode.
+    const onDisk = process.env.STUDIO_RENDER_ON_DISK === "1";
+    if (onDisk) framesDir = mkdtempSync(join(dirname(outMp4), ".frames-"));
+    const encoder = () => {
+      const ff = spawn(ffBin, [
+        "-y", "-v", "error",
+        ...(onDisk ? ["-framerate", String(fps), "-i", join(framesDir, "%06d.jpg")] : ["-f", "image2pipe", "-vcodec", "mjpeg", "-framerate", String(fps), "-i", "-"]),
+        ...(hasAudio ? ["-i", o.audioPath!] : []),
+        "-vf", `scale=${outW}:${outH}:flags=lanczos,pad=ceil(iw/2)*2:ceil(ih/2)*2`,
+        "-c:v", "libx264", "-preset", "fast", "-crf", String(o.crf ?? 20), "-pix_fmt", "yuv420p",
+        ...(onDisk ? ["-threads", "2", "-filter_threads", "1"] : []),
+        "-movflags", "+faststart",
+        ...(hasAudio ? ["-c:a", "aac", "-b:a", "160k", "-shortest"] : ["-an"]),
+        "-t", String(duration),
+        outMp4,
+      ], { stdio: ["pipe", "ignore", "pipe"], env: toolEnv() });
+      let ffErr = "";
+      ff.stderr?.on("data", d => { ffErr += String(d); });
+      const done = new Promise<void>((resolve, reject) => {
+        ff.on("error", reject);
+        ff.on("close", code => code === 0 ? resolve() : reject(new Error(`ffmpeg exited ${code}: ${ffErr.slice(-400)}`)));
+      });
+      return { ff, done };
+    };
+    const live = onDisk ? null : encoder();
 
     const logEvery = Math.max(1, Math.floor(totalFrames / 6));
     for (let i = 0; i < totalFrames; i++) {
       const t = Math.min(Math.max(0, duration - 0.001), i / fps);
       await page.evaluate((sec: number) => (window as any).seekTo(sec), startTime + t);
       const jpg = await page.screenshot({ type: "jpeg", quality: 92 }) as Buffer;
-      if (!ff.stdin!.write(jpg)) await new Promise<void>(r => ff.stdin!.once("drain", r));
+      if (!live) writeFileSync(join(framesDir, `${String(i).padStart(6, "0")}.jpg`), jpg);
+      else if (!live.ff.stdin!.write(jpg)) await new Promise<void>(r => live.ff.stdin!.once("drain", r));
       if (i > 0 && i % logEvery === 0) o.onProgress?.(i, totalFrames);
     }
-    ff.stdin!.end();
-    await ffDone;
+    if (live) {
+      live.ff.stdin!.end();
+      await live.done;
+    } else {
+      await browser.close();
+      await encoder().done;
+    }
     if (errors.length) log.warn(`render saw ${errors.length} runtime error(s): ${errors.slice(0, 2).join(" | ")}`);
     await context.close().catch(() => {});
     return {
@@ -479,6 +494,7 @@ export async function renderExplainerScene(o: {
   } finally {
     await browser.close().catch(() => {});
     await srv.close().catch(() => {});
+    if (framesDir) rmSync(framesDir, { recursive: true, force: true });
   }
 }
 
