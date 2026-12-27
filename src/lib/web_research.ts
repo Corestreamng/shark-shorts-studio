@@ -27,7 +27,9 @@ function stripHtml(html: string): string {
 
 async function fetchTextSafe(url: string, timeoutMs = 4500): Promise<string | null> {
   try {
-    const res = await fetch(url, {
+    // A hosted render worker has no internet of its own; the service reads public pages for it.
+    const proxy = process.env.STUDIO_WEB_PROXY;
+    const res = await fetch(proxy ? `${proxy}?url=${encodeURIComponent(url)}` : url, {
       headers: { "user-agent": UA, accept: "application/json, text/html;q=0.9, */*;q=0.8" },
       signal: AbortSignal.timeout(timeoutMs),
     });

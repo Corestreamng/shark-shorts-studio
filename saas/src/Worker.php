@@ -1,27 +1,30 @@
 <?php
 namespace App;
 
-/** Run from cron every minute. Takes jobs one at a time until the queue is empty. */
+/**
+ * Run from cron every minute. Looks after the service (renewals, clean-up, backups), then makes videos one at a time
+ * until the queue is empty. With RENDER_MODE=remote the videos are made by renderers elsewhere (see Remote).
+ */
 final class Worker
 {
     public static function main(): void
     {
+        self::tasks();
+        if (Env::get('RENDER_MODE', 'local') !== 'local') {
+            return;
+        }
         $slot = null;
         for ($i = 0; $i < max(1, Env::int('MAX_PARALLEL_RENDERS', 1)); $i++) {
-            $f = fopen(Env::storage() . "/worker-$i.lock", 'c');
-            if (flock($f, LOCK_EX | LOCK_NB)) {
-                $slot = $f;
+            if ($slot = self::lock("worker-$i")) {
                 break;
             }
-            fclose($f);
         }
         if (!$slot) {
             return; // every render slot is busy
         }
-        self::cleanup();
-        $until = time() + 55;
+        $until = time() + 50;
         do {
-            $job = self::claim();
+            $job = self::paused() ? null : self::claim();
             if ($job) {
                 self::run($job);
             } else {
@@ -30,49 +33,153 @@ final class Worker
         } while (time() < $until);
     }
 
-    public static function claim(): ?array
+    /** @return resource|null */
+    private static function lock(string $name)
     {
-        $j = Db::row("SELECT * FROM jobs WHERE state = 'queued' ORDER BY id LIMIT 1");
-        if (!$j || Db::run("UPDATE jobs SET state = 'running', started_at = UTC_TIMESTAMP() WHERE id = ? AND state = 'queued'", [$j['id']])->rowCount() !== 1) {
+        $f = fopen(Env::storage() . "/$name.lock", 'c');
+        if (flock($f, LOCK_EX | LOCK_NB)) {
+            return $f;
+        }
+        fclose($f);
+        return null;
+    }
+
+    /** saas/update.sh creates this file while it works: running jobs finish, new ones wait. */
+    public static function paused(): bool
+    {
+        clearstatcache();
+        return is_file(Env::storage() . '/maintenance');
+    }
+
+    private static function tasks(): void
+    {
+        $lock = self::lock('tasks');
+        if (!$lock || self::paused()) {
+            return;
+        }
+        Settings::set('worker_seen', gmdate('Y-m-d H:i:s'));
+        foreach ([self::cleanup(...), Billing::tick(...), Watch::queue(...), Backup::nightly(...)] as $task) {
+            try {
+                $task();
+            } catch (\Throwable $e) {
+                error_log('task: ' . $e);
+            }
+        }
+    }
+
+    /** The next job for a local run or a renderer elsewhere. Two workers can never get the same one. */
+    public static function claim(string $worker = 'local'): ?array
+    {
+        for ($try = 0; $try < 5; $try++) {
+            $j = Db::row("SELECT * FROM jobs WHERE state = 'queued' ORDER BY " . Jobs::ORDER . ' LIMIT 1');
+            if (!$j) {
+                return null;
+            }
+            if (Db::run("UPDATE jobs SET state = 'running', worker = ?, started_at = UTC_TIMESTAMP(), heartbeat_at = UTC_TIMESTAMP() WHERE id = ? AND state = 'queued'", [$worker, $j['id']])->rowCount() === 1) {
+                return $j;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Checks again what may have changed while the job waited (suspended, plan ended, key removed).
+     * @return ?array{user: array, payload: array, env: array, source: string} null when it cannot run; it is then already marked failed
+     */
+    public static function prepare(array $j): ?array
+    {
+        $payload = json_decode($j['payload'], true) ?: [];
+        $user = Db::row("SELECT * FROM users WHERE id = ? AND suspended = 0 AND approval = 'approved'", [$j['user_id']]);
+        try {
+            if (!$user) {
+                throw new HttpError(403, 'Account unavailable');
+            }
+            $env = ($payload['ai'] ?? false) ? Ai::env($user) : [];
+            if (in_array($j['stage'], Jobs::MAKES_VIDEO, true)) {
+                Plan::checkVideo($user, $j['slug']);
+            }
+        } catch (HttpError $e) {
+            self::finish($j, ['✗ ' . $e->getMessage()], 'error', null, $e->getMessage());
             return null;
         }
-        return $j;
+        $source = $env['_source'] ?? 'ours';
+        unset($payload['ai']);
+        return ['user' => $user, 'payload' => $payload, 'env' => $env + Engine::planEnv($user), 'source' => $source];
+    }
+
+    private static function finish(array $j, array $lines, string $state, ?bool $ok, ?string $error): void
+    {
+        Db::run('UPDATE jobs SET state = ?, ok = ?, error = ?, log = ?, worker_token = NULL, ended_at = UTC_TIMESTAMP() WHERE id = ?', [$state, $ok === null ? null : (int) $ok, $error, implode("\n", $lines), $j['id']]);
+        Plan::release($j['hold_id'] === null ? null : (int) $j['hold_id']);
+    }
+
+    /** When the video file last changed, to tell a new video from "already up to date". */
+    public static function videoTime(array $j): int
+    {
+        clearstatcache();
+        return (int) @filemtime(Engine::userDir((int) $j['user_id']) . "/projects/{$j['slug']}/out/{$j['slug']}.mp4");
+    }
+
+    /**
+     * After the engine stopped, wherever it ran. Work that failed on our side is recorded but not charged,
+     * up to 5 times a day per customer (so failing on purpose is not a way to get free AI).
+     */
+    public static function complete(array $j, array $user, string $source, array $lines, int $code, ?string $stopped, ?string $usageFile, int $videoBefore): void
+    {
+        $failed = !$stopped && $code !== 0 && $code !== 2;
+        $charged = !$failed || (int) Db::value('SELECT COUNT(DISTINCT job_id) FROM usage_events WHERE user_id = ? AND charged = 0 AND created_at > UTC_TIMESTAMP() - INTERVAL 1 DAY', [$user['id']]) >= 5;
+        if ($usageFile !== null) {
+            Ai::ingest($usageFile, $user, $source, $j['stage'], $j['slug'], (int) $j['id'], $charged);
+        } else {
+            // A renderer elsewhere: each call was recorded as it passed through us.
+            if (!$charged) {
+                Db::run('UPDATE usage_events SET charged = 0 WHERE job_id = ?', [$j['id']]);
+            }
+            Plan::settleTokens($user, (int) Db::value('SELECT COALESCE(SUM(input_tokens + output_tokens), 0) FROM usage_events WHERE job_id = ? AND charged = 1', [$j['id']]));
+        }
+        if ($stopped) {
+            self::finish($j, [...$lines, "✗ $stopped"], 'error', null, $stopped);
+        } elseif (!$failed) {
+            if (in_array($j['stage'], Jobs::MAKES_VIDEO, true) && self::videoTime($j) > $videoBefore) {
+                Plan::countVideo($user, $j['slug']);
+            }
+            self::finish($j, $lines, 'done', $code === 0, null);
+        } else {
+            $errors = array_filter($lines, fn ($l) => str_starts_with($l, '✗'));
+            $raw = $errors ? trim(mb_substr(end($errors), 1)) : '';
+            $plain = Jobs::explain($raw, $source === 'ours');
+            self::finish($j, $lines, 'error', null, mb_substr($plain, 0, 500));
+            if ($plain !== $raw) {
+                error_log("job {$j['id']} {$j['stage']} exit $code: " . ($raw ?: end($lines) ?: 'no output'));
+            }
+        }
+    }
+
+    /** Customers read this log: no server paths, no keys. */
+    public static function clean(string $line, array $hide, array $secrets): string
+    {
+        return mb_substr(str_replace(array_values($secrets), '***', strtr($line, $hide)), 0, 500);
     }
 
     public static function run(array $j): void
     {
         $uid = (int) $j['user_id'];
-        $payload = json_decode($j['payload'], true) ?: [];
+        $ready = self::prepare($j);
+        if (!$ready) {
+            return;
+        }
+        ['user' => $user, 'payload' => $payload, 'env' => $env, 'source' => $source] = $ready;
+        $videoBefore = self::videoTime($j);
         $usage = Env::storage('tmp') . "/job-{$j['id']}.usage";
         $lines = [];
-        $finish = function (string $state, ?bool $ok, ?string $error) use (&$lines, $j) {
-            Db::run('UPDATE jobs SET state = ?, ok = ?, error = ?, log = ?, ended_at = UTC_TIMESTAMP() WHERE id = ?', [$state, $ok === null ? null : (int) $ok, $error, implode("\n", $lines), $j['id']]);
-        };
-        $user = Db::row('SELECT * FROM users WHERE id = ? AND suspended = 0', [$uid]);
-        if (!$user) {
-            $finish('error', null, 'Account unavailable');
-            return;
-        }
-        $env = [];
-        $source = 'ours';
-        try {
-            if ($payload['ai'] ?? false) {
-                $env = Ai::env($user);
-                $source = $env['_source'];
-            }
-        } catch (HttpError $e) {
-            $lines[] = '✗ ' . $e->getMessage();
-            $finish('error', null, $e->getMessage());
-            return;
-        }
-        unset($payload['ai']);
         $cmd = [...Engine::script('src/job.ts'), json_encode(['slug' => $j['slug'], 'stage' => $j['stage']] + $payload)];
         if (is_executable('/usr/bin/setsid')) {
             array_unshift($cmd, '/usr/bin/setsid'); // own process group, so Chrome and ffmpeg stop with it
         }
         $p = proc_open($cmd, [1 => ['pipe', 'w'], 2 => ['redirect', 1]], $pipes, Engine::userDir($uid), Engine::env($uid, $env + ['STUDIO_USAGE_FILE' => $usage]));
         if (!is_resource($p)) {
-            $finish('error', null, 'The studio engine could not start.');
+            self::finish($j, $lines, 'error', null, 'The video maker could not start. We have been told about it. Try again a little later.');
+            Mailer::alert('The engine could not start', "Job {$j['id']}. Check NODE_BIN in .env and the account's process limits.");
             return;
         }
         stream_set_blocking($pipes[1], false);
@@ -89,8 +196,7 @@ final class Worker
                 $line = trim(substr($buffer, 0, $nl));
                 $buffer = substr($buffer, $nl + 1);
                 if ($line !== '') {
-                    // Users read this log: no server paths, no keys.
-                    $lines[] = mb_substr(str_replace(array_values($secrets), '***', strtr($line, $hide)), 0, 500);
+                    $lines[] = self::clean($line, $hide, $secrets);
                     $lines = array_slice($lines, -400);
                 }
             }
@@ -99,7 +205,7 @@ final class Worker
             }
             if (time() !== $saved) {
                 $saved = time();
-                Db::run('UPDATE jobs SET log = ? WHERE id = ?', [implode("\n", $lines), $j['id']]);
+                Db::run('UPDATE jobs SET log = ?, heartbeat_at = UTC_TIMESTAMP() WHERE id = ?', [implode("\n", $lines), $j['id']]);
                 if (Db::value('SELECT cancel FROM jobs WHERE id = ?', [$j['id']]) !== 0) {
                     $stopped = 'Cancelled by user';
                 } elseif (time() > $deadline) {
@@ -115,36 +221,43 @@ final class Worker
         }
         fclose($pipes[1]);
         proc_close($p);
-        Ai::ingest($usage, $uid, $source, $j['stage']);
-        $code = $status['exitcode'];
-        if ($stopped) {
-            $lines[] = "✗ $stopped";
-            $finish('error', null, $stopped);
-        } elseif ($code === 0 || $code === 2) {
-            $finish('done', $code === 0, null);
-        } else {
-            $errors = array_filter($lines, fn ($l) => str_starts_with($l, '✗'));
-            $error = $errors ? trim(mb_substr(end($errors), 1)) : 'The job stopped unexpectedly.';
-            $finish('error', null, mb_substr($error, 0, 500));
-        }
+        self::complete($j, $user, $source, $lines, (int) $status['exitcode'], $stopped, $usage, $videoBefore);
     }
 
     public static function cleanup(): void
     {
-        Db::run("UPDATE jobs SET state = 'error', error = 'The server restarted while this was being made. Start it again.', ended_at = UTC_TIMESTAMP() WHERE state = 'running' AND started_at < UTC_TIMESTAMP() - INTERVAL ? MINUTE", [Env::int('JOB_TIMEOUT_MINUTES', 20) + 5]);
+        // Every worker reports at least every few seconds; ten silent minutes mean it is gone.
+        foreach (Db::all("SELECT * FROM jobs WHERE state = 'running' AND COALESCE(heartbeat_at, started_at) < UTC_TIMESTAMP() - INTERVAL 10 MINUTE") as $j) {
+            self::finish($j, explode("\n", $j['log']), 'error', null, 'The video maker restarted while this was being made. It did not use up any of your plan. Start it again.');
+            Db::run('UPDATE usage_events SET charged = 0 WHERE job_id = ?', [$j['id']]);
+        }
         Db::run('DELETE FROM sessions WHERE expires_at < UTC_TIMESTAMP()');
         Db::run('DELETE FROM one_time WHERE expires_at < UTC_TIMESTAMP()');
+        Db::run('DELETE FROM holds WHERE expires_at < UTC_TIMESTAMP()');
+        Db::run('DELETE FROM seen_events WHERE created_at < UTC_TIMESTAMP() - INTERVAL 1 DAY');
         Db::run('DELETE FROM rate_limits WHERE window_start < ?', [time() - 86400]);
-        foreach (glob(Env::storage('tmp') . '/*') ?: [] as $f) {
-            if (filemtime($f) < time() - 86400) {
-                @unlink($f);
+        $stage = Env::get('EXPLAINER_ROOT', Env::storage('engine-data') . '/explainer-video') . '/.shark';
+        foreach ([...(glob(Env::storage('tmp') . '/*') ?: []), ...(glob("$stage/*") ?: [])] as $f) {
+            if (@filemtime($f) < time() - 86400) {
+                is_dir($f) ? Engine::remove($f) : @unlink($f);
             }
         }
+        // The rest walks every customer's folder; once an hour is enough.
+        if ((int) Settings::get('swept_at') > time() - 3600) {
+            return;
+        }
+        Settings::set('swept_at', (string) time());
         // Finished videos are large and can be made again; scripts, voices and pictures are kept.
-        $old = time() - Env::int('VIDEO_RETENTION_DAYS', 30) * 86400;
-        foreach (glob(Env::storage('users') . '/*/projects/*/out/*.mp4') ?: [] as $f) {
-            if (filemtime($f) < $old) {
-                @unlink($f);
+        foreach (glob(Env::storage('users') . '/*', GLOB_ONLYDIR) ?: [] as $dir) {
+            $user = Db::row('SELECT * FROM users WHERE id = ?', [(int) basename($dir)]);
+            if (!$user) {
+                continue;
+            }
+            $old = time() - Plan::limits($user)['retentionDays'] * 86400;
+            foreach (glob("$dir/projects/*/out/*.mp4") ?: [] as $f) {
+                if (filemtime($f) < $old) {
+                    @unlink($f);
+                }
             }
         }
     }

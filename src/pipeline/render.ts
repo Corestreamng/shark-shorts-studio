@@ -6,6 +6,7 @@ import { hasAudioStream } from "../lib/media.ts";
 import { browserStatus } from "../resources.ts";
 import { isFresh, nodeInputs, record } from "../engine/graph.ts";
 import { filmHtmlPath, renderFilm, usesFilmMode, srtFromFilmData, buildFilmData, type SrtOutput } from "./film.ts";
+import { applyWatermark, checkLength } from "./watermark.ts";
 import type { Project } from "../project.ts";
 import type { Timing } from "../types.ts";
 
@@ -40,6 +41,7 @@ export async function renderStage(pr: Project, force = false, opts: { quality?: 
     };
   }
   log.step("render");
+  checkLength(pr);
   const inputsAtStart = nodeInputs(pr, "render");
   if (usesFilmMode(pr) && existsSync(filmHtmlPath(pr))) {
     const result = await renderFilm(pr, opts);
@@ -73,6 +75,7 @@ export async function renderStage(pr: Project, force = false, opts: { quality?: 
   } finally {
     clearInterval(hb);
   }
+  applyWatermark(out);
   renderSpan.end(out);
   record(pr, "render", inputsAtStart);
   log.ok(out);

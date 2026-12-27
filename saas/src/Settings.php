@@ -5,8 +5,9 @@ namespace App;
 final class Settings
 {
     public const DEFAULTS = [
-        'signups_open' => '0',
-        'free_allowance' => '200000',
+        'signups_open' => '1',
+        'approval_needed' => '1',
+        'alert_email' => '',
         'global_monthly_cap' => '5000000',
         'ai_provider' => 'anthropic',
         'ai_model' => 'claude-sonnet-5-6',
@@ -18,11 +19,32 @@ final class Settings
         'privacy' => '',
         'terms' => '',
         'hidden_looks' => '',
+        'refunds' => '',
+        'support_email' => '',
+        'faq' => '',
+        'default_currency' => 'USD',
+        'paystack_enabled' => '0', 'paystack_mode' => 'test', 'paystack_methods' => 'card,bank_transfer,ussd', 'paystack_last_message' => '',
+        'currency_NGN_provider' => 'paystack', 'currency_USD_provider' => 'paystack',
+        'google_enabled' => '0', 'google_package' => '',
+        'apple_enabled' => '0', 'apple_bundle' => '', 'apple_issuer' => '', 'apple_key_id' => '',
+        'min_app_version' => '', 'worker_seen' => '',
     ];
 
     public static function get(string $k): string
     {
         return (string) (Db::value('SELECT v FROM settings WHERE k = ?', [$k]) ?? self::DEFAULTS[$k] ?? '');
+    }
+
+    /** Keys typed in admin: stored encrypted, readable only by the code that uses them. Null when not set. */
+    public static function secret(string $k): ?string
+    {
+        $v = self::get("secret_$k");
+        return $v === '' ? null : Crypto::open($v);
+    }
+
+    public static function setSecret(string $k, string $v): void
+    {
+        self::set("secret_$k", $v === '' ? '' : Crypto::seal($v));
     }
 
     public static function set(string $k, string $v): void

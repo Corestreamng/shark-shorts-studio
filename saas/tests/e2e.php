@@ -1,99 +1,8 @@
 <?php
 /**
- * End to end against a real MySQL and the real engine, with offline AI. Needs an EMPTY throwaway database:
- *   TEST_DB_PORT=3306 TEST_DB_NAME=sharktest TEST_DB_USER=t TEST_DB_PASS=testpass php tests/e2e.php
- * It drops every table in that database first.
+ * End to end against a real MySQL and the real engine, with offline AI. Run it with tests/run.sh.
  */
-$root = dirname(__DIR__);
-$tmp = sys_get_temp_dir() . '/shark-e2e-' . bin2hex(random_bytes(4));
-mkdir($tmp);
-$port = (int) (getenv('TEST_PORT') ?: 8911);
-$base = "http://127.0.0.1:$port";
-$dbName = getenv('TEST_DB_NAME') ?: 'sharktest';
-$env = [
-    'APP_URL' => $base, 'APP_KEY' => base64_encode(random_bytes(32)),
-    'DB_HOST' => '127.0.0.1', 'DB_PORT' => getenv('TEST_DB_PORT') ?: '3306', 'DB_NAME' => $dbName,
-    'DB_USER' => getenv('TEST_DB_USER') ?: 't', 'DB_PASS' => getenv('TEST_DB_PASS') ?: 'testpass',
-    'MAIL_HOST' => 'log', 'ALLOWED_EMAILS' => '@example.com', 'AI_TEST_MODE' => 'mock', 'ENGINE_DIR' => dirname($root), 'STORAGE_PATH' => "$tmp/storage",
-    'NODE_BIN' => trim((string) shell_exec('command -v node')), 'ENGINE_TTS' => 'silent', 'ENGINE_IMAGE' => 'placeholder',
-    'APP_RETURN_URLS' => "$base/app/,sharkshorts://auth", 'GOOGLE_CLIENT_ID' => 'test-client', 'MAX_PROJECTS_PER_USER' => '3',
-    'EXPLAINER_ROOT' => getenv('EXPLAINER_ROOT') ?: getenv('HOME') . '/.cache/doorlessai/explainer-video',
-];
-file_put_contents("$tmp/.env", implode('', array_map(fn ($k, $v) => "$k=\"$v\"\n", array_keys($env), $env)));
-putenv("ENV_DIR=$tmp");
-
-$pdo = new PDO("mysql:host=127.0.0.1;port={$env['DB_PORT']};dbname=$dbName", $env['DB_USER'], $env['DB_PASS'], [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
-$pdo->exec('SET FOREIGN_KEY_CHECKS = 0');
-foreach ($pdo->query('SHOW TABLES')->fetchAll(PDO::FETCH_COLUMN) as $t) {
-    $pdo->exec("DROP TABLE `$t`");
-}
-$pdo->exec('SET FOREIGN_KEY_CHECKS = 1');
-passthru(PHP_BINARY . " $root/bin/migrate.php", $rc);
-$rc === 0 || exit(1);
-
-$server = proc_open([PHP_BINARY, '-S', "127.0.0.1:$port", "$root/public/index.php"], [1 => ['file', "$tmp/server.log", 'w'], 2 => ['file', "$tmp/server.log", 'a']], $pipes);
-for ($i = 0; $i < 100 && !@fsockopen('127.0.0.1', $port); $i++) {
-    usleep(100000);
-}
-
-$fails = 0;
-function check(bool $ok, string $what, mixed $got = null): void
-{
-    global $fails;
-    echo ($ok ? '  ok    ' : '  FAIL  ') . $what . ($ok || $got === null ? '' : '  -> ' . substr(json_encode($got), 0, 400)) . "\n";
-    $fails += $ok ? 0 : 1;
-}
-
-function req(string $method, string $path, ?array $json = null, ?string $token = null, array $headers = [], ?array $form = null): array
-{
-    global $base;
-    $ch = curl_init($base . $path);
-    if ($token) {
-        $headers[] = "Authorization: Bearer $token";
-    }
-    if ($json !== null) {
-        $headers[] = 'Content-Type: application/json';
-        curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode((object) $json));
-    }
-    if ($form !== null) {
-        curl_setopt($ch, CURLOPT_POSTFIELDS, http_build_query($form));
-    }
-    $h = [];
-    curl_setopt_array($ch, [CURLOPT_CUSTOMREQUEST => $method, CURLOPT_RETURNTRANSFER => true, CURLOPT_HTTPHEADER => $headers, CURLOPT_TIMEOUT => 120,
-        CURLOPT_HEADERFUNCTION => function ($c, $line) use (&$h) {
-            [$k, $v] = array_pad(explode(':', $line, 2), 2, '');
-            $h[strtolower($k)] = trim($v);
-            return strlen($line);
-        }]);
-    $body = (string) curl_exec($ch);
-    return ['status' => curl_getinfo($ch, CURLINFO_HTTP_CODE), 'body' => $body, 'json' => json_decode($body, true), 'headers' => $h];
-}
-
-function mail_link(string $email, string $kind): string
-{
-    global $env;
-    $log = file_get_contents("{$env['STORAGE_PATH']}/mail.log");
-    $part = substr($log, strrpos($log, "To: $email"));
-    preg_match("#/auth/$kind\?token=([A-Za-z0-9_-]+)#", $part, $m);
-    return $m[1] ?? '';
-}
-
-function signup(string $email): array
-{
-    req('POST', '/auth/register', ['email' => $email, 'name' => 'T', 'password' => 'correct horse battery']);
-    req('POST', '/auth/verify', form: ['token' => mail_link($email, 'verify')]);
-    return req('POST', '/auth/login', ['email' => $email, 'password' => 'correct horse battery'])['json'];
-}
-
-function work(): void
-{
-    global $root;
-    // One claim-and-run pass, without the worker's one-minute loop.
-    exec(PHP_BINARY . ' -r ' . escapeshellarg("require '$root/vendor/autoload.php'; App\\Env::load('$root'); while (\$j = App\\Worker::claim()) App\\Worker::run(\$j);") . ' 2>&1', $out);
-    if ($out) {
-        echo implode("\n", $out), "\n";
-    }
-}
+require __DIR__ . '/setup.php';
 
 echo "accounts\n";
 $r = req('POST', '/auth/register', ['email' => 'a@example.com', 'name' => 'Ann', 'password' => 'short']);
@@ -116,8 +25,13 @@ check(isset($B['token']), 'second user');
 check(req('GET', '/api/projects')['status'] === 401, 'no token, no API');
 check(req('GET', '/api/projects', token: $A['sessionId'] . '.nonsense')['status'] === 401, 'forged token refused');
 
-$r = req('POST', '/auth/register', ['email' => 'stranger@elsewhere.test', 'name' => 'S', 'password' => 'correct horse battery']);
-check($r['status'] === 403, 'sign-up is invite-only until opened', $r['json']);
+echo "approval\n";
+$r = req('POST', '/auth/register', ['email' => 's@elsewhere.test', 'name' => 'Sam', 'password' => 'correct horse battery']);
+check($r['status'] === 200, 'anyone may ask for an account', $r['json']);
+$r = req('POST', '/auth/verify', form: ['token' => mail_link('s@elsewhere.test', 'verify')]);
+check($r['status'] === 200 && mails('s@elsewhere.test', 'We have your request'), 'a stranger is told to wait', substr($r['body'], -600));
+$r = req('POST', '/auth/login', ['email' => 's@elsewhere.test', 'password' => 'correct horse battery']);
+check($r['status'] === 403 && str_contains($r['json']['error'], 'email'), 'and cannot get in yet', $r['json']);
 
 echo "projects and isolation\n";
 $r = req('POST', '/api/projects', ['format' => 'howto', 'topic' => 'How to descale a kettle', 'assetsDir' => '/etc', 'docsDir' => '/etc'], $A['token']);
@@ -191,10 +105,11 @@ work();
 check((int) $pdo->query("SELECT COUNT(*) FROM usage_events WHERE source='own'")->fetchColumn() > 0, 'own-key use is tracked too');
 $sb = req('POST', '/api/projects', ['format' => 'howto', 'topic' => 'How to sharpen a knife'], $B['token'])['json']['slug'];
 $r = req('POST', "/api/projects/$sb/run", ['stage' => 'script'], $B['token']);
-check($r['status'] === 402, 'allowance used up is explained', $r['json']);
+check($r['status'] === 402 && $r['json']['limit'] === 'tokens', 'allowance used up is explained', $r['json']);
 req('POST', "/api/projects/$sb/run", ['stage' => 'voice'], $B['token']);
 $r = req('DELETE', "/api/projects/$sb/job", token: $B['token']);
 check(($r['json']['state'] ?? '') === 'error' && $r['json']['error'] === 'Cancelled by user', 'cancel a waiting job', $r['json']);
+$pdo->exec("UPDATE plans SET projects = 3 WHERE code = 'ours-free'");
 req('POST', '/api/projects', ['format' => 'howto', 'topic' => 'Second thing'], $B['token']);
 req('POST', '/api/projects', ['format' => 'howto', 'topic' => 'Third thing'], $B['token']);
 check(req('POST', '/api/projects', ['format' => 'howto', 'topic' => 'Fourth thing'], $B['token'])['status'] === 403, 'project limit');
@@ -217,24 +132,202 @@ exec(PHP_BINARY . " $root/bin/make-admin.php a@example.com");
 $r = req('POST', '/admin/login', form: ['email' => 'a@example.com', 'password' => 'correct horse battery']);
 $cookie = 'Cookie: ' . explode(';', $r['headers']['set-cookie'] ?? '')[0];
 check($r['status'] === 303 && str_contains($r['headers']['set-cookie'] ?? '', 'HttpOnly'), 'admin signs in', $r['headers']);
-foreach (['/admin', '/admin/jobs', '/admin/offer', '/admin/content', '/admin/reports'] as $page) {
+foreach (['/admin', '/admin/approvals', '/admin/customers', '/admin/support', '/admin/jobs', '/admin/payments', '/admin/plans', '/admin/coupons', '/admin/tokens', '/admin/payment-settings', '/admin/ai', '/admin/content', '/admin/emails', '/admin/staff', '/admin/security', '/admin/log'] as $page) {
     $r = req('GET', $page, headers: [$cookie]);
     check($r['status'] === 200 && str_contains($r['body'], 'Sign out'), "admin page $page", $r['status']);
 }
-$admin = req('GET', '/admin', headers: [$cookie])['body'];
-check(str_contains($admin, 'b@example.com') && str_contains($admin, 'AI use this month'), 'users and token use are listed');
+$admin = req('GET', '/admin/customers', headers: [$cookie])['body'];
+check(str_contains($admin, 'b@example.com') && str_contains($admin, 'Tokens this month'), 'customers and token use are listed');
+check(!str_contains((string) req('GET', '/admin/tokens.csv', headers: [$cookie])['body'], 'Sorry') && str_contains(req('GET', '/admin/tokens.csv', headers: [$cookie])['body'], 'a@example.com'), 'token use as CSV');
 preg_match('/name="csrf" value="([^"]+)"/', $admin, $m);
 $csrf = $m[1] ?? '';
 check(req('POST', '/admin/content', headers: [$cookie], form: ['intro_text' => 'hacked'])['status'] === 403, 'CSRF token required');
 req('POST', '/admin/content', headers: [$cookie], form: ['csrf' => $csrf, 'intro_text' => '<b>Hello</b>', 'announcement' => 'New looks']);
 $c = req('GET', '/content')['json'];
 check($c['intro_text'] === '<b>Hello</b>' && $c['announcement'] === 'New looks', 'content is editable', $c);
-req('POST', '/admin/offer', headers: [$cookie], form: ['csrf' => $csrf, 'offer_title' => 'Free starter', 'free_allowance' => '1234']);
+req('POST', '/admin/content', headers: [$cookie], form: ['csrf' => $csrf, 'offer_title' => 'Free starter']);
 check(req('GET', '/account', token: $B['token'])['json']['ai']['offer']['title'] === 'Free starter', 'the offering is editable');
+
+echo "plans and paying\n";
+$post = fn (string $p, array $f) => req('POST', "/admin/$p", headers: [$cookie], form: ['csrf' => $csrf] + $f);
+$cat = req('GET', '/plans')['json'];
+check(count($cat['plans']) === 2 && $cat['plans'][0]['free'], 'nothing is for sale before prices are set', $cat);
+check(req('POST', '/billing/checkout', ['plan' => 'ours-creator', 'period' => 'month', 'currency' => 'NGN'], $B['token'])['status'] === 422, 'and nothing can be bought');
+$pid = fn (string $code) => (int) $pdo->query("SELECT id FROM plans WHERE code = '$code'")->fetchColumn();
+$planForm = fn (string $code, array $f) => ['id' => $pid($code)] + $f + ['sort' => 2, 'active' => 1, 'tokens' => '2,000,000', 'videos' => 20, 'max_seconds' => 120, 'storage_mb' => 3000, 'retention_days' => 60, 'projects' => 60, 'priority' => 5];
+$r = $post('plan', $planForm('ours-creator', ['name' => 'Creator', 'price_month_NGN' => '4,500', 'price_month_USD' => '5', 'price_year_NGN' => '45000']));
+check($r['status'] === 303, 'admin sets a price', [$r['status'], substr($r['body'], -500)]);
+$post('plan', $planForm('ours-pro', ['name' => 'Pro', 'sort' => 3, 'price_month_NGN' => '12000', 'price_month_USD' => '12.50']));
+check($post('plan', $planForm('ours-pro', ['name' => 'Pro', 'price_month_NGN' => 'cheap']))['status'] === 422, 'a price that is not a number is refused');
+$post('pack', ['id' => 1, 'name' => '10 more videos', 'tokens' => 1000000, 'videos' => 10, 'price_once_NGN' => '2000', 'active' => 1]);
+$post('payment-settings', ['paystack_enabled' => 1, 'paystack_mode' => 'test', 'paystack_test_secret' => 'sk_test_abc', 'paystack_methods' => ['card', 'bank_transfer'], 'currency_NGN_provider' => 'paystack', 'currency_USD_provider' => 'paystack']);
+check(!str_contains((string) $pdo->query("SELECT v FROM settings WHERE k = 'secret_paystack_test_secret'")->fetchColumn(), 'sk_test'), 'the payment key is stored encrypted');
+check(!str_contains(req('GET', '/admin/payment-settings', headers: [$cookie])['body'], 'sk_test_abc'), 'and never shown again');
+$r = $post('test-payments', ['provider' => 'paystack']);
+check(str_contains(urldecode($r['headers']['location'] ?? ''), 'NGN, USD'), 'test connection button', $r['headers']);
+$cat = req('GET', '/plans')['json'];
+check(count($cat['plans']) === 4 && $cat['currencies'] === ['USD', 'NGN'] || $cat['currencies'] === ['NGN', 'USD'], 'plans are on sale in both currencies', $cat['currencies']);
+$html = req('GET', '/pricing?in=USD', headers: ['Accept: text/html'])['body'];
+check(str_contains($html, '$12.50') && str_contains($html, 'Creator'), 'prices are on the pricing page');
+$buy = fn (array $in, string $token) => req('POST', '/billing/checkout', $in, $token);
+$plan = fn (string $token) => req('GET', '/account', token: $token)['json']['plan'];
+$hook = function (array $body, string $key = 'sk_test_abc') use ($base) {
+    $raw = json_encode($body);
+    $ch = curl_init("$base/webhooks/paystack");
+    curl_setopt_array($ch, [CURLOPT_POSTFIELDS => $raw, CURLOPT_RETURNTRANSFER => true, CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'X-Paystack-Signature: ' . hash_hmac('sha512', $raw, $key)]]);
+    curl_exec($ch);
+    return curl_getinfo($ch, CURLINFO_HTTP_CODE);
+};
+$r = $buy(['plan' => 'ours-creator', 'period' => 'month', 'currency' => 'NGN'], $B['token']);
+$ref = $r['json']['reference'] ?? '';
+check($r['status'] === 200 && str_starts_with($r['json']['url'], 'https://checkout.example/') && fake('/_state')['tx'][$ref]['amount'] === 450000, 'checkout opens at the right amount', $r['json']);
+check($hook(['event' => 'charge.success', 'data' => ['reference' => $ref]], 'wrong') === 401, 'a message with a bad signature is refused');
+check($hook(['event' => 'charge.success', 'data' => ['reference' => $ref]]) === 200 && $plan($B['token'])['plan']['free'], 'a signed message alone does not switch a plan on: the bank is asked');
+fake('/_set', ['tx' => [$ref => ['status' => 'success']]]);
+check($hook(['event' => 'charge.success', 'data' => ['reference' => $ref]]) === 200 && $plan($B['token'])['plan']['code'] === 'ours-creator', 'paid: the plan is on', $plan($B['token']));
+$hook(['event' => 'charge.success', 'data' => ['reference' => $ref]]);
+check((int) $pdo->query("SELECT COUNT(*) FROM subscriptions")->fetchColumn() === 1, 'the same message twice counts once');
+$r = req('GET', "/billing/return?reference=$ref", headers: ['Accept: text/html']);
+check($r['status'] === 200 && str_contains($r['body'], 'payment received'), 'thank-you page');
+$rc = req('GET', '/account', token: $B['token'])['json']['billing']['receipts'][0];
+check(str_contains($rc['amount'], '4,500') && str_contains(req('GET', substr($rc['url'], strlen($base)))['body'], 'Receipt number') && mails('b@example.com', 'Receipt:'), 'receipt by email and in the account', $rc);
+check(req('GET', "/receipt/$ref?k=wrong")['status'] === 404, 'a receipt needs its key');
+check(req('GET', '/account', token: $B['token'])['json']['plan']['maxSeconds'] === 120, 'the limits changed');
+$r = $buy(['plan' => 'ours-pro', 'period' => 'month', 'currency' => 'USD'], $B['token']);
+check($r['status'] === 409, 'no mixing currencies inside a paid month', $r['json']);
+$r = $buy(['plan' => 'ours-pro', 'period' => 'month', 'currency' => 'NGN'], $B['token']);
+$due = fake('/_state')['tx'][$r['json']['reference']]['amount'];
+check($due >= 750000 && $due < 752000, 'an upgrade costs the difference', $due);
+fake('/_set', ['tx' => [$r['json']['reference'] => ['status' => 'success', 'amount' => 100]]]);
+req('GET', "/billing/return?reference={$r['json']['reference']}");
+check($plan($B['token'])['plan']['code'] === 'ours-creator', 'a wrong amount switches nothing on');
+$r = $buy(['plan' => 'ours-pro', 'period' => 'month', 'currency' => 'NGN'], $B['token']);
+fake('/_set', ['tx' => [$r['json']['reference'] => ['status' => 'success']]]);
+req('GET', "/billing/return?reference={$r['json']['reference']}");
+check($plan($B['token'])['plan']['code'] === 'ours-pro' && (int) $pdo->query("SELECT COUNT(*) FROM subscriptions WHERE status <> 'ended'")->fetchColumn() === 1, 'upgraded, with one subscription');
+$r = $buy(['plan' => 'ours-creator', 'period' => 'month', 'currency' => 'NGN'], $B['token']);
+check(($r['json']['done'] ?? false) && $plan($B['token'])['plan']['code'] === 'ours-pro' && $plan($B['token'])['subscription']['next'] === 'Creator', 'a downgrade waits for the end of the month', $r['json']);
+$tick = fn () => php('App\\Billing::tick();');
+$ago = fn (string $w) => $pdo->exec("UPDATE subscriptions SET period_start = period_start - INTERVAL $w, period_end = period_end - INTERVAL $w WHERE status <> 'ended'");
+$ago('32 DAY');
+$tick();
+$p = $plan($B['token']);
+$last = $pdo->query("SELECT * FROM payments ORDER BY id DESC LIMIT 1")->fetch(PDO::FETCH_ASSOC);
+check($p['plan']['code'] === 'ours-creator' && (int) $last['amount'] === 450000 && $last['kind'] === 'renew' && $last['status'] === 'paid', 'renewed by itself, on the smaller plan', [$p, $last]);
+$tick();
+check((int) $pdo->query("SELECT COUNT(*) FROM payments WHERE kind = 'renew'")->fetchColumn() === 1, 'and charged once');
+fake('/_set', ['next_charge' => 'failed']);
+$ago('32 DAY');
+$tick();
+$p = $plan($B['token']);
+check($p['subscription']['status'] === 'past_due' && $p['plan']['code'] === 'ours-creator' && mails('b@example.com', 'could not renew'), 'a failed renewal keeps the plan for now and tells the customer', $p);
+$tick();
+check((int) $pdo->query("SELECT COUNT(*) FROM payments WHERE kind = 'renew' AND status = 'failed'")->fetchColumn() === 1, 'it is not tried again at once');
+$pdo->exec("UPDATE subscriptions SET next_attempt_at = UTC_TIMESTAMP(), period_end = UTC_TIMESTAMP() - INTERVAL 8 DAY WHERE status = 'past_due'");
+$tick();
+check($plan($B['token'])['plan']['free'] && mails('b@example.com', 'has ended'), 'after a week it ends and the customer is on Free');
+$post('coupon', ['code' => 'half', 'percent' => 50, 'uses' => 1]);
+check($buy(['plan' => 'ours-creator', 'period' => 'month', 'currency' => 'USD', 'coupon' => 'nope'], $B['token'])['status'] === 422, 'an unknown coupon is refused');
+$r = $buy(['plan' => 'ours-creator', 'period' => 'month', 'currency' => 'USD', 'coupon' => 'HALF'], $B['token']);
+check(fake('/_state')['tx'][$r['json']['reference']]['amount'] === 250, 'coupon, in dollars', $r['json']);
+fake('/_set', ['next_charge' => 'success', 'tx' => [$r['json']['reference'] => ['status' => 'success', 'card' => false]]]);
+req('GET', "/billing/return?reference={$r['json']['reference']}");
+check($plan($B['token'])['subscription']['renews'] === false, 'paid without a card: it says it will not renew by itself');
+$r = req('POST', '/billing/cancel', [], $B['token']);
+check($r['json']['plan']['subscription']['cancelAtEnd'] === true && $r['json']['plan']['plan']['code'] === 'ours-creator', 'cancel keeps the plan to the end', $r['json']['plan'] ?? $r['body']);
+check(req('POST', '/billing/resume', [], $B['token'])['json']['plan']['subscription']['cancelAtEnd'] === false, 'and can be undone');
+$r = $buy(['pack' => 1, 'currency' => 'NGN'], $B['token']);
+fake('/_set', ['tx' => [$r['json']['reference'] => ['status' => 'success']]]);
+req('GET', "/billing/return?reference={$r['json']['reference']}");
+check($plan($B['token'])['videos']['extra'] === 10, 'a pack adds videos', $plan($B['token'])['videos']);
+$packPay = (int) $pdo->query("SELECT id FROM payments WHERE kind = 'topup'")->fetchColumn();
+$post('refund', ['id' => $packPay]);
+check($plan($B['token'])['videos']['extra'] === 0 && $post('refund', ['id' => $packPay])['status'] === 409, 'a refund takes the pack back, once');
+$hook(['event' => 'refund.processed', 'data' => ['transaction_reference' => $r['json']['reference']]]);
+check($pdo->query("SELECT status FROM payments WHERE id = $packPay")->fetchColumn() === 'refunded' && mails('b@example.com', 'refund is on its way'), 'the refund is confirmed');
+$subPay = (int) $pdo->query("SELECT id FROM payments WHERE kind = 'subscribe' AND status = 'paid' ORDER BY id DESC LIMIT 1")->fetchColumn();
+$post('refund', ['id' => $subPay]);
+check($plan($B['token'])['plan']['free'], 'refunding a plan ends it');
+
+echo "limits\n";
+$aid = (int) $pdo->query("SELECT id FROM users WHERE email='a@example.com'")->fetchColumn();
+$bid = (int) $pdo->query("SELECT id FROM users WHERE email='b@example.com'")->fetchColumn();
+$r = req('POST', '/api/projects', ['format' => 'howto', 'topic' => 'Too long', 'durationSeconds' => 90], $A['token']);
+check($r['status'] === 402 && $r['json']['limit'] === 'length', 'length limit', $r['json']);
+$pdo->exec("INSERT INTO renders (user_id, slug) VALUES ($bid, 'x'), ($bid, 'y'), ($bid, 'y')");
+check($plan($B['token'])['videos']['used'] === 2, 'making one again does not count twice', $plan($B['token'])['videos']);
+$pdo->exec("INSERT INTO renders (user_id, slug) VALUES ($bid, 'z')");
+$r = req('POST', "/api/projects/$sb/run", ['stage' => 'render'], $B['token']);
+check($r['status'] === 402 && $r['json']['limit'] === 'videos', 'video limit, said before waiting in line', $r['json']);
+$post('credits', ['id' => $bid, 'tokens' => 0, 'videos' => 2, 'reason' => 'Sorry for the trouble']);
+check($plan($B['token'])['videos']['left'] === 2, 'admin can give extra videos');
+$post('allowance', ['id' => $bid, 'allowance' => '']);
+$post('model-price', ['provider' => 'mock', 'model' => 'mock', 'in' => '1', 'out' => '2']);
+php("\$u = App\\Db::row('SELECT * FROM users WHERE id = $bid'); App\\Ai::record(\$u, 'ours', 'mock', 'mock-1', 150000, 20000, 'script', 'x', null, true, true); App\\Plan::settleTokens(\$u, 170000);");
+check($plan($B['token'])['aiPercent'] === 85 && mails('b@example.com', 'used 80%'), 'customers hear about 80%', $plan($B['token']));
+check((int) $pdo->query("SELECT cost_micros FROM usage_events WHERE user_id = $bid ORDER BY id DESC LIMIT 1")->fetchColumn() === 190000, 'cost is worked out from the model price');
+$post('credits', ['id' => $bid, 'tokens' => 50000, 'videos' => 0, 'reason' => 'More']);
+php("\$u = App\\Db::row('SELECT * FROM users WHERE id = $bid'); App\\Ai::record(\$u, 'ours', 'mock', 'mock-1', 40000, 0, 'script', 'x', null, true, true); App\\Plan::settleTokens(\$u, 40000);");
+check((int) $pdo->query("SELECT credit_tokens FROM users WHERE id = $bid")->fetchColumn() === 40000, 'only what goes past the plan comes out of the extra tokens');
+req('POST', '/admin/ai', headers: [$cookie], form: ['csrf' => $csrf, 'ai_provider' => 'gemini', 'ai_model' => 'gemini-flash-latest', 'global_monthly_cap' => 1000]);
+$r = req('POST', "/api/projects/$sb/run", ['stage' => 'script'], $B['token']);
+check($r['status'] === 503 && mails('a@example.com', "this month's cap"), 'the cap on our own key holds, and the admin is told', $r['json']);
+req('POST', '/admin/ai', headers: [$cookie], form: ['csrf' => $csrf, 'ai_provider' => 'gemini', 'ai_model' => 'gemini-flash-latest', 'global_monthly_cap' => 5000000]);
+
+echo "staff, support, approval\n";
+$sid = (int) $pdo->query("SELECT id FROM users WHERE email='s@elsewhere.test'")->fetchColumn();
+check(str_contains(req('GET', '/admin/approvals', headers: [$cookie])['body'], 's@elsewhere.test'), 'the stranger is on the list');
+$post('approve', ['id' => $sid]);
+$S = req('POST', '/auth/login', ['email' => 's@elsewhere.test', 'password' => 'correct horse battery'])['json'];
+check(isset($S['token']) && mails('s@elsewhere.test', 'account is open'), 'approved, told, and in');
+check(req('POST', '/support', ['text' => 'My video is stuck', 'slug' => $sb, 'app' => 'web 0.4.0'], $B['token'])['status'] === 200, 'contact support from the app');
+$rid = (int) $pdo->query("SELECT id FROM reports WHERE kind = 'support'")->fetchColumn();
+check(str_contains((string) $pdo->query("SELECT details FROM reports WHERE id = $rid")->fetchColumn(), 'Last job') && mails('a@example.com', 'New support message'), 'the project goes along and the admin is told');
+$post('reply', ['id' => $rid, 'reply' => 'Fixed, try again.']);
+check(mails('b@example.com', 'Fixed, try again.'), 'the answer goes out by email');
+$post('staff', ['email' => 's@elsewhere.test', 'role' => 'support']);
+$r = req('POST', '/admin/login', form: ['email' => 's@elsewhere.test', 'password' => 'correct horse battery']);
+$sc = 'Cookie: ' . explode(';', $r['headers']['set-cookie'] ?? '')[0];
+check(req('GET', '/admin/customers', headers: [$sc])['status'] === 200 && req('GET', '/admin/payments', headers: [$sc])['status'] === 403, 'support staff see customers, not money');
+preg_match('/name="csrf" value="([^"]+)"/', req('GET', '/admin/customers', headers: [$sc])['body'], $m);
+check(req('POST', '/admin/staff', headers: [$sc], form: ['csrf' => $m[1], 'email' => 's@elsewhere.test', 'role' => 'admin'])['status'] === 403, 'and cannot promote themselves');
+check(req('GET', '/admin/customers', headers: ["Cookie: ssadmin={$A['token']}"])['status'] === 401, 'an app sign-in does not open the admin area');
+$page = req('GET', '/admin/security', headers: [$cookie])['body'];
+preg_match('/name="secret" value="([^"]+)"/', $page, $m);
+$sealed = html_entity_decode($m[1]);
+$code = fn (int $d = 0) => trim(php("echo App\\Totp::code((string) App\\Crypto::open('$sealed'), intdiv(time(), 30) + $d);"));
+check($post('totp-on', ['secret' => $sealed, 'code' => '000000'])['status'] === 422, 'two-step needs a right code');
+check($post('totp-on', ['secret' => $sealed, 'code' => $code()])['status'] === 303, 'two-step sign-in on');
+$login = fn (string $c) => req('POST', '/admin/login', form: ['email' => 'a@example.com', 'password' => 'correct horse battery', 'code' => $c]);
+check($login('')['status'] === 403, 'the password alone is not enough now');
+$next = $code(1);
+check($login($next)['status'] === 303 && $login($next)['status'] === 403, 'a code works once');
+$log = req('GET', '/admin/log', headers: [$cookie])['body'];
+check(str_contains($log, 'Refunded') && str_contains($log, 'Saved plan') && str_contains($log, 'Changed role'), 'changes are in the activity log');
+foreach (["/admin/customers/$bid", '/admin', '/admin/payments', '/admin/tokens?days=7', '/admin/plans', '/admin/support'] as $page) {
+    check(req('GET', $page, headers: [$cookie])['status'] === 200, "with data: $page");
+}
+$jid = (int) $pdo->query('SELECT MAX(id) FROM jobs')->fetchColumn();
+check(req('GET', "/admin/jobs/$jid", headers: [$cookie])['status'] === 200, 'job page');
+
+echo "public site\n";
+foreach (['/', '/pricing', '/pricing?ai=own&per=year&in=NGN', '/examples', '/help', '/contact', '/status', '/terms', '/privacy', '/refunds', '/robots.txt', '/sitemap.xml'] as $page) {
+    $r = req('GET', $page, headers: ['Accept: text/html']);
+    check($r['status'] === 200 && !preg_match('/(Warning|Notice|Deprecated|Fatal error):/i', $r['body']), "page $page", $r['status']);
+}
+preg_match_all('#(?:src|href|poster)="(/site/[^"]+)"#', req('GET', '/')['body'] . req('GET', '/examples')['body'], $m);
+$broken = array_filter(array_unique($m[1]), fn ($f) => req('GET', html_entity_decode($f))['status'] !== 200);
+check(count($m[1]) > 20 && !$broken, 'every style, font, picture and clip on the site loads', $broken);
+check(req('GET', '/nothing', headers: ['Accept: text/html'])['status'] === 404, 'unknown page');
+check(req('POST', '/contact', form: ['email' => 'v@x.test', 'text' => 'Hi'])['status'] === 200 && (int) $pdo->query("SELECT COUNT(*) FROM reports WHERE email = 'v@x.test'")->fetchColumn() === 1, 'contact form');
+touch("{$env['STORAGE_PATH']}/maintenance");
+check(req('POST', '/auth/login', ['email' => 'x', 'password' => 'y'])['status'] === 503 && req('GET', '/')['status'] === 200, 'during an update: pages work, changes wait');
+unlink("{$env['STORAGE_PATH']}/maintenance");
+
+echo "hiding, suspending, deleting\n";
 $look = req('GET', '/api/catalog', token: $A['token'])['json']['artStyles'][0]['id'];
 req('POST', '/admin/content', headers: [$cookie], form: ['csrf' => $csrf, 'hidden_looks' => $look]);
 check(!in_array($look, array_column(req('GET', '/api/catalog', token: $A['token'])['json']['artStyles'], 'id'), true), 'hidden looks are not offered', $look);
-$bid = (int) $pdo->query("SELECT id FROM users WHERE email='b@example.com'")->fetchColumn();
 req('POST', '/admin/suspend', headers: [$cookie], form: ['csrf' => $csrf, 'id' => $bid, 'on' => 1]);
 check(req('GET', '/account', token: $B['token'])['status'] === 401, 'suspended user is signed out');
 req('POST', '/admin/suspend', headers: [$cookie], form: ['csrf' => $csrf, 'id' => $bid, 'on' => 0]);
@@ -243,13 +336,7 @@ check(req('POST', '/report', ['slug' => $sb, 'text' => 'This said something wron
 check(req('DELETE', '/account', token: $B['token'])['status'] === 200, 'delete account');
 check(!is_dir("{$env['STORAGE_PATH']}/users/$bid"), 'its files are removed');
 check(req('POST', '/auth/login', ['email' => 'b@example.com', 'password' => 'a brand new password'])['status'] === 401, 'and it cannot sign in');
+check((int) $pdo->query("SELECT COUNT(*) FROM payments WHERE email = 'b@example.com' AND user_id IS NULL")->fetchColumn() > 5, 'payment records stay for the books');
 check(count(req('GET', '/api/projects', token: $A['token'])['json']) === 1, 'other accounts are untouched');
 
-proc_terminate($server);
-if ($fails) {
-    echo "\n$fails FAILED. Server log: $tmp/server.log\n";
-    echo substr((string) file_get_contents("$tmp/server.log"), -3000);
-    exit(1);
-}
-exec('rm -rf ' . escapeshellarg($tmp));
-echo "\nall passed\n";
+finish();

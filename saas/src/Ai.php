@@ -27,15 +27,32 @@ final class Ai
         return Env::get('AI_TEST_MODE') === 'mock';
     }
 
-    public static function allowance(array $user): int
+    /** Typed in admin (stored encrypted), or from .env. */
+    public static function ourKey(string $provider): string
     {
-        return (int) ($user['token_allowance'] ?? Settings::get('free_allowance'));
+        return Settings::secret("ai_$provider") ?? Env::get('SERVER_' . self::PROVIDERS[$provider]['keyEnv']);
     }
 
-    public static function used(?int $userId = null): int
+    /** Everything our own key spent this calendar month, including work customers were not charged for. */
+    public static function used(): int
     {
-        $sql = "SELECT COALESCE(SUM(input_tokens + output_tokens), 0) FROM usage_events WHERE source = 'ours' AND created_at >= DATE_FORMAT(UTC_TIMESTAMP(), '%Y-%m-01')";
-        return (int) ($userId === null ? Db::value($sql) : Db::value("$sql AND user_id = ?", [$userId]));
+        return (int) Db::value("SELECT COALESCE(SUM(input_tokens + output_tokens), 0) FROM usage_events WHERE source = 'ours' AND created_at >= DATE_FORMAT(UTC_TIMESTAMP(), '%Y-%m-01')");
+    }
+
+    /** The most all customers together may spend on our key in a month. */
+    public static function checkOurBudget(int $held): void
+    {
+        $cap = (int) Settings::get('global_monthly_cap');
+        $used = self::used() + $held;
+        $level = $used >= $cap ? 100 : ($used >= $cap * 0.8 ? 80 : 0);
+        $mark = gmdate('Y-m') . ":$level";
+        if ($level && Settings::get('cap_alerted') !== $mark) {
+            Settings::set('cap_alerted', $mark);
+            Mailer::alert("Our AI has used $level% of this month's cap", number_format($used) . ' of ' . number_format($cap) . ' tokens. Raise the cap in admin > AI, or new AI work stops at 100%.');
+        }
+        if ($used >= $cap) {
+            throw new HttpError(503, 'Our AI is fully booked for this month. Your limits are not affected. You can connect your own AI in your account, or contact support.');
+        }
     }
 
     /** Environment for one engine run. Throws a message the app can show as is. */
@@ -54,16 +71,13 @@ final class Ai
                 throw new HttpError(402, 'Add your AI key again in your account.');
             }
         } else {
-            $key = Env::get('SERVER_' . $p['keyEnv']);
+            $key = self::ourKey($provider);
             $model = Settings::get('ai_model') ?: $p['model'];
             if (!self::testMode() && !$key) {
                 throw new HttpError(503, 'Our AI is not available right now. You can connect your own in your account.');
             }
-            if (self::used((int) $user['id']) >= self::allowance($user)) {
-                throw new HttpError(402, 'You have used this month\'s free allowance. Connect your own AI key to keep going, or wait until next month.');
-            }
-            if (self::used() >= (int) Settings::get('global_monthly_cap')) {
-                throw new HttpError(503, 'Our AI is busy for this month. You can connect your own in your account.');
+            if (Plan::of($user)['family'] === 'own') {
+                throw new HttpError(402, 'Your plan uses your own AI. Connect it in your account, or switch to a plan with our AI.', ['limit' => 'ai']);
             }
         }
         return [
@@ -107,32 +121,53 @@ final class Ai
     }
 
     /** The engine appends one JSON line per model call; move them into the database. */
-    public static function ingest(string $file, int $userId, string $source, string $action): void
+    public static function ingest(string $file, array $user, string $source, string $action, string $slug = '', ?int $jobId = null, bool $charged = true): void
     {
         if (!is_file($file)) {
             return;
         }
+        $sum = 0;
         foreach (file($file, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $line) {
             $u = json_decode($line, true);
             if (is_array($u)) {
-                Db::run(
-                    'INSERT INTO usage_events (user_id, source, provider, model, input_tokens, output_tokens, action) VALUES (?, ?, ?, ?, ?, ?, ?)',
-                    [$userId, $source, substr((string) $u['provider'], 0, 16), substr((string) $u['model'], 0, 80), max(0, (int) $u['input']), max(0, (int) $u['output']), substr($action, 0, 32)]
-                );
+                $sum += self::record($user, $source, (string) $u['provider'], (string) $u['model'], (int) $u['input'], (int) $u['output'], $action, $slug, $jobId, $charged, (bool) ($u['counted'] ?? true));
             }
         }
         unlink($file);
+        if ($charged && $sum) {
+            Plan::settleTokens($user, $sum);
+        }
+    }
+
+    /** One AI call. @return int its tokens */
+    public static function record(array $user, string $source, string $provider, string $model, int $in, int $out, string $action, string $slug, ?int $jobId, bool $charged, bool $counted): int
+    {
+        [$in, $out] = [max(0, $in), max(0, $out)];
+        Db::run(
+            'INSERT INTO usage_events (user_id, source, provider, model, input_tokens, output_tokens, action, slug, job_id, plan_code, counted, charged, cost_micros) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            [$user['id'], $source, substr($provider, 0, 16), substr($model, 0, 80), $in, $out, substr($action, 0, 32), $slug, $jobId, Plan::of($user)['code'], (int) $counted, (int) $charged, self::cost($provider, $model, $in, $out)]
+        );
+        return $in + $out;
+    }
+
+    /** In millionths of a dollar. Prices are typed in admin; the longest matching model name wins, so dated versions match too. */
+    public static function cost(string $provider, string $model, int $in, int $out): int
+    {
+        $p = Db::row("SELECT * FROM model_prices WHERE provider = ? AND ? LIKE CONCAT(REPLACE(model, '%', ''), '%') ORDER BY LENGTH(model) DESC LIMIT 1", [$provider, $model]);
+        return $p ? (int) round($in * $p['input_usd'] + $out * $p['output_usd']) : 0;
     }
 
     public static function view(array $user): array
     {
+        $l = Plan::limits($user);
         $providers = [];
         foreach (self::PROVIDERS as $id => $p) {
             $providers[] = ['id' => $id, 'label' => $p['label'], 'keyUrl' => $p['keyUrl'], 'steps' => $p['steps'], 'defaultModel' => $p['model']];
         }
         return [
             'mode' => $user['ai_mode'], 'provider' => $user['ai_provider'], 'model' => $user['ai_model'], 'hasKey' => (bool) $user['ai_key'],
-            'used' => self::used((int) $user['id']), 'allowance' => self::allowance($user),
+            // Older app versions read these two; new ones use the plan.
+            'used' => $l['tokensUsed'], 'allowance' => $l['tokens'] ?? max(1, $l['tokensUsed'] * 100),
             'offer' => ['title' => Settings::get('offer_title'), 'text' => Settings::get('offer_text')],
             'providers' => $providers,
         ];
@@ -142,6 +177,10 @@ final class Ai
     {
         $mode = Http::str($in, 'mode', 8);
         if ($mode === 'ours') {
+            $sub = Plan::subscription((int) $user['id']);
+            if ($sub && Plan::of($user, $sub)['family'] === 'own') {
+                throw new HttpError(409, 'Your plan uses your own AI. Choose a plan with our AI first.', ['limit' => 'ai']);
+            }
             // Keeping the key would be storing a secret nobody asked us to keep.
             Db::run("UPDATE users SET ai_mode = 'ours', ai_provider = NULL, ai_model = NULL, ai_key = NULL WHERE id = ?", [$user['id']]);
             return;

@@ -19,3 +19,4 @@ presenters/
 /dist-desktop/
 app/test/goldens/
 __pycache__/
+!saas/public/site/clips/*.mp4

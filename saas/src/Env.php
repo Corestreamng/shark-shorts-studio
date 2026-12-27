@@ -9,6 +9,12 @@ final class Env
     {
         // Tests point ENV_DIR at a throwaway folder; production reads saas/.env.
         Dotenv::createImmutable(getenv('ENV_DIR') ?: $root)->safeLoad();
+        // Loaded second and never overriding: the profile only fills in what .env leaves out.
+        $profile = self::get('HOSTING_PROFILE', 'cpanel');
+        if (!preg_match('/^[a-z]+$/', $profile) || !is_file("$root/profiles/$profile.env")) {
+            throw new \RuntimeException("Unknown HOSTING_PROFILE \"$profile\". Known: cpanel, vps.");
+        }
+        Dotenv::createImmutable("$root/profiles", "$profile.env")->load();
         date_default_timezone_set('UTC');
     }
 

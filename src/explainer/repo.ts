@@ -4,10 +4,11 @@
  * their skill instructions, runtime and demo scenes.
  */
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { ROOT, log, runAsync, slugify } from "../lib/util.ts";
+import { ROOT, WORK, log, runAsync, slugify } from "../lib/util.ts";
 import { chromePath } from "../lib/paths.ts";
 
 /** The version of the library this project is tested against (style-map.json names its styles). */
@@ -152,7 +153,8 @@ export async function importRepoModule<T = any>(root: string, relPath: string): 
 
 /** Stage a generated scene HTML under <repo>/.shark/<id>/index.html so /core/... imports resolve. */
 export function stageSceneHtml(root: string, id: string, html: string): { relTarget: string; absPath: string } {
-  const safe = slugify(id) || "scene";
+  // Two hosted customers can have a project with the same name; their pages must never share a folder.
+  const safe = `${slugify(id) || "scene"}-${createHash("sha256").update(WORK).digest("hex").slice(0, 10)}`;
   const absPath = join(root, ".shark", safe, "index.html");
   mkdirSync(dirname(absPath), { recursive: true });
   writeFileSync(absPath, html);

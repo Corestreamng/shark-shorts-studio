@@ -45,12 +45,13 @@ final class Auth
     }
 
     /**
-     * Sign-up is invite-only until the admin opens it: rendering runs AI-written code without an OS sandbox
-     * (see README), so strangers must not get an account by default.
+     * Anyone may ask for an account, but while approval is on an admin lets each person in: on shared hosting the
+     * renderer runs AI-written code without an OS sandbox, so strangers must not get an account by default.
+     * Addresses in ALLOWED_EMAILS skip the wait.
      */
-    private static function maySignUp(string $email): bool
+    private static function invited(string $email): bool
     {
-        if (Settings::get('signups_open') === '1') {
+        if (Settings::get('approval_needed') !== '1') {
             return true;
         }
         foreach (array_filter(array_map(fn ($x) => strtolower(trim($x)), explode(',', Env::get('ALLOWED_EMAILS')))) as $allowed) {
@@ -72,13 +73,13 @@ final class Auth
             throw new HttpError(422, 'Enter a valid email address.');
         }
         self::checkPassword($password);
-        if (!self::maySignUp($email)) {
-            throw new HttpError(403, 'Sign-ups are invite-only for now.');
+        if (Settings::get('signups_open') === '0' && !self::invited($email)) {
+            throw new HttpError(403, 'New sign-ups are closed for the moment. Please come back soon.');
         }
         $hash = self::hashPassword($password);
         $user = Db::row('SELECT id, verified_at FROM users WHERE email = ?', [$email]);
         if ($user && $user['verified_at']) {
-            Mailer::send($email, 'You already have an account', "Someone (maybe you) tried to sign up with this email. Sign in instead, or reset your password at " . self::url('/auth/forgot'));
+            Mailer::template($email, 'exists');
         } else {
             if ($user) {
                 Db::run('UPDATE users SET password_hash = ?, name = ? WHERE id = ?', [$hash, $name ?: 'Creator', $user['id']]);
@@ -90,7 +91,7 @@ final class Auth
             // Older links are void: the newest sign-up decides the password.
             Db::run("DELETE FROM one_time WHERE user_id = ? AND kind = 'verify'", [$id]);
             $t = self::oneTime('verify', $id, 1440);
-            Mailer::send($email, 'Confirm your email', "Open this link to finish creating your account:\n" . self::url("/auth/verify?token=$t") . "\n\nIf you did not sign up, ignore this message.");
+            Mailer::template($email, 'verify', ['name' => $name ?: 'there', 'link' => self::url("/auth/verify?token=$t")]);
         }
         return ['message' => 'Check your email for a link to finish signing up.'];
     }
@@ -109,10 +110,44 @@ final class Auth
             return;
         }
         Db::run('UPDATE users SET verified_at = UTC_TIMESTAMP() WHERE id = ?', [$row['user_id']]);
-        Http::page('Email confirmed', '<p>Your account is ready. Go back to the app and sign in.</p>');
+        if (self::admit((int) $row['user_id'])) {
+            Http::page('Email confirmed', '<p>Your account is ready.</p><p><a class="button" href="' . Http::e(self::url('/app/')) . '">Sign in and make a video</a></p>');
+        } else {
+            Http::page('Email confirmed', '<p>Thank you. We are letting people in a few at a time so that videos stay quick to make. We will email you as soon as your account is open, usually within one working day.</p>');
+        }
+    }
+
+    /** After an email address is confirmed: in straight away, or in line for the admin. */
+    private static function admit(int $id): bool
+    {
+        $u = Db::row('SELECT * FROM users WHERE id = ?', [$id]);
+        if ($u['approval'] === 'pending' && self::invited($u['email'])) {
+            Db::run("UPDATE users SET approval = 'approved' WHERE id = ?", [$id]);
+            return true;
+        }
+        if ($u['approval'] === 'pending') {
+            Mailer::template($u['email'], 'waiting', ['name' => $u['name']]);
+            Mailer::alert('Someone is waiting to be let in', "{$u['name']} <{$u['email']}> confirmed their email. Approve or decline in admin > Approvals.");
+        }
+        return $u['approval'] === 'approved';
+    }
+
+    private static function mustBeApproved(array $user): void
+    {
+        if ($user['approval'] !== 'approved') {
+            throw new HttpError(403, $user['approval'] === 'pending'
+                ? 'Your account is waiting to be opened. We will email you as soon as it is, usually within one working day.'
+                : 'We could not open an account for this email. Contact support if you think that is a mistake.', ['waiting' => $user['approval'] === 'pending']);
+        }
     }
 
     public static function login(array $in): array
+    {
+        return self::startSession(self::checkLogin($in));
+    }
+
+    /** Email and password only. @return array the user */
+    public static function checkLogin(array $in): array
     {
         $email = strtolower(Http::str($in, 'email'));
         Http::rateLimit('login-ip:' . Http::ip(), 30, 900);
@@ -129,7 +164,7 @@ final class Auth
         if (!$user['verified_at']) {
             throw new HttpError(403, 'Confirm your email first. Check your inbox for the link.');
         }
-        return self::startSession($user);
+        return $user;
     }
 
     public static function forgot(array $in): array
@@ -140,7 +175,7 @@ final class Auth
         if ($user) {
             Http::rateLimit('forgot:' . $email, 3, 3600);
             $t = self::oneTime('reset', (int) $user['id'], 60);
-            Mailer::send($email, 'Reset your password', "Choose a new password (link works for one hour):\n" . self::url("/auth/reset?token=$t"));
+            Mailer::template($email, 'reset', ['link' => self::url("/auth/reset?token=$t")]);
         }
         return ['message' => 'If that email has an account, a reset link is on its way.'];
     }
@@ -161,20 +196,22 @@ final class Auth
         }
         Db::run('UPDATE users SET password_hash = ?, verified_at = COALESCE(verified_at, UTC_TIMESTAMP()) WHERE id = ?', [self::hashPassword($password), $row['user_id']]);
         Db::run('DELETE FROM sessions WHERE user_id = ?', [$row['user_id']]);
+        self::admit((int) $row['user_id']); // the reset link proved the address as well
         Http::page('Password saved', '<p>Go back to the app and sign in.</p>');
     }
 
-    public static function startSession(array $user): array
+    public static function startSession(array $user, bool $admin = false): array
     {
         if ($user['suspended']) {
             throw new HttpError(403, 'This account is suspended. Contact support.');
         }
+        self::mustBeApproved($user);
         $id = Crypto::token(18);
         $secret = Crypto::token();
         $media = Crypto::token();
         Db::run(
-            'INSERT INTO sessions (id, user_id, token_hash, media_key, csrf, expires_at) VALUES (?, ?, ?, ?, ?, UTC_TIMESTAMP() + INTERVAL ? DAY)',
-            [$id, $user['id'], hash('sha256', $secret), $media, Crypto::token(), self::SESSION_DAYS]
+            'INSERT INTO sessions (id, user_id, token_hash, media_key, csrf, is_admin, expires_at) VALUES (?, ?, ?, ?, ?, ?, UTC_TIMESTAMP() + INTERVAL ? HOUR)',
+            [$id, $user['id'], hash('sha256', $secret), $media, Crypto::token(), (int) $admin, $admin ? 12 : self::SESSION_DAYS * 24]
         );
         return ['token' => "$id.$secret", 'sessionId' => $id, 'mediaKey' => $media, 'user' => ['email' => $user['email'], 'name' => $user['name']]];
     }
@@ -182,7 +219,7 @@ final class Auth
     private static function session(string $id): ?array
     {
         return Db::row(
-            'SELECT u.*, s.id AS sid, s.token_hash, s.media_key, s.csrf FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.id = ? AND s.expires_at > UTC_TIMESTAMP() AND u.suspended = 0',
+            'SELECT u.*, s.id AS sid, s.token_hash, s.media_key, s.csrf, s.is_admin FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.id = ? AND s.expires_at > UTC_TIMESTAMP() AND u.suspended = 0 AND u.approval = \'approved\'',
             [$id]
         );
     }
@@ -282,11 +319,21 @@ final class Auth
             return;
         }
         $known = Db::value('SELECT 1 FROM users WHERE google_sub = ? OR email = ?', [$claims['sub'], strtolower($claims['email'])]);
-        if (!$known && !self::maySignUp(strtolower($claims['email']))) {
-            Http::page('Invite only', '<p>Sign-ups are invite-only for now.</p>', 403);
+        if (!$known && Settings::get('signups_open') === '0' && !self::invited(strtolower($claims['email']))) {
+            Http::page('Sign-ups are closed', '<p>New sign-ups are closed for the moment. Please come back soon.</p>', 403);
             return;
         }
         $id = self::googleUser($claims['sub'], strtolower($claims['email']), mb_substr($claims['name'] ?? 'Creator', 0, 80));
+        if (!$known) {
+            self::admit($id);
+        }
+        $u = Db::row('SELECT * FROM users WHERE id = ?', [$id]);
+        if ($u['approval'] !== 'approved') {
+            Http::page($u['approval'] === 'pending' ? 'You are on the list' : 'Account not open', '<p>' . ($u['approval'] === 'pending'
+                ? 'Your account is waiting to be opened. We will email you as soon as it is, usually within one working day.'
+                : 'We could not open an account for this email. Contact support if you think that is a mistake.') . '</p>', 403);
+            return;
+        }
         $code = self::oneTime('code', $id, 5, $challenge);
         header('Location: ' . $return . (str_contains($return, '://auth') ? '?' : '#') . 'code=' . $code, true, 302);
     }
@@ -302,6 +349,7 @@ final class Auth
             // Someone else may have pre-registered this address with their own password: drop it.
             Db::run('UPDATE users SET password_hash = NULL, verified_at = UTC_TIMESTAMP() WHERE id = ?', [$user['id']]);
             Db::run('DELETE FROM sessions WHERE user_id = ?', [$user['id']]);
+            self::admit((int) $user['id']);
         }
         Db::run('UPDATE users SET google_sub = ? WHERE id = ?', [$sub, $user['id']]);
         return (int) $user['id'];

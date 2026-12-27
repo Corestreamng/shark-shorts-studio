@@ -383,7 +383,7 @@ void main() {
       await t.pumpAndSettle();
       expect(find.textContaining('Active: Gemini API'), findsOneWidget);
       expect(find.text('Get Gemini API key'), findsOneWidget);
-      expect(find.text('gemini-2.5-flash'), findsWidgets);
+      expect(find.textContaining('gemini-2.5-flash'), findsWidgets);
       expect(find.text('Detected local AI servers'), findsOneWidget);
       expect(find.text('qwen2.5:14b'), findsOneWidget);
       expect(find.text('Test AI'), findsOneWidget);
@@ -394,7 +394,7 @@ void main() {
         await t.tap(moreCli.first);
         await t.pumpAndSettle();
       }
-      final claudeCard = find.text('Claude Code').first;
+      final claudeCard = find.text('Claude Code').last; // .first is the closed section's subtitle
       await t.ensureVisible(claudeCard);
       await t.tap(claudeCard);
       await t.pumpAndSettle();

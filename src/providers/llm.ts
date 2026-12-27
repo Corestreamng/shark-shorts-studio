@@ -241,8 +241,11 @@ const sleep = (ms: number) => new Promise(res => setTimeout(res, ms));
 /** Token counts per model call, one JSON line each, for whoever set STUDIO_USAGE_FILE (the SaaS backend). */
 export function recordUsage(provider: string, model: string, input: unknown, output: unknown) {
   const f = process.env.STUDIO_USAGE_FILE;
-  if (f) appendFileSync(f, JSON.stringify({ provider, model, input: Number(input) || 0, output: Number(output) || 0 }) + "\n");
+  // counted: false marks a call whose size nobody reported (it failed, or the provider left it out).
+  if (f) appendFileSync(f, JSON.stringify({ provider, model, input: Number(input) || 0, output: Number(output) || 0, counted: input != null && output != null }) + "\n");
 }
+/** Where Gemini calls go. A hosted render worker has no internet and no key: it asks the service instead. */
+export const geminiBase = () => process.env.GEMINI_BASE_URL?.replace(/\/$/, "") ?? "https://generativelanguage.googleapis.com";
 /** Backoff for transient provider errors (ms). Override with LLM_RETRY_MS="1000,2000" (tests use "0"). */
 const backoff = () => (process.env.LLM_RETRY_MS ?? "15000,60000,180000").split(",").map(Number).filter(n => n >= 0);
 
@@ -250,12 +253,13 @@ registerProvider({
   id: "anthropic", label: "Anthropic API", web: true, vision: true, available: () => !!process.env.ANTHROPIC_API_KEY,
   async complete({ system, user, web, images }) {
     const content = images?.length ? [...images.map(f => ({ type: "image", source: { type: "base64", media_type: f.endsWith(".png") ? "image/png" : "image/jpeg", data: readFileSync(f).toString("base64") } })), { type: "text", text: user }] : user;
-    const res = await fetch("https://api.anthropic.com/v1/messages", {
+    const res = await fetch(`${process.env.ANTHROPIC_BASE_URL?.replace(/\/$/, "") ?? "https://api.anthropic.com"}/v1/messages`, {
       method: "POST",
       headers: { "x-api-key": process.env.ANTHROPIC_API_KEY!, "anthropic-version": "2023-06-01", "content-type": "application/json" },
       body: JSON.stringify({ model: process.env.SCRIPT_MODEL ?? "claude-sonnet-5-5", max_tokens: web ? 8000 : 4000, system, messages: [{ role: "user", content }], ...(web ? { tools: [{ type: "web_search_20250305", name: "web_search", max_uses: 8 }] } : {}) }),
       signal: AbortSignal.timeout(45_000),
     });
+    if (!res.ok) recordUsage("anthropic", process.env.SCRIPT_MODEL ?? "claude-sonnet-5-5", null, null);
     if (!res.ok) throw new Error(`Anthropic API ${res.status}: ${(await res.text()).slice(0, 300)}`);
     const b = await res.json() as { content: { type: string; text?: string }[]; usage?: { input_tokens?: number; output_tokens?: number } };
     recordUsage("anthropic", process.env.SCRIPT_MODEL ?? "claude-sonnet-5-5", b.usage?.input_tokens, b.usage?.output_tokens);
@@ -278,7 +282,7 @@ registerProvider({
     let lastErr: Error | null = null;
     for (let i = 0; i < candidates.length; i++) {
       const model = candidates[i];
-      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+      const res = await fetch(`${geminiBase()}/v1beta/models/${model}:generateContent`, {
         method: "POST",
         headers: { "x-goog-api-key": key, "content-type": "application/json" },
         body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: [{ role: "user", parts }], // Google Search grounding cannot be combined with forced JSON output, so JSON is requested in the prompt instead.
@@ -287,9 +291,10 @@ registerProvider({
       });
       if (res.ok) {
         const j = await res.json() as { candidates?: { content?: { parts?: { text?: string }[] } }[]; usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number; thoughtsTokenCount?: number } };
-        recordUsage("gemini", model, j.usageMetadata?.promptTokenCount, (j.usageMetadata?.candidatesTokenCount ?? 0) + (j.usageMetadata?.thoughtsTokenCount ?? 0));
+        recordUsage("gemini", model, j.usageMetadata?.promptTokenCount, j.usageMetadata && (j.usageMetadata.candidatesTokenCount ?? 0) + (j.usageMetadata.thoughtsTokenCount ?? 0));
         return j.candidates?.[0]?.content?.parts?.map(p => p.text ?? "").join("") ?? "";
       }
+      recordUsage("gemini", model, null, null);
       const body = (await res.text()).slice(0, 400);
       if (isQuota(body)) {
         throw new QuotaError(web
@@ -418,6 +423,7 @@ registerProvider({
           recordUsage("openai", m, j.usage?.prompt_tokens, j.usage?.completion_tokens);
           return j.choices?.[0]?.message?.content ?? "";
         }
+        recordUsage("openai", m, null, null);
         const detail = (await res.text()).slice(0, 350);
         if (isQuota(detail)) throw new QuotaError(`OpenAI-compatible ${res.status}: ${detail}`);
         const err = new Error(`OpenAI-compatible ${res.status} (${m}): ${detail}`) as Error & { transient?: boolean };

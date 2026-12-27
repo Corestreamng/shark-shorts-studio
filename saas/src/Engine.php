@@ -41,6 +41,13 @@ final class Engine
         return array_merge($env, $extra);
     }
 
+    /** What the plan adds or limits inside a video. Part of every run, so the engine agrees with itself on what is up to date. */
+    public static function planEnv(array $user): array
+    {
+        $l = Plan::limits($user);
+        return ['STUDIO_MAX_SECONDS' => (string) $l['maxSeconds']] + ($l['watermark'] ? ['STUDIO_WATERMARK' => '1'] : []);
+    }
+
     public static function script(string $path): array
     {
         return [...self::pin(), Env::get('NODE_BIN', 'node'), '--v8-pool-size=1', rtrim(Env::get('ENGINE_DIR', dirname(__DIR__, 2)), '/') . "/$path"];

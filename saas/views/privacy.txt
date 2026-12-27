@@ -1,0 +1,33 @@
+This page says what we store about you, why, and how to have it removed.
+
+# What we store
+
+- Your name and email address, and a scrambled form of your password that we cannot read
+- Your projects: topics, scripts, files you upload, voices, pictures and videos
+- If you connect your own AI account, its key, stored encrypted and never shown again
+- How much you use: videos made and AI use per project, to apply your plan's limits
+- Payments: what you bought, the amount and the date. Your card number goes to the payment company, not to us. We see only its last four digits
+- Messages you send us
+
+We do not sell your data and we do not show advertising.
+
+# Who else sees it
+
+- AI companies: your topic, script and notes are sent to the one that writes for you. That is the company we use (Anthropic, OpenAI or Google), or the one you connected
+- Payment companies, when you pay
+- Google, if you sign in with Google. We receive your name and email address
+- The companies that host our servers and send our email
+
+They may be in other countries. They may use your data only to provide their service.
+
+# How long we keep it
+
+Projects stay until you delete them. Finished videos are removed after the number of days in your plan. Backups are kept for 7 days. We keep payment records for as long as tax law asks.
+
+# Your choices
+
+You can download your work, correct your details and delete your account in the app at any time, or at {url}/delete-account. You can also ask us for a copy of your data. Write to {support}.
+
+# Cookies
+
+The website does not use tracking cookies. The app keeps you signed in with a token stored on your device.

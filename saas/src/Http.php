@@ -59,21 +59,26 @@ final class Http
 
     public static function page(string $title, string $body, int $status = 200): void
     {
-        http_response_code($status);
-        header('Content-Type: text/html; charset=utf-8');
-        header("Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
-        $t = self::e($title);
-        echo "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>$t</title><style>"
-            . 'body{font:15px/1.5 system-ui,sans-serif;max-width:1000px;margin:0 auto;padding:20px;color:#14232b;background:#f6f9fa}'
-            . 'h1{font-size:22px}h2{font-size:17px;margin-top:28px}table{border-collapse:collapse;width:100%;background:#fff}td,th{border:1px solid #dbe5e8;padding:6px 8px;text-align:left;font-size:13px}'
-            . 'input,select,textarea{font:inherit;padding:7px;border:1px solid #b8c9ce;border-radius:6px;max-width:100%}textarea{width:100%;min-height:90px}label{display:block;margin:10px 0}'
-            . 'button{font:inherit;background:#0d6e7a;color:#fff;border:0;border-radius:6px;padding:7px 14px;cursor:pointer}nav a{margin-right:14px}.wrap{overflow-x:auto}'
-            . "</style></head><body><h1>$t</h1>$body</body></html>";
+        Site::simple($title, $body, $status);
     }
 
     public static function e(mixed $s): string
     {
         return htmlspecialchars((string) $s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    }
+
+    /** A call to another service. @return array{0:int, 1:?array} status (0 = unreachable) and decoded JSON */
+    public static function call(string $method, string $url, array $headers = [], array|object|null $body = null, int $timeout = 30): array
+    {
+        $ch = curl_init($url);
+        curl_setopt_array($ch, [CURLOPT_CUSTOMREQUEST => $method, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => $timeout, CURLOPT_CONNECTTIMEOUT => 10]);
+        if ($body !== null) {
+            $headers[] = 'Content-Type: application/json';
+            curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($body, JSON_UNESCAPED_SLASHES));
+        }
+        curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
+        $res = curl_exec($ch);
+        return [(int) curl_getinfo($ch, CURLINFO_HTTP_CODE), is_string($res) ? json_decode($res, true) : null];
     }
 
     public static function ip(): string

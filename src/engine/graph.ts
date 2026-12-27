@@ -167,7 +167,7 @@ export function nodeInputs(pr: Project, id: string): Record<string, string> {
     case "render": {
       const b = existsSync(pr.p("brief.json")) ? readJson<{ renderQuality?: string }>(pr.p("brief.json")) : {};
       const q = b.renderQuality ?? process.env.STUDIO_RENDER_QUALITY ?? "looks";
-      return { compose: nodeOutput(pr, "compose"), ...(q !== "looks" ? { quality: q } : {}) };
+      return { compose: nodeOutput(pr, "compose"), ...(q !== "looks" ? { quality: q } : {}), ...(process.env.STUDIO_WATERMARK === "1" ? { watermark: true } : {}) };
     }
     case "qa": return { render: nodeOutput(pr, "render"), script: hashOf(s), timing: fileHash(pr.p("timing.json")) };
     case "meta": return { script: hashOf(s), format: pr.format.id, channel: hashOf(pr.config.channel) };
@@ -273,7 +273,7 @@ function describeChange(id: string, key: string): string {
   if (kind === "visual") return key === "prompt" ? "The picture idea was edited." : key === "style" ? "The style guide changed." : key === "locks" ? "A character used in this scene changed." : key === "artStyle" ? "The art style changed." : key === "graphics" ? "The narration or on-screen text the diagram is timed to changed." : "The picture maker changed.";
   if (kind === "mix") return key.startsWith("voice:") ? `Voice for scene ${key.slice(6)} changed.` : key === "music" ? "The music bed changed." : "Audio settings changed.";
   if (kind === "compose") return key.startsWith("visual:") ? `Picture for scene ${key.slice(7)} changed.` : key === "mix" ? "Audio changed." : key === "look" ? "On-screen text or camera motion was edited." : key === "theme" ? "The art style, theme, size or channel settings changed." : "The layout was updated.";
-  if (kind === "render") return key === "quality" ? "The video quality setting changed." : "The layout changed.";
+  if (kind === "render") return key === "watermark" ? "Your plan changed, so the credit line did too." : key === "quality" ? "The video quality setting changed." : "The layout changed.";
   if (kind === "qa") return key === "render" ? "The video changed." : "The script or timing changed.";
   if (kind === "meta") return "The script or channel details changed.";
   return `${key} changed.`;

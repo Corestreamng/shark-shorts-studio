@@ -3,6 +3,7 @@
  * No Claude CLI / other provider fallback is allowed here: the local endpoint must do the LLM work.
  */
 import { loadEnv } from "../lib/util.ts";
+import { recordUsage } from "../providers/llm.ts";
 
 export interface LocalCompletion {
   text: string;
@@ -69,6 +70,7 @@ export async function callLocalOpenAI(o: LocalCompletionOptions): Promise<LocalC
       const raw = await res.text();
       let body: any = null;
       try { body = JSON.parse(raw); } catch { /* keep raw */ }
+      recordUsage("openai", String(body?.model ?? model), body?.usage?.prompt_tokens, body?.usage?.completion_tokens);
       if (res.ok) {
         const text = body?.choices?.[0]?.message?.content ?? "";
         if (!text || typeof text !== "string") throw new Error(`Local endpoint returned empty content (model ${body?.model ?? model})`);

@@ -25,8 +25,9 @@ final class App
             return;
         }
         $path = Http::path();
-        if (str_starts_with($path, '/admin') || (str_starts_with($path, '/auth/') && !str_starts_with($_SERVER['CONTENT_TYPE'] ?? '', 'application/json'))) {
-            Http::page('Sorry', '<p>' . Http::e($message) . '</p>', $status);
+        $isPage = Http::method() === 'GET' && !str_starts_with($path, '/api/') && !str_starts_with($path, '/worker/') && str_contains($_SERVER['HTTP_ACCEPT'] ?? '', 'text/html');
+        if ($isPage || str_starts_with($path, '/admin') || (str_starts_with($path, '/auth/') && !str_starts_with($_SERVER['CONTENT_TYPE'] ?? '', 'application/json'))) {
+            Http::page($status === 404 ? 'We could not find that page' : 'Sorry', '<p>' . Http::e($status === 404 ? 'The link may be old. Start again from the home page.' : $message) . '</p><p><a href="' . Http::e(rtrim(Env::get('APP_URL'), '/')) . '/">Home page</a></p>', $status);
         } else {
             Http::json(['error' => $message] + $data, $status);
         }
@@ -68,6 +69,13 @@ final class App
             Gateway::handle($user, $m, $seg);
             return;
         }
+        if (str_starts_with($path, '/worker/')) {
+            Remote::handle($m, $path);
+            return;
+        }
+        if (Worker::paused() && !in_array($m, ['GET', 'HEAD'], true) && !str_starts_with($path, '/webhooks/')) {
+            throw new HttpError(503, 'We are updating the service. Try again in a few minutes.');
+        }
         if ($path === '/admin' || str_starts_with($path, '/admin/')) {
             Admin::handle($m, rtrim($path, '/'));
             return;
@@ -89,8 +97,6 @@ final class App
             case 'POST /auth/exchange': Http::json(Auth::exchange(Http::input())); return;
             case 'POST /auth/logout': Auth::logout(Auth::require()); Http::json(['ok' => true]); return;
             case 'GET /content': Http::json(Account::content()); return;
-            case 'GET /privacy': Http::page('Privacy policy', '<p>' . nl2br(Http::e(Settings::get('privacy'))) . '</p>'); return;
-            case 'GET /terms': Http::page('Terms', '<p>' . nl2br(Http::e(Settings::get('terms'))) . '</p>'); return;
             case 'GET /account': Http::json(Account::view(Auth::require())); return;
             case 'PUT /account/ai':
                 $user = Auth::require();
@@ -98,6 +104,14 @@ final class App
                 Http::json(Account::view(Db::row('SELECT * FROM users WHERE id = ?', [$user['id']])));
                 return;
             case 'DELETE /account': Account::delete((int) Auth::require()['id']); Http::json(['ok' => true]); return;
+            case 'GET /plans': Http::json(Billing::catalog() + ['currency' => Billing::defaultCurrency()]); return;
+            case 'POST /billing/checkout': Http::json(Billing::checkout(Auth::require(), Http::input())); return;
+            case 'POST /billing/cancel': $user = Auth::require(); Billing::cancel($user); Http::json(Account::view($user)); return;
+            case 'POST /billing/resume': $user = Auth::require(); Billing::resume($user); Http::json(Account::view($user)); return;
+            case 'POST /billing/store': $user = Auth::require(); Billing::storePurchase($user, Http::input()); Http::json(Account::view($user)); return;
+            case 'GET /billing/return': Site::paid($q('reference')); return;
+            case 'POST /support': Account::support(Auth::require(), Http::input()); Http::json(['ok' => true]); return;
+            case 'GET /health': Http::json(Watch::health()); return;
             case 'POST /report': Account::report(Auth::require(), Http::input()); Http::json(['ok' => true]); return;
             // Play Store requires a way to delete an account without the app.
             case 'GET /delete-account':
@@ -109,9 +123,17 @@ final class App
                 Account::delete((int) $u['id']);
                 Http::page('Account deleted', '<p>Your account and files have been removed.</p>');
                 return;
-            case 'GET /':
-                header('Location: ' . rtrim((string) parse_url(Env::get('APP_URL'), PHP_URL_PATH), '/') . '/app/', true, 302);
-                return;
+        }
+        if ($m === 'POST' && preg_match('#^/webhooks/([a-z]+)$#', $path, $x)) {
+            Billing::webhook($x[1]);
+            return;
+        }
+        if ($m === 'GET' && preg_match('#^/receipt/(ss-[a-f0-9]{20})$#', $path, $x)) {
+            Site::receipt($x[1], $q('k'));
+            return;
+        }
+        if (Site::handle($m, $path)) {
+            return;
         }
         throw new HttpError(404, 'Not found');
     }

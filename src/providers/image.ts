@@ -1,5 +1,6 @@
 import { existsSync, writeFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import { geminiBase, recordUsage } from "./llm.ts";
 
 /** Find a user-supplied or previously generated asset for a scene: assets/<sceneId>.(png|jpg|jpeg|webp|gif|mp4|mov|webm) */
 export function findAsset(assetsDir: string, sceneId: string): string | null {
@@ -92,7 +93,8 @@ async function openai(prompt: string, outBase: string, opts: ImageGenOptions = {
     body: JSON.stringify({ model: process.env.IMAGE_MODEL ?? "gpt-image-1", prompt, size, n: 1 }),
   });
   if (!res.ok) throw new Error(`OpenAI images ${res.status}: ${(await res.text()).slice(0, 300)}`);
-  const j = await res.json() as { data: { b64_json?: string }[] };
+  const j = await res.json() as { data: { b64_json?: string }[]; usage?: { input_tokens?: number; output_tokens?: number } };
+  recordUsage("openai", process.env.IMAGE_MODEL ?? "gpt-image-1", j.usage?.input_tokens, j.usage?.output_tokens);
   const b64 = j.data?.[0]?.b64_json;
   if (!b64) throw new Error("OpenAI returned no image data");
   const file = outBase + ".png";
@@ -105,7 +107,7 @@ async function gemini(prompt: string, outBase: string, opts: ImageGenOptions = {
   if (!key) throw new Error("GEMINI_API_KEY (or GOOGLE_API_KEY) is not set.");
   const model = process.env.GEMINI_IMAGE_MODEL?.trim() || "gemini-2.5-flash-image";
   const aspectNote = opts.aspect === "16:9" ? "Landscape 16:9 widescreen composition." : "Vertical 9:16 portrait composition.";
-  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+  const res = await fetch(`${geminiBase()}/v1beta/models/${model}:generateContent`, {
     method: "POST",
     headers: { "x-goog-api-key": key, "content-type": "application/json" },
     body: JSON.stringify({
@@ -115,7 +117,8 @@ async function gemini(prompt: string, outBase: string, opts: ImageGenOptions = {
     signal: AbortSignal.timeout(90_000),
   });
   if (!res.ok) throw new Error(`Gemini image ${res.status} (${model}): ${(await res.text()).slice(0, 300)}`);
-  const j = await res.json() as { candidates?: { content?: { parts?: { inlineData?: { data?: string; mimeType?: string }; inline_data?: { data?: string; mime_type?: string } }[] } }[] };
+  const j = await res.json() as { candidates?: { content?: { parts?: { inlineData?: { data?: string; mimeType?: string }; inline_data?: { data?: string; mime_type?: string } }[] } }[]; usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number } };
+  recordUsage("gemini", model, j.usageMetadata?.promptTokenCount, j.usageMetadata?.candidatesTokenCount);
   const parts = j.candidates?.[0]?.content?.parts ?? [];
   const img = parts.find(p => p.inlineData?.data || p.inline_data?.data);
   const data = img?.inlineData?.data ?? img?.inline_data?.data;

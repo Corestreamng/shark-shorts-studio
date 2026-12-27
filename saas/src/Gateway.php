@@ -27,7 +27,7 @@ final class Gateway
         }
 
         if ($a === 'health' && $read) {
-            Http::json(['ok' => true, 'saas' => true, 'doctor' => self::doctor($user), 'job' => Jobs::latest($uid), 'workspace' => '', 'lan' => null]);
+            Http::json(['ok' => true, 'saas' => true, 'version' => Watch::version(), 'minApp' => Settings::get('min_app_version'), 'doctor' => self::doctor($user), 'job' => Jobs::latest($uid), 'workspace' => '', 'lan' => null]);
         } elseif ($a === 'catalog' && $b === null && $read) {
             self::forward($user, $method, $path, filter: self::shownLooks(...));
         } elseif ($a === 'styles' && $read && in_array($c, ['poster', 'preview'], true)) {
@@ -41,18 +41,16 @@ final class Gateway
             self::forward($user, $method, $path);
         } elseif ($a === 'presenters' && ($read || (in_array($method, ['PUT', 'DELETE'], true) && $b !== null && $c === null))) {
             if ($method === 'PUT') {
-                self::checkStorage($uid);
+                Plan::checkStorage($user);
             }
             self::forward($user, $method, $path, 10 << 20);
         } elseif ($a === 'projects' && $b === null) {
             if ($read) {
                 self::forward($user, 'GET', $path);
             } elseif ($method === 'POST') {
-                if (count(glob(Engine::userDir($uid) . '/projects/*', GLOB_ONLYDIR) ?: []) >= Env::int('MAX_PROJECTS_PER_USER', 20)) {
-                    throw new HttpError(403, 'You have reached the project limit. Delete an old video to make a new one.');
-                }
-                self::checkStorage($uid);
-                self::forward($user, 'POST', $path, clean: ['assetsDir', 'docsDir']);
+                Plan::checkProjects($user, count(glob(Engine::userDir($uid) . '/projects/*', GLOB_ONLYDIR) ?: []));
+                Plan::checkStorage($user);
+                self::forward($user, 'POST', $path, clean: ['assetsDir', 'docsDir'], change: self::fitLength(...));
             } else {
                 self::notFound();
             }
@@ -78,6 +76,7 @@ final class Gateway
                 self::forward($user, 'DELETE', $path);
                 // A later project may reuse this name; it must not inherit this one's job history.
                 Db::run('DELETE FROM jobs WHERE user_id = ? AND slug = ?', [$uid, $slug]);
+                Db::run('UPDATE renders SET slug = ? WHERE user_id = ? AND slug = ?', ["$slug@" . time(), $uid, $slug]);
             } elseif ($read) {
                 self::forward($user, 'GET', $path);
             } else {
@@ -97,7 +96,7 @@ final class Gateway
             if (!in_array($stage, self::STAGES, true)) {
                 self::notFound();
             }
-            self::checkStorage($uid);
+            Plan::checkStorage($user);
             $quality = in_array($in['quality'] ?? null, ['draft', 'looks', 'delivery'], true) ? $in['quality'] : null;
             $num = fn (string $k) => isset($in[$k]) && is_numeric($in[$k]) ? max(1, min(9, (int) $in[$k])) : null;
             Http::json(Jobs::enqueue($user, $slug, $stage, array_filter([
@@ -125,19 +124,19 @@ final class Gateway
             Http::json(Jobs::enqueue($user, $slug, 'redraw', ['id' => $d, 'params' => ['instruction' => Http::str($in, 'instruction', 600), 'fresh' => !empty($in['fresh'])], 'ai' => true]), 202);
         } elseif (in_array($sub, ['revise', 'direct', 'fixes'], true) && $method === 'POST') {
             Http::rateLimit("ai:$uid", 30, 600);
-            self::forward($user, $method, $path, ai: $sub);
+            self::forward($user, $method, $path, ai: $sub, slug: $slug);
         } elseif ($read && in_array($sub, ['downloads', 'download', 'checklist', 'outputs', 'srt', 'plan', 'history', 'estimate', 'variants', 'voice-clip', 'frame', 'video', 'silent', 'audio', 'preview'], true)) {
             self::forward($user, 'GET', $path);
         } elseif ($read && ($sub === 'assets' && $d !== null && $d !== 'import' || $sub === 'pictures' && $seg4 === 'prompt')) {
             self::forward($user, 'GET', $path);
         } elseif (self::writable($method, $sub, $d, $seg4)) {
             if (in_array($sub, ['assets', 'reference'], true) && $method === 'PUT') {
-                self::checkStorage($uid);
+                Plan::checkStorage($user);
             }
             if ($sub === 'cast') {
                 Http::rateLimit("voice:$uid", 30, 600);
             }
-            self::forward($user, $method, $path, in_array($sub, ['assets', 'reference'], true) ? 50 << 20 : 2 << 20, clean: $sub === 'brief' ? ['assetsDir', 'docsDir'] : []);
+            self::forward($user, $method, $path, in_array($sub, ['assets', 'reference'], true) ? 50 << 20 : 2 << 20, clean: $sub === 'brief' ? ['assetsDir', 'docsDir'] : [], change: $sub === 'brief' ? self::fitLength(...) : null);
         } else {
             self::notFound();
         }
@@ -163,37 +162,49 @@ final class Gateway
         throw new HttpError(404, 'Not available');
     }
 
-    private static function checkStorage(int $uid): void
+    /** A length the plan covers, said before anything is written. Without a choice, one that fits. */
+    private static function fitLength(array $user, array $brief): array
     {
-        if (Engine::dirSize(Engine::userDir($uid)) > Env::int('STORAGE_QUOTA_MB', 500) * 1048576) {
-            throw new HttpError(403, 'Your storage is full. Delete an old video to make room.');
+        $max = Plan::limits($user)['maxSeconds'];
+        $want = $brief['durationSeconds'] ?? null;
+        if (is_numeric($want) && $want > $max) {
+            throw new HttpError(402, 'Your plan covers videos up to ' . ($max >= 60 ? rtrim(rtrim(number_format($max / 60, 1), '0'), '.') . ($max === 60 ? ' minute' : ' minutes') : "$max seconds") . '. Choose a shorter length, or upgrade.', ['limit' => 'length']);
         }
+        if ($want === null && Http::method() === 'POST' && $max < 90) {
+            $brief['durationSeconds'] = $max - 10;
+        }
+        return $brief;
     }
 
     /** Send the request to the engine and relay the answer. */
-    private static function forward(array $user, string $method, string $path, int $limit = 2097152, ?callable $filter = null, array $clean = [], ?string $ai = null): void
+    private static function forward(array $user, string $method, string $path, int $limit = 2097152, ?callable $filter = null, array $clean = [], ?string $ai = null, string $slug = '', ?callable $change = null): void
     {
         $uid = (int) $user['id'];
         $body = in_array($method, ['POST', 'PUT'], true) ? Http::body($limit) : '';
         $type = $_SERVER['CONTENT_TYPE'] ?? '';
-        if ($clean && $body !== '') {
+        if (($clean || $change) && $body !== '') {
             $j = json_decode($body, true);
             if (!is_array($j)) {
                 throw new HttpError(400, 'Invalid JSON');
             }
-            $body = json_encode((object) array_diff_key($j, array_flip($clean)));
+            $j = array_diff_key($j, array_flip($clean));
+            $body = json_encode((object) ($change ? $change($user, $j) : $j));
         }
         $env = [];
         $source = 'ours';
+        $hold = null;
         if ($ai !== null) {
             $env = Ai::env($user);
             $source = $env['_source'];
+            $hold = Plan::hold($user, $ai, 5);
         }
         $usage = Env::storage('tmp') . '/' . bin2hex(random_bytes(12)) . '.usage';
         try {
-            $r = Engine::call($uid, $method === 'HEAD' ? 'GET' : $method, $path, $body, $type, $env + ['STUDIO_USAGE_FILE' => $usage]);
+            $r = Engine::call($uid, $method === 'HEAD' ? 'GET' : $method, $path, $body, $type, $env + Engine::planEnv($user) + ['STUDIO_USAGE_FILE' => $usage]);
         } finally {
-            Ai::ingest($usage, $uid, $source, $ai ?? 'edit');
+            // An edit that failed on our side is recorded, not charged.
+            Ai::ingest($usage, $user, $source, $ai ?? 'edit', $slug, charged: isset($r) && $r['status'] < 500);
+            Plan::release($hold);
         }
         Respond::relay($r, Engine::userDir($uid), $filter);
     }
@@ -208,7 +219,9 @@ final class Gateway
     private static function shownLooks(array $c): array
     {
         $hidden = array_filter(array_map('trim', explode(',', Settings::get('hidden_looks'))));
-        $c['artStyles'] = array_values(array_filter($c['artStyles'] ?? [], fn ($x) => !in_array($x['id'] ?? '', $hidden, true)));
+        // Looks that need drawn pictures only work once the service has an image AI connected.
+        $noImages = in_array(Env::get('ENGINE_IMAGE', 'placeholder'), ['placeholder', 'none', ''], true);
+        $c['artStyles'] = array_values(array_filter($c['artStyles'] ?? [], fn ($x) => !in_array($x['id'] ?? '', $hidden, true) && !($noImages && ($x['graphics'] ?? '') === 'images')));
         return $c;
     }
 

@@ -8,6 +8,7 @@
  * - Generated HTML is linted and verified in headless Chrome on 16:9 + 9:16 before being saved.
  * - Rendering uses the upstream repo's runtime (ExplainerStage) with our long-timeout capture.
  */
+import { applyWatermark } from "./watermark.ts";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { ensureDir, log, readJson, round, run, writeJson } from "../lib/util.ts";
 import { ensureExplainerRepo, requireExplainerRoot, stageSceneHtml } from "../explainer/repo.ts";
@@ -362,6 +363,7 @@ export async function renderFilm(
       if (i > 0 && i % Math.max(1, Math.floor(total / 4)) === 0) log.info(`  rendered ${i}/${total} frames (${Math.round((i / total) * 100)}%)`);
     },
   });
+  applyWatermark(out);
   if (res.meta.duration && Math.abs(res.meta.duration - data.duration) > 0.5) {
     log.warn(`film stage duration ${res.meta.duration.toFixed(2)}s differs from timing total ${data.duration.toFixed(2)}s`);
   }

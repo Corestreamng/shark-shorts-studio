@@ -1,12 +1,23 @@
 <?php
 namespace App;
 
-/** Server-rendered dashboard at /admin. Cookie session + CSRF token on every change. */
+/** The admin area: signing in, who may open what, and every change it can make. The pages are in AdminPages. */
 final class Admin
 {
     private const COOKIE = 'ssadmin';
 
-    private static function url(string $p): string
+    /** Page => [name in the menu, open to support staff too] */
+    public const MENU = [
+        '/admin' => ['Overview', false], '/admin/approvals' => ['Approvals', true], '/admin/customers' => ['Customers', true], '/admin/support' => ['Support', true], '/admin/jobs' => ['Jobs', true],
+        '/admin/payments' => ['Payments', false], '/admin/plans' => ['Plans', false], '/admin/coupons' => ['Coupons', false], '/admin/tokens' => ['Tokens', false],
+        '/admin/payment-settings' => ['Payment settings', false], '/admin/ai' => ['AI', false], '/admin/content' => ['Content', false], '/admin/emails' => ['Emails', false],
+        '/admin/staff' => ['Staff', false], '/admin/security' => ['My sign-in', true], '/admin/log' => ['Activity log', false],
+    ];
+
+    /** Changes support staff may make; everything else is for administrators. */
+    private const SUPPORT_MAY = ['logout', 'approve', 'decline', 'note', 'cancel-job', 'retry-job', 'reply', 'resolve', 'totp-on', 'totp-off'];
+
+    public static function url(string $p): string
     {
         return rtrim((string) parse_url(Env::get('APP_URL'), PHP_URL_PATH), '/') . $p;
     }
@@ -18,197 +29,431 @@ final class Admin
 
     public static function handle(string $method, string $path): void
     {
+        header('Cache-Control: no-store');
+        if ($path === '/admin/login' && $method === 'POST') {
+            self::login();
+            return;
+        }
         $token = $_COOKIE[self::COOKIE] ?? '';
         $me = is_string($token) && $token !== '' ? Auth::fromToken($token) : null;
-        if ($path === '/admin/login' && $method === 'POST') {
-            $s = Auth::login($_POST);
-            if (Db::value('SELECT role FROM users WHERE email = ?', [$s['user']['email']]) !== 'admin') {
-                throw new HttpError(403, 'Not an administrator.');
-            }
-            self::cookie($s['token'], time() + 43200);
-            self::go('/admin');
+        // An app session is not enough: only signing in here (with the code, when it is on) opens the admin area.
+        if (!$me || !$me['is_admin'] || !in_array($me['role'], ['admin', 'support'], true)) {
+            Http::page('Admin sign in', '<form method="post" action="' . self::url('/admin/login') . '"><label for="e">Email</label><input id="e" name="email" type="email" required autocomplete="username"><label for="p">Password</label><input id="p" name="password" type="password" required autocomplete="current-password"><label for="c">6-digit code, if you turned on two-step sign-in</label><input id="c" name="code" inputmode="numeric" autocomplete="one-time-code"><button>Sign in</button></form>', $path === '/admin' ? 200 : 401);
             return;
         }
-        if (!$me || $me['role'] !== 'admin') {
-            Http::page('Admin sign in', '<form method="post" action="' . self::url('/admin/login') . '"><label>Email<br><input name="email" type="email" required></label><label>Password<br><input name="password" type="password" required></label><button>Sign in</button></form>', $path === '/admin' ? 200 : 401);
-            return;
-        }
+        $boss = $me['role'] === 'admin';
         if ($method === 'POST') {
             if (!hash_equals($me['csrf'], (string) ($_POST['csrf'] ?? ''))) {
                 throw new HttpError(403, 'This page expired. Go back and reload.');
             }
-            self::act($me, $path);
+            $action = substr($path, strlen('/admin/'));
+            if (!$boss && !in_array($action, self::SUPPORT_MAY, true)) {
+                throw new HttpError(403, 'Only administrators can do that.');
+            }
+            self::act($me, $action);
             return;
         }
-        match ($path) {
-            '/admin' => self::users($me),
-            '/admin/jobs' => self::jobs($me),
-            '/admin/offer' => self::offer($me),
-            '/admin/content' => self::content($me),
-            '/admin/reports' => self::reports($me),
-            default => throw new HttpError(404, 'No such page'),
-        };
-    }
-
-    private static function go(string $to): void
-    {
-        header('Location: ' . self::url($to), true, 303);
-    }
-
-    private static function form(array $me, string $action, string $inner): string
-    {
-        return '<form method="post" action="' . self::url($action) . '"><input type="hidden" name="csrf" value="' . Http::e($me['csrf']) . '">' . $inner . '</form>';
-    }
-
-    private static function page(array $me, string $title, string $body): void
-    {
-        $nav = '<nav>';
-        foreach (['/admin' => 'Users and usage', '/admin/jobs' => 'Jobs', '/admin/offer' => 'Offering and AI writer', '/admin/content' => 'Content', '/admin/reports' => 'Reports'] as $p => $l) {
-            $nav .= '<a href="' . self::url($p) . '">' . $l . '</a>';
+        if ($path === '/admin' && !$boss) {
+            self::go('/admin/customers');
+            return;
         }
-        Http::page($title, $nav . self::form($me, '/admin/logout', '<button>Sign out</button>') . '</nav>' . $body);
-    }
-
-    private static function table(array $head, array $rows): string
-    {
-        $h = '<div class="wrap"><table><tr><th>' . implode('</th><th>', array_map([Http::class, 'e'], $head)) . '</th></tr>';
-        foreach ($rows as $r) {
-            $h .= '<tr><td>' . implode('</td><td>', $r) . '</td></tr>';
+        if (preg_match('#^/admin/(customers|jobs)/(\d+)$#', $path, $m)) {
+            $m[1] === 'jobs' ? AdminPages::job($me, (int) $m[2]) : AdminPages::customer($me, (int) $m[2]);
+            return;
         }
-        return $h . '</table></div>';
-    }
-
-    private static function users(array $me): void
-    {
-        $month = "created_at >= DATE_FORMAT(UTC_TIMESTAMP(), '%Y-%m-01')";
-        $totals = Db::all("SELECT source, provider, model, COUNT(*) calls, SUM(input_tokens) i, SUM(output_tokens) o FROM usage_events WHERE $month GROUP BY source, provider, model ORDER BY source, i DESC");
-        $q = mb_substr((string) ($_GET['q'] ?? ''), 0, 100);
-        $users = Db::all(
-            "SELECT u.*, (SELECT COALESCE(SUM(input_tokens+output_tokens),0) FROM usage_events e WHERE e.user_id=u.id AND e.source='ours' AND e.$month) ours, "
-            . "(SELECT COALESCE(SUM(input_tokens+output_tokens),0) FROM usage_events e WHERE e.user_id=u.id AND e.source='own' AND e.$month) own "
-            . 'FROM users u WHERE email LIKE ? ORDER BY u.id DESC LIMIT 100',
-            ['%' . addcslashes($q, '%_\\') . '%']
-        );
-        $body = '<p><b>' . (int) Db::value('SELECT COUNT(*) FROM users') . '</b> accounts. Our AI this month: <b>' . number_format(Ai::used()) . '</b> of ' . number_format((int) Settings::get('global_monthly_cap')) . ' tokens.</p>';
-        $body .= '<h2>AI use this month</h2>' . self::table(['Paid by', 'Provider', 'Model', 'Calls', 'Tokens in', 'Tokens out'], array_map(fn ($t) => [
-            $t['source'] === 'ours' ? 'Us' : 'User', Http::e($t['provider']), Http::e($t['model']), (int) $t['calls'], number_format((int) $t['i']), number_format((int) $t['o']),
-        ], $totals));
-        $body .= '<h2>Users</h2><form method="get"><input name="q" placeholder="Search email" value="' . Http::e($q) . '"> <button>Search</button></form>';
-        $body .= self::table(['Email', 'AI', 'Ours (month)', 'Own (month)', 'Allowance', 'Storage', 'Last seen', 'Status'], array_map(function ($u) use ($me) {
-            $id = '<input type="hidden" name="id" value="' . (int) $u['id'] . '">';
-            return [
-                Http::e($u['email']) . ($u['role'] === 'admin' ? ' (admin)' : '') . ($u['verified_at'] ? '' : ' <i>unconfirmed</i>'),
-                $u['ai_mode'] === 'own' ? 'Own ' . Http::e($u['ai_provider']) : 'Ours',
-                number_format((int) $u['ours']), number_format((int) $u['own']),
-                self::form($me, '/admin/allowance', $id . '<input name="allowance" size="9" placeholder="default" value="' . Http::e($u['token_allowance']) . '"> <button>Set</button>'),
-                round(Engine::dirSize(Engine::userDir((int) $u['id'])) / 1048576) . ' MB',
-                Http::e($u['last_seen_at'] ?? 'never'),
-                self::form($me, '/admin/suspend', $id . '<input type="hidden" name="on" value="' . ($u['suspended'] ? 0 : 1) . '"><button>' . ($u['suspended'] ? 'Restore' : 'Suspend') . '</button>'),
-            ];
-        }, $users));
-        self::page($me, 'Users and usage', $body);
-    }
-
-    private static function jobs(array $me): void
-    {
-        $rows = Db::all('SELECT j.*, u.email FROM jobs j JOIN users u ON u.id=j.user_id ORDER BY j.id DESC LIMIT 100');
-        $body = self::table(['#', 'User', 'Project', 'Step', 'State', 'Created', 'Seconds', 'Problem', ''], array_map(fn ($j) => [
-            (int) $j['id'], Http::e($j['email']), Http::e($j['slug']), Http::e($j['stage']), Http::e($j['state']), Http::e($j['created_at']),
-            $j['started_at'] && $j['ended_at'] ? strtotime($j['ended_at']) - strtotime($j['started_at']) : '',
-            Http::e($j['error']),
-            in_array($j['state'], ['queued', 'running'], true) ? self::form($me, '/admin/cancel', '<input type="hidden" name="id" value="' . (int) $j['id'] . '"><button>Cancel</button>') : '',
-        ], $rows));
-        self::page($me, 'Jobs', $body);
-    }
-
-    private static function field(string $k, string $label, bool $long = false): string
-    {
-        $v = Http::e(Settings::get($k));
-        return "<label>$label<br>" . ($long ? "<textarea name=\"$k\">$v</textarea>" : "<input name=\"$k\" size=\"60\" value=\"$v\">") . '</label>';
-    }
-
-    private const OFFER = ['signups_open', 'offer_title', 'offer_text', 'free_allowance', 'global_monthly_cap', 'ai_provider', 'ai_model'];
-    private const CONTENT = ['intro_text', 'sample_video_url', 'announcement', 'hidden_looks', 'privacy', 'terms'];
-
-    private static function offer(array $me): void
-    {
-        $keys = '';
-        foreach (Ai::PROVIDERS as $id => $p) {
-            $keys .= Http::e($p['label']) . ': ' . (Env::get('SERVER_' . $p['keyEnv']) !== '' ? 'key set' : 'no key in .env') . '<br>';
+        if ($path === '/admin/tokens.csv' && $boss) {
+            AdminPages::tokensCsv();
+            return;
         }
-        $opts = '';
-        foreach (Ai::PROVIDERS as $id => $p) {
-            $opts .= "<option value=\"$id\"" . (Settings::get('ai_provider') === $id ? ' selected' : '') . '>' . Http::e($p['label']) . '</option>';
+        $menu = self::MENU[$path] ?? throw new HttpError(404, 'No such page');
+        if (!$boss && !$menu[1]) {
+            throw new HttpError(403, 'Only administrators can open that page.');
         }
-        self::page($me, 'Offering and AI writer', "<p>$keys</p>" . self::form($me, '/admin/offer',
-            '<label>Who can sign up<br><select name="signups_open"><option value="0">Invited addresses only (ALLOWED_EMAILS in .env)</option><option value="1"' . (Settings::get('signups_open') === '1' ? ' selected' : '') . '>Anyone (read the rendering warning in the README first)</option></select></label>'
-            . self::field('offer_title', 'Name of our offer') . self::field('offer_text', 'What it includes', true)
-            . self::field('free_allowance', 'Free tokens per user per month') . self::field('global_monthly_cap', 'Most tokens all users together may spend on our key per month')
-            . "<label>Shared AI writer<br><select name=\"ai_provider\">$opts</select></label>" . self::field('ai_model', 'Model') . '<button>Save</button>'));
+        $page = $path === '/admin' ? 'overview' : lcfirst(str_replace('-', '', ucwords(substr($path, 7), '-')));
+        AdminPages::$page($me);
     }
 
-    private static function content(array $me): void
+    private static function login(): void
     {
-        self::page($me, 'Content', self::form($me, '/admin/content',
-            self::field('intro_text', 'Intro line', true) . self::field('sample_video_url', 'Sample video (https link to an MP4)')
-            . self::field('announcement', 'Announcement (empty hides it)', true) . self::field('hidden_looks', 'Looks to hide (ids, comma separated)')
-            . self::field('privacy', 'Privacy policy', true) . self::field('terms', 'Terms', true) . '<button>Save</button>'));
+        $u = Auth::checkLogin($_POST);
+        if (!in_array($u['role'], ['admin', 'support'], true)) {
+            throw new HttpError(403, 'This account cannot open the admin area.');
+        }
+        if ($u['totp_secret']) {
+            Http::rateLimit("totp:{$u['id']}", 8, 900);
+            $step = Totp::check((string) Crypto::open($u['totp_secret']), Http::str($_POST, 'code', 12), (int) $u['totp_last']);
+            if ($step === null || Db::run('UPDATE users SET totp_last = ? WHERE id = ? AND totp_last < ?', [$step, $u['id'], $step])->rowCount() !== 1) {
+                throw new HttpError(403, 'That code is wrong or was already used. Wait for the next one and try again.');
+            }
+        }
+        $s = Auth::startSession($u, true);
+        self::log($u, 'Signed in');
+        self::cookie($s['token'], time() + 43200);
+        self::go('/admin');
     }
 
-    private static function reports(array $me): void
+    public static function log(array $me, string $action, string $target = '', string $detail = ''): void
     {
-        $rows = Db::all('SELECT r.*, u.email FROM reports r LEFT JOIN users u ON u.id=r.user_id ORDER BY r.resolved, r.id DESC LIMIT 100');
-        self::page($me, 'Reports', self::table(['When', 'User', 'Project', 'Report', ''], array_map(fn ($r) => [
-            Http::e($r['created_at']), Http::e($r['email'] ?? 'deleted'), Http::e($r['slug']), Http::e($r['body']),
-            $r['resolved'] ? 'done' : self::form($me, '/admin/resolve', '<input type="hidden" name="id" value="' . (int) $r['id'] . '"><button>Mark done</button>'),
-        ], $rows)));
+        Db::run('INSERT INTO audit (who, action, target, detail, ip) VALUES (?, ?, ?, ?, ?)', [$me['email'], $action, mb_substr($target, 0, 190), mb_substr($detail, 0, 500), Http::ip()]);
     }
 
-    private static function act(array $me, string $path): void
+    private static function go(string $to, string $said = ''): void
+    {
+        header('Location: ' . self::url($to) . ($said === '' ? '' : (str_contains($to, '?') ? '&' : '?') . 'said=' . rawurlencode($said)), true, 303);
+    }
+
+    private static function num(string $k, ?int $empty = 0): ?int
+    {
+        $v = str_replace([',', ' '], '', trim((string) ($_POST[$k] ?? '')));
+        return $v === '' ? $empty : max(0, (int) $v);
+    }
+
+    private static function act(array $me, string $action): void
     {
         $id = (int) ($_POST['id'] ?? 0);
-        switch ($path) {
-            case '/admin/logout':
+        $post = fn (string $k, int $max = 190) => Http::str($_POST, $k, $max);
+        $user = fn () => Db::row('SELECT * FROM users WHERE id = ?', [$id]) ?? throw new HttpError(404, 'No such customer');
+        switch ($action) {
+            case 'logout':
                 Auth::logout($me);
                 self::cookie('', 1);
                 self::go('/admin');
                 return;
-            case '/admin/allowance':
-                $v = trim((string) ($_POST['allowance'] ?? ''));
-                Db::run('UPDATE users SET token_allowance = ? WHERE id = ?', [$v === '' ? null : max(0, (int) $v), $id]);
-                self::go('/admin');
-                return;
-            case '/admin/suspend':
-                if ($id !== (int) $me['id']) {
-                    $on = empty($_POST['on']) ? 0 : 1;
-                    Db::run('UPDATE users SET suspended = ? WHERE id = ?', [$on, $id]);
-                    if ($on) {
-                        Db::run('DELETE FROM sessions WHERE user_id = ?', [$id]);
-                        Db::run("UPDATE jobs SET cancel = 1 WHERE user_id = ? AND state = 'running'", [$id]);
-                        Db::run("UPDATE jobs SET state = 'error', error = 'Account suspended' WHERE user_id = ? AND state = 'queued'", [$id]);
+
+            case 'approve':
+            case 'decline':
+                $ids = array_map('intval', is_array($_POST['ids'] ?? null) ? $_POST['ids'] : [$id]);
+                $to = $action === 'approve' ? 'approved' : 'declined';
+                $n = 0;
+                foreach ($ids as $one) {
+                    $u = Db::row('SELECT * FROM users WHERE id = ? AND approval <> ? AND verified_at IS NOT NULL', [$one, $to]);
+                    if ($u) {
+                        Db::run('UPDATE users SET approval = ? WHERE id = ?', [$to, $one]);
+                        Mailer::template($u['email'], $to, ['name' => $u['name']]);
+                        self::log($me, ucfirst($to), $u['email']);
+                        $n++;
                     }
                 }
-                self::go('/admin');
+                self::go('/admin/approvals', "$n $to. They have been emailed.");
                 return;
-            case '/admin/cancel':
+
+            case 'suspend':
+                $u = $user();
+                if ($id === (int) $me['id']) {
+                    throw new HttpError(409, 'You cannot suspend yourself.');
+                }
+                $on = empty($_POST['on']) ? 0 : 1;
+                Db::run('UPDATE users SET suspended = ? WHERE id = ?', [$on, $id]);
+                if ($on) {
+                    Db::run('DELETE FROM sessions WHERE user_id = ?', [$id]);
+                    Db::run("UPDATE jobs SET cancel = 1 WHERE user_id = ? AND state = 'running'", [$id]);
+                    Db::run("UPDATE jobs SET state = 'error', error = 'Account suspended' WHERE user_id = ? AND state = 'queued'", [$id]);
+                }
+                self::log($me, $on ? 'Suspended' : 'Restored', $u['email']);
+                self::go("/admin/customers/$id", $on ? 'Suspended and signed out everywhere.' : 'Restored.');
+                return;
+
+            case 'allowance':
+                $u = $user();
+                $v = self::num('allowance', null);
+                Db::run('UPDATE users SET token_allowance = ? WHERE id = ?', [$v, $id]);
+                self::log($me, 'Changed token cap', $u['email'], $v === null ? 'back to the plan' : number_format($v));
+                self::go("/admin/customers/$id", 'Saved.');
+                return;
+
+            case 'credits':
+                $u = $user();
+                $t = (int) str_replace([',', ' '], '', $post('tokens', 20));
+                $v = (int) $post('videos', 9);
+                $why = $post('reason') ?: throw new HttpError(422, 'Say why, so the record makes sense later.');
+                Plan::addCredits($id, $t, $v, "$why ({$me['email']})");
+                self::log($me, 'Added credits', $u['email'], number_format($t) . " tokens, $v videos: $why");
+                self::go("/admin/customers/$id", 'Added.');
+                return;
+
+            case 'gift':
+                $u = $user();
+                $plan = Db::row('SELECT * FROM plans WHERE id = ? AND is_free = 0', [(int) $post('plan')]) ?? throw new HttpError(422, 'Choose a plan.');
+                $months = min(24, max(1, (int) $post('months')));
+                $s = Plan::subscription($id);
+                if ($s && $s['provider'] !== 'gift') {
+                    throw new HttpError(409, 'This customer pays for a plan. Cancel or refund that first.');
+                }
+                Db::run("UPDATE subscriptions SET status = 'ended' WHERE user_id = ? AND status <> 'ended'", [$id]);
+                Db::run("INSERT INTO subscriptions (user_id, plan_id, status, provider, period, currency, amount, period_start, period_end, cancel_at_end) VALUES (?, ?, 'active', 'gift', 'month', 'USD', 0, UTC_TIMESTAMP(), ?, 1)", [$id, $plan['id'], gmdate('Y-m-d H:i:s', Plan::addMonths(time(), $months))]);
+                self::log($me, 'Gave a plan', $u['email'], "{$plan['code']}, $months months");
+                self::go("/admin/customers/$id", "{$plan['name']} is on for $months months.");
+                return;
+
+            case 'cancel-plan':
+                $u = $user();
+                Billing::cancel($u);
+                self::log($me, 'Cancelled plan', $u['email']);
+                self::go("/admin/customers/$id", 'It will not renew. The customer was emailed.');
+                return;
+
+            case 'note':
+                $u = $user();
+                if ($post('body', 2000) !== '') {
+                    Db::run('INSERT INTO notes (user_id, author, body) VALUES (?, ?, ?)', [$id, $me['email'], $post('body', 2000)]);
+                }
+                self::go("/admin/customers/$id");
+                return;
+
+            case 'cancel-job':
+                $j = Db::row('SELECT * FROM jobs WHERE id = ?', [$id]) ?? throw new HttpError(404, 'No such job');
                 Db::run("UPDATE jobs SET state = 'error', error = 'Cancelled by support', ended_at = UTC_TIMESTAMP() WHERE id = ? AND state = 'queued'", [$id]);
                 Db::run("UPDATE jobs SET cancel = 1 WHERE id = ? AND state = 'running'", [$id]);
-                self::go('/admin/jobs');
+                Plan::release($j['hold_id'] === null ? null : (int) $j['hold_id']);
+                self::log($me, 'Cancelled job', "#$id");
+                self::go("/admin/jobs/$id", 'Cancelled.');
                 return;
-            case '/admin/resolve':
+
+            case 'retry-job':
+                $j = Db::row("SELECT * FROM jobs WHERE id = ? AND state IN ('done', 'error')", [$id]) ?? throw new HttpError(409, 'This job is still going.');
+                $u = Db::row('SELECT * FROM users WHERE id = ?', [$j['user_id']]);
+                $new = Jobs::enqueue($u, $j['slug'], $j['stage'], array_diff_key(json_decode($j['payload'], true) ?: [], ['_source' => 1, '_video' => 1]));
+                self::log($me, 'Started job again', "#$id", "as #{$new['id']}");
+                self::go("/admin/jobs/{$new['id']}", 'Started again. This is the new job.');
+                return;
+
+            case 'reply':
+                $r = Db::row('SELECT r.*, u.name FROM reports r LEFT JOIN users u ON u.id = r.user_id WHERE r.id = ?', [$id]) ?? throw new HttpError(404, 'No such message');
+                $text = $post('reply', 5000) ?: throw new HttpError(422, 'Write an answer first.');
+                Mailer::template((string) $r['email'], 'support_reply', ['name' => $r['name'] ?? 'there', 'reply' => $text, 'question' => $r['body']]);
+                Db::run('UPDATE reports SET reply = ?, resolved = 1 WHERE id = ?', [$text, $id]);
+                self::log($me, 'Answered support', (string) $r['email']);
+                self::go('/admin/support', 'Sent.');
+                return;
+
+            case 'resolve':
                 Db::run('UPDATE reports SET resolved = 1 WHERE id = ?', [$id]);
-                self::go('/admin/reports');
+                self::go('/admin/support');
                 return;
-            case '/admin/offer':
-            case '/admin/content':
-                foreach ($path === '/admin/offer' ? self::OFFER : self::CONTENT as $k) {
-                    if (isset($_POST[$k]) && is_string($_POST[$k])) {
-                        Settings::set($k, mb_substr(trim($_POST[$k]), 0, 15000));
+
+            case 'refund':
+                $p = Db::row('SELECT * FROM payments WHERE id = ?', [$id]) ?? throw new HttpError(404, 'No such payment');
+                Billing::refund($id);
+                self::log($me, 'Refunded', $p['email'], Money::show((int) $p['amount'], $p['currency']) . " {$p['reference']}");
+                self::go('/admin/payments', 'The refund is on its way.');
+                return;
+
+            case 'check-payment':
+                $p = Billing::settle((string) Db::value('SELECT reference FROM payments WHERE id = ?', [$id]));
+                self::go('/admin/payments', 'The provider says: ' . ($p['status'] ?? 'unknown') . '.');
+                return;
+
+            case 'plan':
+                self::savePlan($me, $id);
+                return;
+
+            case 'pack':
+                $row = [$post('name', 60) ?: 'Pack', self::num('tokens'), self::num('videos'), empty($_POST['active']) ? 0 : 1];
+                if ($id) {
+                    Db::run('UPDATE packs SET name = ?, tokens = ?, videos = ?, active = ? WHERE id = ?', [...$row, $id]);
+                } else {
+                    Db::run('INSERT INTO packs (name, tokens, videos, active) VALUES (?, ?, ?, ?)', $row);
+                    $id = (int) Db::pdo()->lastInsertId();
+                }
+                self::savePrices('pack', $id, ['once']);
+                self::log($me, 'Saved pack', $row[0]);
+                self::go('/admin/plans', 'Saved.');
+                return;
+
+            case 'coupon':
+                if ($id) {
+                    Db::run('UPDATE coupons SET active = 1 - active WHERE id = ?', [$id]);
+                    self::log($me, 'Switched coupon on or off', "#$id");
+                    self::go('/admin/coupons');
+                    return;
+                }
+                $code = strtoupper(preg_replace('/[^A-Za-z0-9-]/', '', $post('code', 30)));
+                $off = self::num('percent');
+                if ($code === '' || $off < 1 || $off > 100) {
+                    throw new HttpError(422, 'Give the coupon a code and a discount from 1 to 100 percent.');
+                }
+                $until = strtotime($post('expires') . ' 23:59:59 UTC');
+                Db::run('INSERT INTO coupons (code, percent_off, max_uses, expires_at) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE percent_off = VALUES(percent_off), max_uses = VALUES(max_uses), expires_at = VALUES(expires_at), active = 1', [$code, $off, self::num('uses', null), $post('expires') !== '' && $until ? gmdate('Y-m-d H:i:s', $until) : null]);
+                self::log($me, 'Saved coupon', $code, "$off%");
+                self::go('/admin/coupons', 'Saved.');
+                return;
+
+            case 'payment-settings':
+                self::savePayments($me);
+                return;
+
+            case 'test-payments':
+                $p = $post('provider', 16);
+                self::go('/admin/payment-settings', Billing::provider($p, Billing::isLive($p))->test());
+                return;
+
+            case 'ai':
+                $p = $post('ai_provider', 16);
+                if (!isset(Ai::PROVIDERS[$p])) {
+                    throw new HttpError(422, 'Choose a provider.');
+                }
+                Settings::set('ai_provider', $p);
+                Settings::set('ai_model', $post('ai_model', 80));
+                Settings::set('global_monthly_cap', (string) self::num('global_monthly_cap'));
+                foreach (array_keys(Ai::PROVIDERS) as $x) {
+                    if ($post("key_$x", 400) !== '') {
+                        Settings::setSecret("ai_$x", $post("key_$x", 400));
                     }
                 }
-                self::go($path);
+                self::log($me, 'Saved AI settings', $p, $post('ai_model', 80));
+                self::go('/admin/ai', 'Saved.');
+                return;
+
+            case 'test-ai':
+                $p = Settings::get('ai_provider');
+                $key = Ai::ourKey($p);
+                if ($key === '' && !Ai::testMode()) {
+                    throw new HttpError(422, 'There is no key for this provider yet.');
+                }
+                Ai::testKey($p, $key, Settings::get('ai_model') ?: Ai::PROVIDERS[$p]['model']);
+                self::go('/admin/ai', 'It answered. Our AI works.');
+                return;
+
+            case 'model-price':
+                if (!empty($_POST['delete'])) {
+                    Db::run('DELETE FROM model_prices WHERE provider = ? AND model = ?', [$post('provider', 16), $post('model', 80)]);
+                } else {
+                    if ($post('model', 80) === '' || !is_numeric($post('in')) || !is_numeric($post('out'))) {
+                        throw new HttpError(422, 'Fill in the model and both prices.');
+                    }
+                    Db::run('INSERT INTO model_prices (provider, model, input_usd, output_usd) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE input_usd = VALUES(input_usd), output_usd = VALUES(output_usd)', [$post('provider', 16), $post('model', 80), (float) $post('in'), (float) $post('out')]);
+                }
+                self::log($me, 'Changed model price', $post('model', 80));
+                self::go('/admin/ai', 'Saved. New prices count from now on.');
+                return;
+
+            case 'content':
+                foreach (array_keys(AdminPages::CONTENT) as $k) {
+                    if (isset($_POST[$k]) && is_string($_POST[$k])) {
+                        Settings::set($k, mb_substr(trim($_POST[$k]), 0, 60000));
+                    }
+                }
+                self::log($me, 'Changed content');
+                self::go('/admin/content', 'Saved.');
+                return;
+
+            case 'email':
+                $t = $post('template', 30);
+                if (!isset(Mailer::TEMPLATES[$t])) {
+                    throw new HttpError(404, 'No such email');
+                }
+                $reset = !empty($_POST['reset']);
+                Settings::set("mail_{$t}_subject", $reset ? '' : $post('subject'));
+                Settings::set("mail_{$t}_text", $reset ? '' : str_replace("\r", '', $post('text', 5000)));
+                self::log($me, 'Changed email', $t);
+                self::go('/admin/emails', 'Saved.');
+                return;
+
+            case 'staff':
+                $role = in_array($post('role', 10), ['user', 'support', 'admin'], true) ? $post('role', 10) : 'user';
+                $u = Db::row('SELECT * FROM users WHERE email = ? AND verified_at IS NOT NULL', [strtolower($post('email'))]) ?? throw new HttpError(404, 'They need an account with a confirmed email first.');
+                if ((int) $u['id'] === (int) $me['id']) {
+                    throw new HttpError(409, 'You cannot change your own role.');
+                }
+                Db::run("UPDATE users SET role = ?, approval = 'approved' WHERE id = ?", [$role, $u['id']]);
+                Db::run('DELETE FROM sessions WHERE user_id = ? AND is_admin = 1', [$u['id']]);
+                self::log($me, 'Changed role', $u['email'], $role);
+                self::go('/admin/staff', 'Saved.');
+                return;
+
+            case 'totp-on':
+                $secret = (string) Crypto::open($post('secret', 400));
+                $step = $secret === '' ? null : Totp::check($secret, $post('code', 12), 0);
+                if ($step === null) {
+                    throw new HttpError(422, 'That code does not match. Go back, check the key in your app, and enter the current code.');
+                }
+                Db::run('UPDATE users SET totp_secret = ?, totp_last = ? WHERE id = ?', [Crypto::seal($secret), $step, $me['id']]);
+                self::log($me, 'Turned on two-step sign-in');
+                self::go('/admin/security', 'Two-step sign-in is on.');
+                return;
+
+            case 'totp-off':
+                Auth::checkLogin(['email' => $me['email'], 'password' => $_POST['password'] ?? '']);
+                Db::run('UPDATE users SET totp_secret = NULL WHERE id = ?', [$me['id']]);
+                self::log($me, 'Turned off two-step sign-in');
+                self::go('/admin/security', 'Two-step sign-in is off.');
                 return;
         }
         throw new HttpError(404, 'No such page');
+    }
+
+    private static function savePlan(array $me, int $id): void
+    {
+        $name = Http::str($_POST, 'name', 40) ?: throw new HttpError(422, 'Give the plan a name.');
+        $v = [$name, Http::str($_POST, 'blurb', 200), self::num('sort'), empty($_POST['active']) ? 0 : 1, self::num('tokens', null), self::num('videos', null), max(10, min(300, self::num('max_seconds', 60))),
+            max(50, self::num('storage_mb', 500)), max(1, self::num('retention_days', 14)), max(1, self::num('projects', 10)), min(100, self::num('priority')), empty($_POST['watermark']) ? 0 : 1];
+        if ($id) {
+            Db::run('UPDATE plans SET name = ?, blurb = ?, sort = ?, active = ?, tokens = ?, videos = ?, max_seconds = ?, storage_mb = ?, retention_days = ?, projects = ?, priority = ?, watermark = ? WHERE id = ?', [...$v, $id]);
+        } else {
+            $family = ($_POST['family'] ?? '') === 'own' ? 'own' : 'ours';
+            Db::run('INSERT INTO plans (name, blurb, sort, active, tokens, videos, max_seconds, storage_mb, retention_days, projects, priority, watermark, family, code) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                [...$v, $family, "$family-" . (trim(preg_replace('/[^a-z0-9]+/', '-', strtolower($name)), '-') ?: 'plan') . '-' . bin2hex(random_bytes(2))]);
+            $id = (int) Db::pdo()->lastInsertId();
+        }
+        if (!Db::value('SELECT is_free FROM plans WHERE id = ?', [$id])) {
+            self::savePrices('plan', $id, ['month', 'year']);
+            foreach (array_keys(Pay\Store::LABELS) as $store) {
+                foreach (['month', 'year'] as $period) {
+                    Db::run('DELETE FROM store_products WHERE store = ? AND plan_id = ? AND period = ?', [$store, $id, $period]);
+                    if (($product = Http::str($_POST, "{$store}_$period", 120)) !== '') {
+                        Db::run('REPLACE INTO store_products (store, product_id, plan_id, period) VALUES (?, ?, ?, ?)', [$store, $product, $id, $period]);
+                    }
+                }
+            }
+        }
+        self::log($me, 'Saved plan', $name);
+        self::go('/admin/plans', 'Saved. Customers who already pay keep their old price.');
+    }
+
+    private static function savePrices(string $item, int $id, array $periods): void
+    {
+        foreach ($periods as $period) {
+            foreach (array_keys(Money::CURRENCIES) as $c) {
+                $text = Http::str($_POST, "price_{$period}_$c", 20);
+                $amount = $text === '' ? null : (Money::parse($text) ?? throw new HttpError(422, "\"$text\" is not a price. Write it like 4500 or 9.99."));
+                Db::run('DELETE FROM prices WHERE item = ? AND item_id = ? AND period = ? AND currency = ?', [$item, $id, $period, $c]);
+                if ($amount) {
+                    Db::run('INSERT INTO prices (item, item_id, period, currency, amount) VALUES (?, ?, ?, ?, ?)', [$item, $id, $period, $c, $amount]);
+                }
+            }
+        }
+    }
+
+    private static function savePayments(array $me): void
+    {
+        foreach (Billing::PROVIDERS as $p => [$class]) {
+            Settings::set("{$p}_enabled", empty($_POST["{$p}_enabled"]) ? '0' : '1');
+            Settings::set("{$p}_mode", ($_POST["{$p}_mode"] ?? '') === 'live' ? 'live' : 'test');
+            Settings::set("{$p}_methods", implode(',', array_intersect(array_keys($class::methods()), (array) ($_POST["{$p}_methods"] ?? []))));
+            foreach (['test', 'live'] as $mode) {
+                foreach (array_keys($class::secrets()) as $k) {
+                    if (($v = Http::str($_POST, "{$p}_{$mode}_$k", 400)) !== '') {
+                        Settings::setSecret("{$p}_{$mode}_$k", $v);
+                    }
+                }
+            }
+        }
+        foreach (array_keys(Money::CURRENCIES) as $c) {
+            $p = Http::str($_POST, "currency_{$c}_provider", 16);
+            Settings::set("currency_{$c}_provider", isset(Billing::PROVIDERS[$p]) ? $p : '-');
+        }
+        foreach (['google_package', 'apple_bundle', 'apple_issuer', 'apple_key_id'] as $k) {
+            Settings::set($k, Http::str($_POST, $k, 120));
+        }
+        foreach (['google_service_account', 'apple_key'] as $k) {
+            if (($v = Http::str($_POST, $k, 8000)) !== '') {
+                Settings::setSecret($k, $v);
+            }
+        }
+        foreach (array_keys(Pay\Store::LABELS) as $s) {
+            Settings::set("{$s}_enabled", empty($_POST["{$s}_enabled"]) ? '0' : '1');
+        }
+        self::log($me, 'Changed payment settings');
+        self::go('/admin/payment-settings', 'Saved.');
     }
 }
