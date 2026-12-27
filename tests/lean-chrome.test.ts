@@ -16,6 +16,7 @@ test("lean Chrome launcher", { skip: process.platform === "win32" }, () => {
     assert.equal(leanChrome(file, dir), file);
     const out = spawnSync(file, ["--one", "two words"], { encoding: "utf8" }).stdout.trim().split("\n");
     assert.deepEqual(out.slice(0, 2), ["--one", "two words"]);
-    assert.ok(out.includes("--in-process-gpu"));
+    assert.ok(out.includes("--num-raster-threads=1"));
+    assert.ok(!out.includes("--in-process-gpu"), "Chrome hangs with it");
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });

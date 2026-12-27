@@ -21,11 +21,14 @@ export interface RenderOutputs {
 /** Drawing reports progress every few seconds, also on slow machines. Chrome now and then stops answering for good. */
 const STUCK_MS = 180_000;
 
-/** A launcher that starts Chrome with about 20 threads fewer. HyperFrames has no setting for extra Chrome options. */
+/**
+ * A launcher that starts Chrome with fewer threads. HyperFrames has no setting for extra Chrome options.
+ * Not --in-process-gpu: it saves more, but in 1 of 3 renders Chrome stopped answering.
+ */
 export function leanChrome(chrome: string, dir: string): string {
   const file = join(dir, "chrome-few-threads");
   if (chrome === file) return file;
-  const text = `#!/bin/sh\nexec '${chrome.replaceAll("'", "'\\''")}' "$@" --in-process-gpu --renderer-process-limit=1 --num-raster-threads=1 --no-zygote\n`;
+  const text = `#!/bin/sh\nexec '${chrome.replaceAll("'", "'\\''")}' "$@" --renderer-process-limit=1 --num-raster-threads=1 --no-zygote\n`;
   if (!existsSync(file) || readFileSync(file, "utf8") !== text) writeFileSync(file, text, { mode: 0o755 });
   return file;
 }
