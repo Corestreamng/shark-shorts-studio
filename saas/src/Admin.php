@@ -8,14 +8,24 @@ final class Admin
 
     /** Page => [name in the menu, open to support staff too] */
     public const MENU = [
-        '/admin' => ['Overview', false], '/admin/approvals' => ['Approvals', true], '/admin/customers' => ['Customers', true], '/admin/support' => ['Support', true], '/admin/jobs' => ['Jobs', true],
+        '/admin' => ['Today', true], '/admin/approvals' => ['Approvals', true], '/admin/customers' => ['Customers', true], '/admin/support' => ['Support', true], '/admin/jobs' => ['Jobs', true],
         '/admin/payments' => ['Payments', false], '/admin/plans' => ['Plans', false], '/admin/coupons' => ['Coupons', false], '/admin/tokens' => ['Tokens', false],
         '/admin/payment-settings' => ['Payment settings', false], '/admin/ai' => ['AI', false], '/admin/content' => ['Content', false], '/admin/emails' => ['Emails', false],
         '/admin/staff' => ['Staff', false], '/admin/security' => ['My sign-in', true], '/admin/log' => ['Activity log', false],
     ];
 
+    /** How the menu is grouped. Every page in MENU is in exactly one group. */
+    public const GROUPS = [
+        'Today' => ['/admin'],
+        'Customers' => ['/admin/customers', '/admin/approvals', '/admin/support', '/admin/jobs'],
+        'Money' => ['/admin/payments', '/admin/plans', '/admin/coupons', '/admin/payment-settings'],
+        'AI' => ['/admin/ai', '/admin/tokens'],
+        'Site' => ['/admin/content', '/admin/emails'],
+        'Team' => ['/admin/staff', '/admin/security', '/admin/log'],
+    ];
+
     /** Changes support staff may make; everything else is for administrators. */
-    private const SUPPORT_MAY = ['logout', 'approve', 'decline', 'note', 'cancel-job', 'retry-job', 'reply', 'resolve', 'totp-on', 'totp-off'];
+    private const SUPPORT_MAY = ['logout', 'approve', 'decline', 'note', 'cancel-job', 'retry-job', 'retry-group', 'reply', 'resolve', 'totp-on', 'totp-off'];
 
     public static function url(string $p): string
     {
@@ -51,10 +61,6 @@ final class Admin
                 throw new HttpError(403, 'Only administrators can do that.');
             }
             self::act($me, $action);
-            return;
-        }
-        if ($path === '/admin' && !$boss) {
-            self::go('/admin/customers');
             return;
         }
         if (preg_match('#^/admin/(customers|jobs)/(\d+)$#', $path, $m)) {
@@ -218,6 +224,21 @@ final class Admin
                 self::go("/admin/jobs/{$new['id']}", 'Started again. This is the new job.');
                 return;
 
+            case 'retry-group':
+                $started = $skipped = 0;
+                foreach (AdminPages::failed($post('stage', 32), Http::str($_POST, 'error', 500)) as $j) {
+                    $u = Db::row('SELECT * FROM users WHERE id = ?', [$j['user_id']]);
+                    try {
+                        Jobs::enqueue($u, $j['slug'], $j['stage'], array_diff_key(json_decode($j['payload'], true) ?: [], ['_source' => 1, '_video' => 1]));
+                        $started++;
+                    } catch (HttpError) {
+                        $skipped++; // already making something, or out of their plan
+                    }
+                }
+                self::log($me, 'Started a group again', $post('stage', 32), "$started started, $skipped skipped");
+                self::go('/admin/jobs', "$started started again." . ($skipped ? " $skipped could not start: that customer is busy or out of videos." : ''));
+                return;
+
             case 'reply':
                 $r = Db::row('SELECT r.*, u.name FROM reports r LEFT JOIN users u ON u.id = r.user_id WHERE r.id = ?', [$id]) ?? throw new HttpError(404, 'No such message');
                 $text = $post('reply', 5000) ?: throw new HttpError(422, 'Write an answer first.');
@@ -329,6 +350,10 @@ final class Admin
                 return;
 
             case 'content':
+                if (!empty($_POST['preview'])) {
+                    AdminPages::content($me, array_filter($_POST, 'is_string'));
+                    return;
+                }
                 foreach (array_keys(AdminPages::CONTENT) as $k) {
                     if (isset($_POST[$k]) && is_string($_POST[$k])) {
                         Settings::set($k, mb_substr(trim($_POST[$k]), 0, 60000));
@@ -342,6 +367,10 @@ final class Admin
                 $t = $post('template', 30);
                 if (!isset(Mailer::TEMPLATES[$t])) {
                     throw new HttpError(404, 'No such email');
+                }
+                if (!empty($_POST['preview'])) {
+                    AdminPages::emails($me, ['id' => $t, 'subject' => $post('subject'), 'text' => str_replace("\r", '', $post('text', 5000))]);
+                    return;
                 }
                 $reset = !empty($_POST['reset']);
                 Settings::set("mail_{$t}_subject", $reset ? '' : $post('subject'));

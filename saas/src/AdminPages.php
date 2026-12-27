@@ -23,11 +23,12 @@ final class AdminPages
     ];
 
     private const CSS = '*{box-sizing:border-box}body{font:15px/1.5 system-ui,sans-serif;margin:0;color:#10222c;background:#f1f7f7;display:grid;grid-template-columns:200px minmax(0,1fr);min-height:100vh}'
-        . 'aside{background:#0a1626;color:#cfe3e4;padding:18px 10px}aside b{display:block;padding:0 10px 12px;color:#fff}aside a{display:block;color:inherit;text-decoration:none;padding:7px 10px;border-radius:7px}aside a:hover{background:#12303f}aside a[aria-current]{background:#0e5b66;color:#fff}aside i{font-style:normal;float:right;background:#ffc857;color:#0a1626;border-radius:9px;padding:0 7px;font-size:13px}aside button{margin:16px 10px;background:none;color:inherit;box-shadow:inset 0 0 0 1px #48616b}'
+        . 'aside{background:#0a1626;color:#cfe3e4;padding:18px 10px}aside b{display:block;padding:0 10px 12px;color:#fff}aside .gh{display:block;padding:12px 10px 3px;color:#8fb3b8;font-size:12px;font-weight:600}aside .gh:hover{background:none}aside a{display:block;color:inherit;text-decoration:none;padding:7px 10px;border-radius:7px}aside a:hover{background:#12303f}aside a[aria-current]{background:#0e5b66;color:#fff}aside i{font-style:normal;float:right;background:#ffc857;color:#0a1626;border-radius:9px;padding:0 7px;font-size:13px}aside button{margin:16px 10px;background:none;color:inherit;box-shadow:inset 0 0 0 1px #48616b}'
         . 'main{padding:24px 28px 60px;max-width:1240px}h1{font-size:24px;margin:0 0 16px}h2{font-size:17px;margin:32px 0 10px}table{border-collapse:collapse;width:100%;background:#fff}td,th{border-bottom:1px solid #dbe8e8;padding:8px 10px;text-align:left;vertical-align:top;font-size:14px}th{color:#48616b;font-weight:600;white-space:nowrap}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}.wrap{overflow-x:auto;border:1px solid #dbe8e8;border-radius:10px;background:#fff}'
         . 'input,select,textarea{font:inherit;padding:7px 9px;border:1px solid #9bb7bb;border-radius:7px;max-width:100%;background:#fff;color:inherit}textarea{width:100%;min-height:80px}textarea.long{min-height:260px}label{display:block;margin:12px 0}label.in{display:inline-block;margin:6px 14px 6px 0}button{font:inherit;background:#0e5b66;color:#fff;border:0;border-radius:7px;padding:8px 15px;cursor:pointer}button.plain{background:#fff;color:#0e5b66;box-shadow:inset 0 0 0 1px #0e5b66}button.risk{background:#a3271c}form.row{display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap;margin:0}a{color:#0b5a66}:focus-visible{outline:3px solid #ffc857;outline-offset:1px}'
         . '.stats{display:flex;flex-wrap:wrap;background:#fff;border:1px solid #dbe8e8;border-radius:10px}.stats div{padding:14px 22px;border-right:1px solid #dbe8e8;flex:1 0 130px}.stats span{display:block;color:#48616b;font-size:13px}.stats strong{font-size:23px;font-variant-numeric:tabular-nums}.said{background:#d6f3e5;padding:10px 14px;border-radius:8px;margin-bottom:16px}.warn{background:#fff0c9;padding:10px 14px;border-radius:8px;margin:0 0 10px}.box{background:#fff;border:1px solid #dbe8e8;border-radius:10px;padding:16px 20px;margin:0 0 14px}.box h2{margin-top:0}pre{background:#0a1626;color:#dff3f0;padding:14px;border-radius:8px;overflow:auto;max-height:480px;font-size:13px;white-space:pre-wrap}.mute{color:#48616b}.bad{color:#a3271c}.ok{color:#0b7350}.meter{background:#dbe8e8;border-radius:4px;height:8px;width:130px;display:inline-block;overflow:hidden}.meter i{display:block;height:8px;background:#0e5b66}.meter i.hot{background:#c4541a}summary{cursor:pointer;font-weight:600}.chart{background:#fff;border:1px solid #dbe8e8;border-radius:10px;padding:14px}.chart svg{width:100%;height:150px;display:block}'
-        . '@media(max-width:760px){body{display:block}aside{display:flex;overflow-x:auto;padding:8px}aside a{white-space:nowrap}aside b,aside form{display:none}main{padding:16px}}';
+        . '.todo{list-style:none;margin:0 0 8px;padding:0}.todo li{background:#fff;border:1px solid #dbe8e8;border-left:4px solid #c4541a;border-radius:8px;margin:0 0 8px}.todo a{display:block;padding:12px 16px;text-decoration:none;color:inherit}.todo a:hover{background:#f1f7f7}.news{background:#0e5b66;color:#fff;padding:10px 16px;border-radius:8px;margin:8px 0}'
+        . '@media(max-width:760px){body{display:block}aside{display:flex;flex-wrap:wrap;gap:2px;padding:8px}aside b,aside form{display:none}aside .g{display:contents}aside .gh{order:1;color:inherit;font-size:14px;padding:8px 10px;font-weight:400}aside .g.on .gh{background:#0e5b66;color:#fff}aside .pages{display:none}aside .g.on .pages{display:flex;order:2;width:100%;overflow-x:auto;border-top:1px solid #24424e;padding-top:4px;margin-top:4px}aside .g.solo .pages{display:none}aside a{white-space:nowrap}main{padding:16px}input,select,button{min-height:42px}}';
 
     private static function e(mixed $s): string
     {
@@ -39,11 +40,18 @@ final class AdminPages
         header('Content-Type: text/html; charset=utf-8');
         header("Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
         $waiting = ['/admin/approvals' => self::waiting(), '/admin/support' => (int) Db::value('SELECT COUNT(*) FROM reports WHERE resolved = 0')];
+        $now = $at ?: Http::path();
+        $may = fn (string $p) => $me['role'] === 'admin' || Admin::MENU[$p][1];
+        $link = fn (string $p, string $label, string $class = '') => '<a' . ($class ? " class=\"$class\"" : '') . ' href="' . Admin::url($p) . '"' . ($now === $p && $class === '' ? ' aria-current="page"' : '') . '>' . $label . (($waiting[$p] ?? 0) ? "<i>{$waiting[$p]}</i>" : '') . '</a>';
         $nav = '';
-        foreach (Admin::MENU as $p => [$label, $support]) {
-            if ($support || $me['role'] === 'admin') {
-                $nav .= '<a href="' . Admin::url($p) . '"' . (($at ?: Http::path()) === $p ? ' aria-current="page"' : '') . '>' . $label . (($waiting[$p] ?? 0) ? "<i>{$waiting[$p]}</i>" : '') . '</a>';
+        foreach (Admin::GROUPS as $group => $pages) {
+            $pages = array_values(array_filter($pages, $may));
+            if (!$pages) {
+                continue;
             }
+            $solo = count($pages) === 1 && Admin::MENU[$pages[0]][0] === $group;
+            $nav .= '<div class="g' . (in_array($now, $pages, true) ? ' on' : '') . ($solo ? ' solo' : '') . '">' . $link($pages[0], $group, 'gh') . '<div class="pages">'
+                . ($solo ? '' : implode('', array_map(fn ($p) => $link($p, Admin::MENU[$p][0]), $pages))) . '</div></div>';
         }
         $said = is_string($_GET['said'] ?? null) ? '<div class="said" role="status">' . self::e(mb_substr($_GET['said'], 0, 300)) . '</div>' : '';
         echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' . self::e($title) . ' | Admin</title><style>' . self::CSS . '</style></head><body><aside><b>Studio admin</b>' . $nav . self::form($me, 'logout', '<button>Sign out</button>') . '</aside><main><h1>' . self::e($title) . '</h1>' . $said . $body . '</main></body></html>';
@@ -57,6 +65,48 @@ final class AdminPages
     private static function hid(string $k, mixed $v): string
     {
         return "<input type=\"hidden\" name=\"$k\" value=\"" . self::e($v) . '">';
+    }
+
+    private static function get(string $k): string
+    {
+        return is_string($_GET[$k] ?? null) ? mb_substr($_GET[$k], 0, 100) : '';
+    }
+
+    /** A LIKE pattern for what was typed, with % and _ taken literally. */
+    private static function like(string $q): string
+    {
+        return '%' . addcslashes($q, '%_\\') . '%';
+    }
+
+    /**
+     * One page of a list, cut by the database, with the links to the others.
+     * @return array{0: array, 1: string} rows and the line under the table
+     */
+    private static function paged(string $select, string $from, array $args, string $order, string $param = 'p', int $per = 50): array
+    {
+        $total = (int) Db::value("SELECT COUNT(*) FROM $from", $args);
+        $pages = max(1, (int) ceil($total / $per));
+        $at = min($pages, max(1, (int) self::get($param)));
+        $rows = Db::all("SELECT $select FROM $from ORDER BY $order LIMIT $per OFFSET " . ($at - 1) * $per, $args);
+        if ($pages === 1) {
+            return [$rows, $total > 5 ? '<p class="mute">' . number_format($total) . ' in all.</p>' : ''];
+        }
+        $keep = array_filter($_GET, fn ($v, $k) => is_string($v) && $k !== 'said' && $k !== $param, ARRAY_FILTER_USE_BOTH);
+        $link = fn (int $p, string $label) => '<a href="' . Admin::url(Http::path()) . '?' . self::e(http_build_query($keep + [$param => $p])) . "\">$label</a>";
+        return [$rows, '<p>' . number_format(($at - 1) * $per + 1) . ' to ' . number_format(min($total, $at * $per)) . ' of ' . number_format($total) . ' &nbsp; ' . ($at > 1 ? $link($at - 1, 'Previous') : '<span class="mute">Previous</span>') . ' &nbsp; ' . ($at < $pages ? $link($at + 1, 'Next') : '<span class="mute">Next</span>') . '</p>'];
+    }
+
+    /** A search box, with a choice for each filter: [name => ['Any…', [value => label]]]. */
+    private static function search(string $placeholder, array $filters = [], array $keep = []): string
+    {
+        $f = '<input name="q" type="search" aria-label="Search" placeholder="' . self::e($placeholder) . '" value="' . self::e(self::get('q')) . '">';
+        foreach ($filters as $name => [$any, $options]) {
+            $f .= ' ' . self::select($name, ['' => $any] + $options, self::get($name));
+        }
+        foreach ($keep as $name => $value) {
+            $f .= self::hid($name, $value);
+        }
+        return '<form method="get" class="row">' . $f . ' <button>Show</button></form><br><br>';
     }
 
     /** Cells are HTML; a heading starting with "#" is a number column. */
@@ -123,65 +173,146 @@ final class AdminPages
 
     public static function overview(array $me): void
     {
+        $boss = $me['role'] === 'admin';
         $month = gmdate('Y-m-01');
-        $money = fn (string $where, array $args = []) => implode(' + ', array_map(fn ($r) => Money::show((int) $r['s'], $r['currency']), Db::all("SELECT currency, SUM(amount) s FROM payments WHERE status = 'paid' AND live = 1 AND $where GROUP BY currency", $args))) ?: '0';
-        $warn = '';
         $h = Watch::health();
+        $todo = [];
+        $need = function (int $n, string $one, string $many, string $to) use (&$todo) {
+            if ($n) {
+                $todo[] = [$n === 1 ? $one : sprintf($many, $n), $to];
+            }
+        };
         if (!$h['worker']) {
-            $warn .= '<p class="warn">The worker has not run in the last 10 minutes, so no videos are being made. Check the cron job.</p>';
+            $todo[] = ['The worker has not run in the last 10 minutes, so no videos are being made. Check the cron job.', '/admin/jobs'];
         }
-        if (Settings::get('approval_needed') !== '1' && Env::get('RENDER_MODE', 'local') === 'local') {
-            $warn .= '<p class="warn">Approval is off, but videos are made on this server without isolation. Turn approval back on in Content, or move to the VPS first.</p>';
+        $need(self::waiting(), '1 new account waits for your approval', '%d new accounts wait for your approval', '/admin/approvals');
+        $need((int) Db::value('SELECT COUNT(*) FROM reports WHERE resolved = 0'), '1 message needs an answer', '%d messages need an answer', '/admin/support');
+        $need(array_sum(array_column(self::failedGroups(), 'n')), '1 failed video has not been tried again', '%d failed videos have not been tried again', '/admin/jobs');
+        if ($boss) {
+            $need((int) Db::value("SELECT COUNT(*) FROM subscriptions WHERE status = 'past_due'"), '1 payment is overdue', '%d payments are overdue', '/admin/customers?plan=overdue');
+            if (Settings::get('approval_needed') !== '1' && Env::get('RENDER_MODE', 'local') === 'local') {
+                $todo[] = ['Approval is off, but videos are made on this server without isolation. Turn approval back on, or move to the VPS first.', '/admin/content'];
+            }
+            $unpriced = Db::all("SELECT DISTINCT model FROM usage_events WHERE source = 'ours' AND cost_micros = 0 AND input_tokens > 0 AND provider <> 'mock' AND created_at >= ?", [$month]);
+            if ($unpriced) {
+                $todo[] = ['AI cost is incomplete: no price for ' . implode(', ', array_column($unpriced, 'model')) . '.', '/admin/ai'];
+            }
         }
+        $need((int) Db::value("SELECT COUNT(*) FROM users WHERE ai_mode = 'own' AND ai_key_error IS NOT NULL"), "1 customer's own AI key is being refused", "%d customers' own AI keys are being refused", '/admin/customers?ai=key');
         if (!Db::value('SELECT totp_secret FROM users WHERE id = ?', [$me['id']])) {
-            $warn .= '<p class="warn">Your admin sign-in uses only a password. <a href="' . Admin::url('/admin/security') . '">Turn on two-step sign-in</a>.</p>';
+            $todo[] = ['Your admin sign-in uses only a password. Turn on two-step sign-in.', '/admin/security'];
         }
-        $unpriced = Db::all("SELECT DISTINCT provider, model FROM usage_events e WHERE source = 'ours' AND cost_micros = 0 AND input_tokens > 0 AND provider <> 'mock' AND created_at >= ?", [$month]);
-        if ($unpriced) {
-            $warn .= '<p class="warn">AI cost is incomplete: no price for ' . self::e(implode(', ', array_column($unpriced, 'model'))) . '. <a href="' . Admin::url('/admin/ai') . '">Add it</a>.</p>';
+        $body = $todo ? '<ul class="todo">' . implode('', array_map(fn ($t) => '<li><a href="' . Admin::url($t[1]) . '">' . self::e($t[0]) . '</a></li>', $todo)) . '</ul>' : '<p class="box">Nothing needs you right now.</p>';
+
+        $jobs = Db::row("SELECT SUM(j.state = 'queued') q, SUM(j.state = 'running') r, "
+            . "SUM(j.state = 'done' AND j.created_at > UTC_TIMESTAMP() - INTERVAL 1 DAY) good, "
+            . "SUM(j.state = 'error' AND j.error NOT LIKE 'Cancelled%' AND j.created_at > UTC_TIMESTAMP() - INTERVAL 1 DAY AND u.ai_mode = 'ours') bad_ours, "
+            . "SUM(j.state = 'error' AND j.error NOT LIKE 'Cancelled%' AND j.created_at > UTC_TIMESTAMP() - INTERVAL 1 DAY AND u.ai_mode = 'own') bad_own FROM jobs j JOIN users u ON u.id = j.user_id");
+        $body .= '<h2>Videos, last 24 hours</h2>' . self::stats(['Waiting' => (int) $jobs['q'], 'Being made' => (int) $jobs['r'], 'Finished steps' => (int) $jobs['good'], 'Failed, on our AI' => (int) $jobs['bad_ours'], 'Failed, on own AI' => (int) $jobs['bad_own'], 'Longest wait now' => $h['waitMinutes'] . ' min']);
+
+        if ($boss) {
+            $money = fn (string $family, string $since) => implode(' + ', array_map(fn ($r) => Money::show((int) $r['s'], $r['currency']), Db::all(
+                "SELECT y.currency, SUM(y.amount) s FROM payments y LEFT JOIN plans p ON p.id = y.plan_id WHERE y.status = 'paid' AND y.live = 1 AND COALESCE(p.family, 'ours') = ? AND y.paid_at >= ? GROUP BY y.currency", [$family, $since]))) ?: '0';
+            $paying = fn (string $family) => (int) Db::value("SELECT COUNT(*) FROM subscriptions s JOIN plans p ON p.id = s.plan_id WHERE s.status = 'active' AND s.provider <> 'gift' AND p.family = ?", [$family]);
+            $body .= '<h2>Money, this month</h2>' . self::table(['', 'With our AI', 'Own AI'], [
+                ['Received this month', $money('ours', $month), $money('own', $month)],
+                ['Received, all time', $money('ours', '2000-01-01'), $money('own', '2000-01-01')],
+                ['Paying customers', $paying('ours'), $paying('own')],
+                ['AI cost to us this month', self::usd(Db::value("SELECT COALESCE(SUM(cost_micros), 0) FROM usage_events WHERE source = 'ours' AND created_at >= ?", [$month])), 'none: they pay their AI company'],
+            ]);
         }
-        $cost = (int) Db::value("SELECT COALESCE(SUM(cost_micros), 0) FROM usage_events WHERE source = 'ours' AND created_at >= ?", [$month]);
-        $jobs = Db::row("SELECT SUM(state = 'queued') q, SUM(state = 'running') r, SUM(state = 'error' AND error NOT LIKE 'Cancelled%' AND created_at > UTC_TIMESTAMP() - INTERVAL 1 DAY) bad, SUM(state = 'done' AND created_at > UTC_TIMESTAMP() - INTERVAL 1 DAY) good FROM jobs");
-        $body = $warn . '<h2>Money, this month</h2>' . self::stats([
-            'Received' => $money('paid_at >= ?', [$month]), 'Received, all time' => $money('1'), 'Our AI cost' => self::usd($cost),
-            'Paying customers' => (int) Db::value("SELECT COUNT(*) FROM subscriptions WHERE status = 'active' AND provider <> 'gift'"), 'Payment overdue' => (int) Db::value("SELECT COUNT(*) FROM subscriptions WHERE status = 'past_due'"),
-        ]) . '<h2>Customers</h2>' . self::stats([
-            'Accounts' => (int) Db::value("SELECT COUNT(*) FROM users WHERE approval = 'approved'"), 'Waiting for approval' => self::waiting(), 'New in 7 days' => (int) Db::value('SELECT COUNT(*) FROM users WHERE created_at > UTC_TIMESTAMP() - INTERVAL 7 DAY'),
-            'Active in 7 days' => (int) Db::value('SELECT COUNT(*) FROM users WHERE last_seen_at > UTC_TIMESTAMP() - INTERVAL 7 DAY'), 'Videos this month' => (int) Db::value('SELECT COUNT(*) FROM renders WHERE created_at >= ?', [$month]),
-        ]) . '<h2>Making videos, last 24 hours</h2>' . self::stats(['Waiting' => (int) $jobs['q'], 'Being made' => (int) $jobs['r'], 'Finished jobs' => (int) $jobs['good'], 'Failed jobs' => (int) $jobs['bad'], 'Longest wait now' => $h['waitMinutes'] . ' min']);
+
+        $step = function (string $extra, ?int $days) {
+            return (int) Db::value("SELECT COUNT(*) FROM users u WHERE u.role = 'user'" . ($days ? " AND u.created_at > UTC_TIMESTAMP() - INTERVAL $days DAY" : '') . $extra);
+        };
+        $funnel = [];
+        foreach ([
+            'Signed up' => '',
+            'Let in' => " AND u.approval = 'approved' AND u.verified_at IS NOT NULL",
+            'Had a script written' => ' AND EXISTS (SELECT 1 FROM usage_events e WHERE e.user_id = u.id)',
+            'Finished a video' => ' AND EXISTS (SELECT 1 FROM renders r WHERE r.user_id = u.id)',
+            'Paid' => " AND EXISTS (SELECT 1 FROM payments y WHERE y.user_id = u.id AND y.status = 'paid' AND y.live = 1)",
+        ] as $label => $where) {
+            $row = [$label];
+            foreach ([30, null] as $days) {
+                $all = $step('', $days);
+                $n = $step($where, $days);
+                $row[] = number_format($n) . ($all && $label !== 'Signed up' ? ' <span class="mute">' . round($n * 100 / $all) . '%</span>' : '');
+            }
+            $funnel[] = $row;
+        }
+        $body .= '<h2>From sign-up to paying</h2>' . self::table(['Step', '#Signed up in 30 days', '#Everyone'], $funnel);
         $body .= '<h2>Our AI this month</h2><p>' . self::meter(Ai::used(), (int) Settings::get('global_monthly_cap')) . ' tokens</p><p class="mute">Version ' . self::e($h['version']) . ', ' . self::e(Env::get('HOSTING_PROFILE', 'cpanel')) . ' profile.</p>';
-        self::page($me, 'Overview', $body);
+        self::page($me, 'Today', $body);
+    }
+
+    /** Failures from the last week that nobody has tried again. */
+    private const UNSOLVED = "j.state = 'error' AND j.created_at > UTC_TIMESTAMP() - INTERVAL 7 DAY AND j.error NOT LIKE 'Cancelled%' AND j.error <> 'Account suspended' "
+        . 'AND NOT EXISTS (SELECT 1 FROM jobs k WHERE k.user_id = j.user_id AND k.slug = j.slug AND k.stage = j.stage AND k.id > j.id)';
+
+    private static function failedGroups(): array
+    {
+        return Db::all("SELECT j.stage, COALESCE(j.error, '') error, COUNT(*) n, COUNT(DISTINCT j.user_id) who, MAX(j.id) last FROM jobs j WHERE " . self::UNSOLVED . " GROUP BY j.stage, COALESCE(j.error, '') ORDER BY n DESC, last DESC LIMIT 30");
+    }
+
+    public static function failed(string $stage, string $error): array
+    {
+        return Db::all("SELECT j.* FROM jobs j WHERE j.stage = ? AND COALESCE(j.error, '') = ? AND " . self::UNSOLVED . ' ORDER BY j.id LIMIT 200', [$stage, $error]);
     }
 
     public static function approvals(array $me): void
     {
-        $list = fn (string $state) => Db::all('SELECT * FROM users WHERE approval = ? AND verified_at IS NOT NULL ORDER BY id LIMIT 200', [$state]);
+        $like = self::like(self::get('q'));
+        $list = fn (string $state, string $param) => self::paged('*', 'users WHERE approval = ? AND verified_at IS NOT NULL AND (email LIKE ? OR name LIKE ?)', [$state, $like, $like], 'id', $param);
         $row = fn ($u, $actions) => [self::e($u['name']), self::person((int) $u['id'], $u['email']), $u['google_sub'] ? 'Google' : 'Email', self::e($u['created_at']), implode(' ', array_map(fn ($a) => self::form($me, $a[0], self::hid('id', $u['id']) . "<button class=\"{$a[2]}\">{$a[1]}</button>", true), $actions))];
-        $pending = $list('pending');
-        $all = count($pending) > 1 ? '<p>' . self::form($me, 'approve', implode('', array_map(fn ($u) => self::hid('ids[]', $u['id']), $pending)) . '<button class="plain">Approve all ' . count($pending) . '</button>') . '</p>' : '';
+        [$pending, $more] = $list('pending', 'p');
+        [$declined, $moreDeclined] = $list('declined', 'd');
+        $all = count($pending) > 1 ? '<p>' . self::form($me, 'approve', implode('', array_map(fn ($u) => self::hid('ids[]', $u['id']), $pending)) . '<button class="plain">Approve these ' . count($pending) . '</button>') . '</p>' : '';
         $new = (int) Db::value("SELECT COUNT(*) FROM users WHERE verified_at IS NULL AND approval = 'pending'");
-        self::page($me, 'Approvals', '<p>People who confirmed their email and wait to be let in. They get an email either way.' . (Settings::get('approval_needed') === '1' ? '' : ' <b>Approval is off</b>, so new people get in by themselves.') . '</p>'
-            . self::table(['Name', 'Email', 'Signed up with', 'Since', ''], array_map(fn ($u) => $row($u, [['approve', 'Approve', ''], ['decline', 'Decline', 'plain']]), $pending), 'Nobody is waiting.') . $all
+        self::page($me, 'Approvals', '<p>People who confirmed their email and wait to be let in. They get an email either way.' . (Settings::get('approval_needed') === '1' ? '' : ' <b>Approval is off</b>, so new people get in by themselves.') . '</p>' . self::search('Name or email')
+            . self::table(['Name', 'Email', 'Signed up with', 'Since', ''], array_map(fn ($u) => $row($u, [['approve', 'Approve', ''], ['decline', 'Decline', 'plain']]), $pending), 'Nobody is waiting.') . $more . $all
             . ($new ? "<p class=\"mute\">$new more signed up but have not confirmed their email.</p>" : '')
-            . '<h2>Declined</h2>' . self::table(['Name', 'Email', 'Signed up with', 'Since', ''], array_map(fn ($u) => $row($u, [['approve', 'Approve after all', 'plain']]), $list('declined')), 'None.'));
+            . '<h2>Declined</h2>' . self::table(['Name', 'Email', 'Signed up with', 'Since', ''], array_map(fn ($u) => $row($u, [['approve', 'Approve after all', 'plain']]), $declined), 'None.') . $moreDeclined);
     }
 
     public static function customers(array $me): void
     {
-        $q = mb_substr(is_string($_GET['q'] ?? null) ? $_GET['q'] : '', 0, 100);
-        $page = max(0, (int) ($_GET['p'] ?? 0));
-        $like = '%' . addcslashes($q, '%_\\') . '%';
-        $rows = Db::all(
-            "SELECT u.*, p.name plan, s.status, (SELECT COALESCE(SUM(input_tokens + output_tokens), 0) FROM usage_events e WHERE e.user_id = u.id AND e.created_at >= DATE_FORMAT(UTC_TIMESTAMP(), '%Y-%m-01')) tokens, (SELECT COUNT(*) FROM renders r WHERE r.user_id = u.id) videos "
-            . "FROM users u LEFT JOIN subscriptions s ON s.user_id = u.id AND s.status <> 'ended' LEFT JOIN plans p ON p.id = s.plan_id WHERE u.email LIKE ? OR u.name LIKE ? ORDER BY u.id DESC LIMIT 51 OFFSET " . $page * 50, [$like, $like]);
-        $more = count($rows) > 50;
-        $link = fn (int $p, string $l) => '<a href="' . Admin::url('/admin/customers') . '?' . self::e(http_build_query(['q' => $q, 'p' => $p])) . "\">$l</a> ";
-        self::page($me, 'Customers', '<form method="get" class="row"><input name="q" type="search" placeholder="Name or email" value="' . self::e($q) . '"><button>Search</button></form><br><br>'
+        $like = self::like(self::get('q'));
+        $filters = [
+            'ai' => ['Any AI', ['ours' => ['On our AI', "u.ai_mode = 'ours'"], 'own' => ['On own AI', "u.ai_mode = 'own'"], 'key' => ['Key refused', "u.ai_mode = 'own' AND u.ai_key_error IS NOT NULL"]]],
+            'plan' => ['Any plan', ['free' => ['Free', 's.id IS NULL'], 'paid' => ['Paid or given', 's.id IS NOT NULL'], 'overdue' => ['Payment overdue', "s.status = 'past_due'"]]],
+            'state' => ['Any state', ['waiting' => ['Waiting for approval', "u.approval = 'pending' AND u.verified_at IS NOT NULL"], 'suspended' => ['Suspended', 'u.suspended = 1']]],
+        ];
+        $where = '(u.email LIKE ? OR u.name LIKE ?)';
+        foreach ($filters as $key => [, $options]) {
+            $where .= isset($options[self::get($key)]) ? " AND {$options[self::get($key)][1]}" : '';
+        }
+        [$rows, $more] = self::paged(
+            "u.*, p.name plan, s.status, (SELECT COALESCE(SUM(input_tokens + output_tokens), 0) FROM usage_events e WHERE e.user_id = u.id AND e.created_at >= DATE_FORMAT(UTC_TIMESTAMP(), '%Y-%m-01')) tokens, (SELECT COUNT(*) FROM renders r WHERE r.user_id = u.id) videos",
+            "users u LEFT JOIN subscriptions s ON s.user_id = u.id AND s.status <> 'ended' LEFT JOIN plans p ON p.id = s.plan_id WHERE $where", [$like, $like], 'u.id DESC');
+        self::page($me, 'Customers', self::search('Name or email', array_map(fn ($f) => [$f[0], array_map(fn ($o) => $o[0], $f[1])], $filters))
             . self::table(['Customer', 'Plan', 'AI', '#Tokens this month', '#Videos ever', 'Last seen', 'State'], array_map(fn ($u) => [
-                self::person((int) $u['id'], $u['email']) . '<br><span class="mute">' . self::e($u['name']) . '</span>', self::e($u['plan'] ?? 'Free') . ($u['status'] === 'past_due' ? ' <span class="bad">overdue</span>' : ''), $u['ai_mode'] === 'own' ? 'Own ' . self::e($u['ai_provider']) : 'Ours',
+                self::person((int) $u['id'], $u['email']) . '<br><span class="mute">' . self::e($u['name']) . '</span>', self::e($u['plan'] ?? 'Free') . ($u['status'] === 'past_due' ? ' <span class="bad">overdue</span>' : ''),
+                $u['ai_mode'] === 'own' ? 'Own ' . self::e($u['ai_provider']) . ($u['ai_key_error'] ? ' <span class="bad">key refused</span>' : '') : 'Ours',
                 number_format((int) $u['tokens']), (int) $u['videos'], self::e($u['last_seen_at'] ?? 'never'),
                 $u['suspended'] ? '<span class="bad">Suspended</span>' : (!$u['verified_at'] ? 'Email not confirmed' : ($u['approval'] === 'approved' ? ($u['role'] === 'user' ? 'Open' : ucfirst($u['role'])) : ucfirst($u['approval']))),
-            ], array_slice($rows, 0, 50)), 'Nobody matches.') . '<p>' . ($page ? $link($page - 1, 'Newer') : '') . ($more ? $link($page + 1, 'Older') : '') . '</p>');
+            ], $rows), 'Nobody matches.') . $more);
+    }
+
+    /** Which AI writes for them, whether their key works (the key itself is never shown), and every change. */
+    private static function aiBox(array $u): string
+    {
+        $name = fn (string $ai) => $ai === 'own' ? 'own AI' : 'our AI';
+        if ($u['ai_mode'] === 'own') {
+            $company = Ai::PROVIDERS[$u['ai_provider'] ?? '']['label'] ?? 'no company chosen';
+            $key = !$u['ai_key'] ? '<span class="bad">No key added.</span>' : ($u['ai_key_error'] ? '<span class="bad">Key refused: ' . self::e($u['ai_key_error']) . '</span>' : '<span class="ok">Key saved and working</span>');
+            $now = "<p>Own AI, " . self::e($company) . ($u['ai_model'] ? ', ' . self::e($u['ai_model']) : '') . ". $key" . ($u['ai_key_at'] ? ' <span class="mute">Last checked ' . self::e($u['ai_key_at']) . '.</span>' : '') . '</p>';
+        } else {
+            $now = '<p>Our AI.</p>';
+        }
+        $next = $u['next_ai'] ? '<p>Changes to ' . $name($u['next_ai']) . ' when the paid time ends.</p>' : '';
+        [$history, $more] = self::paged('*', 'ai_switches WHERE user_id = ?', [$u['id']], 'id DESC', 'sp', 10);
+        return '<div class="box"><h2>AI</h2>' . $now . $next . self::table(['When', 'From', 'To', 'Plan', 'Why'], array_map(fn ($r) => [self::e($r['created_at']), $name($r['from_ai']), $name($r['to_ai']), self::e($r['plan_code']), self::e($r['how'])], $history), 'No changes of AI yet.') . $more . '</div>';
     }
 
     public static function customer(array $me, int $id): void
@@ -193,21 +324,31 @@ final class AdminPages
         $hid = self::hid('id', $id);
         $body = self::stats(['Plan' => $l['plan']['name'] . ($l['plan']['family'] === 'own' ? ' (own AI)' : ''), 'Videos this month' => $l['videosUsed'] . ' of ' . ($l['videos'] ?? 'no cap'), 'Extra videos' => $l['creditVideos'], 'Extra tokens' => number_format($l['creditTokens']), 'Space used' => round(Engine::dirSize(Engine::userDir($id)) / 1048576) . ' MB'])
             . '<p>Tokens since ' . Plan::day($l['from']) . ': ' . self::meter($l['tokensUsed'], $l['tokens']) . '</p>'
-            . '<p class="mute">' . self::e($u['name']) . '. Joined ' . self::e($u['created_at']) . ', last seen ' . self::e($u['last_seen_at'] ?? 'never') . '. AI: ' . ($u['ai_mode'] === 'own' ? 'own ' . self::e($u['ai_provider']) : 'ours') . '. Account ' . self::e($u['approval']) . ($u['suspended'] ? ', <b class="bad">suspended</b>' : '') . '.</p>';
+            . '<p class="mute">' . self::e($u['name']) . '. Joined ' . self::e($u['created_at']) . ', last seen ' . self::e($u['last_seen_at'] ?? 'never') . '. Account ' . self::e($u['approval']) . ($u['suspended'] ? ', <b class="bad">suspended</b>' : '') . '.</p>';
         if ($s) {
             $body .= '<div class="box"><h2>Subscription</h2><p>' . self::e($l['plan']['name']) . ', ' . ($s['provider'] === 'gift' ? 'given by us' : Money::show((int) $s['amount'], $s['currency']) . " a {$s['period']} through " . self::e($s['provider'])) . '. ' . ($s['status'] === 'past_due' ? '<b class="bad">Payment overdue.</b> ' : '') . ($s['cancel_at_end'] ? 'Ends' : 'Renews') . ' on ' . Plan::day($s['period_end']) . '.</p>' . ($boss && !$s['cancel_at_end'] && !isset(Store::LABELS[$s['provider']]) ? self::form($me, 'cancel-plan', $hid . '<button class="plain">Stop renewing</button>') : '') . '</div>';
         }
+        $body .= self::aiBox($u);
         if ($boss) {
             $plans = array_column(Db::all('SELECT id, CONCAT(name, IF(family = \'own\', \' (own AI)\', \'\')) n FROM plans WHERE is_free = 0 ORDER BY family, sort'), 'n', 'id');
             $body .= '<div class="box"><h2>Change limits</h2>' . self::form($me, 'credits', $hid . '<label class="in">Add tokens <input name="tokens" size="10" value="0"></label><label class="in">Add videos <input name="videos" size="4" value="0"></label><label class="in">Why <input name="reason" size="30" required></label><button>Add</button>')
                 . self::form($me, 'allowance', $hid . '<label class="in">Monthly token cap for this customer (empty: from the plan) <input name="allowance" size="12" value="' . self::e($u['token_allowance']) . '"></label><button>Save cap</button>')
                 . (!$s || $s['provider'] === 'gift' ? self::form($me, 'gift', $hid . '<label class="in">Give a plan ' . self::select('plan', $plans, '') . '</label><label class="in">for <input name="months" size="3" value="1"> months</label><button>Give</button>') : '') . '</div>';
         }
-        $pay = $boss ? '<h2>Payments</h2>' . self::paymentRows($me, Db::all('SELECT * FROM payments WHERE user_id = ? ORDER BY id DESC LIMIT 30', [$id])) : '';
-        $body .= $pay . '<h2>Jobs</h2>' . self::jobRows(Db::all('SELECT j.*, u.email FROM jobs j JOIN users u ON u.id = j.user_id WHERE j.user_id = ? ORDER BY j.id DESC LIMIT 20', [$id]))
-            . '<h2>AI use this month, by project</h2>' . self::table(['Project', 'Paid by', '#Calls', '#Tokens', '#Cost'], array_map(fn ($r) => [self::e($r['slug'] ?: 'other'), $r['source'] === 'ours' ? 'Us' : 'Customer', $r['n'], number_format((int) $r['t']), self::usd($r['c'])], Db::all('SELECT slug, source, COUNT(*) n, SUM(input_tokens + output_tokens) t, SUM(cost_micros) c FROM usage_events WHERE user_id = ? AND created_at >= ? GROUP BY slug, source ORDER BY t DESC LIMIT 30', [$id, $l['from']])))
-            . '<h2>Credits</h2>' . self::table(['When', '#Tokens', '#Videos', 'Why'], array_map(fn ($c) => [self::e($c['created_at']), number_format((int) $c['tokens']), (int) $c['videos'], self::e($c['reason'])], Db::all('SELECT * FROM credits WHERE user_id = ? ORDER BY id DESC LIMIT 30', [$id])), 'None.')
-            . '<h2>Notes</h2>' . implode('', array_map(fn ($n) => '<div class="box">' . nl2br(self::e($n['body'])) . '<br><span class="mute">' . self::e($n['author']) . ', ' . self::e($n['created_at']) . '</span></div>', Db::all('SELECT * FROM notes WHERE user_id = ? ORDER BY id DESC', [$id])))
+        $all = fn (string $page, string $label) => '<p><a href="' . Admin::url("/admin/$page") . '?' . self::e(http_build_query(['q' => $u['email']])) . "\">$label</a></p>";
+        if ($boss) {
+            [$rows, $more] = self::paged('*', 'payments WHERE user_id = ?', [$id], 'id DESC', 'yp', 10);
+            $body .= '<h2>Payments</h2>' . self::paymentRows($me, $rows) . $more . ($rows ? $all('payments', 'Search all payments') : '');
+        }
+        [$rows, $more] = self::paged('j.*, u.email', 'jobs j JOIN users u ON u.id = j.user_id WHERE j.user_id = ?', [$id], 'j.id DESC', 'jp', 10);
+        $body .= '<h2>Jobs</h2>' . self::jobRows($rows) . $more . ($rows ? $all('jobs', 'Search and filter their jobs') : '');
+        $from = 'usage_events WHERE user_id = ? AND created_at >= ? GROUP BY slug, source';
+        [$rows, $more] = self::paged('slug, source, n, t, c', "(SELECT slug, source, COUNT(*) n, SUM(input_tokens + output_tokens) t, SUM(cost_micros) c FROM $from) x", [$id, $l['from']], 't DESC', 'up', 10);
+        $body .= '<h2>AI use this month, by project</h2>' . self::table(['Project', 'Paid by', '#Calls', '#Tokens', '#Cost'], array_map(fn ($r) => [self::e($r['slug'] ?: 'other'), $r['source'] === 'ours' ? 'Us' : 'Customer', $r['n'], number_format((int) $r['t']), self::usd($r['c'])], $rows)) . $more;
+        [$rows, $more] = self::paged('*', 'credits WHERE user_id = ?', [$id], 'id DESC', 'cp', 10);
+        $body .= '<h2>Credits</h2>' . self::table(['When', '#Tokens', '#Videos', 'Why'], array_map(fn ($c) => [self::e($c['created_at']), number_format((int) $c['tokens']), (int) $c['videos'], self::e($c['reason'])], $rows), 'None.') . $more;
+        [$rows, $more] = self::paged('*', 'notes WHERE user_id = ?', [$id], 'id DESC', 'np', 10);
+        $body .= '<h2>Notes</h2>' . implode('', array_map(fn ($n) => '<div class="box">' . nl2br(self::e($n['body'])) . '<br><span class="mute">' . self::e($n['author']) . ', ' . self::e($n['created_at']) . '</span></div>', $rows)) . $more
             . self::form($me, 'note', $hid . '<textarea name="body" maxlength="2000" aria-label="New note" placeholder="Only staff see notes"></textarea><button>Add note</button>');
         if ($boss && $id !== (int) $me['id']) {
             $body .= '<h2>Access</h2>' . self::form($me, 'suspend', $hid . self::hid('on', $u['suspended'] ? 0 : 1) . '<button class="' . ($u['suspended'] ? '' : 'risk') . '">' . ($u['suspended'] ? 'Restore account' : 'Suspend account') . '</button>');
@@ -225,10 +366,20 @@ final class AdminPages
 
     public static function jobs(array $me): void
     {
-        $state = in_array($_GET['state'] ?? '', ['queued', 'running', 'done', 'error'], true) ? $_GET['state'] : '';
-        $links = '<p>' . implode(' &nbsp; ', array_map(fn ($k, $l) => $k === $state ? "<b>$l</b>" : '<a href="' . Admin::url('/admin/jobs') . "?state=$k\">$l</a>", ['', 'queued', 'running', 'done', 'error'], ['All', 'Waiting', 'Being made', 'Done', 'Failed'])) . '</p>';
+        $states = ['queued' => 'Waiting', 'running' => 'Being made', 'done' => 'Done', 'error' => 'Failed'];
+        $stages = array_column(Db::all('SELECT DISTINCT stage FROM jobs ORDER BY stage'), 'stage');
+        $state = isset($states[self::get('state')]) ? self::get('state') : '';
+        $stage = in_array(self::get('stage'), $stages, true) ? self::get('stage') : '';
+        $like = self::like(self::get('q'));
+        [$rows, $more] = self::paged('j.*, u.email', 'jobs j JOIN users u ON u.id = j.user_id WHERE (u.email LIKE ? OR j.slug LIKE ?)' . ($state ? ' AND j.state = ?' : '') . ($stage ? ' AND j.stage = ?' : ''),
+            [$like, $like, ...($state ? [$state] : []), ...($stage ? [$stage] : [])], 'j.id DESC');
         $speed = Db::all("SELECT stage, COUNT(*) n, AVG(TIMESTAMPDIFF(SECOND, started_at, ended_at)) a, MAX(TIMESTAMPDIFF(SECOND, started_at, ended_at)) m FROM jobs WHERE state = 'done' AND ended_at > UTC_TIMESTAMP() - INTERVAL 7 DAY GROUP BY stage ORDER BY a DESC");
-        self::page($me, 'Jobs', $links . self::jobRows(Db::all('SELECT j.*, u.email FROM jobs j JOIN users u ON u.id = j.user_id' . ($state ? ' WHERE j.state = ?' : '') . ' ORDER BY j.id DESC LIMIT 100', $state ? [$state] : []))
+        $groups = self::failedGroups();
+        $grouped = $groups && ($state === '' || $state === 'error') && $stage === '' && self::get('q') === '' ? '<h2>Failed this week, not tried again</h2>' . self::table(['Step', 'What went wrong', '#Videos', '#Customers', ''], array_map(fn ($g) => [
+            self::e($g['stage']), '<a href="' . Admin::url("/admin/jobs/{$g['last']}") . '">' . self::e($g['error'] ?: 'No reason given') . '</a>', $g['n'], $g['who'],
+            self::form($me, 'retry-group', self::hid('stage', $g['stage']) . self::hid('error', $g['error']) . '<button class="plain">Start ' . ($g['n'] > 1 ? "all {$g['n']}" : 'it') . ' again</button>', true),
+        ], $groups)) . '<h2>Every step</h2>' : '';
+        self::page($me, 'Jobs', $grouped . self::search('Email or project', ['state' => ['Any state', $states], 'stage' => ['Any step', array_combine($stages, $stages)]]) . self::jobRows($rows) . $more
             . '<h2>How long steps took, last 7 days</h2>' . self::table(['Step', '#Finished', '#Average seconds', '#Longest'], array_map(fn ($r) => [self::e($r['stage']), $r['n'], round((float) $r['a']), $r['m']], $speed)));
     }
 
@@ -245,14 +396,18 @@ final class AdminPages
 
     public static function support(array $me): void
     {
+        $like = self::like(self::get('q'));
+        $state = ['open' => ' AND resolved = 0', 'done' => ' AND resolved = 1'][self::get('state')] ?? '';
+        $kind = ['support' => " AND kind = 'support'", 'report' => " AND kind = 'report'"][self::get('kind')] ?? '';
+        [$rows, $more] = self::paged('*', "reports WHERE (email LIKE ? OR body LIKE ? OR slug LIKE ?)$state$kind", [$like, $like, $like], 'resolved, id DESC', 'p', 20);
         $body = '';
-        foreach (Db::all('SELECT * FROM reports ORDER BY resolved, id DESC LIMIT 100') as $r) {
+        foreach ($rows as $r) {
             $body .= '<div class="box"><p><b>' . ($r['kind'] === 'report' ? 'Reported content' : 'Support') . '</b> from ' . self::person($r['user_id'] === null ? null : (int) $r['user_id'], $r['email']) . ' <span class="mute">' . self::e($r['created_at']) . ($r['slug'] !== '' ? ', project ' . self::e($r['slug']) : '') . '</span></p><p>' . nl2br(self::e($r['body'])) . '</p>'
                 . ($r['details'] ? '<details><summary>What the app sent along</summary><pre>' . self::e($r['details']) . '</pre></details>' : '')
                 . ($r['reply'] ? '<p class="mute">We answered: ' . nl2br(self::e($r['reply'])) . '</p>' : '')
                 . ($r['resolved'] ? '<span class="ok">Done</span>' : ($r['email'] ? self::form($me, 'reply', self::hid('id', $r['id']) . '<textarea name="reply" required aria-label="Your answer" placeholder="Your answer. It is sent by email."></textarea><button>Send answer</button>') : '') . '<br>' . self::form($me, 'resolve', self::hid('id', $r['id']) . '<button class="plain">Mark done without an answer</button>')) . '</div>';
         }
-        self::page($me, 'Support', $body ?: '<p class="mute">No messages.</p>');
+        self::page($me, 'Support', self::search('Email, words or project', ['state' => ['Answered or not', ['open' => 'Needs an answer', 'done' => 'Done']], 'kind' => ['Any kind', ['support' => 'Support', 'report' => 'Reported content']]]) . ($body ?: '<p class="mute">No messages match.</p>') . $more);
     }
 
     private static function paymentRows(array $me, array $rows): string
@@ -270,10 +425,11 @@ final class AdminPages
 
     public static function payments(array $me): void
     {
-        $q = is_string($_GET['q'] ?? null) ? mb_substr($_GET['q'], 0, 100) : '';
-        $rows = Db::all('SELECT * FROM payments WHERE email LIKE ? OR reference = ? ORDER BY id DESC LIMIT 200', ['%' . addcslashes($q, '%_\\') . '%', $q]);
+        $states = ['paid' => 'Paid', 'pending' => 'Pending', 'failed' => 'Failed', 'refunding' => 'Being refunded', 'refunded' => 'Refunded'];
+        $status = isset($states[self::get('status')]) ? self::get('status') : '';
+        [$rows, $more] = self::paged('*', 'payments WHERE (email LIKE ? OR reference = ?)' . ($status ? ' AND status = ?' : ''), [self::like(self::get('q')), self::get('q'), ...($status ? [$status] : [])], 'id DESC');
         $by = Db::all("SELECT DATE_FORMAT(paid_at, '%Y-%m') m, currency, COUNT(*) n, SUM(amount) s FROM payments WHERE status = 'paid' AND live = 1 GROUP BY m, currency ORDER BY m DESC LIMIT 24");
-        self::page($me, 'Payments', '<form method="get" class="row"><input type="search" name="q" placeholder="Email or reference" value="' . self::e($q) . '"><button>Search</button></form><br><br>' . self::paymentRows($me, $rows) . '<h2>By month</h2>' . self::table(['Month', '#Payments', '#Received'], array_map(fn ($r) => [self::e($r['m']), $r['n'], Money::show((int) $r['s'], $r['currency'])], $by), 'No live payments yet.'));
+        self::page($me, 'Payments', self::search('Email or reference', ['status' => ['Any state', $states]]) . self::paymentRows($me, $rows) . $more . '<h2>By month</h2>' . self::table(['Month', '#Payments', '#Received'], array_map(fn ($r) => [self::e($r['m']), $r['n'], Money::show((int) $r['s'], $r['currency'])], $by), 'No live payments yet.'));
     }
 
     public static function plans(array $me): void
@@ -317,9 +473,10 @@ final class AdminPages
 
     public static function coupons(array $me): void
     {
-        $rows = Db::all("SELECT c.*, (SELECT COUNT(*) FROM payments p WHERE p.coupon_id = c.id AND p.status = 'paid') used FROM coupons c ORDER BY id DESC");
-        self::page($me, 'Coupons', '<p>A coupon takes a percentage off the first payment. Renewals are at the full price.</p>' . self::form($me, 'coupon', '<label class="in">Code<br><input name="code" required maxlength="30"></label><label class="in">Percent off<br><input name="percent" size="4" required></label><label class="in">Times it can be used (empty: any)<br><input name="uses" size="6"></label><label class="in">Last day (empty: none)<br><input name="expires" type="date"></label><button>Save coupon</button>') . '<br>'
-            . self::table(['Code', '#Off', '#Used', 'Last day', ''], array_map(fn ($c) => [self::e($c['code']), "{$c['percent_off']}%", $c['used'] . ($c['max_uses'] === null ? '' : " of {$c['max_uses']}"), self::e($c['expires_at'] ?? ''), self::form($me, 'coupon', self::hid('id', $c['id']) . '<button class="plain">' . ($c['active'] ? 'Switch off' : 'Switch on') . '</button>', true)], $rows)));
+        $active = ['on' => ' AND c.active = 1', 'off' => ' AND c.active = 0'][self::get('active')] ?? '';
+        [$rows, $more] = self::paged("c.*, (SELECT COUNT(*) FROM payments p WHERE p.coupon_id = c.id AND p.status = 'paid') used", "coupons c WHERE c.code LIKE ?$active", [self::like(self::get('q'))], 'c.id DESC');
+        self::page($me, 'Coupons', '<p>A coupon takes a percentage off the first payment. Renewals are at the full price.</p>' . self::form($me, 'coupon', '<label class="in">Code<br><input name="code" required maxlength="30"></label><label class="in">Percent off<br><input name="percent" size="4" required></label><label class="in">Times it can be used (empty: any)<br><input name="uses" size="6"></label><label class="in">Last day (empty: none)<br><input name="expires" type="date"></label><button>Save coupon</button>') . '<h2>Your coupons</h2>' . self::search('Code', ['active' => ['On or off', ['on' => 'On', 'off' => 'Off']]])
+            . self::table(['Code', '#Off', '#Used', 'Last day', ''], array_map(fn ($c) => [self::e($c['code']), "{$c['percent_off']}%", $c['used'] . ($c['max_uses'] === null ? '' : " of {$c['max_uses']}"), self::e($c['expires_at'] ?? ''), self::form($me, 'coupon', self::hid('id', $c['id']) . '<button class="plain">' . ($c['active'] ? 'Switch off' : 'Switch on') . '</button>', true)], $rows), 'No coupons match.') . $more);
     }
 
     public static function paymentSettings(array $me): void
@@ -365,14 +522,14 @@ final class AdminPages
         $group = fn (string $cols) => Db::all("SELECT $cols, source, COUNT(*) n, SUM(input_tokens) i, SUM(output_tokens) o, SUM(cost_micros) c, SUM(counted = 0) u FROM usage_events WHERE created_at >= ? GROUP BY $cols, source ORDER BY SUM(input_tokens + output_tokens) DESC LIMIT 30", [$since]);
         $rows = fn (string $cols, callable $name) => array_map(fn ($r) => [$name($r), $r['source'] === 'ours' ? 'Us' : 'Customer', number_format((int) $r['n']), number_format((int) $r['i']), number_format((int) $r['o']), self::usd($r['c']), (int) $r['u'] ? "<span class=\"bad\">{$r['u']}</span>" : '0'], $group($cols));
         $head = ['Paid by', '#Calls', '#Tokens in', '#Tokens out', '#Cost', '#Calls without a count'];
-        $top = Db::all('SELECT u.*, SUM(e.input_tokens + e.output_tokens) t, SUM(e.cost_micros) c FROM usage_events e JOIN users u ON u.id = e.user_id WHERE e.created_at >= ? GROUP BY u.id ORDER BY t DESC LIMIT 25', [$since]);
+        [$top, $more] = self::paged('*', '(SELECT u.*, SUM(e.input_tokens + e.output_tokens) t, SUM(e.cost_micros) c FROM usage_events e JOIN users u ON u.id = e.user_id WHERE e.created_at >= ? AND u.email LIKE ? GROUP BY u.id) x', [$since, self::like(self::get('q'))], 't DESC, id', 'p', 25);
         $links = '<p>' . implode(' &nbsp; ', array_map(fn ($d) => $d === $days ? "<b>$d days</b>" : '<a href="' . Admin::url('/admin/tokens') . "?days=$d\">$d days</a>", [7, 30, 90])) . ' &nbsp; <a href="' . Admin::url('/admin/tokens.csv') . "?days=$days\">Download every call as CSV</a></p>";
         self::page($me, 'Tokens', $links . self::stats(['On our AI' => number_format((int) $sum['ours']), 'Our cost' => self::usd($sum['c']), 'On customers\' own AI' => number_format((int) $sum['own']), 'Calls not charged (failed on our side)' => (int) $sum['free'], 'Calls without a count' => (int) $sum['unknown']]) . '<br>' . self::days($day, $days, fn ($v) => number_format($v) . ' tokens')
             . '<p class="mute">Compare "Our cost" and the tokens per model with the usage page of the AI company once a month. Calls without a count failed or came back without a size; a few are normal.</p>'
-            . '<h2>Customers using most</h2>' . self::table(['Customer', 'Plan', 'This month against the cap', "#Tokens, $days days", '#Cost'], array_map(function ($u) {
+            . '<h2>Customers using most</h2>' . self::search('Email', [], ['days' => $days]) . self::table(['Customer', 'Plan', 'This month against the cap', "#Tokens, $days days", '#Cost'], array_map(function ($u) {
                 $l = Plan::limits($u);
                 return [self::person((int) $u['id'], $u['email']), self::e($l['plan']['name']), self::meter($l['tokensUsed'], $l['tokens']), number_format((int) $u['t']), self::usd($u['c'])];
-            }, $top))
+            }, $top), 'Nobody matches.') . $more
             . '<h2>By model</h2>' . self::table(['Model', ...$head], $rows('provider, model', fn ($r) => self::e("{$r['provider']} {$r['model']}")))
             . '<h2>By plan</h2>' . self::table(['Plan', ...$head], $rows('plan_code', fn ($r) => self::e($r['plan_code'] ?: 'before plans')))
             . '<h2>By step</h2>' . self::table(['Step', ...$head], $rows('action', fn ($r) => self::e($r['action']))));
@@ -408,11 +565,12 @@ final class AdminPages
             . self::form($me, 'model-price', '<label class="in">Provider<br>' . self::select('provider', array_map(fn ($p) => $p['label'], Ai::PROVIDERS), $now) . '</label><label class="in">Model<br><input name="model" required value="' . self::e(Settings::get('ai_model')) . '"></label><label class="in">In<br><input name="in" size="8" required></label><label class="in">Out<br><input name="out" size="8" required></label><button>Save price</button>'));
     }
 
-    public static function content(array $me): void
+    /** $draft: what was typed but not saved, to look at first. */
+    public static function content(array $me, array $draft = []): void
     {
         $f = '';
         foreach (self::CONTENT as $k => $c) {
-            $v = Settings::get($k);
+            $v = $draft[$k] ?? Settings::get($k);
             $f .= "<label>{$c[0]}<br>" . match ($c[1]) {
                 'choice' => self::select($k, $c[2], $v),
                 'line' => "<input name=\"$k\" size=\"70\" value=\"" . self::e($v) . '">',
@@ -420,15 +578,31 @@ final class AdminPages
                 'long' => "<textarea class=\"long\" name=\"$k\">" . self::e($v) . '</textarea>',
             } . '</label>';
         }
-        self::page($me, 'Content', self::form($me, 'content', "$f<button>Save</button>"));
+        $look = '';
+        if ($draft) {
+            $news = trim($draft['announcement'] ?? '');
+            $look = '<div class="box"><h2>How the announcement will look</h2>' . ($news === '' ? '<p class="mute">Empty, so nothing is shown.</p>' : '<div class="news">' . self::e($news) . '</div>') . '<p class="mute">Nothing is saved yet.</p></div>';
+        }
+        self::page($me, 'Content', $look . self::form($me, 'content', "$f<button>Save</button> <button class=\"plain\" name=\"preview\" value=\"1\">Preview the announcement</button>"));
     }
 
-    public static function emails(array $me): void
+    /** Made-up values, so a preview reads like the real email. */
+    private static function sample(string $text): string
+    {
+        return strtr($text, ['{name}' => 'Ada', '{email}' => 'ada@example.com', '{link}' => rtrim(Env::get('APP_URL'), '/') . '/app/', '{plan}' => 'Creator', '{date}' => Plan::day(gmdate('Y-m-d H:i:s', time() + 30 * 86400)),
+            '{amount}' => '$10.00', '{item}' => 'Creator, monthly', '{video}' => 'Why cats land on their feet', '{why}' => 'The voice could not be made. Try again.', '{ai}' => 'our AI', '{question}' => 'Where is my video?', '{reply}' => 'It is ready under My videos.']);
+    }
+
+    public static function emails(array $me, ?array $draft = null): void
     {
         $body = '<p>Words in {braces} are filled in when the email is sent. Keep them.</p>';
         foreach (Mailer::TEMPLATES as $id => [$when]) {
             $changed = Settings::get("mail_{$id}_subject") !== '' || Settings::get("mail_{$id}_text") !== '';
-            $body .= '<details class="box"><summary>' . self::e($when) . ($changed ? ' <span class="mute">changed</span>' : '') . '</summary>' . self::form($me, 'email', self::hid('template', $id) . '<label>Subject<br><input name="subject" size="70" value="' . self::e(Mailer::subject($id)) . '"></label><label>Text<br><textarea class="long" name="text">' . self::e(Mailer::text($id)) . '</textarea></label><button>Save</button> <button class="plain" name="reset" value="1">Back to the original</button>') . '</details>';
+            $mine = ($draft['id'] ?? '') === $id;
+            $subject = $mine ? $draft['subject'] : Mailer::subject($id);
+            $text = $mine ? $draft['text'] : Mailer::text($id);
+            $look = '<p class="mute">' . ($mine ? 'Preview of what you typed. Nothing is saved yet.' : 'What the customer gets, with made-up details:') . '</p><div class="box"><p><b>' . self::e(self::sample($subject)) . '</b></p><p>' . nl2br(self::e(self::sample($text))) . '</p></div>';
+            $body .= '<details class="box"' . ($mine ? ' open' : '') . '><summary>' . self::e($when) . ($changed ? ' <span class="mute">changed</span>' : '') . '</summary>' . self::form($me, 'email', self::hid('template', $id) . '<label>Subject<br><input name="subject" size="70" value="' . self::e($subject) . '"></label><label>Text<br><textarea class="long" name="text">' . self::e($text) . '</textarea></label><button>Save</button> <button class="plain" name="preview" value="1">Preview</button> <button class="plain" name="reset" value="1">Back to the original</button>') . $look . '</details>';
         }
         self::page($me, 'Emails', $body);
     }
@@ -436,23 +610,31 @@ final class AdminPages
     public static function staff(array $me): void
     {
         $roles = ['support' => 'Support: customers, approvals, messages and jobs', 'admin' => 'Administrator: everything', 'user' => 'Customer: no admin access'];
-        self::page($me, 'Staff', self::table(['Email', 'Role', 'Two-step sign-in', 'Last seen'], array_map(fn ($u) => [self::e($u['email']), $u['role'] === 'admin' ? 'Administrator' : 'Support', $u['totp_secret'] ? '<span class="ok">On</span>' : '<span class="bad">Off</span>', self::e($u['last_seen_at'] ?? 'never')], Db::all("SELECT * FROM users WHERE role <> 'user' ORDER BY role DESC, id")))
+        $role = in_array(self::get('role'), ['admin', 'support'], true) ? self::get('role') : '';
+        [$rows, $more] = self::paged('*', "users WHERE role <> 'user' AND email LIKE ?" . ($role ? ' AND role = ?' : ''), [self::like(self::get('q')), ...($role ? [$role] : [])], 'role DESC, id');
+        self::page($me, 'Staff', self::search('Email', ['role' => ['Any role', ['admin' => 'Administrator', 'support' => 'Support']]]) . self::table(['Email', 'Role', 'Two-step sign-in', 'Last seen'], array_map(fn ($u) => [self::e($u['email']), $u['role'] === 'admin' ? 'Administrator' : 'Support', $u['totp_secret'] ? '<span class="ok">On</span>' : '<span class="bad">Off</span>', self::e($u['last_seen_at'] ?? 'never')], $rows), 'Nobody matches.') . $more
             . '<h2>Add or change someone</h2><p>They sign up in the app first.</p>' . self::form($me, 'staff', '<label class="in">Email<br><input name="email" type="email" required></label><label class="in">Role<br>' . self::select('role', $roles, 'support') . '</label><button>Save</button>'));
     }
 
     public static function security(array $me): void
     {
+        $out = '<h2>Sign out</h2>' . self::form($me, 'logout', '<button class="plain">Sign out</button>');
         if (Db::value('SELECT totp_secret FROM users WHERE id = ?', [$me['id']])) {
-            self::page($me, 'My sign-in', '<p class="ok">Two-step sign-in is on. You need a code from your authenticator app each time you open the admin area.</p><h2>Turn it off</h2>' . self::form($me, 'totp-off', '<label>Your password<br><input type="password" name="password" required autocomplete="current-password"></label><button class="risk">Turn off</button>'));
+            self::page($me, 'My sign-in', '<p class="ok">Two-step sign-in is on. You need a code from your authenticator app each time you open the admin area.</p><h2>Turn it off</h2>' . self::form($me, 'totp-off', '<label>Your password<br><input type="password" name="password" required autocomplete="current-password"></label><button class="risk">Turn off</button>') . $out);
             return;
         }
         $s = Totp::secret();
         self::page($me, 'My sign-in', '<p>With two-step sign-in, a stolen password is not enough to open the admin area.</p><ol><li>Open an authenticator app on your phone (Google Authenticator, Microsoft Authenticator, 1Password).</li><li>Add an account by hand. Name: Studio admin. Key:<br><b>' . chunk_split($s, 4, ' ') . '</b></li><li>Enter the 6-digit code it shows.</li></ol>'
-            . self::form($me, 'totp-on', self::hid('secret', Crypto::seal($s)) . '<label>Code<br><input name="code" inputmode="numeric" autocomplete="one-time-code" required></label><button>Turn on</button>') . '<p class="mute">Lost your phone later? Someone with server access can run: php saas/bin/make-admin.php your@email --reset-code</p>');
+            . self::form($me, 'totp-on', self::hid('secret', Crypto::seal($s)) . '<label>Code<br><input name="code" inputmode="numeric" autocomplete="one-time-code" required></label><button>Turn on</button>') . '<p class="mute">Lost your phone later? Someone with server access can run: php saas/bin/make-admin.php your@email --reset-code</p>' . $out);
     }
 
     public static function log(array $me): void
     {
-        self::page($me, 'Activity log', '<p>Every change made in the admin area.</p>' . self::table(['When', 'Who', 'What', 'On', 'Details', 'From'], array_map(fn ($a) => array_map(self::e(...), [$a['created_at'], $a['who'], $a['action'], $a['target'], $a['detail'], $a['ip']]), Db::all('SELECT * FROM audit ORDER BY id DESC LIMIT 300'))));
+        $like = self::like(self::get('q'));
+        $whos = array_column(Db::all('SELECT DISTINCT who FROM audit ORDER BY who LIMIT 100'), 'who');
+        $who = in_array(self::get('who'), $whos, true) ? self::get('who') : '';
+        [$rows, $more] = self::paged('*', 'audit WHERE (action LIKE ? OR target LIKE ? OR detail LIKE ?)' . ($who ? ' AND who = ?' : ''), [$like, $like, $like, ...($who ? [$who] : [])], 'id DESC', 'p', 100);
+        self::page($me, 'Activity log', '<p>Every change made in the admin area.</p>' . self::search('What, on whom, or details', $whos ? ['who' => ['Anyone', array_combine($whos, $whos)]] : [])
+            . self::table(['When', 'Who', 'What', 'On', 'Details', 'From'], array_map(fn ($a) => array_map(self::e(...), [$a['created_at'], $a['who'], $a['action'], $a['target'], $a['detail'], $a['ip']]), $rows), 'Nothing matches.') . $more);
     }
 }

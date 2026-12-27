@@ -292,6 +292,45 @@ check(req('GET', '/admin/customers', headers: [$sc])['status'] === 200 && req('G
 preg_match('/name="csrf" value="([^"]+)"/', req('GET', '/admin/customers', headers: [$sc])['body'], $m);
 check(req('POST', '/admin/staff', headers: [$sc], form: ['csrf' => $m[1], 'email' => 's@elsewhere.test', 'role' => 'admin'])['status'] === 403, 'and cannot promote themselves');
 check(req('GET', '/admin/customers', headers: ["Cookie: ssadmin={$A['token']}"])['status'] === 401, 'an app sign-in does not open the admin area');
+echo "admin: today, groups, filters, previews\n";
+$pdo->exec("INSERT INTO jobs (user_id, slug, stage, payload, state, error, log) VALUES ($bid, '$sb', 'video', '{}', 'error', 'The test engine broke', '')");
+$today = req('GET', '/admin', headers: [$cookie])['body'];
+check(str_contains($today, 'failed video') && str_contains($today, 'From sign-up to paying') && str_contains($today, 'With our AI'), 'Today lists what needs doing, the funnel and money split by AI');
+$st = req('GET', '/admin', headers: [$sc])['body'];
+check(str_contains($st, 'failed video') && !str_contains($st, 'Money, this month'), 'support staff get the to-do list without the money');
+$jobs = req('GET', '/admin/jobs', headers: [$cookie])['body'];
+check(str_contains($jobs, 'Failed this week') && str_contains($jobs, 'The test engine broke'), 'failures are grouped by cause');
+$count = fn () => (int) $pdo->query("SELECT COUNT(*) FROM jobs WHERE user_id = $bid AND stage = 'video'")->fetchColumn();
+$before = $count();
+$post('retry-group', ['stage' => 'video', 'error' => 'The test engine broke']);
+check($count() === $before + 1, 'the whole group starts again', [$before, $count()]);
+check(!str_contains(req('GET', '/admin/jobs', headers: [$cookie])['body'], 'Failed this week'), 'and is no longer listed');
+$pdo->exec("UPDATE jobs SET state = 'error', error = 'Cancelled by support' WHERE state IN ('queued', 'running')");
+$found = fn (string $q) => str_contains(req('GET', "/admin/customers?$q", headers: [$cookie])['body'], 'b@example.com');
+check($found('plan=free&ai=ours') !== $found('plan=paid&ai=ours') && !$found('ai=own&q=b@example') && !$found('state=suspended'), 'customers can be filtered');
+$one = req('GET', "/admin/customers/$bid", headers: [$cookie])['body'];
+check(str_contains($one, '<h2>AI</h2>') && str_contains($one, 'No changes of AI yet'), 'a customer page shows their AI and its history');
+$r = $post('email', ['template' => 'approved', 'subject' => 'Hello {name}', 'text' => 'Come in', 'preview' => '1']);
+check($r['status'] === 200 && str_contains($r['body'], 'Hello Ada') && !str_contains(req('GET', '/admin/emails', headers: [$cookie])['body'], 'Hello {name}&quot;'), 'an email can be looked at before saving', $r['status']);
+check((string) $pdo->query("SELECT COUNT(*) FROM settings WHERE k = 'mail_approved_subject' AND v = 'Hello {name}'")->fetchColumn() === '0', 'and the preview saved nothing');
+$r = $post('content', ['announcement' => 'Only a draft', 'preview' => '1']);
+check($r['status'] === 200 && str_contains($r['body'], 'class="news">Only a draft') && !str_contains(req('GET', '/', [])['body'] ?? '', 'Only a draft'), 'so can the announcement');
+echo "admin: every list pages, searches and filters\n";
+$get = fn (string $p) => req('GET', $p, headers: [$cookie]);
+for ($i = 0; $i < 130; $i++) {
+    $pdo->exec("INSERT INTO audit (who, action, target, detail, ip) VALUES ('bulk@example.com', 'Listed', 'row $i', '', '')");
+}
+$one = $get('/admin/log?q=Listed')['body'];
+$two = $get('/admin/log?q=Listed&p=2')['body'];
+check(str_contains($one, '1 to 100 of 130') && str_contains($two, '101 to 130 of 130') && str_contains($two, 'row 0<') && !str_contains($one, 'row 0<'), 'a long list comes a page at a time, and keeps the search');
+check(str_contains($get('/admin/log?q=row+129')['body'], 'row 129<') && str_contains($get('/admin/log?q=no-such-thing')['body'], 'Nothing matches'), 'and can be searched');
+foreach (['/admin/approvals?q=x&p=9', "/admin/support?q=stuck&state=open&kind=support", '/admin/support?state=done&kind=report', '/admin/jobs?q=b%40example&state=done&stage=script', '/admin/payments?q=b%40&status=paid', '/admin/coupons?q=A&active=off',
+    '/admin/staff?q=elsewhere&role=support', '/admin/tokens?days=7&q=example', "/admin/customers/$bid?jp=2&yp=2&cp=2&np=2&sp=2&up=2", '/admin/log?who=bulk%40example.com&p=-4', '/admin/customers?q=%25&ai=key&plan=overdue&state=waiting&p=abc'] as $p) {
+    check($get($p)['status'] === 200, "list $p", substr($get($p)['body'], -300));
+}
+check(str_contains($get('/admin/support?q=stuck')['body'], 'My video is stuck') && !str_contains($get('/admin/support?q=stuck&kind=report')['body'], 'My video is stuck'), 'support messages filter by kind');
+check(str_contains($get('/admin/jobs?q=b%40example')['body'], 'b@example.com') && str_contains($get('/admin/jobs?q=nobody%40nowhere')['body'], 'Nothing here yet'), 'jobs search by customer');
+$pdo->exec("DELETE FROM audit WHERE who = 'bulk@example.com'");
 $page = req('GET', '/admin/security', headers: [$cookie])['body'];
 preg_match('/name="secret" value="([^"]+)"/', $page, $m);
 $sealed = html_entity_decode($m[1]);
