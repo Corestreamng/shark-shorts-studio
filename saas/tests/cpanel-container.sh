@@ -19,6 +19,7 @@ export HYPERFRAMES_BROWSER_PATH="$HOME/chrome-headless" STUDIO_LLM=mock STUDIO_T
 for look in prism-vector-cosmos anatomy-cache-layers; do
   node --v8-pool-size=1 src/cli.ts new howto "How to descale a kettle $look" --style "$look"
   slug=$(ls -t projects | grep -v gitkeep | head -1)
-  timeout 1200 node --v8-pool-size=1 src/job.ts "{\"slug\":\"$slug\",\"stage\":\"build\",\"quality\":\"draft\"}" || [ $? = 2 ]
+  # On CPU_CORES cores, as saas/src/Engine.php does: programs choose their number of threads from this.
+  timeout 1200 taskset -c "0-$((CPU_CORES - 1))" node --v8-pool-size=1 src/job.ts "{\"slug\":\"$slug\",\"stage\":\"build\",\"quality\":\"draft\"}" || [ $? = 2 ]
   [ "$(stat -c %s "projects/$slug/out/$slug.mp4")" -gt 50000 ] && echo "ok: $look"
 done

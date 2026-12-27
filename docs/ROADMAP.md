@@ -9,7 +9,7 @@
 - [ ] The Android app tried on a real phone: Google sign-in, uploads, playback, saving, sharing
 
 ## Next
-- [ ] First run on a real VPS with Coolify, and a rehearsed move
+- [ ] First run on a real VPS with Coolify, and a rehearsed move (the containers are tested on every push)
 - [ ] Buy button for Google Play in the app, then the App Store
 - [ ] Videos in object storage; today they are on the server's disk
 - [ ] Desktop app for the hosted service, then iOS

@@ -24,6 +24,8 @@ export function ensureHyperframesEnv() {
   ensureDir(process.env.HYPERFRAMES_CACHE_DIR);
   const chrome = chromePath() ?? browserStatus().path ?? null;
   if (chrome && !process.env.HYPERFRAMES_BROWSER_PATH && existsSync(chrome)) process.env.HYPERFRAMES_BROWSER_PATH = chrome;
+  // Draw every frame first, encode after: Chrome and ffmpeg side by side pass the thread limit of shared hosting.
+  if (process.env.STUDIO_RENDER_ON_DISK === "1") process.env.PRODUCER_ENABLE_STREAMING_ENCODE ??= "false";
 }
 
 export async function renderStage(pr: Project, force = false, opts: { quality?: "draft" | "looks" | "delivery"; fps?: number } = {}): Promise<RenderOutputs> {
