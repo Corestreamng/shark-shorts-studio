@@ -155,6 +155,33 @@ $pdo->exec("UPDATE subscriptions SET provider = 'google' WHERE status <> 'ended'
 $r = req('GET', '/account/switch?to=own', token: $T);
 check($r['status'] === 409 && str_contains($r['json']['error'], 'Google Play'), 'a store plan is cancelled there first', $r['json']);
 
+echo "lists come a page at a time, searched and filtered on the server\n";
+$C = signup('lists@example.com');
+$T = $C['token'];
+$cid = (int) $row('lists@example.com')['id'];
+$old = req('POST', '/api/projects', ['format' => 'howto', 'topic' => 'Before any setting'], $T)['json']['slug'];
+$new = req('POST', '/api/projects', ['format' => 'howto', 'topic' => 'After the settings'], $T)['json']['slug'];
+$all = req('GET', '/api/projects', token: $T)['json'];
+check(is_array($all) && array_is_list($all) && count($all) >= 2 && isset($all[0]['state']), 'an app without pages still gets the whole list', $all);
+$p = req('GET', '/api/projects?page=1&per=1', token: $T)['json'];
+check(count($p['items']) === 1 && $p['total'] === count($all) && $p['all'] === count($all) && array_key_exists('keptUntil', $p['items'][0]), 'one page, with the total', $p);
+check(req('GET', '/api/projects?page=2&per=1', token: $T)['json']['items'][0]['slug'] !== $p['items'][0]['slug'], 'the next page is the next video');
+check(req('GET', '/api/projects?page=1&q=after+the+settings', token: $T)['json']['total'] === 1 && req('GET', '/api/projects?page=1&q=zzz', token: $T)['json']['total'] === 0, 'searched');
+$pdo->exec("INSERT INTO jobs (user_id, slug, stage, payload, state, log) VALUES ($cid, '$new', 'video', '{}', 'queued', '')");
+$m = req('GET', "/api/projects?page=1&state=making&making=$old", token: $T)['json'];
+check($m['total'] === 1 && $m['items'][0]['slug'] === $new, 'filtered by state, and what is being made cannot be claimed by the app', $m);
+$pdo->exec("DELETE FROM jobs WHERE state = 'queued'");
+$st = req('GET', '/account/storage?per=1', token: $T)['json'];
+check(count($st['videos']) === 1 && $st['total'] === count($all) && req('GET', '/account/storage?q=after+the', token: $T)['json']['total'] === 1, 'storage pages and searches', $st);
+$pdo->exec("INSERT INTO reports (user_id, email, kind, slug, body, reply) VALUES ($cid, 'lists@example.com', 'support', '', 'Where is my receipt', 'Under AI and plan')");
+$pdo->exec("INSERT INTO reports (user_id, email, kind, slug, body) VALUES ($cid, 'lists@example.com', 'support', '', 'The voice is odd')");
+$help = fn (string $q) => req('GET', "/support?$q", token: $T)['json'];
+check($help('per=1')['total'] >= 2 && count($help('per=1')['messages']) === 1 && $help('q=receipt')['total'] === 1 && $help('state=waiting&q=voice')['total'] === 1 && $help('state=answered&q=voice')['total'] === 0, 'messages page, search and filter', $help(''));
+$r = req('GET', '/billing/receipts?page=1&per=2', token: $T)['json'];
+check(isset($r['receipts'], $r['total']) && count($r['receipts']) <= 2 && req('GET', '/billing/receipts?page=1&q=zzz', token: $T)['json']['total'] === 0, 'receipts page and search', $r);
+check(req('GET', '/account/devices?per=1', token: $T)['json']['devices'][0]['current'] === true, 'devices page, this one first');
+check(req('GET', '/billing/receipts')['status'] === 401, 'only for yourself');
+
 echo "every call the app can make is one the service answers\n";
 $C = signup('c@example.com')['token'];
 $slug = req('POST', '/api/projects', ['format' => 'howto', 'topic' => 'Every button'], $C)['json']['slug'];

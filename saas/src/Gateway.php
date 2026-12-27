@@ -50,7 +50,10 @@ final class Gateway
             self::forward($user, $method, $path, 10 << 20);
         } elseif ($a === 'projects' && $b === null) {
             if ($read) {
-                self::forward($user, 'GET', $path);
+                // Which videos wait or are being made is known here, not by the engine.
+                $ask = $query;
+                $ask['making'] = implode(',', array_column(Db::all("SELECT slug FROM jobs WHERE user_id = ? AND state IN ('queued','running')", [$uid]), 'slug'));
+                self::forward($user, 'GET', "$route?" . http_build_query($ask), filter: fn (array $list) => isset($list['items']) ? ['items' => self::projectStates($user, $list['items'])] + $list : self::projectStates($user, $list));
             } elseif ($method === 'POST') {
                 Plan::checkProjects($user, count(glob(Engine::userDir($uid) . '/projects/*', GLOB_ONLYDIR) ?: []));
                 Plan::checkStorage($user);
@@ -164,6 +167,18 @@ final class Gateway
     private static function notFound(): never
     {
         throw new HttpError(404, 'Not available');
+    }
+
+    /** Adds what only the service knows: until when a finished video is kept. */
+    private static function projectStates(array $user, array $list): array
+    {
+        $days = Plan::limits($user)['retentionDays'];
+        $dir = Engine::userDir((int) $user['id']) . '/projects';
+        return array_map(function ($p) use ($days, $dir) {
+            $slug = (string) ($p['slug'] ?? '');
+            $made = preg_match('/^[a-z0-9][a-z0-9-]{0,80}$/', $slug) ? @filemtime("$dir/$slug/out/$slug.mp4") : false;
+            return $p + ['keptUntil' => $made ? gmdate('Y-m-d\TH:i:s\Z', $made + $days * 86400) : null];
+        }, $list);
     }
 
     /** A length the plan covers, said before anything is written. */

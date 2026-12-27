@@ -8,6 +8,7 @@
  */
 import { validSignature } from "./lib/signed.ts";
 import { bundleEntries, bundleName, downloadSize, listDownloads, writeZip } from "./engine/downloads.ts";
+import { pageOf, videoState } from "./engine/list.ts";
 import { editPublishKit } from "./pipeline/meta.ts";
 import { keepPrevious, picturePrompts, picturesView, previewPath, stillPath, undoPicture } from "./engine/pictures.ts";
 import { addNote, deleteNote, setNoteDone } from "./engine/notes.ts";
@@ -405,10 +406,14 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL) {
   if (!seg[1]) {
     if (m === "GET") {
       const base = join(WORK, "projects");
-      if (!existsSync(base)) return send(res, 200, []);
-      const list = readdirSync(base).filter(n => existsSync(join(base, n, "brief.json"))).map(projectSummary)
-        .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
-      return send(res, 200, list);
+      // The hosted service keeps its own queue, so it says which videos are waiting or being made.
+      const making = new Set((url.searchParams.get("making") ?? "").split(","));
+      const list = (existsSync(base) ? readdirSync(base).filter(n => existsSync(join(base, n, "brief.json"))) : []).map(n => {
+        const v = projectSummary(n);
+        return { ...v, state: videoState(v, making.has(n) || jobView(n)?.state === "running") };
+      }).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+      // Apps from before pages existed ask without one and get everything.
+      return send(res, 200, url.searchParams.has("page") ? pageOf(list, url.searchParams) : list);
     }
     if (m === "POST") {
       const b = await readJsonBody(req);

@@ -101,13 +101,14 @@ final class App
             case 'PUT /account': $user = Auth::require(); Account::update($user, Http::input()); Http::json(Account::view(Auth::require())); return;
             case 'POST /account/email': Http::json(Auth::changeEmail(Auth::require(), Http::input())); return;
             case 'POST /account/password': Auth::changePassword(Auth::require(), Http::input()); Http::json(['ok' => true]); return;
-            case 'GET /account/devices': Http::json(Account::devices(Auth::require())); return;
+            case 'GET /account/devices': Http::json(Account::devices(Auth::require(), $_GET)); return;
             case 'POST /account/signout-others': $user = Auth::require(); Auth::signOutOthers($user); Http::json(Account::devices($user)); return;
-            case 'GET /account/storage': Http::json(Account::storage(Auth::require())); return;
+            case 'GET /account/storage': Http::json(Account::storage(Auth::require(), $_GET)); return;
             case 'GET /account/export': Http::json(Account::export(Auth::require())); return;
             case 'GET /account/switch': Http::json(Switching::quote(Auth::require(), $_GET)); return;
             case 'POST /account/switch': Http::json(Switching::start(Auth::require(), Http::input())); return;
-            case 'GET /support': Http::json(Account::messages(Auth::require())); return;
+            case 'GET /support': Http::json(Account::messages(Auth::require(), $_GET)); return;
+            case 'GET /billing/receipts': Http::json(Billing::receiptPage((int) Auth::require()['id'], $_GET)); return;
             case 'GET /auth/email': Auth::emailPage($q('token')); return;
             case 'POST /auth/email': Auth::confirmEmail(Http::str($_POST, 'token', 100)); return;
             case 'PUT /account/ai':

@@ -46,23 +46,45 @@ final class Account
         }
     }
 
-    public static function devices(array $user): array
+    /** The page asked for, and how many fit on it. */
+    public static function page(array $in): array
+    {
+        $per = min(50, max(1, (int) ($in['per'] ?? 20) ?: 20));
+        return [max(1, (int) ($in['page'] ?? 1)), $per];
+    }
+
+    private static function typed(array $in): string
+    {
+        return is_string($in['q'] ?? null) ? mb_substr(trim($in['q']), 0, 100) : '';
+    }
+
+    public static function devices(array $user, array $in = []): array
     {
         $iso = fn (?string $t) => $t ? str_replace(' ', 'T', $t) . 'Z' : null;
-        return ['devices' => array_map(fn ($s) => ['name' => $s['device'] ?: 'A device', 'signedIn' => $iso($s['created_at']), 'lastUsed' => $iso($s['last_seen_at']), 'current' => $s['id'] === $user['sid']],
-            Db::all('SELECT * FROM sessions WHERE user_id = ? AND is_admin = 0 AND expires_at > UTC_TIMESTAMP() ORDER BY last_seen_at DESC', [$user['id']]))];
+        [$page, $per] = self::page($in);
+        $from = 'sessions WHERE user_id = ? AND is_admin = 0 AND expires_at > UTC_TIMESTAMP()';
+        $total = (int) Db::value("SELECT COUNT(*) FROM $from", [$user['id']]);
+        $rows = Db::all("SELECT * FROM $from ORDER BY id = ? DESC, last_seen_at DESC, id LIMIT $per OFFSET " . ($page - 1) * $per, [$user['id'], $user['sid']]);
+        return ['devices' => array_map(fn ($s) => ['name' => $s['device'] ?: 'A device', 'signedIn' => $iso($s['created_at']), 'lastUsed' => $iso($s['last_seen_at']), 'current' => $s['id'] === $user['sid']], $rows),
+            'total' => $total, 'page' => $page, 'per' => $per];
     }
 
     /** What takes up the customer's storage, largest first. */
-    public static function storage(array $user): array
+    public static function storage(array $user, array $in = []): array
     {
+        $dir = Engine::userDir((int) $user['id']);
+        $q = mb_strtolower(self::typed($in));
         $out = [];
-        foreach (glob(Engine::userDir((int) $user['id']) . '/projects/*', GLOB_ONLYDIR) ?: [] as $dir) {
-            $brief = json_decode((string) @file_get_contents("$dir/brief.json"), true);
-            $out[] = ['slug' => basename($dir), 'title' => (string) ($brief['topic'] ?? basename($dir)), 'bytes' => Engine::dirSize($dir)];
+        foreach (glob("$dir/projects/*", GLOB_ONLYDIR) ?: [] as $d) {
+            $brief = json_decode((string) @file_get_contents("$d/brief.json"), true);
+            $title = (string) ($brief['topic'] ?? basename($d));
+            if ($q === '' || str_contains(mb_strtolower($title), $q)) {
+                $out[] = ['slug' => basename($d), 'title' => $title, 'bytes' => Engine::dirSize($d)];
+            }
         }
-        usort($out, fn ($a, $b) => $b['bytes'] <=> $a['bytes']);
-        return ['used' => Engine::dirSize(Engine::userDir((int) $user['id'])), 'limit' => Plan::limits($user)['storage'], 'videos' => $out];
+        usort($out, fn ($a, $b) => $b['bytes'] <=> $a['bytes'] ?: $a['slug'] <=> $b['slug']);
+        [$page, $per] = self::page($in);
+        return ['used' => Engine::dirSize($dir), 'limit' => Plan::limits($user)['storage'], 'videos' => array_slice($out, ($page - 1) * $per, $per), 'total' => count($out), 'page' => $page, 'per' => $per];
     }
 
     /** Everything we hold about them, in a file they can keep. Videos are downloaded from each video's own page. */
@@ -83,12 +105,23 @@ final class Account
         ];
     }
 
-    public static function messages(array $user): array
+    public static function messages(array $user, array $in = []): array
     {
-        $rows = Db::all("SELECT id, slug, body, reply, created_at, replied_at, seen FROM reports WHERE user_id = ? AND kind = 'support' ORDER BY id DESC LIMIT 50", [$user['id']]);
+        [$page, $per] = self::page($in);
+        $where = "user_id = ? AND kind = 'support'";
+        $args = [$user['id']];
+        if (($q = self::typed($in)) !== '') {
+            $like = '%' . addcslashes($q, '%_\\') . '%';
+            $where .= ' AND (body LIKE ? OR reply LIKE ?)';
+            array_push($args, $like, $like);
+        }
+        $where .= ['answered' => ' AND reply IS NOT NULL', 'waiting' => ' AND reply IS NULL'][is_string($in['state'] ?? null) ? $in['state'] : ''] ?? '';
+        $total = (int) Db::value("SELECT COUNT(*) FROM reports WHERE $where", $args);
+        $rows = Db::all("SELECT id, slug, body, reply, created_at, replied_at, seen FROM reports WHERE $where ORDER BY id DESC LIMIT $per OFFSET " . ($page - 1) * $per, $args);
         Db::run('UPDATE reports SET seen = 1 WHERE user_id = ?', [$user['id']]);
         $iso = fn (?string $t) => $t ? str_replace(' ', 'T', $t) . 'Z' : null;
-        return ['messages' => array_map(fn ($r) => ['text' => $r['body'], 'slug' => $r['slug'], 'sent' => $iso($r['created_at']), 'answer' => $r['reply'], 'answered' => $iso($r['replied_at']), 'new' => !$r['seen']], $rows)];
+        return ['messages' => array_map(fn ($r) => ['text' => $r['body'], 'slug' => $r['slug'], 'sent' => $iso($r['created_at']), 'answer' => $r['reply'], 'answered' => $iso($r['replied_at']), 'new' => !$r['seen']], $rows),
+            'total' => $total, 'page' => $page, 'per' => $per];
     }
 
     public static function delete(int $userId): void

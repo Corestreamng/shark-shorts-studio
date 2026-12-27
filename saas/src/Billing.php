@@ -550,9 +550,25 @@ final class Billing
 
     public static function receipts(int $userId): array
     {
-        return array_map(fn ($p) => [
+        return self::receiptPage($userId)['receipts'];
+    }
+
+    /** Receipts, newest first: a page of them, searched by what was bought or its reference. */
+    public static function receiptPage(int $userId, array $in = []): array
+    {
+        [$page, $per] = isset($in['page']) ? Account::page($in) : [1, 60];
+        $where = "user_id = ? AND status IN ('paid', 'refunding', 'refunded')";
+        $args = [$userId];
+        if (is_string($in['q'] ?? null) && ($q = mb_substr(trim($in['q']), 0, 100)) !== '') {
+            $like = '%' . addcslashes($q, '%_\\') . '%';
+            $where .= ' AND (description LIKE ? OR reference LIKE ?)';
+            array_push($args, $like, $like);
+        }
+        $total = (int) Db::value("SELECT COUNT(*) FROM payments WHERE $where", $args);
+        $rows = Db::all("SELECT * FROM payments WHERE $where ORDER BY id DESC LIMIT $per OFFSET " . ($page - 1) * $per, $args);
+        return ['receipts' => array_map(fn ($p) => [
             'date' => str_replace(' ', 'T', $p['paid_at']) . 'Z', 'item' => $p['description'], 'amount' => Money::show((int) $p['amount'], $p['currency']),
             'status' => $p['status'] === 'paid' ? 'Paid' : 'Refunded', 'url' => self::receiptUrl($p),
-        ], Db::all("SELECT * FROM payments WHERE user_id = ? AND status IN ('paid', 'refunding', 'refunded') ORDER BY id DESC LIMIT 60", [$userId]));
+        ], $rows), 'total' => $total, 'page' => $page, 'per' => $per];
     }
 }
