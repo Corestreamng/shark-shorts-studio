@@ -55,7 +55,10 @@ ln -s "$(command -v node)" "$tmp/bin/node"; sed -i "s#^NODE_BIN=.*#NODE_BIN=$tmp
 touch "$tmp/npm-fails"; run "$second" --untested; ok "packages that do not install change nothing" "[ $? != 0 ] && grep -q 'Nothing was changed' $tmp/out && [ ! -e $STUDIO_DIR/src/added.ts ]"; rm "$tmp/npm-fails"
 
 # A video is being made: the update waits for it.
-( flock 5; sleep 3 ) 5> "$STUDIO_DIR/saas/storage/worker-0.lock" & sleep 0.3
+# Held until the update is seen waiting (at most a minute), so a slow machine gives the same result.
+rm -f "$tmp/held" "$tmp/out"
+( flock 5; touch "$tmp/held"; for _ in $(seq 300); do grep -q 'Waiting for the worker' "$tmp/out" 2>/dev/null && break; sleep 0.2; done ) 5> "$STUDIO_DIR/saas/storage/worker-0.lock" &
+until [ -e "$tmp/held" ]; do sleep 0.1; done
 run "$second" --untested; ok "second update, after waiting for the video" "[ $? = 0 ] && grep -q 'Waiting for the worker' $tmp/out && [ -e $tmp/npm-ran ]"; [ $bad = 0 ] || cat "$tmp/out"
 ok "dropped files go, added files come" "[ ! -e $STUDIO_DIR/branding/watermark.png ] && [ -e $STUDIO_DIR/src/added.ts ]"
 

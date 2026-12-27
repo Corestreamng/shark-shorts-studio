@@ -109,3 +109,19 @@ function finish(): never
     echo "\nall passed\n";
     exit(0);
 }
+
+/** One job through the real renderer program, as its container would run it. */
+function remote_worker(): string
+{
+    global $root, $base, $tmp, $env;
+    $key = $env['WORKER_KEY'];
+    // The container's file system: everything read-only but the work folder, /tmp and the looks' scratch folder.
+    @mkdir("$tmp/work");
+    @mkdir("$tmp/data");
+    exec('bwrap --ro-bind / / --dev /dev --proc /proc true 2>&1', $o, $rc);
+    $scratch = $env['EXPLAINER_ROOT'] . '/.shark';
+    $box = $rc !== 0 ? '' : "bwrap --ro-bind / / --dev /dev --proc /proc --bind $tmp/work $tmp/work" . (is_dir($scratch) ? ' --tmpfs ' . escapeshellarg($scratch) : '') . ' ';
+    echo $box ? "  (read-only, as in the container)\n" : "  (bwrap cannot run here: not read-only)\n";
+    exec($box . 'env -i PATH=' . escapeshellarg(getenv('PATH')) . " STUDIO_URL=$base WORKER_KEY=$key WORK_DIR=$tmp/work SHARK_SHORTS_STUDIO_DATA=$tmp/data EXPLAINER_ROOT=" . escapeshellarg($env['EXPLAINER_ROOT']) . " {$env['NODE_BIN']} " . dirname($root) . '/src/saas/worker.ts --once 2>&1', $out);
+    return implode("\n", $out);
+}

@@ -9,7 +9,7 @@
  */
 import { spawn, spawnSync } from "node:child_process";
 import { createHmac } from "node:crypto";
-import { chmodSync, chownSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { chmodSync, chownSync, existsSync, lstatSync, mkdirSync, openAsBlob, readFileSync, readdirSync, rmSync } from "node:fs";
 import { hostname } from "node:os";
 import { join, relative } from "node:path";
 import { Readable } from "node:stream";
@@ -39,7 +39,7 @@ async function claim(): Promise<Job | null> {
   return ((await r.json()) as { job: Job | null }).job;
 }
 
-async function call(job: Job, path: string, init: RequestInit & { duplex?: "half" } = {}): Promise<Response> {
+async function call(job: Job, path: string, init: RequestInit = {}): Promise<Response> {
   const r = await fetch(`${URL_BASE}/worker/jobs/${job.id}/${path}`, { signal: AbortSignal.timeout(600_000), ...init, headers: { authorization: `Bearer ${job.token}`, ...(init.headers as Record<string, string> ?? {}) } });
   if (!r.ok) throw new Error(`${path}: ${r.status} ${(await r.text()).slice(0, 200)}`);
   return r;
@@ -102,6 +102,7 @@ async function run(job: Job) {
     const engineEnv: Record<string, string> = {
       PATH: env("PATH", "/usr/local/bin:/usr/bin:/bin"), HOME: home, LANG: "C.UTF-8", TMPDIR: join(home, "tmp"), UV_THREADPOOL_SIZE: "4",
       SHARK_SHORTS_STUDIO_HOME: home, SHARK_SHORTS_STUDIO_DATA: DATA, EXPLAINER_ROOT: EXPLAINER, HYPERFRAMES_NO_TELEMETRY: "1",
+      HYPERFRAMES_CACHE_DIR: join(home, "cache"), // the data folder is read-only in the container, and nothing may pass from one customer to the next
       STUDIO_RENDER_WORKERS: env("RENDER_WORKERS", "2"), STUDIO_RENDER_ON_DISK: env("RENDER_ON_DISK", "0"), STUDIO_USAGE_FILE: usage,
       ...(env("CHROME_PATH") ? { HYPERFRAMES_BROWSER_PATH: env("CHROME_PATH"), CHROME_BIN: env("CHROME_PATH") } : {}),
       STUDIO_LLM: "mock", ...job.env,
@@ -150,17 +151,21 @@ async function run(job: Job) {
     const changed = [...after].filter(([f, v]) => before.get(f) !== v).map(([f]) => `projects/${slug}/${f}`);
     const gone = [...before.keys()].filter(f => !after.has(f) && /^[\w][\w./ -]*$/.test(f)).slice(0, 300);
     if (changed.length || gone.length) {
-      for (let attempt = 1; ; attempt++) {
-        try {
-          const tar = spawn("tar", ["-cf", "-", "-C", home, "--no-recursion", "--null", "-T", "-"], { stdio: ["pipe", "pipe", "ignore"] });
-          tar.stdin.end(changed.join("\0"));
-          await call(job, "files", { method: "PUT", body: Readable.toWeb(tar.stdout) as any, duplex: "half", headers: { "content-type": "application/x-tar", "x-deleted": JSON.stringify(gone) } });
-          break;
-        } catch (e) {
-          if (attempt >= 5) throw e;
-          await sleep(attempt * 5000);
+      // Packed first and sent with its size: some servers and proxies stall on a large upload of unknown length.
+      const pack = `${home}.tar`;
+      try {
+        const tar = spawnSync("tar", ["-cf", pack, "-C", home, "--no-recursion", "--null", "-T", "-"], { input: changed.join("\0"), encoding: "utf8" });
+        if (tar.status !== 0) throw new Error(`packing the results: ${tar.stderr || tar.error?.message}`);
+        for (let attempt = 1; ; attempt++) {
+          try {
+            await call(job, "files", { method: "PUT", body: await openAsBlob(pack), headers: { "content-type": "application/x-tar", "x-deleted": JSON.stringify(gone) } });
+            break;
+          } catch (e) {
+            if (attempt >= 5) throw e;
+            await sleep(attempt * 5000);
+          }
         }
-      }
+      } finally { rmSync(pack, { force: true }); }
     }
   } catch (e: any) {
     code = 1;

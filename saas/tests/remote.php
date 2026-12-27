@@ -11,10 +11,6 @@ $claim = function (?string $k = null, ?int $time = null, ?string $sig = null) us
     $r = (string) curl_exec($ch);
     return ['status' => curl_getinfo($ch, CURLINFO_HTTP_CODE), 'json' => json_decode($r, true)];
 };
-$worker = function () use ($root, $base, $key, $tmp, $env) {
-    exec('env -i PATH=' . escapeshellarg(getenv('PATH')) . " STUDIO_URL=$base WORKER_KEY=$key WORK_DIR=$tmp/work SHARK_SHORTS_STUDIO_DATA=$tmp/data EXPLAINER_ROOT=" . escapeshellarg($env['EXPLAINER_ROOT']) . " {$env['NODE_BIN']} " . dirname($root) . '/src/saas/worker.ts --once 2>&1', $out);
-    return implode("\n", $out);
-};
 
 $A = signup('a@example.com');
 $B = signup('b@example.com');
@@ -87,7 +83,7 @@ echo "the real renderer program\n";
 $pdo->exec("REPLACE INTO settings (k, v) VALUES ('ai_provider', 'anthropic')");
 foreach (['script', 'voice'] as $stage) {
     req('POST', "/api/projects/$slug/run", ['stage' => $stage], $A['token']);
-    $out = $worker();
+    $out = remote_worker();
     $j = req('GET', "/api/projects/$slug/job", token: $A['token'])['json'];
     check(($j['state'] ?? '') === 'done', "$stage made remotely", [$j, $out]);
 }
@@ -98,6 +94,6 @@ check(!glob("$tmp/work/job-*"), 'the renderer keeps nothing');
 check(!str_contains(json_encode($j), $tmp), 'no folder names in the log');
 $pdo->exec("UPDATE users SET suspended = 1 WHERE email = 'a@example.com'");
 $pdo->exec("INSERT INTO jobs (user_id, slug, stage, payload, log) SELECT id, '$slug', 'voice', '{}', '' FROM users WHERE email = 'a@example.com'");
-$worker();
+remote_worker();
 check($pdo->query('SELECT error FROM jobs ORDER BY id DESC LIMIT 1')->fetchColumn() === 'Account unavailable', 'a suspended customer\'s waiting job is not made');
 finish();

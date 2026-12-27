@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs every test of the hosted service against a throwaway MySQL. Nothing outside a temporary folder is touched.
-#   saas/tests/run.sh            all
-#   saas/tests/run.sh e2e        one or more (wording e2e stores remote backup move update)
+#   saas/tests/run.sh            all but render, which makes a video (npm run test:saas does both)
+#   saas/tests/run.sh e2e        one or more (wording e2e stores remote backup move update render)
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 base=${TEST_TMP:-/dev/shm}; [ -d "$base" ] && [ -w "$base" ] || base=/tmp
