@@ -101,7 +101,7 @@ final class Plan
     public static function checkProjects(array $user, int $have): void
     {
         if ($have >= self::limits($user)['projects']) {
-            throw new HttpError(403, 'You have reached the project limit of your plan. Delete an old one, or choose a plan with more room.', ['limit' => 'projects']);
+            throw new HttpError(403, 'You have as many videos as your plan keeps. Delete an old one, or choose a plan with more room.', ['limit' => 'projects']);
         }
     }
 

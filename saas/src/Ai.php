@@ -76,7 +76,7 @@ final class Ai
             $key = Crypto::open((string) $user['ai_key']);
             $model = $user['ai_model'] ?: $p['model'];
             if (!$key) {
-                throw new HttpError(402, 'Add your AI key again in your account.');
+                throw new HttpError(402, 'Add your AI key again in Settings, under AI and plan.');
             }
         } else {
             $key = self::ourKey($provider);
@@ -85,7 +85,7 @@ final class Ai
                 throw new HttpError(503, 'Our AI is not available right now. You can connect your own in your account.');
             }
             if (!$kept && Plan::of($user)['family'] === 'own') {
-                throw new HttpError(402, 'Your plan uses your own AI. Connect it in your account, or switch to a plan with our AI.', ['limit' => 'ai']);
+                throw new HttpError(402, 'Your plan uses your own AI. Connect it in Settings, under AI and plan, or switch to a plan with our AI.', ['limit' => 'ai']);
             }
         }
         return [

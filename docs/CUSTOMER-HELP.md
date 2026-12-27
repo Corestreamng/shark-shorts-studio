@@ -1,6 +1,6 @@
 # Helping customers
 
-Public answers are on `/help`, written in `saas/src/Site.php` (`FAQ`). In the app, **Guide** explains each step and **Contact support** sends the project's last steps to admin > Support. Your answer goes by email and also shows in the app under Settings > Help and messages.
+Public answers are on `/help`, written in `saas/src/Site.php` (`FAQ`). In the app, **Guide** explains each step and **Contact support** sends the video's last steps to admin > Support. Your answer goes by email and also shows in the app under Settings > Help and messages.
 
 **Settings** in the app: My videos (what each new video starts with), AI and plan, Account, Notifications, Storage, Help and messages.
 
@@ -8,11 +8,11 @@ Public answers are on `/help`, written in `saas/src/Site.php` (`FAQ`). In the ap
 
 **I signed up but cannot get in.** Admin > Approvals. No entry means they did not press the link in the email; ask them to look in spam or sign up again.
 
-**It says I used all my videos, but I made only two.** Admin > Customers > their page lists every video counted. Five new versions of the same project are free, the sixth counts. Something looks unfair: add an extra video, with the reason.
+**It says I used all my videos, but I made only two.** Admin > Customers > their page lists every video counted. Five new versions of the same video are free, the sixth counts. Something looks unfair: add an extra video, with the reason.
 
 **My video failed.** Their page > the job > log. "Did not use up any of your plan" means it was not counted. Start it again from admin > Jobs if the cause is gone.
 
-**My video disappeared.** Finished videos are kept for the number of days in the plan. The project is still there; making the video again brings it back.
+**My video disappeared.** Finished videos are kept for the number of days in the plan. The script, voice and pictures are still there; making the video again brings it back.
 
 **Can I use the video commercially?** Yes, what they make is theirs. They answer for what they put in: names, pictures, claims. Point to `/terms`.
 
@@ -29,3 +29,7 @@ Public answers are on `/help`, written in `saas/src/Site.php` (`FAQ`). In the ap
 ## How to answer
 
 First what happened, then what they should do, then whether it cost them anything. [WORDING.md](WORDING.md) has the rules.
+
+## In the admin area
+
+**Today** lists what needs you: accounts to approve, messages, failed videos, overdue payments, a stopped worker. **Jobs** groups failures by cause, and one button starts a whole group again. A customer's page shows which AI writes for them, whether their key works (never the key) and every change of AI.

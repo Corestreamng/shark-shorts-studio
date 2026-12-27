@@ -209,9 +209,11 @@ final class Site
         . "How long does a video take?\nWriting takes a minute or two. Making the video takes longer, and depends on its length and on how many people are ahead of you. You can close the page and come back.\n\n"
         . "Are the facts correct?\nThe studio looks for sources and marks claims it could not confirm. It can still be wrong. Check anything important yourself.\n\n"
         . "What does \"bring your own AI\" mean?\nIf you already pay for a developer account with Claude, ChatGPT or Gemini, you can connect it with a key. That company bills you for the writing and you pay us less.\n\n"
-        . "What happens when I reach a limit?\nNew work of that kind waits until your month starts again, or until you upgrade or add a pack. Work that has started is allowed to finish. Your projects stay.\n\n"
-        . "How do I cancel?\nOpen Account, then Plan, then Cancel. You keep the plan until the end of the time you paid for.\n\n"
-        . "Can I delete my account?\nYes, in the app under Account, or on the delete page. Your projects, videos and saved key are removed.";
+        . "What happens when I reach a limit?\nNew work of that kind waits until your month starts again, or until you upgrade or add a pack. Work that has started is allowed to finish. Your videos stay.\n\n"
+        . "Can I change from your AI to mine, or back?\nYes. In the app, open Settings, then AI and plan, then Change. The AI and the plan change together, and the screen says what ends, what you pay and when before anything happens.\n\n"
+        . "How do I get help?\nIn the app, open Settings, then Help and messages. We answer there and by email.\n\n"
+        . "How do I cancel?\nIn the app, open Settings, then AI and plan, then Cancel plan. You keep the plan until the end of the time you paid for.\n\n"
+        . "Can I delete my account?\nYes. In the app, open Settings, then Account, or use the delete page. Your videos and any saved key are removed.";
 
     private static function faq(int $max = 99): string
     {
