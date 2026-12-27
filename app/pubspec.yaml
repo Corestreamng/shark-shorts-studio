@@ -1,7 +1,7 @@
 name: shark_shorts_studio
 description: "Shark Shorts Studio: script-to-video studio app, by walshak and Corestreamng."
 publish_to: 'none'
-version: 0.5.0+500
+version: 0.5.1+501
 
 environment:
   sdk: ^3.11.4
@@ -13,7 +13,9 @@ dependencies:
   flutter:
     sdk: flutter
   flutter_svg: ^2.3.4
-  fvp: ^0.41.0
+  # Not newer until its "mdk" exists for macOS: https://trunk.cocoapods.org/api/v1/pods/mdk
+  # The same mdk version is pinned in linux/CMakeLists.txt and windows/CMakeLists.txt.
+  fvp: 0.39.1
   http: ^1.6.0
   shared_preferences: ^2.5.6
   url_launcher: ^6.3.3

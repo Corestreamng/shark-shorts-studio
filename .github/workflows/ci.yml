@@ -89,6 +89,22 @@ jobs:
             app/build/app/outputs/flutter-apk/app-release.apk
           retention-days: 7
 
+  # The release builds these too. Built here as well, so a package that lacks a Mac or Windows part is found before a tag.
+  desktop:
+    name: desktop app · ${{ matrix.target }}
+    strategy:
+      fail-fast: false
+      matrix: { include: [{ target: macos, os: macos-latest }, { target: windows, os: windows-latest }] }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    defaults: { run: { working-directory: app } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { flutter-version: 3.41.6, channel: stable, cache: true }
+      - run: flutter pub get
+      - run: flutter build ${{ matrix.target }} --release
+
   saas:
     name: hosted service · website, billing, worker, update, move
     runs-on: ubuntu-latest

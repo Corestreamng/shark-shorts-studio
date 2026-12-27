@@ -57,9 +57,9 @@ add_subdirectory("runner")
 # them to the application.
 # The video decoder (fvp) is downloaded at build time and shipped inside the app. Pinned to one
 # release with its checksum, so every build gets the same one (default is a moving nightly).
-set(FVP_DEPS_URL "https://github.com/wang-bin/mdk-sdk/releases/download/v0.41.0")
+set(FVP_DEPS_URL "https://github.com/wang-bin/mdk-sdk/releases/download/v0.39.0")
 set(FVP_DEPS_ARCHIVE "mdk-sdk-windows-x64-vs2026.7z")
-set(FVP_DEPS_SHA256 "423eb21a631ecbf563e30861b7af943c0e8238b09764fa27527f678b2a441254")
+set(FVP_DEPS_SHA256 "e492fd45f3a6828e44f75ce665708c9040abaa60602605437b71c95c714808e3")
 
 include(flutter/generated_plugins.cmake)
 

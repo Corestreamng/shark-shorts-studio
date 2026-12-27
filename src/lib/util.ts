@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
+import { mkdirSync, readFileSync, readdirSync, writeFileSync, existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { spawn, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -107,15 +107,38 @@ export function escapeHtml(s: string) {
 
 export function round(n: number, d = 3) { const f = 10 ** d; return Math.round(n * f) / f; }
 
-/** Non-blocking subprocess (keeps the API server responsive during long LLM calls). Optional stdin. */
-export function runAsync(cmd: string, args: string[], o: { input?: string; cwd?: string; timeout?: number } = {}): Promise<{ status: number | null; stdout: string; stderr: string }> {
+/** Stops a program and everything it started, children first: killing only the parent would leave Chrome running. */
+export function killTree(pid: number) {
+  if (process.platform === "win32") { spawnSync("taskkill", ["/pid", String(pid), "/T", "/F"], { stdio: "ignore" }); return; }
+  let pairs: [number, number][] = [];
+  if (process.platform === "linux") { // some shared hosts have no ps
+    for (const d of readdirSync("/proc")) if (/^\d+$/.test(d)) {
+      try { pairs.push([Number(d), Number(readFileSync(`/proc/${d}/stat`, "utf8").replace(/^.*\) /s, "").split(" ")[1])]); } catch { /* it ended */ }
+    }
+  } else pairs = (spawnSync("ps", ["-axo", "pid=,ppid="], { encoding: "utf8" }).stdout ?? "").trim().split("\n").map(l => l.trim().split(/\s+/).map(Number) as [number, number]);
+  const all = [pid];
+  for (let i = 0; i < all.length; i++) for (const [p, parent] of pairs) if (parent === all[i] && !all.includes(p)) all.push(p);
+  for (const p of all.reverse()) try { process.kill(p, "SIGKILL"); } catch { /* already gone */ }
+}
+
+/**
+ * Non-blocking subprocess (keeps the API server responsive during long LLM calls). Optional stdin.
+ * `quiet`: give up when it prints nothing for this many ms; `stalled` in the answer says so.
+ */
+export function runAsync(cmd: string, args: string[], o: { input?: string; cwd?: string; timeout?: number; quiet?: number } = {}): Promise<{ status: number | null; stdout: string; stderr: string; stalled?: boolean }> {
   return new Promise(resolve => {
     const w = winSpawn(resolveTool(cmd), args);
     const p = spawn(w.cmd, w.args, { cwd: o.cwd, env: toolEnv(), stdio: ["pipe", "pipe", "pipe"], shell: w.shell, windowsVerbatimArguments: w.verbatim });
-    let stdout = "", stderr = "", done = false;
-    const finish = (status: number | null) => { if (!done) { done = true; clearTimeout(t); resolve({ status, stdout, stderr }); } };
+    let stdout = "", stderr = "", done = false, stalled = false, q: NodeJS.Timeout | undefined;
+    const finish = (status: number | null) => { if (!done) { done = true; clearTimeout(t); clearTimeout(q); resolve({ status, stdout, stderr, ...(stalled ? { stalled } : {}) }); } };
     const t = setTimeout(() => { p.kill("SIGKILL"); stderr += "\n(timed out)"; finish(null); }, o.timeout ?? 240_000);
-    p.stdout.on("data", d => (stdout += d)); p.stderr.on("data", d => (stderr += d));
+    const heard = () => {
+      if (!o.quiet || done) return;
+      clearTimeout(q);
+      q = setTimeout(() => { stalled = true; if (p.pid) killTree(p.pid); stderr += "\n(no progress, stopped)"; finish(null); }, o.quiet);
+    };
+    heard();
+    p.stdout.on("data", d => { stdout += d; heard(); }); p.stderr.on("data", d => { stderr += d; heard(); });
     p.on("error", e => { stderr += String(e); finish(null); });
     p.on("close", c => finish(c));
     p.stdin.on("error", () => {});

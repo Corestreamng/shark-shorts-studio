@@ -18,6 +18,9 @@ export interface RenderOutputs {
   srt?: SrtOutput;
 }
 
+/** Drawing reports progress every few seconds, also on slow machines. Chrome now and then stops answering for good. */
+const STUCK_MS = 180_000;
+
 /** A launcher that starts Chrome with about 20 threads fewer. HyperFrames has no setting for extra Chrome options. */
 export function leanChrome(chrome: string, dir: string): string {
   const file = join(dir, "chrome-few-threads");
@@ -79,12 +82,17 @@ export async function renderStage(pr: Project, force = false, opts: { quality?: 
   log.info(`hyperframes render started (quality=${quality ?? "default"}${fps ? `, fps=${fps}` : ""}${workers ? `, workers=${workers}` : ""})…`);
   const hb = setInterval(() => log.info(`render still running (${formatElapsed(renderSpan.ms())})…`), 20_000);
   try {
-    const r = await runAsync(bin, [
+    const draw = () => runAsync(bin, [
       ...pre, "render", "--output", out,
       ...(quality ? ["--quality", quality] : []),
       ...(fps ? ["--fps", String(fps)] : []),
       ...(workers ? ["--workers", String(workers), "--no-low-memory-mode"] : []),
-    ], { cwd: pr.p("video"), timeout: 1_800_000 });
+    ], { cwd: pr.p("video"), timeout: 1_800_000, quiet: STUCK_MS });
+    let r = await draw();
+    if (r.stalled) {
+      log.warn(`no progress for ${STUCK_MS / 60_000} minutes: starting the drawing again`);
+      r = await draw();
+    }
     if (r.status !== 0) throw new Error(`${bin} render failed (${r.status})\n${(r.stderr || r.stdout).slice(-1500)}`);
   } finally {
     clearInterval(hb);
