@@ -4,7 +4,8 @@ require __DIR__ . '/setup.php';
 $key = $env['WORKER_KEY'];
 $claim = function (?string $k = null, ?int $time = null, ?string $sig = null) use ($base, $key): array {
     $time ??= time();
-    $body = '{"name":"test"}';
+    static $body = '';
+    if ($sig === null) $body = json_encode(['name' => 'test', 'nonce' => bin2hex(random_bytes(8))]); // else: exactly the request before
     $GLOBALS['lastSig'] = $sig ?? "$time." . hash_hmac('sha256', "$time\nPOST /worker/claim\n$body", $k ?? $key);
     $ch = curl_init("$base/worker/claim");
     curl_setopt_array($ch, [CURLOPT_POSTFIELDS => $body, CURLOPT_RETURNTRANSFER => true, CURLOPT_HTTPHEADER => ['Content-Type: application/json', "X-Worker-Signature: {$GLOBALS['lastSig']}"]]);
@@ -25,7 +26,8 @@ $r = $claim();
 $job = $r['json']['job'] ?? null;
 check($r['status'] === 200 && $job && !str_contains(json_encode($r['json']), 'server-gemini'), 'a job, without any AI key in it', $r);
 check($claim(sig: $lastSig)['status'] === 401, 'the same request does not work twice');
-check(($claim()['json'] ?? ['job' => 1])['job'] === null, 'a claimed job is not given out again');
+$r = $claim();
+check($r['status'] === 200 && $r['json']['job'] === null, 'a claimed job is not given out again');
 $path = "/worker/jobs/{$job['id']}";
 check(req('GET', "$path/files", token: 'nope')['status'] === 401, 'files need the job\'s password');
 $tar = "$tmp/a.tar";

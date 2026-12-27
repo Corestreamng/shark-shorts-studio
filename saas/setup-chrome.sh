@@ -28,8 +28,18 @@ package_for() {
     libXfixes.so.3) echo libXfixes ;;             libXrandr.so.2) echo libXrandr ;;
     libXi.so.6) echo libXi ;;                     libXtst.so.6) echo libXtst ;;
     libcups.so.2) echo cups-libs ;;               libpango-1.0.so.0) echo pango ;;
-    libcairo.so.2) echo cairo ;;                  libnss3.so|libnssutil3.so|libsmime3.so) echo nss ;;
-    libnspr4.so) echo nspr ;;                     *) echo "" ;;
+    libcairo.so.2) echo cairo ;;                  libnss3.so|libsmime3.so|libssl3.so) echo nss ;;
+    libnssutil3.so) echo nss-util ;;              libsoftokn3.so) echo nss-softokn ;;
+    libfreebl3.so|libfreeblpriv3.so) echo nss-softokn-freebl ;;
+    libX11.so.6|libX11-xcb.so.1) echo libX11 ;;   libXext.so.6) echo libXext ;;
+    libXrender.so.1) echo libXrender ;;           libXau.so.6) echo libXau ;;
+    libxcb*) echo libxcb ;;                       libpciaccess.so.0) echo libpciaccess ;;
+    libexpat.so.1) echo expat ;;                  libdbus-1.so.3) echo dbus-libs ;;
+    libfontconfig.so.1) echo fontconfig ;;        libfreetype.so.6) echo freetype ;;
+    libpng16.so.16) echo libpng ;;                libsqlite3.so.0) echo sqlite-libs ;;
+    libffi.so.6) echo libffi ;;                   libuuid.so.1) echo libuuid ;;
+    libglib-2.0.so.0|libgobject-2.0.so.0|libgio-2.0.so.0|libgmodule-2.0.so.0) echo glib2 ;;
+    libnspr4.so|libplc4.so|libplds4.so) echo nspr ;;                     *) echo "" ;;
   esac
 }
 
@@ -42,6 +52,8 @@ for round in 1 2 3 4 5 6; do
   for lib in $need; do
     pkg=$(package_for "$lib")
     if [ -n "$pkg" ]; then fetch "$pkg" && added=1; fi
+    # nss opens these by itself later, so ldd never names them.
+    if [ "$pkg" = nss ]; then fetch nss-softokn && fetch nss-softokn-freebl; fi
   done
   [ "$added" = 1 ] || break
 done

@@ -14,7 +14,7 @@ case "${1:-web}" in
       as php bin/migrate.php
     fi
     as php bin/health.php
-    . /etc/apache2/envvars
+    set +u; . /etc/apache2/envvars; set -u # Debian's file reads variables that are not set
     mkdir -p "$APACHE_RUN_DIR" "$APACHE_LOCK_DIR"
     exec apache2 -DFOREGROUND ;;
   jobs)

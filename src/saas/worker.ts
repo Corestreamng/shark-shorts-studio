@@ -8,7 +8,7 @@
  * folder, a password that dies with the job, and never the WORKER_KEY. In Docker it also has no internet.
  */
 import { spawn, spawnSync } from "node:child_process";
-import { createHmac } from "node:crypto";
+import { createHmac, randomUUID } from "node:crypto";
 import { chmodSync, chownSync, existsSync, lstatSync, mkdirSync, openAsBlob, readFileSync, readdirSync, rmSync } from "node:fs";
 import { hostname } from "node:os";
 import { join, relative } from "node:path";
@@ -31,7 +31,7 @@ const say = (s: string) => console.log(`${new Date().toISOString()} ${s}`);
 interface Job { id: number; token: string; command: { slug: string; stage: string }; env: Record<string, string>; keyNames: string[]; minutes: number }
 
 async function claim(): Promise<Job | null> {
-  const body = JSON.stringify({ name: NAME });
+  const body = JSON.stringify({ name: NAME, nonce: randomUUID() }); // two requests in one second must not look like a repeat
   const t = Math.floor(Date.now() / 1000);
   const sig = createHmac("sha256", KEY).update(`${t}\nPOST /worker/claim\n${body}`).digest("hex");
   const r = await fetch(`${URL_BASE}/worker/claim`, { method: "POST", body, headers: { "content-type": "application/json", "x-worker-signature": `${t}.${sig}` }, signal: AbortSignal.timeout(30_000) });
