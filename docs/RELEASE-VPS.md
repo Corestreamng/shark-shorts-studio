@@ -6,7 +6,7 @@ Four containers from `saas/docker/compose.yml`: `web` (site, API, admin), `jobs`
 
 ## Coolify
 
-1. New resource > Docker Compose, from the Git repository. Compose file: `saas/docker/compose.yml`.
+1. Push the version you want to GitHub: Coolify builds what is there, not what is on your computer. Then New resource > Docker Compose, from the Git repository, branch `main`. Compose file: `saas/docker/compose.yml`.
 2. Environment variables: copy the names from `saas/docker/.env.example` and fill them in. Each line there says how to make its value.
 3. Set your domain on the `web` service, port 80. Coolify arranges HTTPS.
 4. Deploy. The first build takes a while: it includes the voice, the looks, Chrome and the web app.
@@ -24,6 +24,8 @@ With Docker on your computer:
 npm run release:vps -- https://your-domain                      # tests, builds both images, makes a real video in them
 npm run release:vps -- https://your-domain --image ghcr.io/you/shorts --push
 ```
+
+The first command also makes the signed Android app; add `--no-android` without a signing key. For `--push`, sign in to the registry first (`docker login ghcr.io`).
 
 Then set `IMAGE` and `TAG` in the environment, and the server downloads instead of building.
 

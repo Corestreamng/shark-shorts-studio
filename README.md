@@ -17,7 +17,10 @@ CI renders a real video on Linux, macOS and Windows on every push. It also build
 |---|---|---|
 | What | People sign up and make videos in the browser or the Android app | The same engine, installed on your computer or server |
 | Code | `saas/` around the engine | the engine and `app/` |
-| Start | [docs/README.md](docs/README.md): release, move, billing, admin, security | below |
+| Start | [cPanel](docs/RELEASE-CPANEL.md) or [Docker / Coolify](docs/RELEASE-VPS.md) | [Install](#install) |
+| Settings | `saas/.env.example`, `saas/docker/.env.example` | `.env.example` |
+
+All guides: [docs/README.md](docs/README.md). To release any version, see [Releases](#releases).
 
 The rest of this page is about your own studio.
 
@@ -47,7 +50,7 @@ You need:
 Get the code, either way:
 
 ```bash
-git clone https://github.com/walshak/shark-shorts-studio.git && cd shark-shorts-studio
+git clone https://github.com/Corestreamng/shark-shorts-studio.git && cd shark-shorts-studio
 # or: download "Source code" from https://github.com/Corestreamng/shark-shorts-studio/releases/latest, unpack it, cd into it
 ```
 
@@ -60,6 +63,7 @@ npm run doctor     # every line should be ✓
 ```
 
 `npm run setup -- --small` uses the half-size voice model (~180 MB, same voices). Use `--voice none` to skip the local voice, or `--app build` to build the app with your own Flutter.
+Settings are optional: type your keys in the app, or `cp .env.example .env` and fill in what you need ([docs/SETTINGS.md](docs/SETTINGS.md)).
 Models live outside the repo: Linux `~/.local/share/shark-shorts-studio`, macOS `~/Library/Application Support/shark-shorts-studio`, Windows `%LOCALAPPDATA%\shark-shorts-studio`. Set `SHARK_SHORTS_STUDIO_DATA` to put them elsewhere, e.g. an external drive.
 
 ## Make a video (CLI)
@@ -89,10 +93,18 @@ The app walks you through Script, Voice, Pictures, Video, Publish, always showin
 
 ## Releases
 
-Push a tag `vX.Y.Z` that matches `package.json`'s version. GitHub Actions ([.github/workflows/release.yml](.github/workflows/release.yml)) then:
-- publishes the desktop installers (`.deb`, `.rpm`, `.AppImage`, `.tar.gz`, `.dmg`, `.msi`), the prebuilt web app (which `npm run setup` downloads when Flutter isn't installed), the Android APK, and `SHA256SUMS.txt`;
-- pushes the server image `ghcr.io/corestreamng/shark-shorts-studio:<version>` (amd64 + arm64);
-- runs `release-verify.yml`, which installs the published release from scratch on Linux, macOS and Windows by following this README, then renders a video.
+Set the version once for everything, commit, then release what you need. Every command runs the tests first and stops if one fails.
+
+```bash
+npm run set-version -- 0.6.0
+```
+
+| Release | Command | Gives | Guide |
+|---|---|---|---|
+| Service on cPanel | `npm run release:cpanel -- https://your-domain` | a `.tar.gz` that one command installs on the server, and the Play Store app | [RELEASE-CPANEL.md](docs/RELEASE-CPANEL.md) |
+| Service with Docker or Coolify | `npm run release:vps -- https://your-domain` | two images, and the Play Store app. Coolify can also build from the repository | [RELEASE-VPS.md](docs/RELEASE-VPS.md) |
+| Self-host studio | `npm run release:selfhost` | a tag; GitHub then publishes the desktop installers, APK, web app and server image | [RELEASE-SELFHOST.md](docs/RELEASE-SELFHOST.md) |
+| Android app only | part of the first two | `dist/shark-shorts-<version>.aab` | [ANDROID.md](docs/ANDROID.md) |
 
 ## How the flow stays correct
 Every step records a content hash of each of its inputs (`projects/<slug>/manifest.json`). A step is fresh only if all current input hashes match,
@@ -101,12 +113,12 @@ The QA gate also decodes real frames (every scene, plus frame 0 for the thumbnai
 
 ## Explainer-video styles (doorlessai/explainer-video)
 
-The 132 art styles are wrapped live from the MIT-licensed [doorlessai/explainer-video](https://github.com/doorlessai/explainer-video) repository instead of copying its scenes into this tree.
+The film styles are wrapped live from the MIT-licensed [doorlessai/explainer-video](https://github.com/doorlessai/explainer-video) repository instead of copying its scenes into this tree.
 `npm run setup` clones it into `~/.cache/doorlessai/explainer-video` and runs `npm install` there (override the location with `EXPLAINER_ROOT`); `npm run explainer:setup` does just that step.
-Each project in an explainer style is authored as one continuous `video/film.html` by the local OpenAI-compatible endpoint using the explainer-video skill, the chosen style's `STYLE.md` and its reference demo as the quality bar.
+Each project in an explainer style is authored as one continuous `video/film.html` by your chosen script writer, using the explainer-video skill, the chosen style's `STYLE.md` and its reference demo as the quality bar.
 It is linted and validated in headless Chrome for both 16:9 and 9:16 before rendering; the style's palette and typography still drive the pipeline theme, voice and prompts.
 
-Set the local endpoint in `.env` (all explainer generation goes through it, with no fallback provider):
+The sample generator below is separate: it always uses the OpenAI-compatible endpoint in `.env`, with no fallback:
 
 ```bash
 OPENAI_BASE_URL=http://127.0.0.1:31415/v1
@@ -128,9 +140,9 @@ The wrapper prompt encodes the upstream skill, `STYLE.md`, a reference-demo exce
 
 | Slot | Free / cheap | Paid |
 |---|---|---|
-| llm | `auto` (default: API key → `claude` CLI → Gemini key → `gemini` CLI → mock), `claude-cli` (your Claude plan), `gemini` (API key) / `gemini-cli`, `manual`, `mock` | `anthropic` (API key) |
+| llm | `auto` (default: the first that works of Claude Code, Anthropic key, Gemini key, OpenAI key, then the other command-line tools), `claude-cli` (your Claude plan), `gemini` (API key) / `gemini-cli`, `openai` with a local server (Ollama, LM Studio), `opencode`, `codex`, `aider`, `command`, `mock` (tests only) | `anthropic`, `openai` (API key) |
 | tts | `auto` (default: Kokoro if installed), `kokoro` (free, natural; `npm run setup`), `piper` (free, lightest), `espeak` | `elevenlabs` (exact word timings) |
-| image | `placeholder` (generated art) or drop `assets/<sceneId>.png\|mp4` | `openai` |
+| image | `placeholder` (generated art) or drop `assets/<sceneId>.png\|mp4` | `openai`, `gemini`, or `auto` (whichever has a key) |
 
 Voices: Kokoro-82M (Apache-2.0: free for monetized videos) has 28 English narrators (US/UK, female/male). Pick one under Settings → Voice and hear it before saving, or set `voice.kokoroVoice` (e.g. `am_michael`, or a blend `af_heart:0.6,am_michael:0.4`).
 Piper (optional): `pip install piper-tts` into the setup's venv, put a voice `.onnx` from `huggingface.co/rhasspy/piper-voices` in `<data folder>/voices/piper/`, and set `voice.piperModel`. Check each voice's licence before monetizing.

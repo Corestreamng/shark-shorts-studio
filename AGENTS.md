@@ -22,11 +22,15 @@ Two products, one code base: the engine and self-host studio (`src/`, `app/`), a
 
 ## App
 - Flutter, one code base. `isSaas` separates hosted from self-host. The Android app shows no prices and no links to pay.
-- Version: `package.json`, `app/pubspec.yaml` and `app/lib/version.dart` must agree (tests check).
+- Version: change it only with `npm run set-version -- x.y.z`; it writes four files that must agree (tests check).
 
 ## Words
 - Text people read follows `docs/WORDING.md`. No names or styles of other channels, no invented reviews or numbers.
 
 ## Before you finish
 - `npm test`, `npm run test:saas`, `(cd app && flutter analyze && flutter test)`.
-- Releases: `npm run release:cpanel` and `npm run release:vps`, see `docs/README.md`. Update the docs that describe what you changed.
+- Update the docs that describe what you changed. A new setting goes in its example file (`docs/SETTINGS.md` says which), a new page in `docs/README.md`; `tests/docs.test.ts` checks both, and links and commands too.
+
+## Releases
+- `npm run release:cpanel`, `release:vps` and `release:selfhost`; guides in `docs/RELEASE-*.md`. They refuse uncommitted changes and failing tests. Do not work around that.
+- Pushing, tagging and publishing are the owner's decision. Never do them without being asked.

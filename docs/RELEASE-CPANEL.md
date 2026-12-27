@@ -15,7 +15,7 @@ It runs all tests, builds the web app and the signed Android app, and writes to 
 
 It stops if a test fails, if you have changes that are not committed, or if `package.json` and `app/pubspec.yaml` name different versions. No signing key on this computer: add `--no-android`.
 
-**New version number:** change `version` in `package.json`, `version` in `app/pubspec.yaml` (raise the number after `+` too; the Play Store needs it) and `app/lib/version.dart`.
+**New version number:** `npm run set-version -- 0.6.0` changes it everywhere, the Play Store's build number too. Commit it before releasing.
 
 ## 2. On the server
 
@@ -42,7 +42,7 @@ It never changes `saas/.env`, customer files or the cron job. The last 5 copies 
 1. `bash check-host.sh` on the server. The lines under PHP and Renderer should say OK. Without root access, `bash saas/setup-chrome.sh` puts Chrome's missing libraries in your home folder.
 2. Unpack the release into `~/shorts-studio`, not inside `public_html`: `mkdir ~/shorts-studio && tar -xzf ~/shorts-studio-...-cpanel.tar.gz -C ~/shorts-studio`
 3. In cPanel create a MySQL database with a user, and a mailbox.
-4. `APP_URL=https://your-domain bash ~/shorts-studio/saas/install.sh` creates `saas/.env`. Fill in the database, the mailbox and `ALLOWED_EMAILS` (your address), then run it again.
+4. `APP_URL=https://your-domain bash ~/shorts-studio/saas/install.sh` creates `saas/.env` ([SETTINGS.md](SETTINGS.md)). Fill in the database, the mailbox and `ALLOWED_EMAILS` (your address), then run it again.
 5. Point the domain's document root at `shorts-studio/saas/public` and turn on HTTPS.
 6. Add the cron job that `install.sh` prints, every minute.
 7. Sign up in the app, confirm the email, then `php ~/shorts-studio/saas/bin/make-admin.php you@example.com`. Admin is at `/admin`.

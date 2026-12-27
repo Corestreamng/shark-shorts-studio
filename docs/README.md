@@ -7,6 +7,8 @@ Two products share one code base: the **hosted service** customers sign up for, 
 | Know what the parts are and how they talk | [ARCHITECTURE.md](ARCHITECTURE.md) |
 | Release a new version to cPanel | [RELEASE-CPANEL.md](RELEASE-CPANEL.md) |
 | Run the service with Docker or Coolify | [RELEASE-VPS.md](RELEASE-VPS.md) |
+| Release the self-host studio (desktop, APK, Docker image) | [RELEASE-SELFHOST.md](RELEASE-SELFHOST.md) |
+| Know which settings file to fill in | [SETTINGS.md](SETTINGS.md) |
 | Move from cPanel to a VPS | [MOVING.md](MOVING.md) |
 | Publish the Android app | [ANDROID.md](ANDROID.md) |
 | Run the business day to day | [ADMIN.md](ADMIN.md) |

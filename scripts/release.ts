@@ -1,10 +1,12 @@
 /**
- * One command per place the hosted service runs. Tests first; anything that fails stops the release.
+ * One command per product. Tests first; anything that fails stops the release.
  *
  *   npm run release:cpanel -- https://your-domain     dist/shorts-studio-<version>-cpanel.tar.gz, for saas/update.sh
  *   npm run release:vps -- https://your-domain        two Docker images, for the Compose file in saas/docker
  *
- * Both build the web app and the signed Android app from the same version (package.json).
+ *   npm run release:selfhost                          the version tag; GitHub then builds the installers, the APK and the image
+ *
+ * The first two build the web app and the signed Android app from the same version (package.json).
  *   --no-android   leave the Android app out
  *   --pack-only    no tests and no app build: for testing the release itself. update.sh refuses such a package.
  */
@@ -26,8 +28,8 @@ const version = opt("--version") ?? JSON.parse(readFileSync(join(ROOT, "package.
 const out = resolve(opt("--out") ?? join(ROOT, "dist"));
 const stop = (m: string): never => { console.error(`\n✗ ${m}`); process.exit(1); };
 
-if (target !== "cpanel" && target !== "vps") stop("Say where: npm run release:cpanel -- https://your-domain   or   npm run release:vps -- https://your-domain");
-if (!url && !packOnly) stop("Add the address of the service, for example: npm run release:cpanel -- https://shorts.example.com");
+if (target !== "cpanel" && target !== "vps" && target !== "selfhost") stop("Say where: npm run release:cpanel -- https://your-domain, npm run release:vps -- https://your-domain, or npm run release:selfhost");
+if (!url && !packOnly && target !== "selfhost") stop("Add the address of the service, for example: npm run release:cpanel -- https://shorts.example.com");
 
 const capture = (cmd: string, a: string[]) => spawnSync(cmd, a, { cwd: ROOT, encoding: "utf8", maxBuffer: 1 << 28 }).stdout?.trim() ?? "";
 
@@ -57,7 +59,8 @@ const commit = capture("git", ["rev-parse", "--short", "HEAD"]);
 const changed = capture("git", ["status", "--porcelain", "--untracked-files=no"]);
 if (changed && !packOnly) stop(`Commit your changes first, so this release can be made again later:\n${changed}`);
 const pub = readFileSync(join(ROOT, "app", "pubspec.yaml"), "utf8").match(/^version:\s*([\d.]+)\+(\d+)/m);
-if (!packOnly && pub?.[1] !== version) stop(`package.json says ${version} but app/pubspec.yaml says ${pub?.[1]}. Make them the same.`);
+if (!packOnly && pub?.[1] !== version) stop(`package.json says ${version} but app/pubspec.yaml says ${pub?.[1]}. Make them the same: npm run set-version -- ${version}`);
+if (target === "selfhost") { await selfhost(); process.exit(0); }
 
 console.log(`▶ ${target} release ${version} (${commit || "no git"})`);
 if (!packOnly) {
@@ -80,6 +83,29 @@ if (!packOnly) {
 const release = { version, commit, builtAt: new Date().toISOString(), target, tested: !packOnly };
 mkdirSync(out, { recursive: true });
 if (target === "cpanel") await cpanel(); else await vps();
+
+/** The self-host release is built by .github/workflows/release.yml when the tag arrives, on the repository named as homepage. */
+async function selfhost() {
+  const tag = `v${version}`;
+  const home = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")).homepage as string;
+  const path = new URL(home).pathname.toLowerCase();
+  const remote = opt("--remote") ?? capture("git", ["remote", "-v"]).split("\n").find(l => l.toLowerCase().includes(`${path}.git`) || l.toLowerCase().includes(`${path} `))?.split("\t")[0];
+  if (!remote) return stop(`No git remote points at ${home}. Add it, or name one with --remote.`);
+  const branch = capture("git", ["rev-parse", "--abbrev-ref", "HEAD"]);
+  if (branch !== "main") stop(`Releases are made from main; this is ${branch}.`);
+  if (capture("git", ["tag", "-l", tag])) stop(`${tag} exists already. Choose the next version: npm run set-version -- x.y.z`);
+  const seen = spawnSync("git", ["ls-remote", "--tags", remote, tag], { cwd: ROOT, encoding: "utf8" });
+  if (seen.status !== 0) stop(`Cannot reach ${remote}: ${seen.stderr}`);
+  if (seen.stdout.trim()) stop(`${tag} is published already on ${remote}. Choose the next version: npm run set-version -- x.y.z`);
+  console.log(`▶ self-host release ${version} (${commit}) to ${remote}`);
+  if (packOnly) { console.log("  ✓ checks only, no tag made"); return; }
+  await all([
+    step("engine tests", "npm", ["test"]),
+    step("app tests", "bash", ["-c", "flutter pub get && flutter analyze && flutter test"], join(ROOT, "app")),
+  ]);
+  await all([step(`tag ${tag}`, "git", ["tag", "-a", tag, "-m", `Shark Shorts Studio ${tag}`])]);
+  console.log(`\nNothing is published yet. This sends it to GitHub, which builds and publishes everything:\n  git push ${remote} main ${tag}\nChanged your mind: git tag -d ${tag}`);
+}
 
 async function cpanel() {
   // Only files git knows, so nothing private on this computer can slip in.
