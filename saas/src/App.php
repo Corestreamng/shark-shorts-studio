@@ -56,6 +56,9 @@ final class App
 
     private static function route(string $m, string $path): void
     {
+        if (Worker::paused() && !in_array($m, ['GET', 'HEAD'], true) && !str_starts_with($path, '/webhooks/') && !str_starts_with($path, '/worker/')) {
+            throw new HttpError(503, 'We are updating the service. Try again in a few minutes.');
+        }
         if (str_starts_with($path, '/api/')) {
             $seg = array_values(array_filter(explode('/', substr($path, 5)), fn ($s) => $s !== ''));
             foreach ($seg as $i => $s) {
@@ -72,9 +75,6 @@ final class App
         if (str_starts_with($path, '/worker/')) {
             Remote::handle($m, $path);
             return;
-        }
-        if (Worker::paused() && !in_array($m, ['GET', 'HEAD'], true) && !str_starts_with($path, '/webhooks/')) {
-            throw new HttpError(503, 'We are updating the service. Try again in a few minutes.');
         }
         if ($path === '/admin' || str_starts_with($path, '/admin/')) {
             Admin::handle($m, rtrim($path, '/'));

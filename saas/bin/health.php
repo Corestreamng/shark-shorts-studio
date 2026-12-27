@@ -35,9 +35,9 @@ $check('files can be written', fn () => is_writable(App\Env::storage('users')) ?
 if (App\Env::get('RENDER_MODE', 'local') === 'local') {
     $check('engine', function () {
         $r = App\Engine::call(0, 'GET', '/api/catalog');
-        $n = count(json_decode((string) file_get_contents($r['body']), true)['artStyles'] ?? []);
+        $said = (string) file_get_contents($r['body']);
         unlink($r['body']);
-        return $n > 0 ? true : 'the engine answered without looks';
+        return !empty(json_decode($said, true)['artStyles']) ? true : 'it answered: ' . substr($said, 0, 300);
     });
 } else {
     $check('renderer password', fn () => strlen(App\Env::get('WORKER_KEY')) >= 32 ? true : 'WORKER_KEY must have 32 characters or more');

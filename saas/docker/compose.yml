@@ -1,0 +1,96 @@
+# The whole hosted service. Coolify: New resource > Docker Compose, this file. By hand:
+#   cp saas/docker/.env.example saas/docker/.env     (fill it in)
+#   docker compose -f saas/docker/compose.yml --env-file saas/docker/.env up -d --build
+name: shark-shorts
+x-settings: &settings
+  APP_URL: ${APP_URL:?}
+  APP_KEY: ${APP_KEY:?}
+  WORKER_KEY: ${WORKER_KEY:?}
+  APP_RETURN_URLS: ${APP_URL}/app/,sharkshorts://auth
+  DB_HOST: db
+  DB_PORT: "3306"
+  DB_NAME: studio
+  DB_USER: studio
+  DB_PASS: ${DB_PASS:?}
+  MAIL_HOST: ${MAIL_HOST:?}
+  MAIL_PORT: ${MAIL_PORT:-465}
+  MAIL_USER: ${MAIL_USER:-}
+  MAIL_PASS: ${MAIL_PASS:-}
+  MAIL_FROM: ${MAIL_FROM:-}
+  MAIL_FROM_NAME: ${MAIL_FROM_NAME:-Shark Shorts Studio}
+  ALLOWED_EMAILS: ${ALLOWED_EMAILS:-}
+  GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+  GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+  SERVER_ANTHROPIC_API_KEY: ${SERVER_ANTHROPIC_API_KEY:-}
+  SERVER_OPENAI_API_KEY: ${SERVER_OPENAI_API_KEY:-}
+  SERVER_GEMINI_API_KEY: ${SERVER_GEMINI_API_KEY:-}
+  AI_TEST_MODE: ${AI_TEST_MODE:-}
+  JOB_TIMEOUT_MINUTES: ${JOB_TIMEOUT_MINUTES:-30}
+  S3_ENDPOINT: ${S3_ENDPOINT:-}
+  S3_REGION: ${S3_REGION:-auto}
+  S3_BUCKET: ${S3_BUCKET:-}
+  S3_KEY: ${S3_KEY:-}
+  S3_SECRET: ${S3_SECRET:-}
+
+services:
+  web:
+    image: ${IMAGE:-shark-shorts-studio}-web:${TAG:-latest}
+    build: { context: ../.., dockerfile: saas/docker/Dockerfile, target: web, args: { SAAS_URL: "${APP_URL}" } }
+    environment: *settings
+    expose: ["80"]
+    volumes: [files:/data]
+    networks: [outside, database, renderers]
+    depends_on: { db: { condition: service_healthy } }
+    restart: unless-stopped
+
+  jobs:
+    image: ${IMAGE:-shark-shorts-studio}-web:${TAG:-latest}
+    command: ["jobs"]
+    environment: *settings
+    volumes: [files:/data]
+    networks: [outside, database]
+    depends_on: { web: { condition: service_healthy } }
+    healthcheck: { disable: true }
+    restart: unless-stopped
+
+  # AI-written code runs here. It can reach the website and nothing else: no internet, no database, no other files.
+  # More videos at once: raise RENDERERS (each needs about 2 cores and 3 GB).
+  renderer:
+    image: ${IMAGE:-shark-shorts-studio}-renderer:${TAG:-latest}
+    build: { context: ../.., dockerfile: saas/docker/Dockerfile, target: renderer }
+    environment:
+      STUDIO_URL: http://web
+      WORKER_KEY: ${WORKER_KEY:?}
+      RENDER_WORKERS: ${RENDER_WORKERS:-2}
+    networks: [renderers]
+    depends_on: { web: { condition: service_healthy } }
+    read_only: true
+    tmpfs: ["/tmp:size=2g", "/opt/explainer-video/.shark:size=256m"]
+    volumes: [/work]
+    shm_size: 1g
+    cap_drop: [ALL]
+    cap_add: [SETUID, SETGID, CHOWN, KILL, DAC_OVERRIDE, FOWNER]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 1500
+    mem_limit: ${RENDERER_MEMORY:-4g}
+    # A finished video is worth waiting for when a new version is installed.
+    stop_grace_period: 20m
+    deploy: { replicas: "${RENDERERS:-1}" }
+    restart: unless-stopped
+
+  db:
+    image: mysql:8.0
+    environment: { MYSQL_DATABASE: studio, MYSQL_USER: studio, MYSQL_PASSWORD: "${DB_PASS:?}", MYSQL_RANDOM_ROOT_PASSWORD: "yes" }
+    command: ["--character-set-server=utf8mb4", "--skip-log-bin"]
+    volumes: [database:/var/lib/mysql]
+    networks: [database]
+    healthcheck: { test: ["CMD-SHELL", "mysql -ustudio -p\"$$MYSQL_PASSWORD\" -e 'SELECT 1' studio"], interval: 5s, timeout: 5s, retries: 40, start_period: 30s }
+    restart: unless-stopped
+
+networks:
+  outside:
+  database: { internal: true }
+  renderers: { internal: true }
+volumes:
+  files:
+  database:

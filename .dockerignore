@@ -16,3 +16,6 @@ app/.dart_tool
 app/android/.gradle
 *.mp4
 *.wav
+saas
+**/key.properties
+**/*.jks

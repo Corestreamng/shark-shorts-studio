@@ -185,7 +185,7 @@ final class Gateway
         if (($clean || $change) && $body !== '') {
             $j = json_decode($body, true);
             if (!is_array($j)) {
-                throw new HttpError(400, 'Invalid JSON');
+                throw new HttpError(400, 'The app sent something we could not read. Update the app and try again.');
             }
             $j = array_diff_key($j, array_flip($clean));
             $body = json_encode((object) ($change ? $change($user, $j) : $j));

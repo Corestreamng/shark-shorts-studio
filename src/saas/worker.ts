@@ -70,8 +70,8 @@ function wipe(home: string) {
   rmSync(home, { recursive: true, force: true });
   const stage = join(EXPLAINER, ".shark");
   if (UID) {
-    rmSync(stage, { recursive: true, force: true });
     mkdirSync(stage, { recursive: true });
+    for (const n of readdirSync(stage)) rmSync(join(stage, n), { recursive: true, force: true }); // the folder itself may be a mount
     own(stage);
     spawnSync("find", ["/tmp", "/dev/shm", "-mindepth", "1", "-uid", String(UID), "-delete"]);
   }
