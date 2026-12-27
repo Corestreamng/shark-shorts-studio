@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../api.dart';
 import '../main.dart';
 import '../screens/pace_card.dart' show kokoroLabel;
@@ -260,7 +261,7 @@ class _AccountFormState extends State<_AccountForm> {
     final devices = ((widget.data['devices'] as List?) ?? const []).cast<Json>();
     final hasPassword = user['hasPassword'] == true;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      TextField(controller: name, maxLength: 80, decoration: const InputDecoration(labelText: 'Your name')),
+      TextField(controller: name, inputFormatters: [LengthLimitingTextInputFormatter(80)], decoration: const InputDecoration(labelText: 'Your name')),
       Align(
         alignment: Alignment.centerLeft,
         child: FilledButton.tonal(

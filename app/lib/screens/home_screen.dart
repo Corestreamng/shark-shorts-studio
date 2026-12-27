@@ -117,7 +117,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     Row(
                       children: [
                         Expanded(child: Text('Your videos', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800))),
-                        Pill('${s.videoTotal} / ${s.videoCount}', color: AbyssalTokens.of(context).seafoam),
+                        Pill(s.videoTotal == s.videoCount ? '${s.videoCount}' : '${s.videoTotal} of ${s.videoCount}', color: AbyssalTokens.of(context).seafoam),
                       ],
                     ),
                     const SizedBox(height: 10),

@@ -337,7 +337,8 @@ class _PlayerState extends State<ClipPlayer> {
       final isStyleClip = widget.asset != null;
       return AspectRatio(
         aspectRatio: 9 / 16,
-        child: Padding(
+        child: Container(
+          decoration: BoxDecoration(color: const Color(0xFF0A1626), borderRadius: BorderRadius.circular(16)),
           padding: const EdgeInsets.all(10),
           child: FittedBox(fit: BoxFit.scaleDown, child: SizedBox(width: 220, child: Column(
             mainAxisSize: MainAxisSize.min,

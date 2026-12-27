@@ -234,7 +234,7 @@ class _PlanScreenState extends State<PlanScreen> {
     final waiting = a['switching'] as Json?;
     final problem = ai['keyError'] as String?;
     return Section(
-      title: own ? 'Your own AI: ${aiCompany(ai['provider'])}' : 'Our AI',
+      title: !own ? 'Our AI' : ai['provider'] == null ? 'Your own AI' : 'Your own AI: ${aiCompany(ai['provider'])}',
       help: own ? 'Your AI company bills you for the writing. We set no limit on it.' : 'Nothing to set up. The writing is included in your plan.',
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         if (own && problem != null)
