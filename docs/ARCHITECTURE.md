@@ -30,6 +30,8 @@
 ## One request, start to finish
 
 1. The app calls `/api/...` with its session. `Gateway.php` allows only a list of known requests and checks the plan's limits first.
+
+Every list (videos, storage, messages, receipts, devices and the admin lists) comes a page at a time; searching and filtering happen on the server. The video list is cut in `src/engine/list.ts`, so hosted and self-host behave the same. Asked without `page`, `/api/projects` still returns everything, for older apps.
 2. Short work (opening a project, editing a line) runs the engine once and answers. `src/saas/call.ts` is the way in.
 3. Long work becomes a row in `jobs`. The worker takes it, and the app asks for progress.
 4. When it ends, `Worker::settle` records AI tokens and counts the video. Work that failed on our side is recorded for admin but not charged to the customer.

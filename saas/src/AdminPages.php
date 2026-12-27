@@ -344,7 +344,7 @@ final class AdminPages
         $body .= '<h2>Jobs</h2>' . self::jobRows($rows) . $more . ($rows ? $all('jobs', 'Search and filter their jobs') : '');
         $from = 'usage_events WHERE user_id = ? AND created_at >= ? GROUP BY slug, source';
         [$rows, $more] = self::paged('slug, source, n, t, c', "(SELECT slug, source, COUNT(*) n, SUM(input_tokens + output_tokens) t, SUM(cost_micros) c FROM $from) x", [$id, $l['from']], 't DESC', 'up', 10);
-        $body .= '<h2>AI use this month, by project</h2>' . self::table(['Project', 'Paid by', '#Calls', '#Tokens', '#Cost'], array_map(fn ($r) => [self::e($r['slug'] ?: 'other'), $r['source'] === 'ours' ? 'Us' : 'Customer', $r['n'], number_format((int) $r['t']), self::usd($r['c'])], $rows)) . $more;
+        $body .= '<h2>AI use this month, by video</h2>' . self::table(['Video', 'Paid by', '#Calls', '#Tokens', '#Cost'], array_map(fn ($r) => [self::e($r['slug'] ?: 'other'), $r['source'] === 'ours' ? 'Us' : 'Customer', $r['n'], number_format((int) $r['t']), self::usd($r['c'])], $rows)) . $more;
         [$rows, $more] = self::paged('*', 'credits WHERE user_id = ?', [$id], 'id DESC', 'cp', 10);
         $body .= '<h2>Credits</h2>' . self::table(['When', '#Tokens', '#Videos', 'Why'], array_map(fn ($c) => [self::e($c['created_at']), number_format((int) $c['tokens']), (int) $c['videos'], self::e($c['reason'])], $rows), 'None.') . $more;
         [$rows, $more] = self::paged('*', 'notes WHERE user_id = ?', [$id], 'id DESC', 'np', 10);
@@ -358,7 +358,7 @@ final class AdminPages
 
     private static function jobRows(array $rows): string
     {
-        return self::table(['#', 'Customer', 'Project', 'Step', 'State', 'Created', '#Seconds', 'Problem'], array_map(fn ($j) => [
+        return self::table(['#', 'Customer', 'Video', 'Step', 'State', 'Created', '#Seconds', 'Problem'], array_map(fn ($j) => [
             '<a href="' . Admin::url("/admin/jobs/{$j['id']}") . "\">#{$j['id']}</a>", self::person((int) $j['user_id'], $j['email']), self::e($j['slug']), self::e($j['stage']), $j['state'] === 'error' ? '<span class="bad">failed</span>' : self::e($j['state']), self::e($j['created_at']),
             $j['started_at'] && $j['ended_at'] ? strtotime($j['ended_at']) - strtotime($j['started_at']) : '', self::e($j['error']),
         ], $rows));
@@ -379,7 +379,7 @@ final class AdminPages
             self::e($g['stage']), '<a href="' . Admin::url("/admin/jobs/{$g['last']}") . '">' . self::e($g['error'] ?: 'No reason given') . '</a>', $g['n'], $g['who'],
             self::form($me, 'retry-group', self::hid('stage', $g['stage']) . self::hid('error', $g['error']) . '<button class="plain">Start ' . ($g['n'] > 1 ? "all {$g['n']}" : 'it') . ' again</button>', true),
         ], $groups)) . '<h2>Every step</h2>' : '';
-        self::page($me, 'Jobs', $grouped . self::search('Email or project', ['state' => ['Any state', $states], 'stage' => ['Any step', array_combine($stages, $stages)]]) . self::jobRows($rows) . $more
+        self::page($me, 'Jobs', $grouped . self::search('Email or video', ['state' => ['Any state', $states], 'stage' => ['Any step', array_combine($stages, $stages)]]) . self::jobRows($rows) . $more
             . '<h2>How long steps took, last 7 days</h2>' . self::table(['Step', '#Finished', '#Average seconds', '#Longest'], array_map(fn ($r) => [self::e($r['stage']), $r['n'], round((float) $r['a']), $r['m']], $speed)));
     }
 
@@ -402,12 +402,12 @@ final class AdminPages
         [$rows, $more] = self::paged('*', "reports WHERE (email LIKE ? OR body LIKE ? OR slug LIKE ?)$state$kind", [$like, $like, $like], 'resolved, id DESC', 'p', 20);
         $body = '';
         foreach ($rows as $r) {
-            $body .= '<div class="box"><p><b>' . ($r['kind'] === 'report' ? 'Reported content' : 'Support') . '</b> from ' . self::person($r['user_id'] === null ? null : (int) $r['user_id'], $r['email']) . ' <span class="mute">' . self::e($r['created_at']) . ($r['slug'] !== '' ? ', project ' . self::e($r['slug']) : '') . '</span></p><p>' . nl2br(self::e($r['body'])) . '</p>'
+            $body .= '<div class="box"><p><b>' . ($r['kind'] === 'report' ? 'Reported content' : 'Support') . '</b> from ' . self::person($r['user_id'] === null ? null : (int) $r['user_id'], $r['email']) . ' <span class="mute">' . self::e($r['created_at']) . ($r['slug'] !== '' ? ', video ' . self::e($r['slug']) : '') . '</span></p><p>' . nl2br(self::e($r['body'])) . '</p>'
                 . ($r['details'] ? '<details><summary>What the app sent along</summary><pre>' . self::e($r['details']) . '</pre></details>' : '')
                 . ($r['reply'] ? '<p class="mute">We answered: ' . nl2br(self::e($r['reply'])) . '</p>' : '')
                 . ($r['resolved'] ? '<span class="ok">Done</span>' : ($r['email'] ? self::form($me, 'reply', self::hid('id', $r['id']) . '<textarea name="reply" required aria-label="Your answer" placeholder="Your answer. It is sent by email."></textarea><button>Send answer</button>') : '') . '<br>' . self::form($me, 'resolve', self::hid('id', $r['id']) . '<button class="plain">Mark done without an answer</button>')) . '</div>';
         }
-        self::page($me, 'Support', self::search('Email, words or project', ['state' => ['Answered or not', ['open' => 'Needs an answer', 'done' => 'Done']], 'kind' => ['Any kind', ['support' => 'Support', 'report' => 'Reported content']]]) . ($body ?: '<p class="mute">No messages match.</p>') . $more);
+        self::page($me, 'Support', self::search('Email, words or video', ['state' => ['Answered or not', ['open' => 'Needs an answer', 'done' => 'Done']], 'kind' => ['Any kind', ['support' => 'Support', 'report' => 'Reported content']]]) . ($body ?: '<p class="mute">No messages match.</p>') . $more);
     }
 
     private static function paymentRows(array $me, array $rows): string
