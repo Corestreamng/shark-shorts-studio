@@ -12,7 +12,8 @@ const { runStage } = await import("../src/engine/stages.ts");
 const { addNote, notesFor, setNoteDone, deleteNote } = await import("../src/engine/notes.ts");
 const { picturePrompts, picturesView, redrawScene, undoPicture, keepPrevious } = await import("../src/engine/pictures.ts");
 const { graphicPath } = await import("../src/pipeline/graphics.ts");
-const { assetFile, assetMetaPath, readScript } = await import("../src/engine/graph.ts");
+const { assetFile, assetMetaPath, nodeInputs, plan, readScript, record } = await import("../src/engine/graph.ts");
+const { loadVideoGuides } = await import("../src/engine/assets.ts");
 
 const slug = createProject({ format: "howto", topic: "per scene picture work", style: "bold-poster" });
 await runStage(openProject(slug), "script");
@@ -85,4 +86,41 @@ test("the user's wording for the post survives the kit being written again", asy
   assert.equal(readJson<any>(pr.p("out", "publish.json")).title, "My own title");
   editPublishKit(pr, { title: "" });
   assert.equal(readJson<any>(pr.p("out", "publish.json")).title, written);
+});
+
+const film = async (topic: string) => {
+  const pr = openProject(createProject({ format: "explainer", topic, style: "brushless-stator-cutaway" } as any));
+  await runStage(pr, "script", {});
+  return pr;
+};
+const kinds = (pr: any) => Object.values(picturesView(pr, readScript(pr)).scenes).map(s => s.kind);
+
+test("a film look with the user's own picture in it draws every other scene, and the video shows them", async () => {
+  const pr = await film("How brake rotors stay cool");
+  await runStage(pr, "voice", {});
+  await runStage(pr, "visuals", {});
+  assert.equal(picturesView(pr, readScript(pr)).filmReady, true);
+  const own = readScript(pr)!.scenes[1].id;
+  mkdirSync(pr.p("assets"), { recursive: true });
+  writeFileSync(pr.p("assets", `${own}.png`), Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64"));
+  writeFileSync(assetMetaPath(pr, own), JSON.stringify({ source: "upload" }));
+  assert.equal(picturesView(pr, readScript(pr)).film, false);
+  assert.ok(plan(pr).stale.some(id => id.startsWith("visual:")), "the other scenes still have to be drawn");
+  await runStage(pr, "visuals", {});
+  assert.deepEqual(kinds(pr).filter(k => k !== "drawn"), ["upload"]);
+  await runStage(pr, "compose", {});
+  assert.ok(readFileSync(pr.p("video", "index.html"), "utf8").includes(`${own}.png`), "the old film is not used any more");
+});
+
+test("a film look draws scenes the writer marked for a clip, and is not done before the film exists", async () => {
+  const pr = await film("How a kettle switches itself off");
+  const s = readScript(pr)!;
+  s.scenes[1].visual.mediaKind = "video";
+  writeFileSync(pr.p("script.json"), JSON.stringify(s));
+  for (const sc of s.scenes) record(pr, `visual:${sc.id}`, nodeInputs(pr, `visual:${sc.id}`));   // what older versions left behind
+  assert.equal(plan(pr).nodes.filter(n => n.kind === "visual" && n.status === "missing").length, s.scenes.length);
+  await runStage(pr, "visuals", {});
+  const v = picturesView(pr, readScript(pr));
+  assert.deepEqual([v.film, v.filmReady], [true, true]);
+  assert.deepEqual(loadVideoGuides(pr, readScript(pr)), {});
 });

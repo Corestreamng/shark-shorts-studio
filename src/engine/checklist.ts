@@ -13,7 +13,7 @@ import { assetFile, plan, readScript } from "./graph.ts";
 import { runDoctor } from "../lib/doctor.ts";
 import { paceOf } from "../pipeline/pace.ts";
 import { readJson } from "../lib/util.ts";
-import type { Project } from "../project.ts";
+import { effectiveVisualEngine, type Project } from "../project.ts";
 import type { Script, Timing } from "../types.ts";
 
 export type StepId = "script" | "voice" | "pictures" | "video" | "publish";
@@ -267,7 +267,7 @@ export function checklistFor(pr: Project, busy = false): Checklist {
     lookScore: look,
     hasDirection: existsSync(pr.p("direction.json")),
     usesCodeDrawing: pr.style?.graphics === "code",
-    missingVideoClips: script?.scenes.filter(sc => sc.visual.mediaKind === "video" && !assetFile(pr, sc.id)).length ?? 0,
+    missingVideoClips: effectiveVisualEngine(pr) === "film" ? 0 : script?.scenes.filter(sc => sc.visual.mediaKind === "video" && !assetFile(pr, sc.id)).length ?? 0,
     hasPublishKit: existsSync(pr.p("out", "publish.json")),
     busy,
   });

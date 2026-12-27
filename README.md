@@ -115,7 +115,7 @@ The QA gate also decodes real frames (every scene, plus frame 0 for the thumbnai
 
 The film styles are wrapped live from the MIT-licensed [doorlessai/explainer-video](https://github.com/doorlessai/explainer-video) repository instead of copying its scenes into this tree.
 `npm run setup` clones it into `~/.cache/doorlessai/explainer-video` and runs `npm install` there (override the location with `EXPLAINER_ROOT`); `npm run explainer:setup` does just that step.
-Each project in an explainer style is authored as one continuous `video/film.html` by your chosen script writer, using the explainer-video skill, the chosen style's `STYLE.md` and its reference demo as the quality bar.
+Each project in an explainer style is authored as one continuous `video/film.html` by your chosen script writer, using the explainer-video skill, the chosen style's `STYLE.md` and its reference demo as the quality bar. If you put your own picture or clip on a scene, the video is drawn scene by scene in that look instead, because a continuous film cannot show your file.
 It is linted and validated in headless Chrome for both 16:9 and 9:16 before rendering; the style's palette and typography still drive the pipeline theme, voice and prompts.
 
 The sample generator below is separate: it always uses the OpenAI-compatible endpoint in `.env`, with no fallback:

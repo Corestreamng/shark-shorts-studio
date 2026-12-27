@@ -37,9 +37,9 @@ export async function visualsStage(pr: Project, force = false) {
   }
   const provider = pr.config.providers.image;
   // Continuous template film mode: for any of the 132 upstream explainer-video `explainerExample` styles
-  // without pinned user photo/video overrides, generate ONE cohesive `video/film.html`.
-  const hasPinnedOverrides = script.scenes.some(sc => isPinnedAsset(assetSource(pr, sc.id)) || sc.visual.mediaKind === "video");
-  if (usesFilmMode(pr) && !hasPinnedOverrides) {
+  // generate ONE cohesive `video/film.html`. It covers scenes marked for a clip too. With a file of the user's own in it,
+  // the video is drawn scene by scene instead (`effectiveVisualEngine` decides).
+  if (usesFilmMode(pr)) {
     const timing = existsSync(pr.p("timing.json")) ? readJson<Timing>(pr.p("timing.json")) : null;
     const existingMeta = loadFilmMeta(pr);
     const inputsFresh = script.scenes.every(sc => isFresh(pr, `visual:${sc.id}`));

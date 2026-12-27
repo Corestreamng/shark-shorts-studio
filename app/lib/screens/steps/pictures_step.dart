@@ -72,6 +72,10 @@ class PicturesStep extends StatelessWidget {
     final pictures = p['pictures'] as Json?;
     final film = pictures?['film'] == true;
     final filmReady = film && pictures?['filmReady'] == true;
+    final views = [for (final sc in ((script?['scenes'] as List?) ?? const []).cast<Json>()) SceneArtView.of(s, sc)];
+    final allDrawn = !film && views.isNotEmpty && views.every((v) => v.kind != 'none' && !v.outdated && v.openNotes.isEmpty);
+    // The drawings move with the voice, so before there is one they can't be shown.
+    final waitsForVoice = allDrawn && p['timing'] == null && views.any((v) => v.kind == 'drawn');
     return ListView(padding: const EdgeInsets.only(bottom: 40), children: [
       Constrained(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         StepGuide(step: StepId.pictures, go: go, checklist: false),
@@ -87,6 +91,19 @@ class PicturesStep extends StatelessWidget {
             title: 'Your film is drawn',
             help: 'This look is one continuous film, so there are no separate pictures. You see it when you make the video.',
             child: FilledButton.icon(onPressed: () => go(StepId.video), icon: const Icon(Icons.arrow_forward, size: 18), label: const Text('Go to Video')),
+          ),
+        ] else if (allDrawn) ...[
+          const SizedBox(height: 12),
+          Section(
+            title: 'Your pictures are ready',
+            help: waitsForVoice
+                ? 'Every scene is drawn. The drawings move with the voice, so record the voice to see them.'
+                : 'Every scene has its picture. To change one, tap it below.',
+            child: FilledButton.icon(
+              onPressed: () => go(waitsForVoice ? StepId.voice : StepId.video),
+              icon: const Icon(Icons.arrow_forward, size: 18),
+              label: Text(waitsForVoice ? 'Go to Voice' : 'Go to Video'),
+            ),
           ),
         ] else if (script != null) ...[
           const SizedBox(height: 12),

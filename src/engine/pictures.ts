@@ -30,9 +30,8 @@ const sceneOf = (script: Script, sid: string) => {
   return sc;
 };
 
-/** A look that is one continuous film has no separate picture per scene, until the user supplies one. */
-const isFilm = (pr: Project, script: Script) =>
-  effectiveVisualEngine(pr) === "film" && !script.scenes.some(s => isPinnedAsset(assetSource(pr, s.id)));
+/** A look that is one continuous film has no separate picture per scene. */
+const isFilm = (pr: Project) => effectiveVisualEngine(pr) === "film";
 
 // ---------- previews
 
@@ -53,7 +52,7 @@ export function previewPath(pr: Project, sid: string): string | null {
 export async function captureStills(pr: Project, ids?: string[]): Promise<number> {
   const script = scriptOf(pr);
   const tj = pr.p("timing.json"), hf = hyperframesCmd();
-  if (!hf || !existsSync(tj) || !existsSync(pr.p("audio", "mix.m4a")) || isFilm(pr, script)) return 0;
+  if (!hf || !existsSync(tj) || !existsSync(pr.p("audio", "mix.m4a")) || isFilm(pr)) return 0;
   const timing = readJson<Timing>(tj);
   if (timing.scenes.length !== script.scenes.length) return 0;
   const want = (ids ?? script.scenes.map(s => s.id))
@@ -131,7 +130,7 @@ export interface RedrawOptions { instruction?: string; fresh?: boolean }
 export async function redrawScene(pr: Project, sid: string, o: RedrawOptions = {}) {
   const script = scriptOf(pr);
   const sc = sceneOf(script, sid);
-  if (isFilm(pr, script)) throw new Error("This look is one continuous film, so scenes can't be redrawn one at a time. Pick another look, or upload your own picture for this scene.");
+  if (isFilm(pr)) throw new Error("This look is one continuous film, so scenes can't be redrawn one at a time. Pick another look, or upload your own picture for this scene.");
   if (sc.visual.mediaKind === "video") throw new Error("This scene needs a video clip, which the app can't draw. Copy the prompt, make the clip, and upload it.");
   const open = changeList(pr, sid);
   const extra = o.instruction?.trim();
@@ -233,5 +232,5 @@ export function picturesView(pr: Project, script: Script | null) {
       previewOld: !!preview && changed > mtime(preview),
     };
   }
-  return { engine, film: isFilm(pr, script), filmReady: existsSync(filmHtmlPath(pr)) && !stale.size, imageAI: hasConfiguredImageGenerator(pr.config.providers.image), scenes };
+  return { engine, film: isFilm(pr), filmReady: existsSync(filmHtmlPath(pr)) && !stale.size, imageAI: hasConfiguredImageGenerator(pr.config.providers.image), scenes };
 }

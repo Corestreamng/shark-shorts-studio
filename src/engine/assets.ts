@@ -11,7 +11,7 @@ import { readJson, run, writeJson } from "../lib/util.ts";
 import { assetFile, assetMetaPath } from "./graph.ts";
 import { extractStyleGrammar } from "../styles/grammar.ts";
 import { hasConfiguredImageGenerator } from "../providers/image.ts";
-import type { Brief, Project } from "../project.ts";
+import { effectiveVisualEngine, type Brief, type Project } from "../project.ts";
 import type { ArtStyle } from "../styles.ts";
 import type { FormatConfig, Scene, Script } from "../types.ts";
 
@@ -182,6 +182,7 @@ export const videoGuidePath = (pr: Project, sceneId: string) => pr.p("assets", `
 export function saveVideoGuide(pr: Project, guide: VideoGuide) { writeJson(videoGuidePath(pr, guide.sceneId), guide); }
 export function loadVideoGuides(pr: Project, script: Script | null): Record<string, VideoGuide> {
   const out: Record<string, VideoGuide> = {};
+  if (effectiveVisualEngine(pr) === "film") return out;   // the film covers every scene
   for (const sc of script?.scenes ?? []) {
     const p = videoGuidePath(pr, sc.id);
     if (existsSync(p)) out[sc.id] = readJson<VideoGuide>(p);

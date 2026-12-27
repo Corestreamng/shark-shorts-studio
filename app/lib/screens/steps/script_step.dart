@@ -113,7 +113,6 @@ class _ScriptStepState extends State<ScriptStep> {
     sceneLines.clear();
     server = jsonDecode(jsonEncode(script)) as Json;
     sig = jsonEncode(script);
-    _serverStrippedSig = jsonEncode(_stripNulls(server!));
     final cast = ((script['cast'] as List?) ?? []).cast<Json>();
     for (final ch in cast) {
       final cid = '${ch['id']}';
@@ -153,6 +152,8 @@ class _ScriptStepState extends State<ScriptStep> {
         ];
       }
     }
+    // Compare with what this editor would send, so tidying it does (a trimmed space, a filled-in default) is never "unsaved".
+    _serverStrippedSig = jsonEncode(_stripNulls(_draft()));
   }
 
   void _syncSceneNarration(String id) {

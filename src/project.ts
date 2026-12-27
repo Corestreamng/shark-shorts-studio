@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { kokoroFiles } from "./lib/paths.ts";
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { ROOT, readJson, WORK } from "./lib/util.ts";
 import { FORMAT_IDS, type ConversationOptions, type FormatConfig, type FormatId, type NarrativeMode, type StudioConfig, type VisualEngine } from "./types.ts";
 import { loadArtStyle, loadDramaStyle, resolveStyleOptions, usesDramaStyle, type ArtStyle, type DramaStyle, type StyleOptions } from "./styles.ts";
@@ -46,8 +46,30 @@ export interface Brief {
   createdAt?: string;
 }
 
-/** Resolve which visual engine renders this project ("film" | "scenes" | "images"). */
+/** True when a scene of this video shows the user's own picture or clip (a file with no note of its source is theirs too). */
+function hasOwnFiles(pr: Project): boolean {
+  const dir = pr.p("assets");
+  if (!existsSync(dir)) return false;
+  const files = readdirSync(dir).map(f => /^(.+)\.(png|jpe?g|webp|gif|mp4|mov|webm)$/i.exec(f)?.[1]).filter(id => id !== undefined);
+  if (!files.length || !existsSync(pr.p("script.json"))) return false;
+  const scenes = new Set(readJson<{ scenes?: { id: string }[] }>(pr.p("script.json")).scenes?.map(s => s.id));
+  return files.some(id => {
+    if (!scenes.has(id)) return false;
+    const meta = pr.p("assets", `${id}.meta.json`);
+    return !existsSync(meta) || readJson<{ source: string }>(meta).source !== "generated";
+  });
+}
+
+/**
+ * Resolve which visual engine renders this project ("film" | "scenes" | "images").
+ * One continuous film cannot show the user's own files, so with one of those in it the other scenes are drawn one by one.
+ */
 export function effectiveVisualEngine(pr: Project): "film" | "scenes" | "images" {
+  const engine = styleEngine(pr);
+  return engine === "film" && pr.style?.graphics === "code" && hasOwnFiles(pr) ? "scenes" : engine;
+}
+
+function styleEngine(pr: Project): "film" | "scenes" | "images" {
   const pref = pr.visualEngine ?? "auto";
   if (pref === "scenes" && pr.style?.graphics === "code") return "scenes";
   if (pref === "film" && pr.style?.explainerExample) return "film";

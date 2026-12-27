@@ -7,7 +7,7 @@ import { copyFileSync, existsSync, mkdirSync, writeFileSync, readdirSync } from 
 import { extname, join } from "node:path";
 import { ROOT, ensureDir, escapeHtml, log, readJson, round, writeJson } from "../lib/util.ts";
 import { findAsset } from "../providers/image.ts";
-import { assetSource, isFresh, isPinnedAsset, nodeInputs, record } from "../engine/graph.ts";
+import { isFresh, nodeInputs, record } from "../engine/graph.ts";
 import type { Project } from "../project.ts";
 import type { Script, Timing, Word } from "../types.ts";
 
@@ -150,8 +150,7 @@ export function composeStage(pr: Project, force = false) {
   const script = readJson<Script>(pr.p("script.json"));
   const timing = readJson<Timing>(pr.p("timing.json"));
   // Continuous template film mode: sync exact Kokoro timestamps & captions into video/film.html.
-  // A scene the user supplied their own file for switches the video to scene-by-scene, so the film would hide it.
-  if (usesFilmMode(pr) && existsSync(filmHtmlPath(pr)) && !script.scenes.some(sc => isPinnedAsset(assetSource(pr, sc.id)))) {
+  if (usesFilmMode(pr) && existsSync(filmHtmlPath(pr))) {
     const vdir = ensureDir(pr.p("video"));
     const adir = ensureDir(join(vdir, "assets"));
     if (existsSync(pr.p("audio", "mix.m4a"))) copyFileSync(pr.p("audio", "mix.m4a"), join(adir, "mix.m4a"));

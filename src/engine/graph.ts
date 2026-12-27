@@ -245,6 +245,7 @@ export function plan(pr: Project): Plan {
       const out = nodeOutput(pr, id);
       const cur = nodeInputs(pr, id);
       if (!rec) { n.status = "missing"; n.reasons.push("Not built yet."); }
+      else if (kind === "visual" && effectiveVisualEngine(pr) === "film" && !existsSync(pr.p("video", "film.html"))) { n.status = "missing"; n.reasons.push("The film is not drawn yet."); }
       else if (out === "missing" && !(kind === "visual")) { n.status = "missing"; n.reasons.push("Output file is gone."); }
       else {
         for (const k of Object.keys({ ...rec.inputs, ...cur })) if (rec.inputs[k] !== cur[k]) n.changed.push(k);

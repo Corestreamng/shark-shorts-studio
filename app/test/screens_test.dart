@@ -762,6 +762,37 @@ void main() {
       expect(t.takeException(), isNull);
     });
 
+    testWidgets('finished pictures say so and lead on, instead of a button that does nothing at $size', (t) async {
+      final s = seeded();
+      final ids = [for (final sc in ((s.project!['script'] as Json)['scenes'] as List).cast<Json>()) '${sc['id']}'];
+      Json drawn() => {'kind': 'drawn', 'canUndo': false, 'outdated': false, 'previewOld': false, 'notes': []};
+      s.project = {...s.project!, 'pictures': {'engine': 'scenes', 'film': false, 'imageAI': false, 'scenes': {for (final id in ids) id: drawn()}}};
+      StepId? went;
+      await pumpAt(t, size, () => Scaffold(body: PicturesStep(go: (x) => went = x)), s);
+      expect(find.text('Your pictures are ready'), findsOneWidget);
+      await t.tap(find.text('Go to Video'));
+      expect(went, StepId.video);
+      s.project = {...s.project!, 'timing': null};
+      await pumpAt(t, size, () => Scaffold(key: UniqueKey(), body: PicturesStep(go: (x) => went = x)), s);
+      await t.tap(find.text('Go to Voice'));
+      expect(went, StepId.voice);
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('a script nobody touched is never saved again at $size', (t) async {
+      final s = seeded();
+      final script = jsonDecode(jsonEncode(s.project!['script'])) as Json;
+      final first = ((script['scenes'] as List).first as Json);
+      first['narration'] = '${first['narration']} ';
+      (first['visual'] as Json)..remove('motion')..['uses'] = <String>[];
+      script['title'] = ' ${script['title']}';
+      s.project = {...s.project!, 'script': script};
+      await pumpAt(t, size, () => const ProjectScreen(), s);
+      expect(s.hasEdits, isNotNull);
+      expect(s.hasEdits!(), isFalse);
+      expect(t.takeException(), isNull);
+    });
+
     testWidgets('a scene opens in its own studio with comments, redraw, undo and full instructions at $size', (t) async {
       final s = seeded()..proMode = true;
       s.project = {
