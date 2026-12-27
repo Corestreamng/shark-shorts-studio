@@ -25,7 +25,7 @@ test("every studio setting is in .env.example", () => {
   // From the system, set by the program for itself, or old names that still work.
   const internal = new Set(("CI PATH HOME APPDATA LOCALAPPDATA PROGRAMFILES XDG_DATA_HOME CHROME_PATH CHROME_BIN GOOGLE_API_KEY SHORTS_STUDIO_DATA SHORTS_STUDIO_REPO "
     + "SHARK_SHORTS_STUDIO_HOME SHARK_SHORTS_STUDIO_RUNTIME SHARK_SHORTS_STUDIO_CLI STUDIO_IN_CONTAINER STUDIO_SOCKET STUDIO_USAGE_FILE STUDIO_WEB_PROXY STUDIO_WATERMARK STUDIO_MAX_SECONDS "
-    + "GEMINI_BASE_URL ANTHROPIC_BASE_URL").split(" "));
+    + "GEMINI_BASE_URL ANTHROPIC_BASE_URL PRODUCER_ENABLE_STREAMING_ENCODE").split(" "));
   const code = under("src", /\.ts$/).filter(f => !/[\\/]saas[\\/]/.test(f)).map(read).join("\n");
   const used = names(code, /process\.env\.([A-Z][A-Z0-9_]+)/g), have = example(".env.example");
   assert.deepEqual([...used].filter(v => !have.has(v) && !internal.has(v)), [], "in the code, not in .env.example");
