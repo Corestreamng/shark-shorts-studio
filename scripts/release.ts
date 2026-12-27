@@ -64,9 +64,9 @@ if (!packOnly) {
   console.log("Tests");
   await all([
     step("engine tests", "npm", ["test"]),
-    step("website tests", "bash", ["saas/tests/run.sh"]),
     step("app tests", "bash", ["-c", "flutter pub get && flutter analyze && flutter test"], join(ROOT, "app")),
   ]);
+  await all([step("website tests", "bash", ["saas/tests/run.sh"])]); // on its own: it starts a database and makes videos
   console.log("Apps");
   await all([step("web app", "bash", ["scripts/build-saas.sh", url, "web"])]);
   if (android) {
