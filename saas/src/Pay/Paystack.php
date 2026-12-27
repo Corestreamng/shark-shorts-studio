@@ -73,6 +73,11 @@ final class Paystack implements Provider
     public function check(string $reference): array
     {
         $r = $this->call('GET', '/transaction/verify/' . rawurlencode($reference));
+        // "abandoned" only means not paid yet: a bank transfer can arrive after the customer has left the page. It stays
+        // waiting, and is checked again until the day is over.
+        if (($r['data']['status'] ?? '') === 'abandoned') {
+            $r['data']['status'] = 'pending';
+        }
         // Not known there: the customer never opened the page.
         return $r['status'] ? $this->result($r) : ['status' => 'pending', 'amount' => 0, 'currency' => '', 'live' => $this->live, 'ref' => null, 'card' => null, 'error' => $r['message']];
     }

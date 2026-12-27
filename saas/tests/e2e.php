@@ -181,6 +181,10 @@ $hook = function (array $body, string $key = 'sk_test_abc') use ($base) {
 $r = $buy(['plan' => 'ours-creator', 'period' => 'month', 'currency' => 'NGN'], $B['token']);
 $ref = $r['json']['reference'] ?? '';
 check($r['status'] === 200 && str_starts_with($r['json']['url'], 'https://checkout.example/') && fake('/_state')['tx'][$ref]['amount'] === 450000, 'checkout opens at the right amount', $r['json']);
+fake('/_set', ['tx' => [$ref => ['status' => 'abandoned']]]);
+$r = req('GET', "/billing/return?reference=$ref", headers: ['Accept: text/html']);
+check(str_contains($r['body'], 'not received the payment yet') && $pdo->query("SELECT status FROM payments WHERE reference = '$ref'")->fetchColumn() === 'pending', 'a checkout not paid yet stays waiting, so a late transfer still counts');
+fake('/_set', ['tx' => [$ref => ['status' => 'pending']]]);
 check($hook(['event' => 'charge.success', 'data' => ['reference' => $ref]], 'wrong') === 401, 'a message with a bad signature is refused');
 check($hook(['event' => 'charge.success', 'data' => ['reference' => $ref]]) === 200 && $plan($B['token'])['plan']['free'], 'a signed message alone does not switch a plan on: the bank is asked');
 fake('/_set', ['tx' => [$ref => ['status' => 'success']]]);

@@ -286,7 +286,7 @@ final class Site
         $back = '<p><a class="button" href="' . self::to('/app/') . '">Back to the studio</a></p>';
         match ($p['status'] ?? '') {
             'paid' => self::simple('Thank you, payment received', '<p>' . Http::e($p['description']) . ' is active now. We emailed your receipt.</p>' . $back),
-            'pending' => self::simple('We are waiting for your bank', '<p>Transfers can take a few minutes. We will email you when the payment arrives and switch everything on by itself.</p>' . $back),
+            'pending' => self::simple('We have not received the payment yet', '<p>A bank transfer can take a few minutes. When it arrives we switch everything on and email you.</p><p>If you did not pay, you were not charged, and you can start again from the studio.</p>' . $back),
             default => self::simple('The payment did not go through', '<p>You were not charged, or your bank is sending the money back. Try again, or use another card.</p>' . $back, 402),
         };
     }
