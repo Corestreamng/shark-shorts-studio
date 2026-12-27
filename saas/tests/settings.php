@@ -155,4 +155,29 @@ $pdo->exec("UPDATE subscriptions SET provider = 'google' WHERE status <> 'ended'
 $r = req('GET', '/account/switch?to=own', token: $T);
 check($r['status'] === 409 && str_contains($r['json']['error'], 'Google Play'), 'a store plan is cancelled there first', $r['json']);
 
+echo "every call the app can make is one the service answers\n";
+$C = signup('c@example.com')['token'];
+$slug = req('POST', '/api/projects', ['format' => 'howto', 'topic' => 'Every button'], $C)['json']['slug'];
+// Only the self-host app shows the screens that make these.
+$selfHost = ['/settings/keys', '/settings/test-llm', '/settings/models', '/cli', '/resources', '/settings/install-voice', '/assets-folder', '/assets/import'];
+preg_match_all("/_send\('([A-Z]+)', '([^'{]+)/", file_get_contents(__DIR__ . '/../../app/lib/api.dart'), $calls, PREG_SET_ORDER);
+$checked = 0;
+foreach ($calls as [, $method, $path]) {
+    $path = preg_replace('/\$qs\b|\$$/', '', strtr($path, ['$slug' => $slug, '$rev' => '1', '$scene' => 's1', '$id' => 'abc']));
+    foreach ($selfHost as $only) {
+        if (str_contains($path, $only)) {
+            continue 2;
+        }
+    }
+    $r = req($method, "/api$path", $method === 'GET' || $method === 'DELETE' ? null : ['x' => 1], $C);
+    check(($r['json']['error'] ?? '') !== 'Not available', "allowed: $method $path", $r['json']);
+    $checked++;
+}
+check($checked > 40, 'the app\'s calls were found', $checked);
+preg_match_all("/(?:runStage\(context, |'stage': )'([a-z]+)'/", implode('', array_map('file_get_contents', array_merge(glob(__DIR__ . '/../../app/lib/screens/*.dart'), glob(__DIR__ . '/../../app/lib/screens/steps/*.dart')))), $stages);
+foreach (array_unique($stages[1]) as $stage) {
+    check((req('POST', "/api/projects/$slug/run", ['stage' => $stage], $C)['json']['error'] ?? '') !== 'Not available', "allowed stage: $stage");
+    req('DELETE', "/api/projects/$slug/job", token: $C);
+}
+
 finish();

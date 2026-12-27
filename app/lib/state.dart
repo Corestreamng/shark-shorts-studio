@@ -282,10 +282,28 @@ class AppState extends ChangeNotifier {
 
   bool _polling = false;
 
+  /// While something is being made, take what already exists, so the preview fills in as it goes.
+  /// The script being edited is never replaced under the person's hands.
+  Future<void> _peek() async {
+    final at = slug;
+    try {
+      final next = await api!.project(at!);
+      if (slug != at || project == null) return;
+      project = {
+        ...project!,
+        for (final k in const ['frames', 'assets', 'timing', 'pictures', 'videoGuides', 'plan', 'hasVideo', 'upToDate']) if (next.containsKey(k)) k: next[k],
+        if (project!['script'] == null) 'script': next['script'],
+      };
+      notifyListeners();
+    } on ApiException {
+      // the next look will do
+    }
+  }
+
   void _startPolling() {
     _poll?.cancel();
     _polling = false;
-    var fails = 0;
+    var fails = 0, ticks = 0;
     _poll = Timer.periodic(const Duration(milliseconds: 1200), (t) async {
       if (_polling) return; // in-flight guard — skip overlapping tick
       _polling = true;
@@ -294,6 +312,7 @@ class AppState extends ChangeNotifier {
         fails = 0;
         job = j;
         notifyListeners();
+        if (j != null && j['state'] == 'running' && ++ticks % 4 == 0) await _peek();
         if (j == null || j['state'] != 'running') {
           t.cancel();
           mediaVersion++;

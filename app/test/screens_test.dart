@@ -71,6 +71,26 @@ void main() {
     });
   }
 
+  testWidgets('the video so far stays beside the step on a wide screen', (t) async {
+    await pumpAt(t, const Size(1280, 800), () => const ProjectScreen(), seeded());
+    expect(find.text('Your video so far'), findsOneWidget);
+    expect(find.textContaining('Scene 1 of 6'), findsOneWidget);
+    await t.tap(find.byTooltip('Next scene'));
+    await t.pump();
+    expect(find.textContaining('Scene 2 of 6'), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('on a phone the preview is one line that opens', (t) async {
+    await pumpAt(t, const Size(390, 844), () => const ProjectScreen(), seeded());
+    expect(find.text('Your video so far'), findsOneWidget);
+    expect(find.byTooltip('Next scene'), findsNothing);
+    await t.tap(find.text('Your video so far'));
+    await t.pump(const Duration(milliseconds: 500));
+    expect(find.byTooltip('Next scene'), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+
   for (final size in const [Size(390, 844), Size(1280, 800)]) {
     testWidgets('simple mode shows the words first and no expert tools at $size', (t) async {
       await pumpAt(t, size, () => const ProjectScreen(), seeded());

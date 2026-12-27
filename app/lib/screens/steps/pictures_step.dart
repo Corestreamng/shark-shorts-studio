@@ -89,7 +89,7 @@ class PicturesStep extends StatelessWidget {
           const SizedBox(height: 12),
           Section(
             title: 'Your film is drawn',
-            help: 'This look is one continuous film, so there are no separate pictures. You see it when you make the video.',
+            help: 'This look is one continuous film. Below is a frame from each scene, and you see it move when you make the video.',
             child: FilledButton.icon(onPressed: () => go(StepId.video), icon: const Icon(Icons.arrow_forward, size: 18), label: const Text('Go to Video')),
           ),
         ] else if (allDrawn) ...[
@@ -318,12 +318,13 @@ class _SceneGrid extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = Scope.of(context);
     final views = [for (final sc in (script['scenes'] as List).cast<Json>()) SceneArtView.of(s, sc)];
+    final film = s.project?['pictures']?['film'] == true;
     final mine = views.where((v) => v.mine).length;
     final made = views.where((v) => v.kind == 'drawn' || v.kind == 'generated').length;
-    final empty = s.project?['pictures']?['film'] == true ? 0 : views.length - mine - made;
+    final empty = film ? 0 : views.length - mine - made;
     final outdated = views.where((v) => v.outdated).length;
     final comments = views.fold<int>(0, (n, v) => n + v.openNotes.length);
-    final missingPreview = views.any((v) => v.kind == 'drawn' && (v.previewUrl == null || v.previewOld));
+    final missingPreview = views.any((v) => (v.kind == 'drawn' || (film && v.kind == 'none' && s.project?['pictures']?['filmReady'] == true)) && (v.previewUrl == null || v.previewOld));
     final voiced = s.project?['timing'] != null;
     return LayoutBuilder(builder: (c, box) {
       final cols = box.maxWidth > 640 ? 3 : 2;

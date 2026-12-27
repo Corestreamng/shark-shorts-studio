@@ -110,7 +110,9 @@ class ScenePicture extends StatelessWidget {
       return net(view.assetUrl);
     }
     // Without a drawing, an old video frame only shows a stand-in, so say what is missing instead.
-    return view.kind == 'drawn' && view.previewUrl != null ? net(view.previewUrl!) : fallback();
+    // A scene of a continuous film is shown by a frame of the film itself.
+    final film = (Scope.of(context).project?['pictures'] as Json?)?['film'] == true;
+    return (view.kind == 'drawn' || film) && view.previewUrl != null ? net(view.previewUrl!) : fallback();
   }
 }
 

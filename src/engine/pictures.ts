@@ -2,7 +2,7 @@
  * Working on one scene's picture: what it is, the full prompt for it, redraw it with comments, undo the last change,
  * and a quick still so the change can be seen without making the video.
  */
-import { copyFileSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, extname, join } from "node:path";
 import { log, readJson, round, run, runAsync } from "../lib/util.ts";
 import { hyperframesCmd } from "../lib/paths.ts";
@@ -15,7 +15,9 @@ import { buildImagePrompt } from "../pipeline/prompts.ts";
 import { generateGraphic, graphicPath, graphicPrompt, loadGraphic } from "../pipeline/graphics.ts";
 import { directStage, loadDirection } from "../pipeline/direction.ts";
 import { composeStage } from "../pipeline/compose.ts";
-import { filmHtmlPath } from "../pipeline/film.ts";
+import { buildFilmData, filmHtmlPath, refreshFilmTiming } from "../pipeline/film.ts";
+import { ensureExplainerRepo, stageSceneHtml } from "../explainer/repo.ts";
+import { capturePoster } from "../explainer/runtime.ts";
 import { parseSnapshot } from "../pipeline/look.ts";
 import type { Script, Timing } from "../types.ts";
 
@@ -52,7 +54,9 @@ export function previewPath(pr: Project, sid: string): string | null {
 export async function captureStills(pr: Project, ids?: string[]): Promise<number> {
   const script = scriptOf(pr);
   const tj = pr.p("timing.json"), hf = hyperframesCmd();
-  if (!hf || !existsSync(tj) || !existsSync(pr.p("audio", "mix.m4a")) || isFilm(pr)) return 0;
+  if (!existsSync(tj) || !existsSync(pr.p("audio", "mix.m4a"))) return 0;
+  if (isFilm(pr)) return captureFilmStills(pr, script, readJson<Timing>(tj), ids);
+  if (!hf) return 0;
   const timing = readJson<Timing>(tj);
   if (timing.scenes.length !== script.scenes.length) return 0;
   const want = (ids ?? script.scenes.map(s => s.id))
@@ -84,6 +88,36 @@ export async function captureStills(pr: Project, ids?: string[]): Promise<number
   } finally {
     rmSync(raw, { recursive: true, force: true });
   }
+}
+
+/** A continuous film has no picture per scene, so take a frame of the film in the middle of each one. */
+async function captureFilmStills(pr: Project, script: Script, timing: Timing, ids?: string[]): Promise<number> {
+  const film = filmHtmlPath(pr);
+  if (!existsSync(film) || timing.scenes.length !== script.scenes.length) return 0;
+  const drawn = mtime(film);
+  const want = (ids ?? script.scenes.map(s => s.id)).filter(id => ids || mtime(previewPath(pr, id) ?? "") < drawn);
+  if (!want.length) return 0;
+  const raw = pr.p("out", "stills", "raw");
+  let n = 0;
+  try {
+    mkdirSync(raw, { recursive: true });
+    refreshFilmTiming(pr);
+    const data = buildFilmData(pr, script, timing);
+    const root = await ensureExplainerRepo();
+    const staged = stageSceneHtml(root, `stills-${pr.slug}`, readFileSync(film, "utf8"));
+    for (const id of want) {
+      const t = timing.scenes[script.scenes.findIndex(s => s.id === id)];
+      const png = join(raw, `${id}.png`);
+      await capturePoster({ root, targetAbs: staged.absPath, aspect: data.aspect, time: Math.max(0.05, Math.min(t.start + t.duration * 0.6, data.duration - 0.05)), outPng: png, scale: 0.5, timeoutMs: 180_000 });
+      run("ffmpeg", ["-v", "error", "-y", "-i", png, "-vf", "scale=540:-1", "-q:v", "4", stillPath(pr, id)]);
+      n++;
+    }
+  } catch (e: any) {
+    log.warn(`preview picture not made (${String(e?.message ?? e).slice(0, 200)}); it will appear when you make the video`);
+  } finally {
+    rmSync(raw, { recursive: true, force: true });
+  }
+  return n;
 }
 
 // ---------- one level of undo

@@ -148,7 +148,7 @@ class _NewVideoFormState extends State<_NewVideoForm> {
       _pick('Speed', speed, {1.15: 'Slower', 1.0: 'Natural', 0.88: 'Faster'}, (v) => speed = v),
       _pick('Look', look, {'': 'The one that suits the idea', for (final s in looks) '${s['id']}': '${s['label']}'}, (v) => look = v),
       _pick('Length', length, {0: 'Usual', for (final s in const [30, 45, 60, 90, 120]) if (s <= max) s: lengthOf(s)}, (v) => length = v),
-      _pick('Presenter', presenter, {'': 'The usual', 'none': 'No presenter', for (final p in people) '${p['id']}': '${p['label']}'.split(' — ').first}, (v) => presenter = v),
+      _pick('Presenter', presenter, {'': 'The usual', 'none': 'No presenter', for (final p in people) '${p['id']}': '${p['label']}'.split(' \u2014 ').first}, (v) => presenter = v),
       const SizedBox(height: 6),
       Text('Your channel', style: t.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
       const SizedBox(height: 10),

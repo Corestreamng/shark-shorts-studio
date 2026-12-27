@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -44,6 +45,27 @@ AppState state() {
 }
 
 void main() {
+  for (final (name, size, open) in const [('phone', Size(390, 844), false), ('phone_open', Size(390, 844), true), ('desktop', Size(1280, 800), false)]) {
+    testWidgets('video so far looks right: $name', skip: Platform.environment['VISUAL'] != '1', (t) async {
+      await loadFonts();
+      t.view.physicalSize = size;
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      final s = AppState()..api = Api('http://127.0.0.1:1', 't');
+      s.health = jsonDecode(File('test/fixtures/health.json').readAsStringSync()) as Json;
+      s.project = jsonDecode(File('test/fixtures/project.json').readAsStringSync()) as Json;
+      s.slug = '${s.project!['slug']}';
+      final theme = AbyssalTheme.build(Brightness.dark);
+      await t.pumpWidget(Scope(state: s, child: MaterialApp(debugShowCheckedModeBanner: false, theme: theme.copyWith(textTheme: theme.textTheme.apply(fontFamily: 'Roboto')), home: const ProjectScreen())));
+      await t.pump(const Duration(milliseconds: 400));
+      if (open) {
+        await t.tap(find.text('Your video so far'));
+        await t.pump();
+        await t.pump(const Duration(seconds: 1));
+      }
+      await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/sofar_$name.png'));
+    });
+  }
   // Opt-in: writes PNGs for a person to look at. Run with VISUAL=1.
   final enabled = Platform.environment['VISUAL'] == '1';
   for (final (name, size) in const [('phone', Size(390, 844)), ('desktop', Size(1280, 800))]) {

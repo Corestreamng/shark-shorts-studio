@@ -11,6 +11,7 @@ import '../main.dart';
 import '../state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import 'so_far.dart';
 import 'step_guide.dart';
 import 'steps/script_step.dart';
 import 'steps/voice_step.dart';
@@ -50,6 +51,9 @@ String stepStatus(List<Json> nodes, Json? qa, StepId s) {
       return agg(of({'qa', 'meta'})) == 'done' && qaOk ? (hasWarn ? 'warn' : 'done') : (agg(of({'qa', 'meta'})) == 'done' ? 'stale' : 'todo');
   }
 }
+
+/// From this width the preview sits beside the step.
+const kPreviewBeside = 1100.0;
 
 class ProjectScreen extends StatefulWidget {
   const ProjectScreen({super.key});
@@ -148,6 +152,8 @@ class _ProjectScreenState extends State<ProjectScreen> {
               VideoStep(go: go),
               PublishStep(go: go),
             ])),
+            // What has been made so far, always in reach: beside the step when there is room, else here.
+            if (MediaQuery.sizeOf(context).width < kPreviewBeside) SoFarStrip(step: step, go: go),
             StepFooter(step: step, go: go),
           ]);
 
@@ -220,6 +226,10 @@ class _ProjectScreenState extends State<ProjectScreen> {
               SizedBox(width: 248, child: _Sidebar(step: step, statuses: statuses, onTap: go)),
               const VerticalDivider(width: 1),
               Expanded(child: body),
+              if (p != null && MediaQuery.sizeOf(context).width >= kPreviewBeside) ...[
+                const VerticalDivider(width: 1),
+                SizedBox(width: 300, child: SingleChildScrollView(padding: const EdgeInsets.all(16), child: SoFar(step: step, go: go))),
+              ],
             ]),
           ),
         ),
