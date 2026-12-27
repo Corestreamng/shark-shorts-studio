@@ -454,7 +454,7 @@ final class AdminPages
             }
             return self::form($me, 'plan', self::hid('id', $id) . $in('name', 'Name', $p['name'], 16) . $in('blurb', 'One line about it', $p['blurb'], 50) . $in('sort', 'Order', $p['sort'], 3) . ($id ? '' : '<label class="in">Family<br>' . self::select('family', ['ours' => 'With our AI', 'own' => 'Bring your own AI'], 'ours') . '</label>')
                 . '<br>' . $in('videos', 'Videos a month (empty: no cap)', $p['videos'], 6) . $in('tokens', 'Tokens a month (empty: no cap)', $p['tokens'], 12) . $in('max_seconds', 'Longest video, seconds', $p['max_seconds'], 5) . '<br>'
-                . $in('storage_mb', 'Space, MB', $p['storage_mb'], 7) . $in('projects', 'Projects', $p['projects'], 5) . $in('retention_days', 'Days videos are kept', $p['retention_days'], 5) . $in('priority', 'Place in the queue (higher goes first)', $p['priority'], 4) . $box('watermark', 'Credit line on videos', (bool) $p['watermark'])
+                . $in('storage_mb', 'Space, MB', $p['storage_mb'], 7) . $in('projects', 'Videos they can keep', $p['projects'], 5) . $in('retention_days', 'Days videos are kept', $p['retention_days'], 5) . $in('priority', 'Place in the queue (higher goes first)', $p['priority'], 4) . $box('watermark', 'Credit line on videos', (bool) $p['watermark'])
                 . ($free ? '' : '<br>' . $price('plan', $id, ['month', 'year']) . "<details><summary>App store products</summary>$stores</details>") . '<br>' . $box('active', $free ? 'Shown on the pricing page' : 'On sale', (bool) $p['active']) . '<button>Save</button>');
         };
         $body = '<p>A paid plan appears on the pricing page once it is on sale and has a price in a currency you take. Empty price: not offered in that currency.</p>';

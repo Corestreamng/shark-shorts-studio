@@ -108,7 +108,7 @@ final class Plan
     public static function checkStorage(array $user): void
     {
         if (Engine::dirSize(Engine::userDir((int) $user['id'])) > self::limits($user)['storage']) {
-            throw new HttpError(403, 'Your storage is full. Delete an old project to make room, or choose a plan with more.', ['limit' => 'storage']);
+            throw new HttpError(403, 'Your storage is full. Delete an old video to make room, or choose a plan with more.', ['limit' => 'storage']);
         }
     }
 

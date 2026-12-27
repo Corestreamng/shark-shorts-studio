@@ -89,7 +89,7 @@ class _HomeScreenState extends State<HomeScreen> {
       floatingActionButton: s.projects.isEmpty ? null : FloatingActionButton.extended(
         onPressed: () => _openCreate(context),
         icon: const Icon(Icons.add),
-        label: const Text('New short'),
+        label: const Text('New video'),
       ),
       body: RefreshIndicator(
         onRefresh: s.refreshProjects,
@@ -100,8 +100,10 @@ class _HomeScreenState extends State<HomeScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const _HeroStrip(),
-                  const SizedBox(height: 14),
+                  if (s.projects.isEmpty) ...[
+                    const _HeroStrip(),
+                    const SizedBox(height: 14),
+                  ],
                   if (s.isSaas && (s.account?['ai'] as Map?)?['keyError'] != null)
                     Card(
                       child: ListTile(
@@ -134,7 +136,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   ] else ...[
                     Row(
                       children: [
-                        Expanded(child: Text('Your shorts', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800))),
+                        Expanded(child: Text('Your videos', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800))),
                         Pill(
                           '${filtered.length} / ${s.projects.length}',
                           color: AbyssalTokens.of(context).seafoam,
@@ -146,7 +148,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       controller: _search,
                       onChanged: (_) => setState(() {}),
                       decoration: InputDecoration(
-                        hintText: 'Search shorts…',
+                        hintText: 'Search videos…',
                         prefixIcon: const Icon(Icons.search, size: 18),
                         isDense: true,
                         suffixIcon: _search.text.isEmpty ? null : IconButton(tooltip: 'Clear', icon: const Icon(Icons.close, size: 18), onPressed: () => setState(() => _search.clear())),
@@ -161,7 +163,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     if (filtered.isEmpty)
                       Padding(
                         padding: const EdgeInsets.symmetric(vertical: 16),
-                        child: Text('No shorts match that filter.', style: Theme.of(context).textTheme.bodySmall),
+                        child: Text('No videos match that filter.', style: Theme.of(context).textTheme.bodySmall),
                       )
                     else
                       LayoutBuilder(builder: (c, box) {
@@ -690,7 +692,7 @@ class _Empty extends StatelessWidget {
             children: [
               const BrandMark(size: 56),
               const SizedBox(height: 16),
-              Text('Make your first short', style: t.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+              Text('Make your first video', style: t.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
               const SizedBox(height: 6),
               Text(
                 'Type your idea above. You get a script, a voice, pictures and a video you can change.',
@@ -702,7 +704,7 @@ class _Empty extends StatelessWidget {
                 style: FilledButton.styleFrom(backgroundColor: tk.seafoam, foregroundColor: tk.isDark ? const Color(0xFF042229) : Colors.white),
                 onPressed: () => _openCreate(context),
                 icon: const Icon(Icons.add),
-                label: const Text('New short'),
+                label: const Text('New video'),
               ),
             ],
           ),
@@ -726,23 +728,16 @@ class _ProjectCard extends StatelessWidget {
     final hasVideo = p['hasVideo'] == true;
     final upToDate = p['upToDate'] == true;
     final qa = p['qaPassed'];
-    final qaWarns = (p['qaWarnings'] as num?)?.toInt() ?? 0;
-    Widget status;
-    if (p['posted'] == true && upToDate) {
-      status = Pill('Posted', color: tk.ok, icon: Icons.send_outlined);
-    } else if (!hasScript) {
-      status = Pill('Needs script', color: tk.warn, icon: Icons.edit_note);
-    } else if (!hasVideo) {
-      status = Pill('Draft', color: tk.seafoam, icon: Icons.construction);
-    } else if (!upToDate) {
-      status = Pill('Needs updating', color: tk.warn, icon: Icons.sync_problem);
-    } else if (qa == false) {
-      status = Pill('Fix issues', color: tk.bad, icon: Icons.flag_outlined);
-    } else if (qaWarns > 0) {
-      status = Pill('$qaWarns warning${qaWarns == 1 ? '' : 's'}', color: tk.warn, icon: Icons.warning_amber_rounded);
-    } else {
-      status = Pill('Ready', color: tk.ok, icon: Icons.check_circle_outline);
-    }
+    // One plain state, the one that matters now.
+    final (String word, Color colour, IconData icon) = switch (null) {
+      _ when p['making'] == true => ('Being made', tk.seafoam, Icons.autorenew),
+      _ when p['posted'] == true && upToDate => ('Posted', tk.ok, Icons.send_outlined),
+      _ when !hasScript || !hasVideo => ('Draft', tk.seafoam, Icons.edit_note),
+      _ when !upToDate => ('Needs updating', tk.warn, Icons.sync_problem),
+      _ when qa == false => ('Needs a fix', tk.bad, Icons.flag_outlined),
+      _ => ('Ready', tk.ok, Icons.check_circle_outline),
+    };
+    final until = hasVideo ? dayOf(p['keptUntil']) : '';
 
     return Card(
       child: InkWell(
@@ -754,66 +749,34 @@ class _ProjectCard extends StatelessWidget {
           await s.open(p['slug'] as String);
         },
         child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    width: 48,
-                    height: 48,
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [tint.withValues(alpha: .26), tk.teal.withValues(alpha: .35)],
-                      ),
-                      borderRadius: BorderRadius.circular(13),
-                      border: Border.all(color: tint.withValues(alpha: .55)),
-                    ),
-                    clipBehavior: Clip.antiAlias,
-                    child: p['thumb'] == null || Scope.of(context).api == null
-                        ? Icon(formatIcon(formatId), color: tint)
-                        : Image.network(Scope.of(context).api!.frameUrl('${p['slug']}', '${p['thumb']}', 0), fit: BoxFit.cover, errorBuilder: (_, _, _) => Icon(formatIcon(formatId), color: tint)),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '${p['title'] ?? p['topic']}',
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: t.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
-                        ),
-                        const SizedBox(height: 8),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 6,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            status,
-                            Pill(prettyFormat(formatId), color: tint),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                  Icon(Icons.chevron_right, color: t.colorScheme.onSurfaceVariant),
-                ],
+          padding: const EdgeInsets.all(12),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(10),
+              child: Container(
+                width: 68,
+                height: 120,
+                color: const Color(0xFF0A1626),
+                child: p['thumb'] == null || Scope.of(context).api == null
+                    ? Icon(formatIcon(formatId), color: tint)
+                    : Image.network(Scope.of(context).api!.frameUrl('${p['slug']}', '${p['thumb']}', 0), fit: BoxFit.cover, errorBuilder: (_, _, _) => Icon(formatIcon(formatId), color: tint)),
               ),
-              const SizedBox(height: 14),
-              PipelineDots(
-                hasScript: hasScript,
-                hasVideo: hasVideo,
-                upToDate: upToDate,
-                qaPassed: qa,
-              ),
-            ],
-          ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('${p['title'] ?? p['topic']}', maxLines: 3, overflow: TextOverflow.ellipsis, style: t.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800, height: 1.3)),
+                const SizedBox(height: 10),
+                Row(children: [
+                  Icon(icon, size: 16, color: colour),
+                  const SizedBox(width: 6),
+                  Flexible(child: Text(word, style: t.textTheme.labelLarge?.copyWith(color: colour, fontWeight: FontWeight.w700))),
+                ]),
+                const SizedBox(height: 4),
+                Text(until.isEmpty ? prettyFormat(formatId) : 'Video kept until $until', style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant)),
+              ]),
+            ),
+          ]),
         ),
       ),
     );

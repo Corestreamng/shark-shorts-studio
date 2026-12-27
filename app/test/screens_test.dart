@@ -6,7 +6,6 @@ import 'package:shark_shorts_studio/screens/editor_screen.dart';
 import 'package:shark_shorts_studio/api.dart';
 import 'package:shark_shorts_studio/main.dart';
 import 'package:shark_shorts_studio/theme.dart';
-import 'package:shark_shorts_studio/widgets/common.dart';
 import 'package:shark_shorts_studio/screens/connect_screen.dart';
 import 'package:shark_shorts_studio/screens/project_screen.dart';
 import 'package:shark_shorts_studio/screens/steps/scene_studio.dart';
@@ -194,10 +193,10 @@ void main() {
           'lan': {'port': 8787, 'urls': ['http://192.168.1.50:8787'], 'web': true},
         };
         await pumpAt(t, size, () => const HomeScreen(), s, brightness: b);
-        expect(find.text('Your shorts'), findsOneWidget);
+        expect(find.text('Your videos'), findsOneWidget);
         expect(find.textContaining('Phone server'), findsOneWidget);
         expect(find.textContaining('CLI'), findsOneWidget);
-        expect(find.byType(PipelineDots), findsWidgets);
+        expect(find.textContaining(RegExp('^(Draft|Ready|Posted|Being made|Needs updating|Needs a fix)\$')), findsWidgets);
         expect(t.takeException(), isNull);
       });
 

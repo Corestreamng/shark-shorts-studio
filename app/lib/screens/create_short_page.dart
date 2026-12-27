@@ -11,7 +11,7 @@ import 'sheets.dart';
 import 'steps/video_step.dart';
 import 'style_picker.dart';
 
-/// Step 0 of making a short: a page (not a modal) with room for the title, the format,
+/// Step 0 of making a video: a page (not a modal) with room for the title, the format,
 /// the style picker and a live preview of each style's short sample clip.
 /// When [editSlug] is provided, it edits the existing project's brief in place instead of creating a new one.
 class CreateShortPage extends StatefulWidget {
@@ -229,7 +229,7 @@ class _CreateShortPageState extends State<CreateShortPage> {
           final rewrite = await showDialog<bool>(
             context: context,
             builder: (d) => AlertDialog(
-              title: const Text('Brief updated'),
+              title: const Text('Changes saved'),
               content: Text(
                 'You changed details that shape the script (topic, notes, format, or length). '
                 'Would you like to rewrite the script now to match? Your current script stays in History.'
@@ -249,7 +249,7 @@ class _CreateShortPageState extends State<CreateShortPage> {
           if (rewrite == true) {
             await runStage(context, 'script');
           } else {
-            toast(context, styleChanged ? 'Brief updated — style changes will rebuild next' : 'Brief updated');
+            toast(context, styleChanged ? 'Saved. The new look is used the next time you make the video.' : 'Changes saved');
           }
           if (!mounted) return;
           Navigator.of(context).pop(true);
@@ -258,8 +258,8 @@ class _CreateShortPageState extends State<CreateShortPage> {
         toast(
           context,
           styleChanged
-              ? 'Brief updated — pictures and video marked to update'
-              : 'Brief updated',
+              ? 'Saved. Update the video to see the change.'
+              : 'Changes saved',
         );
         Navigator.of(context).pop(true);
         return;
@@ -321,7 +321,7 @@ class _CreateShortPageState extends State<CreateShortPage> {
     final t = Theme.of(context);
     if (catalog == null) {
       return Scaffold(
-        appBar: AppBar(title: StudioBrandTitle(subtitle: _isEditing ? 'Step 0 · Edit brief' : 'Step 0 · Create a short')),
+        appBar: AppBar(title: StudioBrandTitle(subtitle: _isEditing ? 'Idea and look' : 'New video')),
         body: Center(
           child: loadError != null
               ? Padding(padding: const EdgeInsets.all(32), child: Text(loadError!, textAlign: TextAlign.center))
@@ -337,7 +337,7 @@ class _CreateShortPageState extends State<CreateShortPage> {
     return Scaffold(
       appBar: AppBar(
         titleSpacing: 0,
-        title: StudioBrandTitle(subtitle: _isEditing ? 'Step 0 · Edit brief' : 'Step 0 · Create a short'),
+        title: StudioBrandTitle(subtitle: _isEditing ? 'Idea and look' : 'New video'),
       ),
       bottomNavigationBar: _CreateBar(
         busy: busy, isEditing: _isEditing, summary: summary, onPressed: _submit,
@@ -354,7 +354,7 @@ class _CreateShortPageState extends State<CreateShortPage> {
               const SizedBox(height: 16),
               Section(
                 title: 'Title & idea',
-                help: 'What should this short be about? Give it a working title or a topic — the writer turns it into a script you can change line by line.',
+                help: 'What should this video be about? Give it a working title or a topic — the writer turns it into a script you can change line by line.',
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   TextField(
                     controller: topic,
@@ -535,7 +535,7 @@ class _CreateShortPageState extends State<CreateShortPage> {
               const SizedBox(height: 16),
               Section(
                 title: 'Style & preview',
-                help: 'Pick the look for your short. Watch a 5-second sample clip to see how each style moves before you choose.',
+                help: 'Pick the look for your video. Watch a 5-second sample clip to see how each style moves before you choose.',
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   if (sel != null) ...[
                     _StylePreviewCard(style: sel),
@@ -576,10 +576,10 @@ class _StageHeader extends StatelessWidget {
           Row(children: [
             Icon(isEditing ? Icons.tune : Icons.add_circle_outline, color: Palette.seafoam),
             const SizedBox(width: 8),
-            Text(isEditing ? 'Step 0 · Project brief' : 'Step 0 · Create a short', style: t.textTheme.labelLarge?.copyWith(color: Palette.seafoam, fontWeight: FontWeight.w800)),
+            Text(isEditing ? 'Idea and look' : 'New video', style: t.textTheme.labelLarge?.copyWith(color: Palette.seafoam, fontWeight: FontWeight.w800)),
           ]),
           const SizedBox(height: 6),
-          Text(isEditing ? 'Update your short\'s brief' : 'Start with a title and a style', style: t.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
+          Text(isEditing ? 'Change the idea or the look' : 'Start with a title and a style', style: t.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
           const SizedBox(height: 4),
           Text(
             isEditing
@@ -814,7 +814,7 @@ class _CreateBar extends StatelessWidget {
                   icon: busy
                       ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
                       : Icon(isEditing ? Icons.check : Icons.arrow_forward, size: 18),
-                  label: Text(busy ? (isEditing ? 'Saving…' : 'Creating…') : (isEditing ? 'Save brief' : readFirst != null ? 'Make my video' : 'Create short')),
+                  label: Text(busy ? (isEditing ? 'Saving…' : 'Creating…') : (isEditing ? 'Save changes' : readFirst != null ? 'Make my video' : 'Create video')),
                 ),
                 ]),
               ]),

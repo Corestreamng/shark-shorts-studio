@@ -72,12 +72,12 @@ final class Gateway
     {
         $uid = (int) $user['id'];
         if (!is_file(Engine::userDir($uid) . "/projects/$slug/brief.json")) {
-            throw new HttpError(404, 'No such project');
+            throw new HttpError(404, 'No such video');
         }
         if ($sub === null) {
             if ($method === 'DELETE') {
                 if (Db::value("SELECT 1 FROM jobs WHERE user_id = ? AND slug = ? AND state = 'running'", [$uid, $slug])) {
-                    throw new HttpError(409, 'A job is running on this project.');
+                    throw new HttpError(409, 'This video is being made. Wait for it to finish.');
                 }
                 Jobs::cancel($uid, $slug);
                 self::forward($user, 'DELETE', $path);

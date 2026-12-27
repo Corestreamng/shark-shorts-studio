@@ -140,8 +140,8 @@ final class Site
         $f = self::free();
         $hero = array_map(fn ($i) => self::clip(self::CLIPS[$i]), [4, 2, 1, 0, 3]);
         $wave = fn (string $c, int $y, string $o) => "<path d=\"M0 $y Q60 " . ($y - 22) . " 120 $y T240 $y T360 $y T480 $y T600 $y T720 $y T840 $y T960 $y T1080 $y T1200 $y V80 H0 Z\" fill=\"$c\" fill-opacity=\"$o\"/>";
-        self::shell('Explainer shorts from one line of text',
-            '<div class="hero"><div class="in"><h1>Explainer shorts from one line of text</h1><p>Type a topic. The studio writes the script, checks its claims, records the voice and draws every scene. You get a finished vertical video, ready to post.</p>'
+        self::shell('Explainer videos from one line of text',
+            '<div class="hero"><div class="in"><h1>Explainer videos from one line of text</h1><p>Type a topic. The studio writes the script, checks its claims, records the voice and draws every scene. You get a finished vertical video, ready to post.</p>'
             . '<div class="do">' . self::start() . '<a class="button quiet" href="' . self::to('/pricing') . '">See plans</a></div>'
             . '<p class="note">No card needed.' . self::wait() . '</p></div>'
             . '<div class="shore"><div class="fins">' . implode('', $hero) . '</div><svg viewBox="0 0 1200 80" preserveAspectRatio="none" aria-hidden="true">' . $wave('#0e5b66', 24, '.55') . $wave('#0a3a45', 48, '1') . '</svg></div></div>'
@@ -151,7 +151,7 @@ final class Site
             . '<li><h3>Choose the voice and pictures</h3><p>Hear it before you decide. Redraw one scene without touching the rest.</p></li>'
             . '<li><h3>Download and post</h3><p>A vertical video with captions, plus a title, a description and tags to paste.</p></li></ol></div></section>'
             . '<section class="plain"><div class="in"><h2>Pick a look that fits the subject</h2><p>Every look is drawn and animated for your script. These are sample clips; your video uses your own words and scenes.</p>' . self::looks(array_slice(self::CLIPS, 5, 6)) . '<p><br><a href="' . self::to('/examples') . '">See more examples</a></p></div></section>'
-            . '<section class="white"><div class="in split"><div><h2>Start quickly, take control when you want it</h2><p>Basic mode takes you from idea to video in one path. Pro mode opens every setting on the same project. Switch at any time and keep your work.</p>' . self::start('Start free') . '</div><ul class="can">'
+            . '<section class="white"><div class="in split"><div><h2>Start quickly, take control when you want it</h2><p>Simple view takes you from idea to video in one path. Pro view opens every setting on the same video. Switch at any time and keep your work.</p>' . self::start('Start free') . '</div><ul class="can">'
             . '<li><b>Your script, line by line</b>Edit the words, and only the changed parts are made again.</li><li><b>A voice at no extra cost</b>Natural voices are included in every plan.</li><li><b>Our AI or yours</b>Use the AI we provide, or connect your own account and pay less here.</li><li><b>Your files</b>Download the video, a version without sound, the voice and the captions.</li></ul></div></section>'
             . '<section class="plain"><div class="in split"><div><h2>What free includes</h2><p>' . self::plural((int) $f['videos'], 'finished video') . ' a month, each up to ' . self::length((int) $f['max_seconds']) . ($f['watermark'] ? ', with a small credit line' : '') . '. It stays free. It never turns into a paid plan by itself.</p><a class="button quiet" href="' . self::to('/pricing') . '">Compare plans</a></div><div>' . self::faq(4) . '<p><br><a href="' . self::to('/help') . '">More answers</a></p></div></div></section>',
             'Type a topic and get a finished vertical explainer video: script, fact check, voice, animated scenes and captions. Free to start, no card needed.', path: '/');
@@ -186,7 +186,7 @@ final class Site
             $tokens = $p['tokens'] === null ? ($own ? 'AI writing on your own account, no limit from us' : 'AI writing without a monthly limit') : 'AI writing: ' . number_format($p['tokens']) . ' tokens a month';
             $lines = [
                 $p['videos'] === null ? 'Videos without a monthly limit' : self::plural($p['videos'], 'video') . ' a month', 'Up to ' . self::length($p['maxSeconds']) . ' each', $tokens,
-                'Finished videos kept for ' . $p['videoDays'] . ' days', self::plural($p['projects'], 'project') . ', ' . ($p['storageMb'] >= 1000 ? round($p['storageMb'] / 1000, 1) . ' GB' : $p['storageMb'] . ' MB') . ' of space',
+                'Finished videos kept for ' . $p['videoDays'] . ' days', 'Keep up to ' . self::plural($p['projects'], 'video') . ' in ' . ($p['storageMb'] >= 1000 ? round($p['storageMb'] / 1000, 1) . ' GB' : $p['storageMb'] . ' MB') . ' of space',
             ];
             $li = implode('', array_map(fn ($x) => '<li>' . Http::e($x) . '</li>', $lines))
                 . ($p['priority'] ? '<li>Ahead of free videos in the queue</li>' : '') . ($p['watermark'] ? '<li class="less">Small "Made with Shark Shorts Studio" line on videos</li>' : '<li>No credit line on videos</li>');
@@ -199,7 +199,7 @@ final class Site
         }
         self::shell('Pricing', '<section class="plain"><div class="in"><h1>Pay for the videos you make</h1><p>' . ($own ? 'Connect your own Claude, ChatGPT or Gemini account. You pay that company for the writing and pay us less.' : 'The AI is included, so there is nothing to set up.') . '</p>' . $pick . '<div class="plans">' . $cards . '</div>'
             . (!$paid ? '<p class="note"><br>Paid plans are coming soon. Everything on this page is free to use today.</p>' : '') . $packs
-            . '<div class="split"><div><br><br><h2>What counts as a video</h2><p>A video counts when it is finished. Making the same project again after a change is free five times. If something fails on our side, it does not count.</p></div><div><br><br><h2>What tokens are</h2><p>AI companies measure writing in tokens, which are small pieces of words. A short script with its checks and drawings uses some tens of thousands. In the app you simply see how much of the month is left.</p></div></div></div></section>',
+            . '<div class="split"><div><br><br><h2>What counts as a video</h2><p>A video counts when it is finished. Making the same video again after a change is free five times. If something fails on our side, it does not count.</p></div><div><br><br><h2>What tokens are</h2><p>AI companies measure writing in tokens, which are small pieces of words. A short script with its checks and drawings uses some tens of thousands. In the app you simply see how much of the month is left.</p></div></div></div></section>',
             'Plans for Shark Shorts Studio. Start free with no card, use our AI or bring your own.', path: '/pricing');
     }
 
@@ -225,7 +225,7 @@ final class Site
 
     private static function help(): void
     {
-        self::shell('Help', '<div class="text"><div class="in"><h1>Help</h1>' . self::faq() . '<h2>Still stuck?</h2><p>In the app, open Help and choose Contact support. Your project goes along with the message, so you do not have to explain what happened. You can also <a href="' . self::to('/contact') . '">write to us here</a>.</p></div></div>', 'Answers about making videos, plans, limits and cancelling.', path: '/help');
+        self::shell('Help', '<div class="text"><div class="in"><h1>Help</h1>' . self::faq() . '<h2>Still stuck?</h2><p>In the app, open Help and choose Contact support. Your video goes along with the message, so you do not have to explain what happened. You can also <a href="' . self::to('/contact') . '">write to us here</a>.</p></div></div>', 'Answers about making videos, plans, limits and cancelling.', path: '/help');
     }
 
     private static function contact(string|array $in = ''): void

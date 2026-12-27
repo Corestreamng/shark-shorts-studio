@@ -85,53 +85,6 @@ class StudioBrandTitle extends StatelessWidget {
   }
 }
 
-/// Compact 5-stage progress strip for project cards (Script -> Voice -> Pics -> Video -> QA).
-class PipelineDots extends StatelessWidget {
-  const PipelineDots({
-    super.key,
-    required this.hasScript,
-    required this.hasVideo,
-    required this.upToDate,
-    required this.qaPassed,
-  });
-
-  final bool hasScript;
-  final bool hasVideo;
-  final bool upToDate;
-  final dynamic qaPassed;
-
-  @override
-  Widget build(BuildContext context) {
-    final tk = AbyssalTokens.of(context);
-    final stages = <(String, Color?)>[
-      ('Script', hasScript ? tk.ok : null),
-      ('Voice', hasScript && (hasVideo || upToDate) ? tk.ok : (hasScript ? tk.warn : null)),
-      ('Pics', hasScript && (hasVideo || upToDate) ? tk.ok : (hasScript ? tk.warn : null)),
-      ('Video', hasVideo ? (upToDate ? tk.ok : tk.warn) : null),
-      ('QA', qaPassed == true ? (upToDate ? tk.ok : tk.warn) : (qaPassed == false ? tk.bad : null)),
-    ];
-    return Row(
-      children: [
-        for (var i = 0; i < stages.length; i++) ...[
-          Expanded(
-            child: Tooltip(
-              message: stages[i].$1,
-              child: Container(
-                height: 5,
-                decoration: BoxDecoration(
-                  color: stages[i].$2 ?? tk.border.withValues(alpha: .7),
-                  borderRadius: BorderRadius.circular(99),
-                ),
-              ),
-            ),
-          ),
-          if (i < stages.length - 1) const SizedBox(width: 4),
-        ],
-      ],
-    );
-  }
-}
-
 /// Card with a title, seafoam accent bar, optional help text and optional trailing widget.
 class Section extends StatelessWidget {
   const Section({super.key, required this.title, this.help, this.trailing, required this.child});

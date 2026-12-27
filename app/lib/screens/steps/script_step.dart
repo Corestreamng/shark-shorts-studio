@@ -474,7 +474,7 @@ class _ScriptStepState extends State<ScriptStep> {
         const StyleChip(),
         ActionChip(
           avatar: const Icon(Icons.tune, size: 16),
-          label: const Text('Edit brief'),
+          label: const Text('Change the idea or look'),
           onPressed: () {
             final app = Scope.read(context);
             final proj = app.project;
@@ -670,7 +670,7 @@ class _WriteState extends State<_Write> {
         Wrap(spacing: 8, runSpacing: 6, children: [
           ActionChip(
             avatar: const Icon(Icons.tune, size: 16),
-            label: const Text('Edit brief'),
+            label: const Text('Change the idea or look'),
             onPressed: () {
               final proj = s.project;
               Navigator.push(

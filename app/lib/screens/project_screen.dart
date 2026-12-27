@@ -92,7 +92,7 @@ class _ProjectScreenState extends State<ProjectScreen> {
 
   bool _leaving = false;
 
-  /// Back to the list of shorts, asking first when the script has unsaved typing.
+  /// Back to the list of videos, asking first when the script has unsaved typing.
   Future<void> _leave(AppState s) async {
     if (_leaving) return;
     _leaving = true;
@@ -165,7 +165,7 @@ class _ProjectScreenState extends State<ProjectScreen> {
         if (v == 'guide') { Navigator.push(context, MaterialPageRoute(builder: (_) => const GuideScreen())); return; }
         if (v == 'delete') {
           final ok = await showDialog<bool>(context: context, builder: (c) => AlertDialog(
-            title: const Text('Delete this short?'),
+            title: const Text('Delete this video?'),
             content: const Text('The script, voice, pictures and video files for this project will be permanently removed from this workspace.'),
             actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')), FilledButton(style: FilledButton.styleFrom(backgroundColor: Palette.bad), onPressed: () => Navigator.pop(c, true), child: const Text('Delete'))],
           ));
@@ -182,7 +182,7 @@ class _ProjectScreenState extends State<ProjectScreen> {
           }
         }
       },
-      itemBuilder: (_) => [PopupMenuItem(value: 'mode', child: Text(s.proMode ? 'Switch to Simple view' : 'Switch to Pro view')), const PopupMenuItem(value: 'guide', child: Text('Guide')), if (s.isSaas) const PopupMenuItem(value: 'support', child: Text('Contact support')), const PopupMenuItem(value: 'delete', child: Text('Delete short'))],
+      itemBuilder: (_) => [PopupMenuItem(value: 'mode', child: Text(s.proMode ? 'Switch to Simple view' : 'Switch to Pro view')), const PopupMenuItem(value: 'guide', child: Text('Guide')), if (s.isSaas) const PopupMenuItem(value: 'support', child: Text('Contact support')), const PopupMenuItem(value: 'delete', child: Text('Delete video'))],
     );
 
     Future<void> openEditor() async {
@@ -271,7 +271,7 @@ class _Sidebar extends StatelessWidget {
       child: ListView(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16), children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(8, 0, 8, 12),
-          child: Text('WORKBENCH', style: Theme.of(context).textTheme.labelSmall?.copyWith(letterSpacing: 1.4, fontWeight: FontWeight.w700, color: tk.seafoam)),
+          child: Text('Steps', style: Theme.of(context).textTheme.labelSmall?.copyWith(letterSpacing: 1.4, fontWeight: FontWeight.w700, color: tk.seafoam)),
         ),
         Padding(
           padding: const EdgeInsets.only(bottom: 10),
@@ -305,7 +305,7 @@ class _Sidebar extends StatelessWidget {
                   const SizedBox(width: 10),
                   Text('00', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: cs.onSurfaceVariant, fontFeatures: const [FontFeature.tabularFigures()])),
                   const SizedBox(width: 6),
-                  const Expanded(child: Text('Brief', style: TextStyle(fontWeight: FontWeight.w600))),
+                  const Expanded(child: Text('Idea and look', style: TextStyle(fontWeight: FontWeight.w600))),
                   Icon(Icons.edit_outlined, size: 15, color: cs.outline),
                 ]),
               ),

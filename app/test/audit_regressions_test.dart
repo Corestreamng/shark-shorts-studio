@@ -161,7 +161,7 @@ void main() {
       ),
       s,
     );
-    expect(find.text('Step 0 · Edit brief'), findsOneWidget);
+    expect(find.text('Idea and look'), findsOneWidget);
     expect(t.takeException(), isNull);
   });
 }

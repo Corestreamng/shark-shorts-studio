@@ -3,6 +3,7 @@ import 'package:file_picker/file_picker.dart';
 import '../../main.dart';
 import '../../saas/account_screen.dart';
 import '../../widgets/common.dart';
+import '../../widgets/video_actions.dart';
 import '../../widgets/downloads_card.dart';
 import '../../api.dart';
 import '../project_screen.dart';
@@ -93,8 +94,8 @@ class _PublishStepState extends State<PublishStep> {
 
     if (p['hasVideo'] == true) {
       columnChildren.add(Section(
-        title: upToDate ? 'Your finished short' : 'Your last video (changes not included yet)',
-        help: 'Watch it once before you post, then save your files and copy the post text below.',
+        title: upToDate ? 'Your finished video' : 'Your last video (changes not included yet)',
+        help: 'Watch it once before you post. The words to post with it are below.',
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Center(
             child: ConstrainedBox(
@@ -102,6 +103,8 @@ class _PublishStepState extends State<PublishStep> {
               child: ClipPlayer(key: ValueKey('publish-${s.slug}-${s.mediaVersion}'), url: s.api!.videoUrl(s.slug!, s.mediaVersion)),
             ),
           ),
+          const SizedBox(height: 14),
+          const VideoActions(),
         ]),
       ));
       columnChildren.add(const SizedBox(height: 12));
@@ -113,7 +116,7 @@ class _PublishStepState extends State<PublishStep> {
       columnChildren.add(Card(
         child: SwitchListTile(
           title: const Text('I have posted this video'),
-          subtitle: const Text('Your shorts list then shows it as Posted.'),
+          subtitle: const Text('Your videos list then shows it as Posted.'),
           value: p['posted'] == true,
           onChanged: (v) async {
             try {
@@ -219,7 +222,7 @@ class _PublishStepState extends State<PublishStep> {
           ] else
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
-              child: Text('No verified source URLs recorded for this short.', style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant)),
+              child: Text('No verified source URLs recorded for this video.', style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant)),
             ),
           if (kit['altOrSyntheticDisclosureRequired'] == true) Container(
             margin: const EdgeInsets.only(top: 4, bottom: 8),
@@ -439,7 +442,7 @@ class _BenchmarkCard extends StatelessWidget {
                   context: context,
                   builder: (d) => AlertDialog(
                     title: const Text('Remove reference video?'),
-                    content: const Text('This deletes the pacing benchmark video and comparison result for this short.'),
+                    content: const Text('This deletes the pacing benchmark video and comparison result for this video.'),
                     actions: [
                       TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Cancel')),
                       FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Remove')),
