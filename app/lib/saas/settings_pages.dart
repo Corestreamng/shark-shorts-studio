@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../api.dart';
 import '../main.dart';
+import '../screens/presenter_picker.dart';
 import '../screens/project_screen.dart';
 import '../widgets/common.dart';
 import '../widgets/paged_list.dart';
@@ -78,9 +79,17 @@ class MyVideosScreen extends StatelessWidget {
           final settings = await api.settings();
           return {'settings': settings, 'catalog': await api.catalog()};
         },
-        builder: (c, d, _) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        builder: (c, d, replace) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           _MyVoice(settings: d['settings'] as Json),
           _NewVideoForm(settings: d['settings'] as Json, catalog: d['catalog'] as Json),
+          if ((d['settings'] as Json)['presenters'] is Map) ...[
+            const SizedBox(height: 20),
+            PresenterSettingsCard(
+              key: ValueKey((d['settings'] as Json)['presenters'].toString()),
+              view: (d['settings'] as Json)['presenters'] as Json,
+              onSaved: (p) => replace({...d, 'settings': {...(d['settings'] as Json), 'presenters': p}}),
+            ),
+          ],
         ]),
       );
 }

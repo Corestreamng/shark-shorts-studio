@@ -8,6 +8,7 @@ import '../sheets.dart';
 import '../project_screen.dart';
 import '../step_guide.dart';
 import '../settings_screen.dart';
+import '../../saas/settings_pages.dart' show MyVideosScreen;
 import '../pace_card.dart' show kokoroLabel;
 import '../../widgets/sample_player.dart';
 import '../../widgets/voice_try_card.dart';
@@ -155,7 +156,7 @@ class _VoiceStepState extends State<VoiceStep> {
             },
             text: firstLines(((script['scenes'] as List).cast<Json>().take(2).map((x) => '${x['narration']}')).join(' ')),
             settings: settings!,
-            savePauses: !s.isSaas ? null : (pauses) async {
+            savePauses: (pauses) async {
               final cur = ((settings!['pace'] as Json?)?['current'] as Json?) ?? const {};
               await s.api!.savePace({...cur, ...pauses});
               await _loadSettings();
@@ -199,7 +200,7 @@ class _VoiceStepState extends State<VoiceStep> {
             trailing: !current ? null : Pill('${total.toStringAsFixed(1)}s', color: total >= range[0] * 0.9 && total <= range[1] * 1.1 ? Palette.ok : Palette.warn),
             child: Column(children: [
               if (tts == 'silent')
-                _Warn('No voice is selected, so the video would be silent.', action: s.isSaas ? null : 'Choose voice', onTap: s.isSaas ? null : () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsScreen()))),
+                _Warn('No voice is selected, so the video would be silent.', action: 'Choose voice', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => s.isSaas ? const MyVideosScreen() : const SettingsScreen()))),
               if (current && (total < range[0] * 0.9 || total > range[1] * 1.1))
                 _Warn(
                   'Length ${total.toStringAsFixed(0)}s is outside the ${range[0]}–${range[1]}s best range for this kind of video.',

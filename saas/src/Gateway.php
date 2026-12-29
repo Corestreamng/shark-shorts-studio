@@ -35,11 +35,58 @@ final class Gateway
         } elseif ($a === 'settings' && $b === null && $read) {
             self::forward($user, $method, $path, filter: self::publicSettings(...));
         } elseif ($a === 'settings' && $b === null && $method === 'PUT') {
-            // What a new video starts with, and how the narrator paces itself. Which AI, voice engine, folders and keys are
-            // not the customer's to set here.
+            // Creative settings stay identical between self-host and hosted. Only server internals
+            // (AI/voice/image engines, API keys, folders and filesystem paths) stay blocked here.
             Plan::checkStorage($user);
-            self::forward($user, 'PUT', $path, filter: self::publicSettings(...), change: fn (array $u, array $in) => array_intersect_key($in, ['newVideo' => 1, 'presenter' => 1])
-                + (is_array($in['voice'] ?? null) && array_key_exists('pace', $in['voice']) ? ['voice' => ['pace' => $in['voice']['pace']]] : []));
+            self::forward($user, 'PUT', $path, filter: self::publicSettings(...), change: function (array $u, array $in): array {
+                $out = array_intersect_key($in, ['newVideo' => 1, 'presenter' => 1, 'styleDefaults' => 1]);
+                if (is_array($in['channel'] ?? null)) {
+                    // channel.watermark is decided by the customer's plan, never writable here.
+                    $ch = array_intersect_key($in['channel'], ['name' => 1, 'handle' => 1, 'niche' => 1]);
+                    if ($ch) {
+                        $out['channel'] = $ch;
+                    }
+                }
+                if (is_array($in['audio'] ?? null)) {
+                    $audio = [];
+                    if (is_numeric($in['audio']['targetLufs'] ?? null)) {
+                        $audio['targetLufs'] = max(-24.0, min(-9.0, (float) $in['audio']['targetLufs']));
+                    }
+                    if (is_numeric($in['audio']['musicVolume'] ?? null)) {
+                        $audio['musicVolume'] = max(0.0, min(0.5, (float) $in['audio']['musicVolume']));
+                    }
+                    if ($audio) {
+                        $out['audio'] = $audio;
+                    }
+                }
+                if (is_array($in['voice'] ?? null)) {
+                    $voice = array_intersect_key($in['voice'], ['pace' => 1, 'kokoroVoice' => 1, 'piperModel' => 1, 'roles' => 1]);
+                    // Never accept arbitrary filesystem paths in piperModel on the hosted service.
+                    if (isset($voice['piperModel']) && (!is_string($voice['piperModel']) || !preg_match('/^[A-Za-z0-9._-]{0,120}$/', $voice['piperModel']))) {
+                        unset($voice['piperModel']);
+                    }
+                    if (isset($voice['roles']) && is_array($voice['roles'])) {
+                        $roles = [];
+                        foreach ($voice['roles'] as $role => $cfg) {
+                            if (!is_string($role) || !is_array($cfg)) {
+                                continue;
+                            }
+                            $clean = array_intersect_key($cfg, ['kokoroVoice' => 1, 'piperModel' => 1]);
+                            if (isset($clean['piperModel']) && (!is_string($clean['piperModel']) || !preg_match('/^[A-Za-z0-9._-]{0,120}$/', $clean['piperModel']))) {
+                                unset($clean['piperModel']);
+                            }
+                            if ($clean) {
+                                $roles[$role] = $clean;
+                            }
+                        }
+                        $voice['roles'] = $roles;
+                    }
+                    if ($voice) {
+                        $out['voice'] = $voice;
+                    }
+                }
+                return $out;
+            });
         } elseif ($a === 'settings' && $b === 'pace-preview' && $method === 'POST') {
             Http::rateLimit("voice:$uid", 30, 600);
             self::forward($user, $method, $path);
