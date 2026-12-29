@@ -39,6 +39,16 @@ final class Engine
             $env['HYPERFRAMES_CHROME_SANDBOX'] = '0';
             $env['STUDIO_RENDER_STUCK_MS'] = '420000';
             $env['STUDIO_SKIP_LOOK_ON_DISK'] = '1';
+            $env['PRODUCER_ENABLE_STREAMING_ENCODE'] = 'false';
+            $env['PRODUCER_LOW_MEMORY_MODE'] = 'true';
+            $env['NODE_OPTIONS'] = '--v8-pool-size=1';
+            $env['OMP_NUM_THREADS'] = '1';
+            $env['OPENBLAS_NUM_THREADS'] = '1';
+            $env['MKL_NUM_THREADS'] = '1';
+            $env['NUMEXPR_NUM_THREADS'] = '1';
+            $env['TOKIO_WORKER_THREADS'] = '1';
+            $env['RAYON_NUM_THREADS'] = '1';
+            $env['MALLOC_ARENA_MAX'] = '2';
         }
         // Add-on engine with the extra looks (npm run explainer:setup).
         $env['EXPLAINER_ROOT'] = Env::get('EXPLAINER_ROOT', Env::storage('engine-data') . '/explainer-video');

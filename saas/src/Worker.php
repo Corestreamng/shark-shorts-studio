@@ -211,7 +211,8 @@ final class Worker
         $usage = Env::storage('tmp') . "/job-{$j['id']}.usage";
         $lines = [];
         $cmd = [...Engine::script('src/job.ts'), json_encode(['slug' => $j['slug'], 'stage' => $j['stage']] + $payload)];
-        if (is_executable('/usr/bin/setsid')) {
+        $ownGroup = is_executable('/usr/bin/setsid');
+        if ($ownGroup) {
             array_unshift($cmd, '/usr/bin/setsid'); // own process group, so Chrome and ffmpeg stop with it
         }
         $p = proc_open($cmd, [1 => ['pipe', 'w'], 2 => ['redirect', 1]], $pipes, Engine::userDir($uid), Engine::env($uid, $env + ['STUDIO_USAGE_FILE' => $usage]));
@@ -250,12 +251,18 @@ final class Worker
                     $stopped = 'This took too long and was stopped.';
                 }
                 if ($stopped) {
-                    function_exists('posix_kill') && posix_kill(-$status['pid'], 9);
+                    if ($ownGroup && function_exists('posix_kill') && $status['pid'] > 0) {
+                        posix_kill(-$status['pid'], 9);
+                    }
                     proc_terminate($p, 9);
                     break;
                 }
             }
             usleep(200000);
+        }
+        // Sweep any orphan Chrome/ffmpeg left in this job's process group even after normal exit or crash.
+        if ($ownGroup && function_exists('posix_kill') && !empty($status['pid']) && $status['pid'] > 0) {
+            posix_kill(-$status['pid'], 9);
         }
         fclose($pipes[1]);
         proc_close($p);

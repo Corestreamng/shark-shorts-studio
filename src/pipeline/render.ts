@@ -28,7 +28,21 @@ const STUCK_MS = Number(process.env.STUDIO_RENDER_STUCK_MS) || (process.env.STUD
 export function leanChrome(chrome: string, dir: string): string {
   const file = join(dir, "chrome-few-threads");
   if (chrome === file) return file;
-  const text = `#!/bin/sh\nexec '${chrome.replaceAll("'", "'\\''")}' "$@" --renderer-process-limit=1 --num-raster-threads=1 --no-zygote\n`;
+  const flags = [
+    "--renderer-process-limit=1",
+    "--num-raster-threads=1",
+    "--no-zygote",
+    "--disable-dev-shm-usage",
+    "--disable-background-networking",
+    "--disable-extensions",
+    "--disable-sync",
+    "--disable-translate",
+    "--disable-crash-reporter",
+    "--no-first-run",
+    "--mute-audio",
+    "--disable-features=AudioServiceOutOfProcess,Translate,BackForwardCache",
+  ].join(" ");
+  const text = `#!/bin/sh\nexec '${chrome.replaceAll("'", "'\\''")}' "$@" ${flags}\n`;
   if (!existsSync(file) || readFileSync(file, "utf8") !== text) writeFileSync(file, text, { mode: 0o755 });
   return file;
 }
@@ -89,7 +103,7 @@ export async function renderStage(pr: Project, force = false, opts: { quality?: 
       ...pre, "render", "--output", out,
       ...(quality ? ["--quality", quality] : []),
       ...(fps ? ["--fps", String(fps)] : []),
-      ...(workers ? ["--workers", String(workers), "--no-low-memory-mode"] : []),
+      ...(workers ? ["--workers", String(workers), process.env.STUDIO_RENDER_ON_DISK === "1" ? "--low-memory-mode" : "--no-low-memory-mode"] : []),
     ], { cwd: pr.p("video"), timeout: 1_800_000, quiet: STUCK_MS });
     let r = await draw();
     if (r.stalled) {
