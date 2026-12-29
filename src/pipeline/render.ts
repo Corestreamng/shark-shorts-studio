@@ -28,21 +28,9 @@ const STUCK_MS = Number(process.env.STUDIO_RENDER_STUCK_MS) || (process.env.STUD
 export function leanChrome(chrome: string, dir: string): string {
   const file = join(dir, "chrome-few-threads");
   if (chrome === file) return file;
-  const flags = [
-    "--renderer-process-limit=1",
-    "--num-raster-threads=1",
-    "--no-zygote",
-    "--disable-dev-shm-usage",
-    "--disable-background-networking",
-    "--disable-extensions",
-    "--disable-sync",
-    "--disable-translate",
-    "--disable-crash-reporter",
-    "--no-first-run",
-    "--mute-audio",
-    "--disable-features=AudioServiceOutOfProcess,Translate,BackForwardCache",
-  ].join(" ");
-  const text = `#!/bin/sh\nexec '${chrome.replaceAll("'", "'\\''")}' "$@" ${flags}\n`;
+  // Keep only the 3 thread flags proven fastest on CloudLinux (200ms). Never pass --disable-features= here,
+  // because Chrome only honors the last one and it would wipe HyperFrames' site-per-process / throttling flags.
+  const text = `#!/bin/sh\nexec '${chrome.replaceAll("'", "'\\''")}' "$@" --renderer-process-limit=1 --num-raster-threads=1 --no-zygote\n`;
   if (!existsSync(file) || readFileSync(file, "utf8") !== text) writeFileSync(file, text, { mode: 0o755 });
   return file;
 }

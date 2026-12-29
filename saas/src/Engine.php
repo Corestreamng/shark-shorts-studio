@@ -41,6 +41,8 @@ final class Engine
             $env['STUDIO_SKIP_LOOK_ON_DISK'] = '1';
             $env['PRODUCER_ENABLE_STREAMING_ENCODE'] = 'false';
             $env['PRODUCER_LOW_MEMORY_MODE'] = 'true';
+            $env['PRODUCER_BROWSER_GPU_MODE'] = 'software';
+            $env['PRODUCER_PUPPETEER_PROTOCOL_TIMEOUT_MS'] = '180000';
             $env['NODE_OPTIONS'] = '--v8-pool-size=1';
             $env['OMP_NUM_THREADS'] = '1';
             $env['OPENBLAS_NUM_THREADS'] = '1';
