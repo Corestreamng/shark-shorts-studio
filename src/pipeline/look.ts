@@ -9,8 +9,8 @@
 import { pathToFileURL } from "node:url";
 import { chromePath, hyperframesCmd } from "../lib/paths.ts";
 import { browserStatus } from "../resources.ts";
-/** [cmd, args] for a HyperFrames subcommand, run through node so it works on every OS. */
-const hf = (sub: string, args: string[]): [string, string[]] => { const c = hyperframesCmd(); if (!c) throw new Error("hyperframes not installed: run npm install"); return [c[0], [...c[1], sub, ...args]]; };
+/** [cmd, args] for a SharkFrames subcommand, run through node so it works on every OS. */
+const hf = (sub: string, args: string[]): [string, string[]] => { const c = hyperframesCmd(); if (!c) throw new Error("SharkFrames not installed: run npm install"); return [c[0], [...c[1], sub, ...args]]; };
 import { existsSync, mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { hasBin, log, readJson, round, run, runAsync, writeJson } from "../lib/util.ts";
@@ -298,7 +298,7 @@ export async function lookStage(pr: Project, maxPasses = 1): Promise<LookReport>
   let pass = 0;
   for (; pass <= maxPasses && todo.length; pass++) {
     const passSpan = log.span(`look pass ${pass + 1}`);
-    composeStage(pr, true);
+    if (pass > 0 || !existsSync(pr.p("video", "index.html"))) composeStage(pr, true);
     const timing = readJson<Timing>(pr.p("timing.json"));
     log.info(`pass ${pass + 1}/${maxPasses + 1}: capturing ${todo.length} scene(s)…`);
     let strips: Record<string, string>, findings: Record<string, string[]>, globalFindings: string[] = [], errors: Record<string, string[]>, grades: Record<string, { score: number; problems: string[]; fix: string }>;

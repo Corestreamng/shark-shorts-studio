@@ -51,6 +51,8 @@ test("app isSaas checks stay confined to approved platform/billing/server bounda
     "app/lib/screens/guide_screen.dart", // hosted tips vs LAN/self-host instructions
     "app/lib/screens/steps/pictures_step.dart", // local _MediaFolderCard only
     "app/lib/screens/steps/publish_step.dart", // hosted "Report a problem" button (routes to admin support)
+    "app/lib/screens/steps/script_step.dart", // raw LogPanel shown only on self-host; SaaS shows plain progress/errors
+    "app/lib/screens/steps/video_step.dart", // raw LogPanel shown only on self-host; SaaS shows plain progress/errors
     "app/lib/screens/steps/voice_step.dart", // save target (newVideo vs providers.tts) and Choose voice destination
   ]);
   const found = new Set<string>();

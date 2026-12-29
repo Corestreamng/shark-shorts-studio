@@ -47,8 +47,9 @@ export async function build(pr: Project, o: { force?: boolean; noRender?: boolea
 
   const engine = effectiveVisualEngine(pr);
   const lookPasses = Number(process.env.LOOK_MAX_PASSES ?? 1);
-  // Diagram scenes: grade & ratchet-redraw weak scenes BEFORE rendering.
-  if (engine === "scenes" && autoQa) {
+  const skipLookOnDisk = process.env.STUDIO_RENDER_ON_DISK === "1" && process.env.STUDIO_SKIP_LOOK_ON_DISK !== "0";
+  // Diagram scenes: grade & ratchet-redraw weak scenes BEFORE rendering (skipped on thread-capped cPanel by default so Chrome runs once).
+  if (engine === "scenes" && autoQa && !skipLookOnDisk) {
     const lp = lookPath(pr);
     const t = existsSync(lp) ? statSync(lp).mtimeMs : 0;
     const ids = readJson<Script>(pr.p("script.json")).scenes.map(s => s.id);

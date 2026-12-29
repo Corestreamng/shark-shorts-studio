@@ -65,16 +65,62 @@ final class Jobs
                 ? 'Our AI is not answering right now. We have been told about it. Try again a little later.'
                 : 'Your AI account did not accept the saved key. Paste a new key in Settings, under AI and plan, then try again.',
             (bool) preg_match('/\b(5\d\d|overloaded|timed? ?out|ECONN|fetch failed|socket)\b/i', $error) => 'The AI took too long to answer. Try again. It usually works the second time.',
-            (bool) preg_match('/EAGAIN|Target crashed|ENOSPC|out of memory|SIGKILL|spawn /i', $error) => 'Our video maker ran out of room. This did not use up any of your plan. Try again in a few minutes.',
-            $error === '' || preg_match('/[\/\\\\][\w.-]+[\/\\\\]|Error:|undefined|at \w+ \(|Unexpected token/', $error) => 'Something went wrong on our side while making this. It did not use up any of your plan. Try again, or contact support if it happens twice.',
+            (bool) preg_match('/EAGAIN|Target (?:crashed|closed)|Protocol error|beginFrame|ENOSPC|out of memory|SIGKILL|spawn |no progress, stopped|render failed/i', $error) => 'Our video maker was interrupted while the server was busy. This did not use up any of your plan. Try again in a minute.',
+            $error === '' || preg_match('/[\/\\\\][\w.-]+[\/\\\\]|Error:|undefined|at \w+ \(|Unexpected token|hyperframes|chromium/i', $error) => 'Something went wrong on our side while making this. It did not use up any of your plan. Try again, or contact support if it happens twice.',
             default => $error,
         };
+    }
+
+    /** Turn raw engine lines into calm, helpful progress for customers (full raw logs stay in Admin and self-host). */
+    private static function plainProgress(array $raw): array
+    {
+        $out = [];
+        $push = function (string $msg) use (&$out): void {
+            if ($msg !== '' && end($out) !== $msg) {
+                $out[] = $msg;
+            }
+        };
+        foreach ($raw as $line) {
+            $l = trim($line);
+            if ($l === '') {
+                continue;
+            }
+            if (preg_match('/^▶\s*script\b/i', $l)) {
+                $push('Writing your script…');
+            } elseif (preg_match('/^▶\s*review\b/i', $l)) {
+                $push('Checking facts and flow…');
+            } elseif (preg_match('/^▶\s*voice\b/i', $l)) {
+                $push('Recording narration…');
+            } elseif (preg_match('/^▶\s*visuals\b/i', $l)) {
+                $push('Preparing your scenes…');
+            } elseif (preg_match('/^▶\s*compose\b/i', $l)) {
+                $push('Putting scenes, voice and captions together…');
+            } elseif (preg_match('/^▶\s*look\b/i', $l)) {
+                $push('Checking how each scene looks…');
+            } elseif (preg_match('/^▶\s*render\b/i', $l)) {
+                $push('Making your video. You can close this page and come back.');
+            } elseif (preg_match('/^render still running\s*\(([^)]+)\)/i', $l, $m)) {
+                $push("Still making your video ({$m[1]}). You can close this page.");
+            } elseif (preg_match('/starting the drawing again/i', $l)) {
+                $push('Taking a moment to restart the video maker…');
+            } elseif (preg_match('/creating silent video|creating audio-only/i', $l)) {
+                $push('Finishing your download files…');
+            } elseif (preg_match('/^▶\s*qa\b/i', $l)) {
+                $push('Running final checks…');
+            } elseif (preg_match('/^▶\s*meta\b/i', $l)) {
+                $push('Preparing title, description and captions…');
+            } elseif (preg_match('/drawing\s+(\d+)\s+scene/i', $l, $m)) {
+                $push("Drawing {$m[1]} scene" . ($m[1] === '1' ? '' : 's') . '…');
+            }
+        }
+        return $out ? array_slice($out, -20) : ['Working on your video…'];
     }
 
     /** The shape the app already understands. A waiting job shows as running, with its place in line. */
     public static function view(array $j): array
     {
-        $log = $j['log'] === '' ? [] : explode("\n", rtrim($j['log'], "\n"));
+        $rawLog = $j['log'] === '' ? [] : explode("\n", rtrim($j['log'], "\n"));
+        $log = $j['state'] === 'error' ? [] : self::plainProgress($rawLog);
         $avg = (int) (Db::value("SELECT AVG(TIMESTAMPDIFF(SECOND, started_at, ended_at)) FROM jobs WHERE state = 'done' AND stage = ? AND ended_at > UTC_TIMESTAMP() - INTERVAL 7 DAY", [$j['stage']]) ?? 0);
         $ahead = 0;
         $left = null; // seconds, only when there is something real to base it on
@@ -91,7 +137,7 @@ final class Jobs
             'id' => (string) $j['id'], 'slug' => $j['slug'], 'stage' => $j['stage'],
             'state' => $j['state'] === 'queued' ? 'running' : $j['state'],
             'waiting' => $j['state'] === 'queued', 'ahead' => $ahead, 'secondsLeft' => $left,
-            'log' => array_slice($log, -200), 'error' => $j['error'], 'ok' => $j['ok'] === null ? null : (bool) $j['ok'],
+            'log' => $log, 'error' => $j['error'], 'ok' => $j['ok'] === null ? null : (bool) $j['ok'],
             'startedAt' => $iso($j['started_at'] ?? $j['created_at']), 'endedAt' => $iso($j['ended_at']),
         ];
     }

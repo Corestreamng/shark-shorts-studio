@@ -312,7 +312,7 @@ function buildArtStyle(ref: RepoStyleRef, mapped: StyleRename): ArtStyle {
       captionStyle: fm.captionStyle,
       motif: fm.motif,
       lock: true,
-      drawingNotes: `Follow the ${mapped.label} visual language from explainer-video: ${String(meta.taglineEn ?? "").trim()}. Tech: ${(meta.tech ?? []).join(", ")}.`,
+      drawingNotes: `Follow the ${mapped.label} motion language: ${String(meta.taglineEn ?? "").trim()}. Tech: ${(meta.tech ?? []).join(", ")}.`,
     },
   };
 }
@@ -360,6 +360,39 @@ export function loadRepoCatalog(force = false): { styles: ArtStyle[]; byId: Map<
   }
   cache = { root, styles, byId, byRepo, map };
   return cache;
+}
+
+/** Curated, battle-tested subset (max 20 per source) mixed across Film, SharkFrames, and Picture styles.
+ *  All other style JSONs remain loadable via loadArtStyle(id) so existing videos never break. */
+export const CURATED_MAX_PER_SOURCE = 20;
+const CURATED_FILM_IDS = new Set([
+  "storybook-paper-cutout", "subsea-cable-exploded", "vivid-flat-infographic", "deep-cosmos-voyager",
+  "lost-harbor-cartography", "compound-ledger-curve", "islet-micro-anatomy", "painted-fable-stage",
+  "colonnade-stone-walk", "bioluminescent-atp-cell", "retaining-wall-moments", "wave-search-visualizer",
+  "keynote-bento-wall", "titanium-laptop-stage", "stomp-drum-typography", "noir-vault-diorama",
+  "monochrome-noir-essay", "history-chalk-qa", "prism-vector-cosmos", "pitch-tactical-board",
+]);
+const CURATED_SEECODE_IDS = new Set([
+  "sc-system-arch", "sc-api-gateway", "sc-rag-pipeline", "sc-transformer", "sc-agent-loop",
+  "sc-microservices", "sc-http-lifecycle", "sc-git-graph", "sc-sequence-msg", "sc-er-diagram",
+  "sc-vector-space", "sc-pipeline-dag", "sc-ci-cd-pipe", "sc-swimlane", "sc-flowchart",
+  "sc-decision-tree", "sc-funnel-flow", "sc-cdn-edge", "sc-oauth-flow", "sc-threat-model",
+]);
+
+export function listCuratedArtStyles(formatId?: string): ArtStyle[] {
+  const all = listArtStyles(formatId);
+  const picked: ArtStyle[] = [];
+  const counts = new Map<string, number>();
+  for (const s of all) {
+    const src = (s.catalog?.source?.inspiredBy || "original").split(" (")[0];
+    if (src.includes("explainer-video") && !CURATED_FILM_IDS.has(s.id)) continue;
+    if (src.includes("SeeCode") && !CURATED_SEECODE_IDS.has(s.id)) continue;
+    const n = counts.get(src) ?? 0;
+    if (n >= CURATED_MAX_PER_SOURCE) continue;
+    counts.set(src, n + 1);
+    picked.push(s);
+  }
+  return picked;
 }
 
 export function listArtStyles(formatId?: string): ArtStyle[] {

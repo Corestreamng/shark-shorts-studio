@@ -398,11 +398,9 @@ class _JobBarState extends State<_JobBar> {
     super.dispose();
   }
 
-  /// Hosted service in Simple view: the reason and the next step, without the log.
-  bool get _calm {
-    final s = Scope.read(context);
-    return s.isSaas && !s.proMode;
-  }
+  /// Hosted service (Simple and Pro): plain progress, reason and next step without raw engine logs.
+  /// Full logs stay in self-host and the hosted Admin panel.
+  bool get _calm => Scope.read(context).isSaas;
 
   /// Where it stands, how long is left when we have something to base that on, and that waiting here is optional.
   String _waitText(Json job) {

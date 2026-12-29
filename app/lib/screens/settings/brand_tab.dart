@@ -44,7 +44,7 @@ class BrandTab extends StatelessWidget {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Section(
         title: 'Pictures',
-        help: 'Drawn looks (Explainer and HyperFrames code) do not need this. For picture-based looks, upload your own per scene or connect Gemini/OpenAI.',
+        help: 'Drawn looks (Film and SharkFrames code) do not need this. For picture-based looks, upload your own per scene or connect Gemini/OpenAI.',
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           DropdownButtonFormField<String>(
             initialValue: const ['placeholder', 'auto', 'gemini', 'openai'].contains(image) ? image : 'placeholder',

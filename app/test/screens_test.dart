@@ -855,7 +855,7 @@ void main() {
             'explainerExample': 'sample-one',
             'catalog': {
               'category': 'samples', 'tags': ['sample'], 'engine': 'code',
-              'source': {'origin': 'inspired-by', 'inspiredBy': 'doorlessai/explainer-video', 'method': 'adopted-MIT', 'licence': 'MIT', 'attribution': 'Sample, MIT'},
+              'source': {'origin': 'inspired-by', 'method': 'adopted-MIT', 'licence': 'MIT'},
             },
           },
           {
@@ -872,13 +872,13 @@ void main() {
       String? picked = 'sample-one';
       await pumpAt(t, size, () => Scaffold(body: SingleChildScrollView(child: StatefulBuilder(builder: (c, set) =>
           ArtStylePicker(catalog: cat, format: 'explainer', selected: picked, onPick: (id) => set(() => picked = id))))), seeded()..proMode = true);
-      expect(find.text('3 styles (Explainer + HyperFrames)'), findsOneWidget);
+      expect(find.text('3 styles (Film + SharkFrames)'), findsOneWidget);
       expect(find.text('Sample one'), findsOneWidget);
       expect(find.text('Others'), findsNothing);
       expect(find.text('Old one'), findsOneWidget);
-      expect(find.text('Explainer'), findsWidgets);
-      expect(find.text('HyperFrames'), findsWidgets);
-      expect(find.text('Needs pictures'), findsOneWidget);
+      expect(find.text('Film'), findsWidgets);
+      expect(find.text('SharkFrames'), findsWidgets);
+      expect(find.text('Pictures'), findsOneWidget);
       expect(find.byType(GridView), findsOneWidget);
       expect(t.takeException(), isNull);
     });

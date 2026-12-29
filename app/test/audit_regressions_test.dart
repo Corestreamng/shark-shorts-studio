@@ -143,7 +143,7 @@ void main() {
     };
     await _pump(t, const HomeScreen(), s);
     expect(find.text('Missing HF Sample'), findsOneWidget);
-    expect(find.text('HyperFrames'), findsOneWidget);
+    expect(find.text('SharkFrames'), findsOneWidget);
     expect(t.takeException(), isNull);
   });
 

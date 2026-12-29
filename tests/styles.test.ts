@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ROOT } from "../src/lib/util.ts";
-import { LEGACY_STYLE_ALIASES, listArtStyles, listCategories, loadArtStyle, provenanceMarkdown, validateCatalog, type ArtStyle } from "../src/styles.ts";
+import { CURATED_MAX_PER_SOURCE, LEGACY_STYLE_ALIASES, listArtStyles, listCategories, listCuratedArtStyles, loadArtStyle, provenanceMarkdown, validateCatalog, type ArtStyle } from "../src/styles.ts";
 
 const clone = (s: ArtStyle, f: (c: NonNullable<ArtStyle["catalog"]>) => void): ArtStyle => { const c = JSON.parse(JSON.stringify(s)) as ArtStyle; f(c.catalog!); return c; };
 const base = () => loadArtStyle("relief-halftone-map");
@@ -155,5 +155,31 @@ test("the unified catalog has all 244 styles with unique ids, unique names and c
       const spec = join(ROOT, "docs", "styles", "specs", `${s.id}.md`);
       assert.equal(existsSync(spec), true, `missing clean-room spec docs/styles/specs/${s.id}.md`);
     }
+  }
+});
+
+test("the curated catalog caps every source at 20, keeps all homepage clips and default styles, and mixes engines", () => {
+  const curated = listCuratedArtStyles();
+  const ids = new Set(curated.map(s => s.id));
+  const bySource = new Map<string, number>();
+  let film = 0, sharkFrames = 0, pictures = 0;
+  for (const s of curated) {
+    const src = (s.catalog?.source?.inspiredBy || "original").split(" (")[0];
+    bySource.set(src, (bySource.get(src) ?? 0) + 1);
+    if (s.explainerExample) film++;
+    else if (s.catalog?.engine === "code") sharkFrames++;
+    else pictures++;
+  }
+  for (const [src, count] of bySource) {
+    assert.ok(count <= CURATED_MAX_PER_SOURCE, `source "${src}" has ${count} curated styles (max ${CURATED_MAX_PER_SOURCE})`);
+  }
+  assert.ok(film >= 12 && sharkFrames >= 20 && pictures >= 4, `expected mixed engines, got film=${film}, sharkFrames=${sharkFrames}, pictures=${pictures}`);
+  for (const id of [
+    "storybook-paper-cutout", "subsea-cable-exploded", "vivid-flat-infographic", "deep-cosmos-voyager",
+    "lost-harbor-cartography", "compound-ledger-curve", "islet-micro-anatomy", "painted-fable-stage",
+    "colonnade-stone-walk", "bioluminescent-atp-cell", "retaining-wall-moments", "wave-search-visualizer",
+    "noir-vault-diorama", "prism-vector-cosmos", "history-chalk-qa",
+  ]) {
+    assert.equal(ids.has(id), true, `required style "${id}" missing from curated catalog`);
   }
 });

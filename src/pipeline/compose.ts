@@ -145,7 +145,7 @@ function stageBackdropHtml(dir: ReturnType<typeof loadDirection>, script: Script
 
 export function composeStage(pr: Project, force = false) {
   if (!force && isFresh(pr, "compose")) return log.ok("layout up to date");
-  log.step("compose (HyperFrames project)");
+  log.step("compose (SharkFrames)");
   const inputsAtStart = nodeInputs(pr, "compose");
   const script = readJson<Script>(pr.p("script.json"));
   const timing = readJson<Timing>(pr.p("timing.json"));

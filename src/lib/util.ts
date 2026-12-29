@@ -131,7 +131,7 @@ export function runAsync(cmd: string, args: string[], o: { input?: string; cwd?:
     const p = spawn(w.cmd, w.args, { cwd: o.cwd, env: toolEnv(), stdio: ["pipe", "pipe", "pipe"], shell: w.shell, windowsVerbatimArguments: w.verbatim });
     let stdout = "", stderr = "", done = false, stalled = false, q: NodeJS.Timeout | undefined;
     const finish = (status: number | null) => { if (!done) { done = true; clearTimeout(t); clearTimeout(q); resolve({ status, stdout, stderr, ...(stalled ? { stalled } : {}) }); } };
-    const t = setTimeout(() => { p.kill("SIGKILL"); stderr += "\n(timed out)"; finish(null); }, o.timeout ?? 240_000);
+    const t = setTimeout(() => { if (p.pid) killTree(p.pid); else p.kill("SIGKILL"); stderr += "\n(timed out)"; finish(null); }, o.timeout ?? 240_000);
     const heard = () => {
       if (!o.quiet || done) return;
       clearTimeout(q);

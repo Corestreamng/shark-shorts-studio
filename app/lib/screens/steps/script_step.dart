@@ -659,7 +659,8 @@ class _WriteState extends State<_Write> {
     final job = s.job;
     final jobLog = ((job?['log'] as List?) ?? []).cast<String>();
     final jobErr = job?['state'] == 'error' ? '${job?['error'] ?? 'Script creation failed'}' : null;
-    final showLogs = s.busy || jobErr != null || (job?['stage'] == 'script' && jobLog.isNotEmpty);
+    final showLogs = !s.isSaas && (s.busy || jobErr != null || (job?['stage'] == 'script' && jobLog.isNotEmpty));
+    final showSaasProgress = s.isSaas && s.busy && jobLog.isNotEmpty;
 
     return Section(
       title: 'Topic',
@@ -713,6 +714,18 @@ class _WriteState extends State<_Write> {
           if (showLogs) const SizedBox(height: 12),
         ],
         if (showLogs) LogPanel(jobLog, error: jobErr, title: jobErr != null ? 'Script creation failed' : 'Script writer logs'),
+        if (s.isSaas && jobErr != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(jobErr, style: const TextStyle(color: Palette.bad, fontWeight: FontWeight.w600)),
+          ),
+        if (showSaasProgress)
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(color: t.colorScheme.surfaceContainerHighest.withValues(alpha: .5), borderRadius: BorderRadius.circular(12)),
+            child: Text(jobLog.last, style: t.textTheme.bodyMedium),
+          ),
         const SizedBox(height: 10),
         Text(
           llm == 'none'

@@ -45,7 +45,7 @@ import { factDebt, loadLedger } from "./engine/ledger.ts";
 import { cleanNewVideo, createProject, setBriefDetails, setConversation, setNarrator, setDuration, setHarnessOptions, setMediaFolders, setRenderQuality, setStyles } from "./engine/brief.ts";
 import { buildImagePromptBundle, importProjectAssets, loadVideoGuides, scanAssetsFolder } from "./engine/assets.ts";
 import { bundledStylePreviewVideoPath, installedStylePreviews, listPiperVoices, resourcesView, runResource, stylePreviewPosterPath, stylePreviewVideoPath } from "./resources.ts";
-import { STYLE_OPTIONS_META, cleanStyleOptions, listArtStyles, listCategories, listDramaStyles, loadArtStyle } from "./styles.ts";
+import { STYLE_OPTIONS_META, cleanStyleOptions, listCategories, listCuratedArtStyles, listDramaStyles, loadArtStyle } from "./styles.ts";
 import { FORMAT_IDS } from "./types.ts";
 import type { FormatId } from "./types.ts";
 
@@ -206,6 +206,29 @@ function projectDetail(slug: string) {
   };
 }
 
+function publicArtStyles() {
+  const publicText = (v: string) => v.replace(/hyperframes/gi, "SharkFrames");
+  const publicSource = (src: any) => {
+    if (!src || typeof src !== "object") return src;
+    const origin = src.origin === "hyperframes" ? "sharkframes" : src.origin;
+    const licence = typeof src.licence === "string" ? publicText(src.licence) : src.licence;
+    const out: Record<string, unknown> = { origin, method: src.method, licence };
+    const ref = typeof src.inspiredBy === "string" ? src.inspiredBy : "";
+    if (ref && !/doorlessai|explainer-video|crazy mei/i.test(ref)) out.inspiredBy = ref;
+    return out;
+  };
+  return listCuratedArtStyles().map(s => ({
+    ...s,
+    ...(s.catalog ? {
+      catalog: {
+        ...s.catalog,
+        tags: Array.isArray(s.catalog.tags) ? s.catalog.tags.map(t => (t.toLowerCase() === "hyperframes" ? "sharkframes" : t)) : s.catalog.tags,
+        source: publicSource(s.catalog.source),
+      },
+    } : {}),
+  }));
+}
+
 function settingsView() {
   const cfg = loadConfig();
   const voices = piperVoiceDirs().flatMap(d => readdirSync(d).filter(f => f.endsWith(".onnx")).map(f => ({ name: f.replace(/\.onnx$/, ""), path: join(d, f) })));
@@ -213,7 +236,7 @@ function settingsView() {
     config: cfg, keys: Object.fromEntries(KEYS.map(k => [k, PLAIN_KEYS.has(k) ? (process.env[k] ?? "") : !!process.env[k]])),
     llmProviders: listProviders(cfg.providers.llm), piperVoices: voices, kokoro: { installed: !!kokoroFiles(), voices: allVoices() }, doctor: runDoctor(),
     formats: FORMAT_IDS.map(loadFormat),
-    artStyles: listArtStyles(), styleCategories: listCategories(), dramaStyles: listDramaStyles(),
+    artStyles: publicArtStyles(), styleCategories: listCategories(), dramaStyles: listDramaStyles(),
     presenters: presentersView(cfg),
     pace: { current: paceOf(cfg), defaults: enginePace(cfg.providers.tts), engine: cfg.providers.tts, limits: PACE_LIMITS, sample: SAMPLE_TEXT },
   };
@@ -263,7 +286,7 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL) {
     return send(res, 200, { ok: true, doctor: runDoctor(), job: jobView(), workspace: WORK, lan: LAN ? { port, urls: ips.map(ip => `http://${ip}:${port}`), web: existsSync(WEB) } : null });
   }
   if (seg[0] === "catalog" && m === "GET") {
-    const styles = listArtStyles().map(s => ({
+    const styles = publicArtStyles().map(s => ({
       ...s,
       hasPoster: !!stylePreviewPosterPath(s.id) || existsSync(join(ROOT, "app", "assets", "styles", `${s.id}.webp`)),
       hasPreview: !!bundledStylePreviewVideoPath(s.id) || !!stylePreviewVideoPath(s.id),

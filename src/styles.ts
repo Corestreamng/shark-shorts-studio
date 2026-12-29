@@ -6,7 +6,7 @@ import { ROOT, readJson } from "./lib/util.ts";
 export {
   DISPLAY_FONTS, LABEL_FONTS, MOTION_INTENSITIES, DENSITIES, STYLE_CAPTION_STYLES, ASPECTS,
   STYLE_OPTIONS_META, cleanStyleOptions, parseStyleSetFlags, resolveStyleOptions,
-  listArtStyles, listCategories, LEGACY_STYLE_ALIASES, resolveStyleId, loadArtStyle,
+  listArtStyles, listCuratedArtStyles, CURATED_MAX_PER_SOURCE, listCategories, LEGACY_STYLE_ALIASES, resolveStyleId, loadArtStyle,
   validateCatalog, provenanceMarkdown,
   type ArtStyle, type CatalogMeta, type StyleOptions, type StyleCategory,
 } from "./explainer/catalog.ts";

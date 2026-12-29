@@ -14,12 +14,8 @@ Color _hex(String h) => Color(int.parse('ff${h.replaceAll('#', '')}', radix: 16)
 
 bool _isCodeStyle(Json s) => (s['catalog'] as Json?)?['engine'] == 'code' || s['graphics'] == 'code';
 
-/// A style wrapped from the 132 doorlessai/explainer-video styles.
-bool _isSampleStyle(Json s) {
-  if ('${s['explainerExample'] ?? ''}'.isNotEmpty) return true;
-  final source = (s['catalog'] as Json?)?['source'] as Json?;
-  return '${source?['inspiredBy'] ?? ''}'.toLowerCase().contains('doorlessai/explainer-video');
-}
+/// A Film motion style (continuous cinematic stage).
+bool _isSampleStyle(Json s) => '${s['explainerExample'] ?? ''}'.isNotEmpty || '${(s['catalog'] as Json?)?['engine'] ?? ''}' == 'film';
 
 /// The bundled 5-second moving sample clip that ships in the app for a style.
 String? sampleStyleClip(Json s) => 'assets/previews/${s['id']}.mp4';
@@ -27,9 +23,9 @@ bool isSampleStyle(Json s) => _isSampleStyle(s);
 String? _bundledClip(Json s) => sampleStyleClip(s);
 
 /// Human-readable engine badge for a style card.
-String _engineLabel(Json s) => _isSampleStyle(s) ? 'Explainer' : _isCodeStyle(s) ? 'HyperFrames' : 'Needs pictures';
+String _engineLabel(Json s) => _isSampleStyle(s) ? 'Film' : _isCodeStyle(s) ? 'SharkFrames' : 'Pictures';
 
-/// Organized catalog browser for art styles: mixed explainer + HyperFrames styles divided by category,
+/// Organized catalog browser for art styles: mixed Film, SharkFrames, and Picture styles divided by category,
 /// with engine badges, search, offline poster thumbnails, and one-at-a-time bundled loop previews.
 class ArtStylePicker extends StatefulWidget {
   const ArtStylePicker({super.key, required this.catalog, required this.format, required this.selected, required this.onPick, this.recommended, this.onCatalogRefresh});
@@ -45,7 +41,7 @@ class ArtStylePicker extends StatefulWidget {
 
 class _ArtStylePickerState extends State<ArtStylePicker> {
   String? categoryId;
-  String? engineFilter; // null = all, 'explainer', 'hyperframes'
+  String? engineFilter; // null = all, 'explainer' (Film), 'hyperframes' (SharkFrames)
   bool codeOnly = false;
   bool favoritesOnly = false;
   Set<String> favorites = {};
@@ -223,13 +219,13 @@ class _ArtStylePickerState extends State<ArtStylePicker> {
           if (hasExplainer && hasHyperframes) ...[
             FilterChip(
               avatar: const Icon(Icons.movie_filter_outlined, size: 16),
-              label: const Text('Explainer'),
+              label: const Text('Film'),
               selected: engineFilter == 'explainer',
               onSelected: (v) => setState(() { engineFilter = v ? 'explainer' : null; _resetGridScroll(); }),
             ),
             FilterChip(
               avatar: const Icon(Icons.layers_outlined, size: 16),
-              label: const Text('HyperFrames'),
+              label: const Text('SharkFrames'),
               selected: engineFilter == 'hyperframes',
               onSelected: (v) => setState(() { engineFilter = v ? 'hyperframes' : null; _resetGridScroll(); }),
             ),
@@ -313,7 +309,7 @@ class _ArtStylePickerState extends State<ArtStylePicker> {
         const SizedBox(width: 8),
         Expanded(child: Text(
           '${filtered.length} style${filtered.length == 1 ? '' : 's'}'
-          '${hasHyperframes ? ' (Explainer + HyperFrames)' : ''}',
+          '${hasHyperframes ? ' (Film + SharkFrames)' : ''}',
           style: const TextStyle(fontWeight: FontWeight.w800),
         )),
         Builder(builder: (_) {
@@ -332,7 +328,7 @@ class _ArtStylePickerState extends State<ArtStylePicker> {
         child: Text('No looks match that filter.', style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant)),
       ));
     } else if (categoryId == null && !favoritesOnly && q.isEmpty && visibleCats.length > 1) {
-      // Real divider is category: show Explainer + HyperFrames mixed together inside each category section.
+      // Real divider is category: show Film + SharkFrames + Picture styles mixed together inside each category section.
       for (final c in visibleCats) {
         final inCat = filtered.where((s) => (s['catalog'] as Json?)?['category'] == c['id']).toList();
         if (inCat.isEmpty) continue;

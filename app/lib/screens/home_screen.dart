@@ -611,7 +611,7 @@ class _StyleSpotlightState extends State<_StyleSpotlight> {
                                   color: (isExplainer ? Palette.seafoam : const Color(0xFF7C4DFF)).withValues(alpha: .88),
                                   borderRadius: BorderRadius.circular(6),
                                 ),
-                                child: Text(isExplainer ? 'Explainer' : 'HyperFrames', style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w800)),
+                                child: Text(isExplainer ? 'Film' : 'SharkFrames', style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w800)),
                               ),
                             ),
                             if (s['hasPreview'] == true)

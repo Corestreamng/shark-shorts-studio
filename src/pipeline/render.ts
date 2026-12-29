@@ -19,7 +19,7 @@ export interface RenderOutputs {
 }
 
 /** Drawing reports progress every few seconds, also on slow machines. Chrome now and then stops answering for good. */
-const STUCK_MS = 180_000;
+const STUCK_MS = Number(process.env.STUDIO_RENDER_STUCK_MS) || (process.env.STUDIO_RENDER_ON_DISK === "1" ? 420_000 : 180_000);
 
 /**
  * A launcher that starts Chrome with fewer threads. HyperFrames has no setting for extra Chrome options.
@@ -76,13 +76,13 @@ export async function renderStage(pr: Project, force = false, opts: { quality?: 
   const out = pr.p("out", `${pr.slug}.mp4`);
   const lint = run(bin, [...pre, "lint"], { cwd: pr.p("video"), allowFail: true });
   const lintOut = (lint.stdout + lint.stderr).trim();
-  if (lint.status !== 0) log.warn(`hyperframes lint reported issues:\n${lintOut.split("\n").map(l => "      " + l).join("\n")}`);
+  if (lint.status !== 0) log.warn(`SharkFrames lint reported issues:\n${lintOut.split("\n").map(l => "      " + l).join("\n")}`);
   const fps = opts.fps ?? (Number(process.env.STUDIO_RENDER_FPS) || undefined);
   const bq = existsSync(pr.p("brief.json")) ? readJson<{ renderQuality?: "draft" | "looks" | "delivery" }>(pr.p("brief.json")).renderQuality : undefined;
   const quality = opts.quality ?? bq ?? (process.env.STUDIO_RENDER_QUALITY as "draft" | "looks" | "delivery" | undefined);
   const workers = Number(process.env.STUDIO_RENDER_WORKERS) || undefined;
   const renderSpan = log.span("render");
-  log.info(`hyperframes render started (quality=${quality ?? "default"}${fps ? `, fps=${fps}` : ""}${workers ? `, workers=${workers}` : ""})…`);
+  log.info(`SharkFrames render started (quality=${quality ?? "default"}${fps ? `, fps=${fps}` : ""}${workers ? `, workers=${workers}` : ""})…`);
   const hb = setInterval(() => log.info(`render still running (${formatElapsed(renderSpan.ms())})…`), 20_000);
   try {
     const draw = () => runAsync(bin, [
@@ -93,10 +93,10 @@ export async function renderStage(pr: Project, force = false, opts: { quality?: 
     ], { cwd: pr.p("video"), timeout: 1_800_000, quiet: STUCK_MS });
     let r = await draw();
     if (r.stalled) {
-      log.warn(`no progress for ${STUCK_MS / 60_000} minutes: starting the drawing again`);
+      log.warn(`no progress for ${Math.round(STUCK_MS / 60_000)} minutes: starting the drawing again`);
       r = await draw();
     }
-    if (r.status !== 0) throw new Error(`${bin} render failed (${r.status})\n${(r.stderr || r.stdout).slice(-1500)}`);
+    if (r.status !== 0) throw new Error(`SharkFrames render failed (${r.status})\n${(r.stderr || r.stdout).slice(-1500)}`);
   } finally {
     clearInterval(hb);
   }

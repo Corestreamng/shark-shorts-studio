@@ -33,6 +33,13 @@ final class Engine
             // Renders write large temporary files; point this at a disk with room.
             'TMPDIR' => Env::get('TMPDIR', sys_get_temp_dir()),
         ];
+        // Shared cPanel hosts block user namespaces and cap threads (~100): skip the doomed sandboxed Chrome attempt,
+        // give slow screenshot-mode renders more headroom, and avoid launching a second pre-render Chrome for look review.
+        if (Env::get('HOSTING_PROFILE', 'cpanel') === 'cpanel') {
+            $env['HYPERFRAMES_CHROME_SANDBOX'] = '0';
+            $env['STUDIO_RENDER_STUCK_MS'] = '420000';
+            $env['STUDIO_SKIP_LOOK_ON_DISK'] = '1';
+        }
         // Add-on engine with the extra looks (npm run explainer:setup).
         $env['EXPLAINER_ROOT'] = Env::get('EXPLAINER_ROOT', Env::storage('engine-data') . '/explainer-video');
         if (Env::get('CHROME_PATH') !== '') {

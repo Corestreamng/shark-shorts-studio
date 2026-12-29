@@ -185,9 +185,20 @@ class _VideoStepState extends State<VideoStep> {
               ]),
               if (hasVideo && todo.isEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: TextButton(onPressed: s.busy ? null : () => runStage(context, 'build', force: true, quality: _quality), child: const Text('Start over and make everything again'))),
             ],
-            if (log.isNotEmpty && (failed || s.proMode)) ...[
+            if (failed) ...[
               const SizedBox(height: 14),
-              if (failed) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text('Making the video stopped: ${s.job?['error']}', style: const TextStyle(color: Palette.bad, fontWeight: FontWeight.w600))),
+              Padding(padding: const EdgeInsets.only(bottom: 8), child: Text('Making the video stopped: ${s.job?['error']}', style: const TextStyle(color: Palette.bad, fontWeight: FontWeight.w600))),
+              if (!s.isSaas && log.isNotEmpty) LogPanel(log, height: 160),
+            ] else if (s.busy && s.isSaas && log.isNotEmpty) ...[
+              const SizedBox(height: 14),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(color: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: .5), borderRadius: BorderRadius.circular(12)),
+                child: Text(log.last, style: Theme.of(context).textTheme.bodyMedium),
+              ),
+            ] else if (!s.isSaas && log.isNotEmpty && s.proMode) ...[
+              const SizedBox(height: 14),
               LogPanel(log, height: 160),
             ],
           ]),
