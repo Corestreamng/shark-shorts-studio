@@ -51,6 +51,8 @@ final class Engine
             $env['TOKIO_WORKER_THREADS'] = '1';
             $env['RAYON_NUM_THREADS'] = '1';
             $env['MALLOC_ARENA_MAX'] = '2';
+            // HyperFrames' CHROME_ENV_ALLOWLIST strips these unless explicitly passed through.
+            $env['HYPERFRAMES_CHROME_ENV_PASSTHROUGH'] = 'MALLOC_ARENA_MAX,OMP_NUM_THREADS,OPENBLAS_NUM_THREADS,MKL_NUM_THREADS,NUMEXPR_NUM_THREADS,TOKIO_WORKER_THREADS,RAYON_NUM_THREADS';
         }
         // Add-on engine with the extra looks (npm run explainer:setup).
         $env['EXPLAINER_ROOT'] = Env::get('EXPLAINER_ROOT', Env::storage('engine-data') . '/explainer-video');

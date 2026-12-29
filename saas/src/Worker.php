@@ -199,6 +199,18 @@ final class Worker
         return mb_substr(str_replace(array_values($secrets), '***', strtr($line, $hide)), 0, 500);
     }
 
+    /** Stale Chrome profile locks in engine-home hang Network.enable on shared hosting; sweep before and after every job. */
+    private static function cleanChromeProfile(): void
+    {
+        $home = Env::storage('engine-home');
+        foreach ([...(glob("$home/.config/google-chrome*") ?: []), ...(glob("$home/.cache/google-chrome*") ?: [])] as $d) {
+            is_dir($d) ? Engine::remove($d) : @unlink($d);
+        }
+        foreach (glob("$home/.config/*/Singleton*") ?: [] as $f) {
+            @unlink($f);
+        }
+    }
+
     public static function run(array $j): void
     {
         $uid = (int) $j['user_id'];
@@ -206,6 +218,7 @@ final class Worker
         if (!$ready) {
             return;
         }
+        self::cleanChromeProfile();
         ['user' => $user, 'payload' => $payload, 'env' => $env, 'source' => $source] = $ready;
         $videoBefore = self::videoTime($j);
         $usage = Env::storage('tmp') . "/job-{$j['id']}.usage";
@@ -264,6 +277,7 @@ final class Worker
         if ($ownGroup && function_exists('posix_kill') && !empty($status['pid']) && $status['pid'] > 0) {
             posix_kill(-$status['pid'], 9);
         }
+        self::cleanChromeProfile();
         fclose($pipes[1]);
         proc_close($p);
         self::complete($j, $user, $source, $lines, (int) $status['exitcode'], $stopped, $usage, $videoBefore);

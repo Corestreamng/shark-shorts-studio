@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, writeFileSync, appendFileSync } from "node:fs";
 import { join } from "node:path";
-import { ROOT, ensureDir, formatElapsed, log, run, runAsync, readJson } from "../lib/util.ts";
+import { ROOT, ensureDir, formatElapsed, hasBin, log, run, runAsync, readJson } from "../lib/util.ts";
 import { chromePath, dataDir, hyperframesCmd } from "../lib/paths.ts";
 import { hasAudioStream } from "../lib/media.ts";
 import { browserStatus } from "../resources.ts";
@@ -35,6 +35,19 @@ export function leanChrome(chrome: string, dir: string): string {
   return file;
 }
 
+/** A launcher that caps ffmpeg threads on shared hosting (default ffmpeg spawns one thread per server core). */
+export function leanFfmpeg(dir: string): string | null {
+  if (!hasBin("ffmpeg")) return null;
+  const bin = run("sh", ["-c", "command -v ffmpeg"], { allowFail: true }).stdout.trim();
+  if (!bin) return null;
+  const file = join(dir, "ffmpeg-few-threads");
+  if (bin === file) return file;
+  const q = bin.replaceAll("'", "'\\''");
+  const text = `#!/bin/sh\ncase " $* " in\n  *" -version "*|*" -encoders "*|*" -decoders "*|*" -filters "*|*" -codecs "*) exec '${q}' "$@" ;;\n  *) exec '${q}' -threads 1 -filter_threads 1 -filter_complex_threads 1 "$@" ;;\nesac\n`;
+  if (!existsSync(file) || readFileSync(file, "utf8") !== text) writeFileSync(file, text, { mode: 0o755 });
+  return file;
+}
+
 /** HyperFrames refuses a group-writable ~/.cache, so point it at a private dir and the detected Chrome. */
 export function ensureHyperframesEnv() {
   process.env.HYPERFRAMES_CACHE_DIR ??= join(dataDir(), "hyperframes");
@@ -45,6 +58,10 @@ export function ensureHyperframesEnv() {
     // Draw every frame first, encode after: Chrome and ffmpeg side by side pass the thread limit of shared hosting.
     process.env.PRODUCER_ENABLE_STREAMING_ENCODE ??= "false";
     if (process.platform === "linux" && process.env.HYPERFRAMES_BROWSER_PATH) process.env.HYPERFRAMES_BROWSER_PATH = leanChrome(process.env.HYPERFRAMES_BROWSER_PATH, process.env.HYPERFRAMES_CACHE_DIR);
+    if (process.platform === "linux" && !process.env.HYPERFRAMES_FFMPEG_PATH) {
+      const ff = leanFfmpeg(process.env.HYPERFRAMES_CACHE_DIR);
+      if (ff) process.env.HYPERFRAMES_FFMPEG_PATH = ff;
+    }
   }
 }
 
@@ -83,15 +100,28 @@ export async function renderStage(pr: Project, force = false, opts: { quality?: 
   const bq = existsSync(pr.p("brief.json")) ? readJson<{ renderQuality?: "draft" | "looks" | "delivery" }>(pr.p("brief.json")).renderQuality : undefined;
   const quality = opts.quality ?? bq ?? (process.env.STUDIO_RENDER_QUALITY as "draft" | "looks" | "delivery" | undefined);
   const workers = Number(process.env.STUDIO_RENDER_WORKERS) || undefined;
+  const onDisk = process.env.STUDIO_RENDER_ON_DISK === "1";
+  const mixM4a = pr.p("audio", "mix.m4a");
+  const indexHtml = pr.p("video", "index.html");
+  // On shared hosting (on-disk mode), never let HyperFrames spawn ffmpeg while Chrome is open (causes EAGAIN):
+  // render video-only first, let Chrome exit completely, then stream-copy mix.m4a in after.
+  const separateAudio = onDisk && existsSync(mixM4a) && existsSync(indexHtml);
+  const originalHtml = separateAudio ? readFileSync(indexHtml, "utf8") : "";
+  const silent = pr.p("out", `${pr.slug}.silent.mp4`);
+  const renderTarget = separateAudio ? silent : out;
   const renderSpan = log.span("render");
-  log.info(`SharkFrames render started (quality=${quality ?? "default"}${fps ? `, fps=${fps}` : ""}${workers ? `, workers=${workers}` : ""})…`);
+  log.info(`SharkFrames render started (quality=${quality ?? "default"}${fps ? `, fps=${fps}` : ""}${workers ? `, workers=${workers}` : ""}${separateAudio ? ", audio muxed after" : ""})…`);
   const hb = setInterval(() => log.info(`render still running (${formatElapsed(renderSpan.ms())})…`), 20_000);
   try {
+    if (separateAudio) {
+      const stripped = originalHtml.replace(/<audio\b[^>]*id="mix"[^>]*><\/audio>/i, "");
+      if (stripped !== originalHtml) writeFileSync(indexHtml, stripped, "utf8");
+    }
     const draw = () => runAsync(bin, [
-      ...pre, "render", "--output", out,
+      ...pre, "render", "--output", renderTarget,
       ...(quality ? ["--quality", quality] : []),
       ...(fps ? ["--fps", String(fps)] : []),
-      ...(workers ? ["--workers", String(workers), process.env.STUDIO_RENDER_ON_DISK === "1" ? "--low-memory-mode" : "--no-low-memory-mode"] : []),
+      ...(workers ? ["--workers", String(workers), onDisk ? "--low-memory-mode" : "--no-low-memory-mode"] : []),
     ], { cwd: pr.p("video"), timeout: 1_800_000, quiet: STUCK_MS });
     let r = await draw();
     if (r.stalled) {
@@ -101,6 +131,14 @@ export async function renderStage(pr: Project, force = false, opts: { quality?: 
     if (r.status !== 0) throw new Error(`SharkFrames render failed (${r.status})\n${(r.stderr || r.stdout).slice(-1500)}`);
   } finally {
     clearInterval(hb);
+    if (separateAudio) writeFileSync(indexHtml, originalHtml, "utf8");
+  }
+  const ffBin = (process.platform === "linux" && process.env.HYPERFRAMES_FFMPEG_PATH && existsSync(process.env.HYPERFRAMES_FFMPEG_PATH))
+    ? process.env.HYPERFRAMES_FFMPEG_PATH
+    : "ffmpeg";
+  if (separateAudio) {
+    log.info("adding narration and music (stream-copy)…");
+    run(ffBin, ["-y", "-i", silent, "-i", mixM4a, "-c:v", "copy", "-c:a", "copy", "-shortest", "-movflags", "+faststart", out]);
   }
   applyWatermark(out);
   renderSpan.end(out);
@@ -117,21 +155,22 @@ export async function renderStage(pr: Project, force = false, opts: { quality?: 
     log.ok(`SRT: ${srt.path}`);
   }
 
-  // Generate silent video if original has audio
-  if (hasAudioStream(out)) {
-    const silent = pr.p("out", `${pr.slug}.silent.mp4`);
+  // Generate silent video if original has audio (already written directly when separateAudio is true).
+  if (separateAudio) {
+    result.silent = silent;
+    log.ok(`silent: ${silent}`);
+  } else if (hasAudioStream(out)) {
     log.info("creating silent video (stream-copy video only)…");
-    run("ffmpeg", ["-y", "-i", out, "-c", "copy", "-an", silent]);
+    run(ffBin, ["-y", "-i", out, "-c", "copy", "-an", silent]);
     result.silent = silent;
     log.ok(`silent: ${silent}`);
   }
 
   // Generate audio-only m4a from mix.m4a if it exists
-  const mixM4a = pr.p("audio", "mix.m4a");
   if (existsSync(mixM4a)) {
     const audioOut = pr.p("out", `${pr.slug}.audio.m4a`);
     log.info("creating audio-only m4a (stream-copy)…");
-    run("ffmpeg", ["-y", "-i", mixM4a, "-c", "copy", audioOut]);
+    run(ffBin, ["-y", "-i", mixM4a, "-c", "copy", audioOut]);
     result.audio = audioOut;
     log.ok(`audio: ${audioOut}`);
   }
