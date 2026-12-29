@@ -10,8 +10,9 @@ npm run release:cpanel -- https://your-domain
 
 It runs all tests, builds the web app and the signed Android app, and writes to `dist/`:
 
-- `shorts-studio-<version>-cpanel.tar.gz` for the server (and a `.sha256` file)
-- `shark-shorts-<version>.aab` for the Play Store
+- `shorts-studio-<version>-cpanel.tar.gz` for the server (includes the built web app at `saas/public/app` and, when signed, the hosted Android APK at `saas/public/apk/shark-shorts.apk` plus `version.json`) and a `.sha256` file
+- `shark-shorts-<version>.apk` for direct download or GitHub Releases (pointed at `https://your-domain`)
+- `shark-shorts-<version>.aab` for the Play Store (pointed at `https://your-domain`)
 
 It stops if a test fails, if you have changes that are not committed, or if `package.json` and `app/pubspec.yaml` name different versions. No signing key on this computer: add `--no-android`.
 

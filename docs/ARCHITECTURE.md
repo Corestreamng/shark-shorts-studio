@@ -48,7 +48,7 @@ Every list (videos, storage, messages, receipts, devices and the admin lists) co
 
 | Path | What |
 |---|---|
-| `saas/public` | the web folder: `index.php`, `site/` (website files), `app/` (built web app) |
+| `saas/public` | the web folder: `index.php`, `site/` (website files), `app/` (built web app and PWA), `apk/` (bundled hosted Android APK and `version.json`, never in git) |
 | `saas/src` | the code |
 | `saas/migrations` | database changes, applied in order by `bin/migrate.php` |
 | `saas/storage` | customer files, backups, logs. Never in a release, never in git |
