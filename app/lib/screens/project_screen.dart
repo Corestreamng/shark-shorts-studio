@@ -11,6 +11,7 @@ import '../main.dart';
 import '../state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/job_card.dart' show jobStageLabel;
 import 'so_far.dart';
 import 'step_guide.dart';
 import 'steps/script_step.dart';
@@ -438,13 +439,16 @@ class _JobBarState extends State<_JobBar> {
 
     final log = ((job['log'] as List?) ?? []).cast<String>().where((l) => l.trim().isNotEmpty).toList();
     final err = '${job['error'] ?? ''}'.trim();
+    final stage = '${job['stage'] ?? 'build'}';
+    final stageLabel = ('${job['stageLabel'] ?? ''}').trim().isNotEmpty ? '${job['stageLabel']}' : jobStageLabel(stage);
+    final videoTitle = Scope.read(context).jobTitle(job);
     final hasLogIssue = log.any((l) => l.startsWith('✗') || l.startsWith('!') || RegExp(r'\b(error|failed|429|quota)\b', caseSensitive: false).hasMatch(l));
     final last = log.isEmpty ? 'Starting…' : log.last.replaceAll(RegExp(r'^[▶✓!✗\s]+'), '');
     final headline = isError && _calm
-        ? (err.isNotEmpty ? err : 'This did not work. Try again, or contact support.')
+        ? '$stageLabel stopped · ${err.isNotEmpty ? err : 'Try again, or contact support.'}'
         : isError
-        ? 'Failed (${job['stage'] ?? 'job'}) · ${err.isNotEmpty ? err : last}'
-        : (hasLogIssue ? 'Recovering · $last' : 'Working${isRunning ? ' (${_fmtElapsed()})' : ''} · $last');
+        ? 'Failed ($stageLabel) · ${err.isNotEmpty ? err : last}'
+        : (hasLogIssue ? 'Recovering · $stageLabel · $last' : '$stageLabel${isRunning ? ' (${_fmtElapsed()})' : ''} · $last');
     final accent = isError ? Palette.bad : (hasLogIssue ? Palette.warn : tk.seafoam);
 
     return Container(
@@ -486,6 +490,19 @@ class _JobBarState extends State<_JobBar> {
                   ),
                 if (isError && err.startsWith('Your AI account'))
                   FilledButton.tonal(onPressed: () => openPlan(context), child: const Text('Fix my key')),
+                if (isError && !err.startsWith('Your AI account') && '${job['slug'] ?? ''}'.isNotEmpty)
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(visualDensity: VisualDensity.compact),
+                    onPressed: () async {
+                      try {
+                        await Scope.read(context).retryJob('${job['slug']}', stage);
+                      } on ApiException catch (e) {
+                        if (context.mounted) toast(context, e.message, error: true);
+                      }
+                    },
+                    icon: const Icon(Icons.refresh, size: 16),
+                    label: const Text('Try again'),
+                  ),
                 if (isError && Scope.read(context).isSaas)
                   TextButton(onPressed: () => contactSupport(context, slug: Scope.read(context).slug ?? ''), child: const Text('Get help')),
                 if (!_calm) TextButton.icon(
@@ -507,7 +524,7 @@ class _JobBarState extends State<_JobBar> {
           if (isRunning && Scope.read(context).isSaas)
             Padding(
               padding: const EdgeInsets.fromLTRB(38, 0, 14, 8),
-              child: Text(_waitText(job), style: Theme.of(context).textTheme.bodySmall),
+              child: Text('$videoTitle · ${_waitText(job)}', style: Theme.of(context).textTheme.bodySmall),
             ),
           if (_expanded)
             Padding(

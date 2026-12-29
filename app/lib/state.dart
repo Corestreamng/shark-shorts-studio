@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart' show GlobalKey, NavigatorState;
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'widgets/job_card.dart' show humanizeJobSlug;
 import 'api.dart';
 import 'engine_stub.dart' if (dart.library.io) 'engine_io.dart';
 import 'saas/help.dart' show showLimit;
@@ -61,6 +62,9 @@ class AppState extends ChangeNotifier {
     project = null;
     job = null;
     _poll?.cancel();
+    _homePoll?.cancel();
+    _homePoll = null;
+    _dismissedJobIds.clear();
     notifyListeners();
     await saas!.forget(tellServer: tellServer);
   }
@@ -86,6 +90,9 @@ class AppState extends ChangeNotifier {
   Json? job;
   int mediaVersion = 1;
   Timer? _poll;
+  Timer? _homePoll;
+  bool _homePolling = false;
+  final Set<String> _dismissedJobIds = {};
 
   final _engine = LocalEngine();
   bool get hasLocalEngine => _engine.managed;
@@ -97,6 +104,122 @@ class AppState extends ChangeNotifier {
   Json get plan => (project?['plan'] as Json?) ?? {};
   List<Json> get nodes => ((plan['nodes'] as List?) ?? []).cast<Json>();
   bool get busy => job != null && job!['state'] == 'running';
+
+  /// All recent jobs known to the app (active jobs first, excluding dismissed finished/failed banners).
+  List<Json> get recentJobs {
+    final raw = (health?['jobs'] as List?)?.cast<Json>() ?? const [];
+    final list = <Json>[];
+    final seen = <String>{};
+    void add(Json? j) {
+      if (j == null) return;
+      final id = '${j['id'] ?? ''}';
+      final key = id.isNotEmpty ? id : '${j['slug'] ?? ''}:${j['stage'] ?? ''}';
+      if (!seen.add(key)) return;
+      final isRunning = j['state'] == 'running';
+      if (!isRunning && id.isNotEmpty && _dismissedJobIds.contains(id)) return;
+      list.add(j);
+    }
+    add(job);
+    for (final j in raw) {
+      add(j);
+    }
+    add(health?['job'] as Json?);
+    list.sort((a, b) {
+      final ar = a['state'] == 'running' ? 0 : 1;
+      final br = b['state'] == 'running' ? 0 : 1;
+      return ar.compareTo(br);
+    });
+    return list;
+  }
+
+  /// Human-readable video title for any job, without needing to open the project.
+  String jobTitle(Json j) {
+    final direct = '${j['title'] ?? ''}'.trim();
+    if (direct.isNotEmpty) return direct;
+    final s = '${j['slug'] ?? ''}';
+    if (s.isNotEmpty && s == slug && project != null) {
+      final sc = (project!['script'] as Json?)?['title'] as String?;
+      final tp = (project!['brief'] as Json?)?['topic'] as String?;
+      if (sc != null && sc.trim().isNotEmpty) return sc.trim();
+      if (tp != null && tp.trim().isNotEmpty) return tp.trim();
+    }
+    for (final p in projects) {
+      if ('${p['slug'] ?? ''}' == s) {
+        final t = '${p['title'] ?? p['topic'] ?? ''}'.trim();
+        if (t.isNotEmpty) return t;
+      }
+    }
+    return humanizeJobSlug(s);
+  }
+
+  void dismissJob(String id) {
+    if (id.isNotEmpty) _dismissedJobIds.add(id);
+    notifyListeners();
+  }
+
+  Future<void> cancelAnyJob(String targetSlug) async {
+    if (api == null || targetSlug.isEmpty) return;
+    final j = await api!.cancelJob(targetSlug);
+    if (slug == targetSlug) {
+      job = j;
+      _poll?.cancel();
+    }
+    notifyListeners();
+    try {
+      health = await api!.health();
+    } catch (_) {}
+    if (slug == targetSlug) {
+      await reload();
+    } else {
+      await _reloadVideos();
+    }
+    _syncHomePolling();
+    notifyListeners();
+  }
+
+  Future<void> retryJob(String targetSlug, String stage) async {
+    if (api == null || targetSlug.isEmpty) return;
+    final j = await api!.run(targetSlug, stage);
+    if (slug == targetSlug) {
+      job = j;
+      notifyListeners();
+      _startPolling();
+    } else {
+      try {
+        health = await api!.health();
+      } catch (_) {}
+      _syncHomePolling();
+      notifyListeners();
+    }
+  }
+
+  void _syncHomePolling() {
+    final hasActive = slug == null && api != null && recentJobs.any((j) => j['state'] == 'running');
+    if (hasActive && _homePoll == null) {
+      _homePoll = Timer.periodic(const Duration(seconds: 6), (_) async {
+        if (_homePolling || api == null || slug != null) return;
+        _homePolling = true;
+        try {
+          final prevActive = recentJobs.any((j) => j['state'] == 'running');
+          health = await api!.health();
+          final nowActive = recentJobs.any((j) => j['state'] == 'running');
+          notifyListeners();
+          if (prevActive && !nowActive) {
+            _homePoll?.cancel();
+            _homePoll = null;
+            await _reloadVideos();
+          }
+        } catch (_) {
+          // next tick will try again
+        } finally {
+          _homePolling = false;
+        }
+      });
+    } else if (!hasActive && _homePoll != null) {
+      _homePoll?.cancel();
+      _homePoll = null;
+    }
+  }
 
   Future<void> restore() async {
     final p = await SharedPreferences.getInstance();
@@ -263,11 +386,14 @@ class AppState extends ChangeNotifier {
       }
     } finally {
       loading = false;
+      _syncHomePolling();
       notifyListeners();
     }
   }
 
   Future<void> open(String s) async {
+    _homePoll?.cancel();
+    _homePoll = null;
     slug = s;
     focusScene = null;
     project = null;
@@ -282,6 +408,7 @@ class AppState extends ChangeNotifier {
     slug = null;
     project = null;
     job = null;
+    _syncHomePolling();
   }
 
   Future<void> reload() async {
@@ -329,6 +456,9 @@ class AppState extends ChangeNotifier {
     final j = await api!.cancelJob(slug!);
     job = j;
     _poll?.cancel();
+    _homePoll?.cancel();
+    _homePoll = null;
+    _dismissedJobIds.clear();
     notifyListeners();
     await reload();
   }
@@ -396,6 +526,7 @@ class AppState extends ChangeNotifier {
   @override
   void dispose() {
     _poll?.cancel();
+    _homePoll?.cancel();
     unawaited(_engine.stop());
     super.dispose();
   }

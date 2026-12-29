@@ -244,7 +244,7 @@ void main() {
     addTearDown(t.view.reset);
     await t.pumpWidget(Scope(state: state, child: MaterialApp(theme: AbyssalTheme.build(Brightness.light), home: const ProjectScreen())));
     await t.pump(const Duration(milliseconds: 300));
-    expect(find.text('Our AI is very busy right now.'), findsOneWidget);
+    expect(find.textContaining('Making your video stopped · Our AI is very busy right now.'), findsOneWidget);
     expect(find.textContaining('raw engine words'), findsNothing);
     expect(find.text('Logs'), findsNothing);
     await t.tap(find.text('Get help'));

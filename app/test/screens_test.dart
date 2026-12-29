@@ -436,7 +436,7 @@ void main() {
       'log': ['▶ script', 'llm: gemini', '✗ Gemini API 429: You exceeded your current quota'],
     };
     await pumpAt(t, const Size(1280, 800), () => const ProjectScreen(), s);
-    expect(find.textContaining('Failed (script)'), findsOneWidget);
+    expect(find.textContaining('Failed (Writing your script)'), findsOneWidget);
     expect(find.textContaining('You exceeded your current quota'), findsWidgets);
     expect(find.text('Copy error'), findsWidgets);
     expect(find.text('Try writing script again'), findsOneWidget);

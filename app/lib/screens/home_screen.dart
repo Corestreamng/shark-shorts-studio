@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'guide_screen.dart';
+import '../saas/help.dart';
 import '../saas/plan_screen.dart';
 import '../saas/switch_screen.dart';
 import '../api.dart';
@@ -7,6 +8,7 @@ import '../main.dart';
 import '../state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/job_card.dart';
 import '../widgets/paged_list.dart';
 import '../widgets/plain_checks.dart';
 import 'create_short_page.dart';
@@ -102,6 +104,34 @@ class _HomeScreenState extends State<HomeScreen> {
                   if (s.isSaas && '${s.saas!.content['announcement'] ?? ''}'.isNotEmpty) ...[
                     Card(child: ListTile(leading: const Icon(Icons.campaign_outlined), title: Text('${s.saas!.content['announcement']}'))),
                     const SizedBox(height: 10),
+                  ],
+                  if (s.recentJobs.isNotEmpty) ...[
+                    JobsStrip(
+                      jobs: s.recentJobs,
+                      titleOf: s.jobTitle,
+                      onOpen: (slug) async {
+                        Navigator.push(context, MaterialPageRoute(builder: (_) => const ProjectScreen()));
+                        await s.open(slug);
+                      },
+                      onCancel: (slug, _) async {
+                        try {
+                          await s.cancelAnyJob(slug);
+                        } on ApiException catch (e) {
+                          if (context.mounted) toast(context, e.message, error: true);
+                        }
+                      },
+                      onRetry: (slug, stage) async {
+                        try {
+                          await s.retryJob(slug, stage);
+                        } on ApiException catch (e) {
+                          if (context.mounted) toast(context, e.message, error: true);
+                        }
+                      },
+                      onFixKey: s.isSaas ? () => openPlan(context) : null,
+                      onHelp: s.isSaas ? (slug) => contactSupport(context, slug: slug) : null,
+                      onDismiss: s.dismissJob,
+                    ),
+                    const SizedBox(height: 14),
                   ],
                   if (s.proMode && !s.isSaas) ...[
                     _StudioStatusBar(problems: problems),

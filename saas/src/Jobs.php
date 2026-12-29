@@ -27,7 +27,9 @@ final class Jobs
         try {
             $busy = Db::row("SELECT stage, slug FROM jobs WHERE user_id = ? AND state IN ('queued','running') LIMIT 1", [$user['id']]);
             if ($busy) {
-                throw new HttpError(409, 'You already have something being made. It can continue while you edit; start this when it finishes.');
+                $what = self::stageLabel((string) $busy['stage']);
+                $name = self::projectTitle((int) $user['id'], (string) $busy['slug']);
+                throw new HttpError(409, "We are already working on \"$name\" ($what). You can open or cancel it from your home screen.");
             }
             $hold = ($payload['ai'] ?? false) ? Plan::hold($user, $stage, 1440) : null;
             $ai = ($payload['ai'] ?? false) ? Ai::snapshot($user) : null;
@@ -39,12 +41,64 @@ final class Jobs
         return self::view(Db::row('SELECT * FROM jobs WHERE id = ?', [$id]));
     }
 
+    /** Plain SaaS-friendly name for each stage (never internal ids). */
+    public static function stageLabel(string $stage): string
+    {
+        return match ($stage) {
+            'build', 'render' => 'Making your video',
+            'draft' => 'Making a quick preview',
+            'script' => 'Writing your script',
+            'review' => 'Checking facts and flow',
+            'polish' => 'Improving your script',
+            'variants' => 'Writing hook ideas',
+            'compare' => 'Comparing options',
+            'voice' => 'Recording narration',
+            'visuals' => 'Drawing your scenes',
+            'stills' => 'Preparing scene pictures',
+            'compose' => 'Putting scenes and voice together',
+            'look' => 'Checking how scenes look',
+            'qa' => 'Running final checks',
+            'meta' => 'Preparing title and description',
+            'redraw' => 'Redrawing a scene',
+            default => 'Working on your video',
+        };
+    }
+
+    /** Human-readable video title without spawning Node (reads brief.json / script.json directly). */
+    public static function projectTitle(int $userId, string $slug): string
+    {
+        if (preg_match('/^[a-z0-9][a-z0-9-]{0,80}$/', $slug)) {
+            $dir = Engine::userDir($userId) . "/projects/$slug";
+            $script = is_file("$dir/script.json") ? json_decode((string) @file_get_contents("$dir/script.json"), true) : null;
+            if (is_array($script) && !empty($script['title'])) {
+                return mb_substr(trim((string) $script['title']), 0, 120);
+            }
+            $brief = is_file("$dir/brief.json") ? json_decode((string) @file_get_contents("$dir/brief.json"), true) : null;
+            if (is_array($brief) && !empty($brief['topic'])) {
+                return mb_substr(trim((string) $brief['topic']), 0, 120);
+            }
+        }
+        $clean = preg_replace('/^\d{4}-\d{2}-\d{2}-/', '', $slug);
+        return ucfirst(trim(str_replace('-', ' ', (string) $clean))) ?: 'Your video';
+    }
+
     public static function latest(int $userId, ?string $slug = null): ?array
     {
-        $row = $slug === null
-            ? Db::row('SELECT * FROM jobs WHERE user_id = ? ORDER BY id DESC LIMIT 1', [$userId])
-            : Db::row('SELECT * FROM jobs WHERE user_id = ? AND slug = ? ORDER BY id DESC LIMIT 1', [$userId, $slug]);
+        if ($slug === null) {
+            // Prefer any active queued/running job so a customer never loses sight of what is running right now.
+            $row = Db::row("SELECT * FROM jobs WHERE user_id = ? ORDER BY FIELD(state, 'running', 'queued') DESC, id DESC LIMIT 1", [$userId]);
+        } else {
+            $row = Db::row('SELECT * FROM jobs WHERE user_id = ? AND slug = ? ORDER BY id DESC LIMIT 1', [$userId, $slug]);
+        }
         return $row ? self::view($row) : null;
+    }
+
+    /** @return array[] up to $limit jobs for this user, active (running/queued) first, then newest */
+    public static function recent(int $userId, int $limit = 5): array
+    {
+        $n = max(1, min(15, $limit));
+        $rows = Db::all("SELECT * FROM jobs WHERE user_id = ? ORDER BY FIELD(state, 'running', 'queued') DESC, id DESC LIMIT $n", [$userId]);
+        return array_map(self::view(...), $rows);
     }
 
     public static function cancel(int $userId, string $slug): void
@@ -135,6 +189,8 @@ final class Jobs
         $iso = fn ($t) => $t ? str_replace(' ', 'T', $t) . 'Z' : null;
         return [
             'id' => (string) $j['id'], 'slug' => $j['slug'], 'stage' => $j['stage'],
+            'title' => self::projectTitle((int) $j['user_id'], (string) $j['slug']),
+            'stageLabel' => self::stageLabel((string) $j['stage']),
             'state' => $j['state'] === 'queued' ? 'running' : $j['state'],
             'waiting' => $j['state'] === 'queued', 'ahead' => $ahead, 'secondsLeft' => $left,
             'log' => $log, 'error' => $j['error'], 'ok' => $j['ok'] === null ? null : (bool) $j['ok'],

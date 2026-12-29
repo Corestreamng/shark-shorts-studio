@@ -27,7 +27,7 @@ final class Gateway
         }
 
         if ($a === 'health' && $read) {
-            Http::json(['ok' => true, 'saas' => true, 'version' => Watch::version(), 'minApp' => Settings::get('min_app_version'), 'doctor' => self::doctor($user), 'job' => Jobs::latest($uid), 'workspace' => '', 'lan' => null]);
+            Http::json(['ok' => true, 'saas' => true, 'version' => Watch::version(), 'minApp' => Settings::get('min_app_version'), 'doctor' => self::doctor($user), 'job' => Jobs::latest($uid), 'jobs' => Jobs::recent($uid, 5), 'workspace' => '', 'lan' => null]);
         } elseif ($a === 'catalog' && $b === null && $read) {
             self::forward($user, $method, $path, filter: self::shownLooks(...));
         } elseif ($a === 'styles' && $read && in_array($c, ['poster', 'preview'], true)) {
