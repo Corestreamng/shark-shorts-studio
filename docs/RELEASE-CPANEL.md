@@ -14,7 +14,7 @@ It runs all tests, builds the web app and the signed Android app, and writes to 
 - `shark-shorts-<version>.apk` for direct download or GitHub Releases (pointed at `https://your-domain`)
 - `shark-shorts-<version>.aab` for the Play Store (pointed at `https://your-domain`)
 
-Lightweight **hosted desktop clients** (`shark-shorts-cloud-windows-x64.zip`, `shark-shorts-cloud-macos-{arm64,x64}.dmg`, `shark-shorts-cloud-linux-{x64,arm64}.tar.gz`) are built separately by `.github/workflows/saas-desktop.yml` on every version tag (no engine bundled) and linked from `/download` via **Admin → Site → Content → Desktop apps release link**.
+Lightweight **hosted (cloud) builds** for every platform (`shark-shorts-cloud-web.tar.gz`, `shark-shorts-cloud-android.{apk,aab}`, `shark-shorts-cloud-windows-x64.zip`, `shark-shorts-cloud-macos-{arm64,x64}.dmg`, `shark-shorts-cloud-linux-{x64,arm64}.tar.gz`) are also built automatically by `.github/workflows/saas-desktop.yml` on every version tag (no engine bundled) and published alongside the self-host builds on GitHub Releases. `/download` links to them via **Admin → Site → Content → Desktop apps release link** (and serves the bundled `/apk/shark-shorts.apk` directly when present).
 
 It stops if a test fails, if you have changes that are not committed, or if `package.json` and `app/pubspec.yaml` name different versions. No signing key on this computer: add `--no-android`.
 

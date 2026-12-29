@@ -25,7 +25,7 @@ npm run release:vps -- https://your-domain                      # tests, builds 
 npm run release:vps -- https://your-domain --image ghcr.io/you/shorts --push
 ```
 
-The first command also builds the signed hosted Android app (`dist/shark-shorts-<version>.aab` and `dist/shark-shorts-<version>.apk`) and bundles the APK into the `web` image at `/apk/shark-shorts.apk`; add `--no-android` without a signing key. When Coolify builds directly from GitHub without a prebuilt APK, `/download` falls back to the GitHub Releases link in **Admin → Site → Content**. Hosted desktop clients (`shark-shorts-cloud-*`) are built by `.github/workflows/saas-desktop.yml` and linked automatically on `/download`. For `--push`, sign in to the registry first (`docker login ghcr.io`).
+The first command also builds the signed hosted Android app (`dist/shark-shorts-<version>.aab` and `dist/shark-shorts-<version>.apk`) and bundles the APK into the `web` image at `/apk/shark-shorts.apk`; add `--no-android` without a signing key. When Coolify builds directly from GitHub without a prebuilt APK, `/download` falls back to the GitHub Releases link in **Admin → Site → Content**. On every version tag, `.github/workflows/saas-desktop.yml` also publishes cloud builds for every platform (`shark-shorts-cloud-{web,android,windows,macos,linux}*`) alongside the self-host builds on GitHub Releases. For `--push`, sign in to the registry first (`docker login ghcr.io`).
 
 Then set `IMAGE` and `TAG` in the environment, and the server downloads instead of building.
 
