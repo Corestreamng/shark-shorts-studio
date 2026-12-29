@@ -78,7 +78,10 @@ if (!packOnly) {
     await all([step("Android app bundle (.aab)", "bash", ["scripts/build-saas.sh", url, "android"])]);
     await all([step("Android APK (.apk)", "bash", ["scripts/build-saas.sh", url, "apk"])]);
     mkdirSync(out, { recursive: true });
-    const apkSrc = join(ROOT, "app/build/app/outputs/flutter-apk/app-release.apk");
+    const apkOut = join(ROOT, "app/build/app/outputs/flutter-apk");
+    const apkSrc = existsSync(join(apkOut, "app-arm64-v8a-release.apk"))
+      ? join(apkOut, "app-arm64-v8a-release.apk")
+      : join(apkOut, "app-release.apk");
     const apkSize = statSync(apkSrc).size;
     copyFileSync(join(ROOT, "app/build/app/outputs/bundle/release/app-release.aab"), join(out, `shark-shorts-${version}.aab`));
     copyFileSync(apkSrc, join(out, `shark-shorts-${version}.apk`));

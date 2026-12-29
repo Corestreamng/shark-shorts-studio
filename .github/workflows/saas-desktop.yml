@@ -59,16 +59,18 @@ jobs:
           printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=shorts-studio\nkeyPassword=%s\n' "$RUNNER_TEMP/release.jks" "$PW" "$PW" > app/android/key.properties
       - working-directory: app
         run: |
+          sed -i '/- assets\/previews\//d' pubspec.yaml
           flutter pub get
           flutter build web --release --base-href /app/ --no-web-resources-cdn --build-name=${{ needs.meta.outputs.version }} --dart-define=SAAS_API=${{ needs.meta.outputs.saas_url }}
-          for i in 1 2 3; do SHARK_SAAS=1 flutter build apk --release --build-name=${{ needs.meta.outputs.version }} --build-number=${{ needs.meta.outputs.build_number }} --dart-define=SAAS_API=${{ needs.meta.outputs.saas_url }} && break || { echo "attempt $i failed"; [ $i = 3 ] && exit 1; sleep 20; }; done
+          for i in 1 2 3; do SHARK_SAAS=1 flutter build apk --release --split-per-abi --target-platform=android-arm,android-arm64 --build-name=${{ needs.meta.outputs.version }} --build-number=${{ needs.meta.outputs.build_number }} --dart-define=SAAS_API=${{ needs.meta.outputs.saas_url }} && break || { echo "attempt $i failed"; [ $i = 3 ] && exit 1; sleep 20; }; done
           if [ -f android/key.properties ]; then
             for i in 1 2 3; do SHARK_SAAS=1 flutter build appbundle --release --build-name=${{ needs.meta.outputs.version }} --build-number=${{ needs.meta.outputs.build_number }} --dart-define=SAAS_API=${{ needs.meta.outputs.saas_url }} && break || { echo "attempt $i failed"; [ $i = 3 ] && exit 1; sleep 20; }; done
           fi
       - run: |
           mkdir -p dist-cloud
           tar -czf dist-cloud/shark-shorts-cloud-web.tar.gz -C app/build web
-          cp app/build/app/outputs/flutter-apk/app-release.apk dist-cloud/shark-shorts-cloud-android.apk
+          cp app/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk dist-cloud/shark-shorts-cloud-android.apk
+          cp app/build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk dist-cloud/shark-shorts-cloud-android-armv7.apk
           if [ -f app/build/app/outputs/bundle/release/app-release.aab ]; then
             cp app/build/app/outputs/bundle/release/app-release.aab dist-cloud/shark-shorts-cloud-android.aab
           fi
@@ -85,7 +87,9 @@ jobs:
       - uses: subosito/flutter-action@v2
         with: { flutter-version: 3.41.6, channel: stable, cache: true }
       - working-directory: app
+        shell: pwsh
         run: |
+          (Get-Content pubspec.yaml) | Where-Object { $_ -notmatch 'assets/previews/' } | Set-Content pubspec.yaml
           flutter pub get
           flutter build windows --release --build-name=${{ needs.meta.outputs.version }} --build-number=${{ needs.meta.outputs.build_number }} --dart-define=SAAS_API=${{ needs.meta.outputs.saas_url }}
       - shell: pwsh
@@ -109,6 +113,7 @@ jobs:
         with: { flutter-version: 3.41.6, channel: stable, cache: true }
       - working-directory: app
         run: |
+          sed -i '' '/assets\/previews\//d' pubspec.yaml
           flutter pub get
           flutter build macos --release --build-name=${{ needs.meta.outputs.version }} --build-number=${{ needs.meta.outputs.build_number }} --dart-define=SAAS_API=${{ needs.meta.outputs.saas_url }}
       - run: |
@@ -146,6 +151,7 @@ jobs:
           "$RUNNER_TEMP/flutter/bin/flutter" precache --linux
       - working-directory: app
         run: |
+          sed -i '/assets\/previews\//d' pubspec.yaml
           flutter pub get
           flutter build linux --release --build-name=${{ needs.meta.outputs.version }} --build-number=${{ needs.meta.outputs.build_number }} --dart-define=SAAS_API=${{ needs.meta.outputs.saas_url }}
       - run: |

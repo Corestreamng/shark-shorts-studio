@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../api.dart';
 import '../main.dart';
+import '../saas/saas_api.dart' show saasApiUrl;
 import '../widgets/common.dart';
 import '../widgets/video_opener.dart';
 import 'steps/video_step.dart';
@@ -17,8 +18,9 @@ bool _isCodeStyle(Json s) => (s['catalog'] as Json?)?['engine'] == 'code' || s['
 /// A Film motion style (continuous cinematic stage).
 bool _isSampleStyle(Json s) => '${s['explainerExample'] ?? ''}'.isNotEmpty || '${(s['catalog'] as Json?)?['engine'] ?? ''}' == 'film';
 
-/// The bundled 5-second moving sample clip that ships in the app for a style.
-String? sampleStyleClip(Json s) => 'assets/previews/${s['id']}.mp4';
+/// The bundled 5-second moving sample clip that ships in self-host builds.
+/// Hosted (SaaS) builds strip `assets/previews/` and stream clips from `/api/styles/:id/preview` instead.
+String? sampleStyleClip(Json s) => saasApiUrl.isNotEmpty ? null : 'assets/previews/${s['id']}.mp4';
 bool isSampleStyle(Json s) => _isSampleStyle(s);
 String? _bundledClip(Json s) => sampleStyleClip(s);
 

@@ -1,5 +1,9 @@
 Options -Indexes
 DirectoryIndex index.html index.php
+AddType application/vnd.android.package-archive .apk
+<IfModule mod_env.c>
+  SetEnvIfNoCase Request_URI "\.apk$" no-gzip dont-vary
+</IfModule>
 RewriteEngine On
 # PHP does not receive the Authorization header on some cPanel setups without this.
 RewriteCond %{HTTP:Authorization} .
