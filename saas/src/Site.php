@@ -92,7 +92,7 @@ final class Site
             . ($path === '/download' ? '<link rel="manifest" href="' . self::to('/app/manifest.json') . '">' : '')
             . '<link rel="stylesheet" href="' . self::file('site.css') . '"><script src="' . self::file('site.js') . '" defer></script></head><body>'
             . '<a class="skip" href="#main">Skip to the page</a>' . ($news !== '' ? '<div class="news">' . $e($news) . '</div>' : '')
-            . '<header class="in top"><a class="home" href="' . self::to('/') . '"><img src="' . self::file('logo.svg') . '" alt="" width="34" height="34">' . $name . '</a><nav>' . $nav . '</nav><a href="' . self::to('/app/') . '">Sign in</a></header>'
+            . '<header class="in top"><a class="home" href="' . self::to('/') . '"><img src="' . self::file('logo.svg') . '" alt="" width="34" height="34">' . $name . '</a><nav>' . $nav . '</nav><a class="button small quiet signin" href="' . self::to('/app/') . '">Sign in</a></header>'
             . '<main id="main">' . $body . '</main>'
             . '<footer><div class="in"><span class="name">' . $name . '</span>' . $foot . '</div></footer></body></html>';
     }
@@ -194,10 +194,23 @@ final class Site
         ];
     }
 
+    private static function desktopLink(string $base, string $file): string
+    {
+        if (is_file(dirname(__DIR__) . "/public/desktop/$file")) {
+            return self::to("/desktop/$file");
+        }
+        if ($base === '') {
+            return '';
+        }
+        $clean = rtrim($base, '/');
+        return Http::e(str_contains($clean, '/releases/') ? "$clean/download/$file" : "$clean/$file");
+    }
+
     private static function download(): void
     {
         $local = self::bundledApk();
         $mirror = self::safeHttps(Settings::get('android_apk_url'));
+        $desktopBase = self::safeHttps(Settings::get('desktop_downloads_url'));
         $apkUrl = $local ? $local['url'] : $mirror;
         $apkNote = $local
             ? 'Direct download from this server' . ($local['version'] !== '' ? ' · version ' . $local['version'] : '') . ($local['mb'] !== '' ? ' · ' . $local['mb'] : '') . '.'
@@ -220,6 +233,24 @@ final class Site
         $webCard = '<div class="plan"><h2>Use in any browser</h2><span class="note">Nothing to download on Windows, Linux, Mac or mobile.</span>'
             . '<ul><li>Nothing to install or update</li><li>Full settings, plans and payment options</li><li>Your videos stay synced with the Android and installed apps</li></ul>'
             . '<a class="button quiet" href="' . self::to('/app/') . '">Open web app</a></div>';
+        $desktopItems = [
+            ['windows', 'Windows', '64-bit desktop app (.zip)', 'shark-shorts-cloud-windows-x64.zip', 'Download for Windows'],
+            ['macos-arm64', 'macOS (Apple silicon)', 'M1, M2, M3 and M4 Macs (.dmg)', 'shark-shorts-cloud-macos-arm64.dmg', 'Download for Mac'],
+            ['macos-x64', 'macOS (Intel)', 'Older Intel Macs (.dmg)', 'shark-shorts-cloud-macos-x64.dmg', 'Download Intel Mac'],
+            ['linux-x64', 'Linux (x64)', '64-bit Linux desktops (.tar.gz)', 'shark-shorts-cloud-linux-x64.tar.gz', 'Download for Linux'],
+            ['linux-arm64', 'Linux (ARM64)', 'ARM Linux desktops (.tar.gz)', 'shark-shorts-cloud-linux-arm64.tar.gz', 'Download Linux ARM64'],
+        ];
+        $desktopCards = '';
+        foreach ($desktopItems as [$key, $label, $sub, $file, $btn]) {
+            $url = self::desktopLink($desktopBase, $file);
+            if ($url === '') {
+                continue;
+            }
+            $desktopCards .= '<div class="plan desktop-card" data-desktop="' . $key . '"><h3>' . $label . '</h3><span class="note">' . $sub . '</span><a class="button quiet" href="' . $url . '" rel="noopener">' . $btn . '</a></div>';
+        }
+        $desktopSection = $desktopCards !== ''
+            ? '<section class="desktop-dl"><h2>Desktop apps</h2><p>Small apps that connect to this service. No video tools to install on your computer. Sign in with your email and password.</p><div class="desktop-grid">' . $desktopCards . '</div><p class="note">On first launch, macOS and Windows may ask before opening an unsigned app. On Mac you can also use Safari, click File, then Add to Dock.</p></section>'
+            : '';
         $iosStore = $ios !== ''
             ? '<div class="packs"><h2>App Store</h2><p>Prefer the App Store on iPhone or iPad? <a href="' . Http::e($ios) . '" rel="noopener">Get Shark Shorts Studio on the App Store</a>.</p></div>'
             : '';
@@ -227,11 +258,11 @@ final class Site
             . '<li>Tap Download Android APK above to save the file to your phone.</li>'
             . '<li>Open the downloaded file. If Android asks, allow your browser to install apps.</li>'
             . '<li>Open Shark Shorts Studio and sign in with your email or Google account.</li></ol></div>'
-            . '<div><h2>Good to know</h2><p>The app connects to this service over HTTPS. Plans and upgrades stay on the website, and your finished videos stay synced across every device.</p>'
+            . '<div><h2>Good to know</h2><p>The apps connect to this service over HTTPS. Plans and upgrades stay on the website, and your finished videos stay synced across every device.</p>'
             . '<p>If we move the service to a bigger server on the same web address, every installed app keeps working with no change.</p></div></div>';
-        self::shell('Download the app', '<section class="plain"><div class="in"><h1>Get Shark Shorts Studio</h1><p>Install it on Android, iPhone, iPad, Mac or any browser. Your account and videos stay together everywhere.</p>'
-            . '<div class="plans">' . $androidCard . $pwaCard . $webCard . '</div>' . $iosStore . '<br><br>' . $how . '</div></section>',
-            'Download the Shark Shorts Studio Android APK, install the app on iPhone, iPad or Mac, or open the web app.', path: '/download');
+        self::shell('Download the app', '<section class="plain"><div class="in"><h1>Get Shark Shorts Studio</h1><p>Install it on Android, iPhone, iPad, Mac, Windows, Linux or any browser. Your account and videos stay together everywhere.</p>'
+            . '<div class="plans">' . $androidCard . $pwaCard . $webCard . '</div>' . $desktopSection . $iosStore . '<br><br>' . $how . '</div></section>',
+            'Download the Shark Shorts Studio app for Android, Windows, macOS, Linux, iPhone and iPad, or open the web app.', path: '/download');
     }
 
     private static function pricing(): void

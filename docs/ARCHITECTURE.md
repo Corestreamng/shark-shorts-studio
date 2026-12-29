@@ -16,7 +16,7 @@
 
 - **The engine** (`src/`) makes the videos. It is the same program people install at home. It knows nothing about customers.
 - **The website** (`saas/`) wraps it. It decides who may do what, starts the engine for one customer at a time in their own folder, and counts what was used.
-- **The app** (`app/`, Flutter) is one code base. Built with `--dart-define=SAAS_API=https://your-domain` it is the hosted app; built without, it is the self-host app.
+- **The app** (`app/`, Flutter) is one code base. Built with `--dart-define=SAAS_API=https://your-domain` it is the hosted app (web, Android, and lightweight Windows/macOS/Linux desktop clients built by `.github/workflows/saas-desktop.yml`); built without, it is the self-host app.
 
 ## Where videos are made
 

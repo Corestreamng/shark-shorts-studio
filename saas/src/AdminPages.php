@@ -13,6 +13,7 @@ final class AdminPages
         'intro_text' => ['First line on the app\'s sign-up screen', 'line'],
         'sample_video_url' => ['Sample video on that screen (https link to an MP4)', 'line'],
         'android_apk_url' => ['Android APK download page (https link, usually your GitHub Releases page). Empty hides the button', 'line'],
+        'desktop_downloads_url' => ['Desktop apps release link (https, usually your GitHub Releases page ending in /releases/latest). Empty hides desktop downloads', 'line'],
         'ios_app_url' => ['iPhone and iPad App Store link (https). Empty shows coming soon', 'line'],
         'support_email' => ['Support email shown to customers, and where their replies go', 'line'],
         'alert_email' => ['Where alerts for you go. Empty: the first administrator', 'line'],

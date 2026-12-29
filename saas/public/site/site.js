@@ -48,3 +48,23 @@ if (pwaBox) {
   }
   addEventListener('appinstalled', () => setPanel('installed'));
 }
+
+// Highlight the matching desktop download card on /download.
+const desktopCards = document.querySelectorAll('[data-desktop]');
+if (desktopCards.length) {
+  const ua = navigator.userAgent || '';
+  const match = /Win/i.test(ua)
+    ? 'windows'
+    : /Mac/i.test(ua) && !/iPhone|iPad|iPod/i.test(ua)
+      ? 'macos-arm64'
+      : /Linux/i.test(ua) && !/Android/i.test(ua)
+        ? (/aarch64|arm64/i.test(ua) ? 'linux-arm64' : 'linux-x64')
+        : '';
+  desktopCards.forEach(card => {
+    if (card.getAttribute('data-desktop') === match) {
+      card.classList.add('featured');
+      const btn = card.querySelector('a.button');
+      if (btn) btn.classList.remove('quiet');
+    }
+  });
+}

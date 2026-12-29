@@ -1,0 +1,137 @@
+# Lightweight hosted-service (cloud) desktop clients for Windows, macOS and Linux.
+# Built with --dart-define=SAAS_API=<url>, so they connect straight to your cPanel or VPS backend
+# without bundling Node, ffmpeg, Chrome or voices (typically 15-35 MB per download).
+name: SaaS Desktop Builds
+on:
+  push: { tags: ["v*"] }
+  workflow_dispatch:
+    inputs:
+      tag: { description: "Existing tag to attach cloud desktop builds to (e.g. v0.8.0)", required: true }
+      saas_url: { description: "Hosted backend URL", required: false, default: "https://shark-shorts-studio.corestream.ng" }
+
+permissions: { contents: write }
+
+jobs:
+  meta:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.v.outputs.tag }}
+      version: ${{ steps.v.outputs.version }}
+      build_number: ${{ steps.v.outputs.build_number }}
+      saas_url: ${{ steps.v.outputs.saas_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ inputs.tag || github.ref }}" }
+      - id: v
+        env:
+          INPUT_URL: ${{ inputs.saas_url }}
+          VAR_URL: ${{ vars.SAAS_URL }}
+        run: |
+          tag="${{ inputs.tag || github.ref_name }}"
+          version=$(node -p 'require("./package.json").version')
+          [ "$tag" = "v$version" ] || { echo "::error::tag $tag does not match package.json version $version"; exit 1; }
+          build_number=$(node -e 'const [a,b,c]=process.argv[1].split(".").map(Number);console.log(a*10000+b*100+c)' "$version")
+          saas_url="${INPUT_URL:-${VAR_URL:-https://shark-shorts-studio.corestream.ng}}"
+          saas_url="${saas_url%/}"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "build_number=$build_number" >> "$GITHUB_OUTPUT"
+          echo "saas_url=$saas_url" >> "$GITHUB_OUTPUT"
+
+  windows:
+    needs: meta
+    runs-on: windows-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ needs.meta.outputs.tag }}" }
+      - uses: subosito/flutter-action@v2
+        with: { flutter-version: 3.41.6, channel: stable, cache: true }
+      - working-directory: app
+        run: |
+          flutter pub get
+          flutter build windows --release --build-name=${{ needs.meta.outputs.version }} --build-number=${{ needs.meta.outputs.build_number }} --dart-define=SAAS_API=${{ needs.meta.outputs.saas_url }}
+      - shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist-cloud | Out-Null
+          Compress-Archive -Path "app/build/windows/x64/runner/Release/*" -DestinationPath "dist-cloud/shark-shorts-cloud-windows-x64.zip" -Force
+      - uses: actions/upload-artifact@v4
+        with: { name: cloud-windows, path: dist-cloud }
+
+  macos:
+    needs: meta
+    strategy:
+      fail-fast: false
+      matrix: { include: [{ arch: arm64, os: macos-15 }, { arch: x64, os: macos-15-intel }] }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ needs.meta.outputs.tag }}" }
+      - uses: subosito/flutter-action@v2
+        with: { flutter-version: 3.41.6, channel: stable, cache: true }
+      - working-directory: app
+        run: |
+          flutter pub get
+          flutter build macos --release --build-name=${{ needs.meta.outputs.version }} --build-number=${{ needs.meta.outputs.build_number }} --dart-define=SAAS_API=${{ needs.meta.outputs.saas_url }}
+      - run: |
+          mkdir -p stage dist-cloud
+          APP_PATH=$(find app/build/macos/Build/Products/Release -maxdepth 1 -name "*.app" | head -n 1)
+          test -n "$APP_PATH"
+          cp -R "$APP_PATH" "stage/"
+          ln -s /Applications stage/Applications
+          hdiutil create -volname "Shark Shorts Studio" -srcfolder stage -ov -format UDZO "dist-cloud/shark-shorts-cloud-macos-${{ matrix.arch }}.dmg"
+      - uses: actions/upload-artifact@v4
+        with: { name: "cloud-macos-${{ matrix.arch }}", path: dist-cloud }
+
+  linux:
+    needs: meta
+    strategy:
+      fail-fast: false
+      matrix: { include: [{ arch: x64, os: ubuntu-latest }, { arch: arm64, os: ubuntu-24.04-arm }] }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ needs.meta.outputs.tag }}" }
+      - name: Linux build deps
+        run: |
+          sudo apt-get update -o Acquire::Retries=3
+          sudo apt-get install -yq curl git unzip xz-utils zip libglu1-mesa clang cmake ninja-build pkg-config libgtk-3-dev
+      - uses: subosito/flutter-action@v2
+        if: matrix.arch == 'x64'
+        with: { flutter-version: 3.41.6, channel: stable, cache: true }
+      - name: Install Flutter SDK (ARM64)
+        if: matrix.arch == 'arm64'
+        run: |
+          git clone --depth 1 --branch 3.41.6 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/flutter/bin/flutter" precache --linux
+      - working-directory: app
+        run: |
+          flutter pub get
+          flutter build linux --release --build-name=${{ needs.meta.outputs.version }} --build-number=${{ needs.meta.outputs.build_number }} --dart-define=SAAS_API=${{ needs.meta.outputs.saas_url }}
+      - run: |
+          mkdir -p dist-cloud
+          BUNDLE=$(find app/build/linux -type d -name bundle | head -n 1)
+          test -n "$BUNDLE"
+          tar -czf "dist-cloud/shark-shorts-cloud-linux-${{ matrix.arch }}.tar.gz" -C "$BUNDLE" .
+      - uses: actions/upload-artifact@v4
+        with: { name: "cloud-linux-${{ matrix.arch }}", path: dist-cloud }
+
+  publish:
+    needs: [meta, windows, macos, linux]
+    if: always() && (needs.windows.result == 'success' || needs.macos.result == 'success' || needs.linux.result == 'success')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { pattern: "cloud-*", path: release-files, merge-multiple: true }
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.meta.outputs.tag }}
+        run: |
+          ls -lh release-files
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --title "$TAG" --generate-notes
+          fi
+          gh release upload "$TAG" release-files/* --clobber

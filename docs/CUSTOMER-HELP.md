@@ -24,7 +24,7 @@ Public answers are on `/help`, written in `saas/src/Site.php` (`FAQ`). In the ap
 
 **My AI key stopped working.** Settings > AI and plan > Fix my key. Their work waits; they are not moved to our AI or charged without asking.
 
-**How do I get the app on my phone or Mac?** Open `/download`. On Android, download the APK directly from the site. On iPhone or iPad, open `/app/` in Safari and tap Share, then Add to Home Screen. On Mac, open `/app/` in Safari and click File, then Add to Dock. Chrome and Edge show an Install app button.
+**How do I get the app on my phone or computer?** Open `/download`. On Android, download the APK directly from the site. On Windows, macOS or Linux, download the small desktop app for your system (no video tools to install). On iPhone or iPad, open `/app/` in Safari and tap Share, then Add to Home Screen. On Mac, you can also open `/app/` in Safari and click File, then Add to Dock. Chrome and Edge show an Install app button.
 
 **I want to stop.** The app > Settings > AI and plan > Cancel plan. On Android: on the website, same account.
 
