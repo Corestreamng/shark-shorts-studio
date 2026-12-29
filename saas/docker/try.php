@@ -16,6 +16,11 @@ preg_match('#verify\?token=([\w-]+)#', (string) file_get_contents('/data/mail.lo
 $call('POST', '/auth/verify', ['token' => $m[1] ?? ''], '', true);
 $t = $call('POST', '/auth/login', $who)[1]['token'] ?? '';
 $must($t !== '', 'sign in');
+$settings = $call('GET', '/api/settings', null, $t);
+$voices = $settings[1]['kokoro']['voices'] ?? [];
+$must($settings[0] === 200 && count($voices) > 0, 'the web container sees installed Kokoro voices (' . count($voices) . ')', $settings[1]['kokoro'] ?? $settings);
+$preview = $call('POST', '/api/settings/pace-preview', ['text' => 'Hello world.', 'voice' => $voices[0]], $t);
+$must($preview[0] === 200 && !empty($preview[1]['audio']), 'voice preview works in the web container', $preview);
 $slug = $call('POST', '/api/projects', ['format' => 'howto', 'topic' => 'How to descale a kettle', 'durationSeconds' => 12], $t)[1]['slug'] ?? '';
 $must($slug !== '', 'create a project');
 $started = time();

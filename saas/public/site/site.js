@@ -7,3 +7,44 @@ document.querySelectorAll('video[data-loop]').forEach(v => {
   seen.observe(v);
   v.addEventListener('click', () => (v.paused ? v.play() : v.pause()));
 });
+
+// Intuitive PWA install helper on /download (iPhone/iPad Safari, macOS Safari, Chromium).
+const pwaBox = document.querySelector('[data-pwa]');
+if (pwaBox) {
+  const ua = navigator.userAgent || '';
+  const isIos = /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const isMac = !isIos && /Macintosh|Mac OS X/i.test(ua);
+  const isSafari = /Safari/i.test(ua) && !/Chrome|Chromium|Edg|OPR|Firefox|FxiOS|CriOS/i.test(ua);
+  const isStandalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  const setPanel = name => pwaBox.querySelectorAll('[data-pwa-panel]').forEach(el => {
+    el.hidden = el.getAttribute('data-pwa-panel') !== name;
+  });
+  const installBtn = pwaBox.querySelector('[data-pwa-install]');
+  let deferred = null;
+
+  if (isStandalone) {
+    setPanel('installed');
+  } else if (isIos) {
+    setPanel('ios');
+  } else if (isMac && isSafari) {
+    setPanel('mac');
+  } else {
+    setPanel('generic');
+  }
+
+  addEventListener('beforeinstallprompt', e => {
+    e.preventDefault();
+    deferred = e;
+    if (!isStandalone) setPanel('prompt');
+  });
+  if (installBtn) {
+    installBtn.addEventListener('click', async () => {
+      if (!deferred) return;
+      deferred.prompt();
+      try { await deferred.userChoice; } catch {}
+      deferred = null;
+      setPanel('installed');
+    });
+  }
+  addEventListener('appinstalled', () => setPanel('installed'));
+}

@@ -14,7 +14,7 @@ You can rehearse this as often as you like. The old service keeps running until 
    docker compose exec web bash saas/move-import.sh /data/studio-move-X.tar
    ```
    It compares every table's row count and every file's checksum. It says "Everything arrived" or names what is missing.
-5. Sign in on the temporary domain. Open a project, make a video, look at admin.
+5. Sign in on the temporary domain. Open a video, check **Admin → AI → Voices**, make a video, and look at admin.
 
 ## Move
 
@@ -27,4 +27,4 @@ You can rehearse this as often as you like. The old service keeps running until 
 7. Check: sign in, make a video, `/status`, and in the Paystack dashboard that messages arrive (the address does not change).
 8. Delete the `.tar` files on both servers. Keep the old installation for two weeks.
 
-The Android app keeps working: it knows only the domain.
+The Android app (and later the iOS app) keeps working: it knows only the domain.

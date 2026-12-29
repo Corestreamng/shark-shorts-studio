@@ -38,6 +38,14 @@ docker compose -f saas/docker/compose.yml --env-file saas/docker/.env up -d --bu
 
 Put a proxy with HTTPS in front of `web`, for example Caddy.
 
+## Go live checklist
+
+1. Confirm `/health` reports `"worker":true` and **Admin → AI → Voices** lists and plays the Kokoro voices (the `web` container reads them from `/opt/studio-data`).
+2. In **Admin → Money → Payment settings**, add Paystack keys and set the webhook URL in Paystack.
+3. In **Admin → Money → Plans**, set prices and turn on the paid plans (they start switched off).
+4. In **Admin → Site → Content**, once mail, payments and the isolated renderer are tested, switch **Approval** off so new buyers get in right away instead of waiting a day.
+5. Set `S3_*` for off-server nightly database backups, and verify a test sign-up, voice preview, checkout, and video end to end.
+
 ## More videos at once
 
 Raise `RENDERERS` on the same server (2 cores and 3 to 4 GB each). Your backups need `files` and `database`, the two volumes; `S3_*` sends the nightly database copy to another place.

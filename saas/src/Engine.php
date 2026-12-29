@@ -20,7 +20,7 @@ final class Engine
             'PATH' => dirname(Env::get('NODE_BIN', 'node')) . ':/usr/local/bin:/usr/bin:/bin',
             'HOME' => Env::storage('engine-home'),
             'SHARK_SHORTS_STUDIO_HOME' => self::userDir($userId),
-            'SHARK_SHORTS_STUDIO_DATA' => Env::storage('engine-data'),
+            'SHARK_SHORTS_STUDIO_DATA' => Env::get('SHARK_SHORTS_STUDIO_DATA', Env::storage('engine-data')),
             'STUDIO_LLM' => 'mock',
             'STUDIO_TTS' => Env::get('ENGINE_TTS', 'auto'),
             'STUDIO_IMAGE' => Env::get('ENGINE_IMAGE', 'placeholder'),

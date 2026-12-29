@@ -15,6 +15,8 @@ final class Settings
         'offer_text' => 'Nothing to set up. A free monthly allowance writes your scripts and helps you edit them.',
         'intro_text' => 'Turn one idea into a narrated vertical video.',
         'sample_video_url' => '',
+        'android_apk_url' => 'https://github.com/Corestreamng/shark-shorts-studio/releases/latest',
+        'ios_app_url' => '',
         'announcement' => '',
         'privacy' => '',
         'terms' => '',

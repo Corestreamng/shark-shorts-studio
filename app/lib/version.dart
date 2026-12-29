@@ -1,5 +1,5 @@
 /// The app's own version. test/saas_test.dart keeps it equal to pubspec.yaml.
-const appVersion = '0.7.0';
+const appVersion = '0.8.0';
 
 /// Whether this app is older than [oldest] ("1.4.0"). An empty or odd value never locks anyone out.
 bool isOlderThan(String oldest, [String mine = appVersion]) {

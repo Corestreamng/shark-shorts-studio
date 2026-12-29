@@ -110,7 +110,21 @@ class _MyVoiceState extends State<_MyVoice> {
   Widget build(BuildContext context) {
     final voices = ((settings['kokoro'] as Json?)?['voices'] as List?) ?? const [];
     final config = settings['config'] as Json?;
-    if (voices.isEmpty || (config?['providers'] as Json?)?['tts'] != 'kokoro') return const SizedBox.shrink();
+    final tts = '${(config?['providers'] as Json?)?['tts'] ?? ''}';
+    if (voices.isEmpty) {
+      if (tts != 'kokoro') return const SizedBox.shrink();
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 16),
+        child: Card(
+          child: const ListTile(
+            leading: Icon(Icons.record_voice_over_outlined),
+            title: Text('Voices are not set up yet'),
+            subtitle: Text('Your video still uses the default narrator. Ask support if this stays empty.'),
+          ),
+        ),
+      );
+    }
+    if (tts != 'kokoro') return const SizedBox.shrink();
     final saved = (config?['newVideo'] as Json?) ?? const {};
     final api = Scope.read(context).api!;
     return Padding(

@@ -11,7 +11,7 @@ Someone who wants a video and has never edited one, perhaps reading in a second 
 1. **Say what happens.** "Making your video. You can close this page." Not "Processing".
 2. **Use the short, common word.** Use, not utilise. Start, not initiate. Look, not aesthetic.
 3. **One action per screen is the main one.** Its button says what it does: "Make video", "Choose Creator". Never "Submit", "OK" or "Continue" when a real verb fits.
-4. **The same thing has the same name everywhere:** project, script, look, voice, scene, plan, pack. A button that says "Publish" leads to a message that says "Published".
+4. **The same thing has the same name everywhere:** video, script, look, voice, scene, plan, pack. A button that says "Publish" leads to a message that says "Published".
 5. **An error says what happened, whether it cost anything, and what to do now.** "Our AI is very busy right now. This did not use up any of your plan. Try again in a few minutes."
 6. **Say the price, the limit and the end date before asking for money.** "₦4,500 a month. Cancel any time." No countdowns, no crossed-out prices that were never charged.
 7. **No claim we cannot show.** No invented reviews, customer numbers or logos. Example videos are called sample clips.

@@ -19,11 +19,18 @@ class SaasSession {
   String? error;
   StreamSubscription<Uri>? _links;
 
-  /// The plan, or their own AI, that someone chose on the website before they had an account. Read once, after they are in.
+  /// The plan, AI, topic or look chosen on the website before signing in. Read once, after they are in.
   Future<Map<String, String>?> takeWantedPlan() async {
     final p = await SharedPreferences.getInstance();
     final want = p.getString('saas.want');
     await p.remove('saas.want');
+    return want == null ? null : Uri.splitQueryString(want);
+  }
+
+  /// Read what the visitor chose on the website without clearing it yet (for the sign-up screen).
+  Future<Map<String, String>?> peekWanted() async {
+    final p = await SharedPreferences.getInstance();
+    final want = p.getString('saas.want');
     return want == null ? null : Uri.splitQueryString(want);
   }
 
@@ -37,7 +44,9 @@ class SaasSession {
     } on ApiException catch (e) {
       error = e.message;
     }
-    if (_opened.queryParameters['plan'] != null || _opened.queryParameters['ai'] == 'own') await p.setString('saas.want', _opened.query); // kept through the Google sign-in and the email check
+    final q = _opened.queryParameters;
+    final hasIntent = q['plan'] != null || q['ai'] == 'own' || (q['topic']?.trim().isNotEmpty ?? false) || (q['style']?.trim().isNotEmpty ?? false) || (q['format']?.trim().isNotEmpty ?? false);
+    if (hasIntent) await p.setString('saas.want', _opened.query); // kept through Google sign-in and email check
     if (kIsWeb) {
       final back = Uri.splitQueryString(_opened.fragment.replaceFirst(RegExp(r'^/'), ''))['code'];
       if (back != null && await _finish(back)) return null;

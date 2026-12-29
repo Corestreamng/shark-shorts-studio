@@ -32,15 +32,19 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
-    // Someone who pressed "Choose Creator" on the website lands on that plan.
+    // Someone who picked a plan, topic or look on the website lands right on it.
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       final want = await Scope.read(context).saas?.takeWantedPlan();
       if (want == null || !mounted) return;
-      // Free with their own AI: the next thing needed is their key.
-      if (want['plan'] == null) {
-        if ((Scope.read(context).account?['ai'] as Map?)?['mode'] != 'own') await openSwitch(context, 'own');
-      } else {
+      final topic = want['topic']?.trim();
+      final style = want['style']?.trim();
+      final format = want['format']?.trim();
+      if (want['plan'] != null && want['plan']!.isNotEmpty) {
         await openPlan(context, want: want['plan'], per: want['per'], currency: want['in']);
+      } else if (want['ai'] == 'own') {
+        if ((Scope.read(context).account?['ai'] as Map?)?['mode'] != 'own') await openSwitch(context, 'own');
+      } else if ((topic != null && topic.isNotEmpty) || (style != null && style.isNotEmpty) || (format != null && format.isNotEmpty)) {
+        await Navigator.push(context, MaterialPageRoute(builder: (_) => CreateShortPage(initialTopic: topic?.isEmpty ?? true ? null : topic, initialStyle: style?.isEmpty ?? true ? null : style, initialFormat: format?.isEmpty ?? true ? null : format)));
       }
     });
   }

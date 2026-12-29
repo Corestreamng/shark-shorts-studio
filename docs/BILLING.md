@@ -3,8 +3,8 @@
 ## How it works
 
 - **Two families.** "With our AI" includes AI writing up to a limit. "With your own AI" has no writing limit; the customer pays their AI company.
-- **Limits per plan:** videos a month, tokens a month, length, projects, storage, days a video is kept, our mark, place in the queue.
-- **What counts as a video:** a finished one. The same project can be made again 5 times before it counts again. Failures on our side never count.
+- **Limits per plan:** videos a month, tokens a month, length, saved videos, storage, days a video is kept, our mark, place in the queue.
+- **What counts as a video:** a finished one. The same video can be made again 5 times before it counts again. Failures on our side never count.
 - **Months** run from the day the customer subscribed (free: signed up), not from the 1st.
 - **Extra** videos and tokens from packs or gifts are used after the plan's own, and do not run out at the end of the month.
 - The server decides who has paid by asking the provider. The app is never believed.
@@ -27,7 +27,7 @@ Dollars need international payments switched on by Paystack for your business ac
 | To our AI | the saved key is deleted when the change happens |
 | Upgrade | starts now; the customer pays the difference for the days left |
 | Downgrade | at the end of the paid period |
-| Cancel | works until the end of the paid period, then free. Projects stay |
+| Cancel | works until the end of the paid period, then free. Saved videos stay |
 | Card fails on renewal | tried again over 7 days, with emails; then free |
 | Refund (admin > Payments) | the money goes back and the plan ends |
 | Paid by bank transfer or without a reusable card | works for the period, does not renew by itself; the customer is told |

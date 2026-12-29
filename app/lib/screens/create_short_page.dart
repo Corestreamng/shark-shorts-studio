@@ -137,7 +137,7 @@ class _CreateShortPageState extends State<CreateShortPage> {
           preferredStyle = widget.initialStyle == null ? start['style'] as String? : null;
           if (preferredStyle != null) style = null;
           final saved = (start['durationSeconds'] as num?)?.round() ?? durationSeconds;
-          if (!lengthChosen) durationSeconds = saved > maxSeconds ? (maxSeconds < 90 ? maxSeconds - 10 : maxSeconds) : saved;
+          if (!lengthChosen) durationSeconds = saved > maxSeconds ? maxSeconds : saved;
           if (!_lengthPresets.any((p) => p.$1 == durationSeconds)) customSec.text = '$durationSeconds';
         }
         if (widget.initialStyle != null && !_isEditing) {

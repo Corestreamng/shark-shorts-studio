@@ -11,6 +11,7 @@ Two products share one code base: the **hosted service** customers sign up for, 
 | Know which settings file to fill in | [SETTINGS.md](SETTINGS.md) |
 | Move from cPanel to a VPS | [MOVING.md](MOVING.md) |
 | Publish the Android app | [ANDROID.md](ANDROID.md) |
+| Plan the iOS app (Mac + Apple account) | [IOS.md](IOS.md) |
 | Run the business day to day | [ADMIN.md](ADMIN.md) |
 | Set prices, take payments, refund | [BILLING.md](BILLING.md) |
 | Fix something that is broken | [OPERATIONS.md](OPERATIONS.md) |

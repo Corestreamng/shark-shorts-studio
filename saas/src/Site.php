@@ -21,7 +21,7 @@ final class Site
     ];
 
     private const PAGES = [
-        '/' => 'home', '/pricing' => 'pricing', '/examples' => 'examples', '/help' => 'help', '/contact' => 'contact', '/status' => 'status',
+        '/' => 'home', '/pricing' => 'pricing', '/examples' => 'examples', '/download' => 'download', '/help' => 'help', '/contact' => 'contact', '/status' => 'status',
         '/terms' => 'legal', '/privacy' => 'legal', '/refunds' => 'legal',
     ];
 
@@ -75,19 +75,22 @@ final class Site
         $e = Http::e(...);
         $news = Settings::get('announcement');
         $nav = '';
-        foreach (['/examples' => 'Examples', '/pricing' => 'Pricing', '/help' => 'Help'] as $p => $l) {
+        foreach (['/examples' => 'Examples', '/pricing' => 'Pricing', '/download' => 'App', '/help' => 'Help'] as $p => $l) {
             $nav .= '<a href="' . self::to($p) . '">' . $l . '</a>';
         }
         $foot = '';
-        foreach (['/pricing' => 'Pricing', '/help' => 'Help', '/contact' => 'Contact', '/status' => 'Service status', '/terms' => 'Terms', '/privacy' => 'Privacy', '/refunds' => 'Refunds'] as $p => $l) {
+        foreach (['/pricing' => 'Pricing', '/download' => 'Download app', '/help' => 'Help', '/contact' => 'Contact', '/status' => 'Service status', '/terms' => 'Terms', '/privacy' => 'Privacy', '/refunds' => 'Refunds'] as $p => $l) {
             $foot .= '<a href="' . self::to($p) . '">' . $l . '</a>';
         }
         $name = 'Shark Shorts Studio';
         echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' . $e($path === '/' ? $title : "$title | $name") . '</title>'
             . ($about !== '' ? '<meta name="description" content="' . $e($about) . '"><meta property="og:description" content="' . $e($about) . '">' : '')
             . ($index && $status === 200 && $path !== '' ? '<link rel="canonical" href="' . $e(self::url($path)) . '">' : '<meta name="robots" content="noindex">')
-            . '<meta property="og:title" content="' . $e($title) . '"><meta property="og:image" content="' . $e(self::url('/site/clips/subsea-cable-exploded.webp')) . '"><meta name="theme-color" content="#0a1626">'
-            . '<link rel="icon" href="' . self::file('favicon.png') . '"><link rel="stylesheet" href="' . self::file('site.css') . '"><script src="' . self::file('site.js') . '" defer></script></head><body>'
+            . '<meta property="og:title" content="' . $e($title) . '"><meta property="og:type" content="website"><meta property="og:image" content="' . $e(self::url('/site/og-image.jpg')) . '"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">'
+            . '<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="' . $e($title) . '">' . ($about !== '' ? '<meta name="twitter:description" content="' . $e($about) . '">' : '') . '<meta name="twitter:image" content="' . $e(self::url('/site/og-image.jpg')) . '"><meta name="theme-color" content="#0a1626">'
+            . '<link rel="icon" href="' . self::file('favicon.png') . '">'
+            . ($path === '/download' ? '<link rel="manifest" href="' . self::to('/app/manifest.json') . '">' : '')
+            . '<link rel="stylesheet" href="' . self::file('site.css') . '"><script src="' . self::file('site.js') . '" defer></script></head><body>'
             . '<a class="skip" href="#main">Skip to the page</a>' . ($news !== '' ? '<div class="news">' . $e($news) . '</div>' : '')
             . '<header class="in top"><a class="home" href="' . self::to('/') . '"><img src="' . self::file('logo.svg') . '" alt="" width="34" height="34">' . $name . '</a><nav>' . $nav . '</nav><a href="' . self::to('/app/') . '">Sign in</a></header>'
             . '<main id="main">' . $body . '</main>'
@@ -112,7 +115,7 @@ final class Site
 
     private static function looks(array $clips): string
     {
-        return '<div class="looks">' . implode('', array_map(fn ($c) => '<figure>' . self::clip($c) . '<figcaption><b>' . Http::e($c[1]) . '</b>' . Http::e($c[2]) . '</figcaption></figure>', $clips)) . '</div>';
+        return '<div class="looks">' . implode('', array_map(fn ($c) => '<figure>' . self::clip($c) . '<figcaption><b>' . Http::e($c[1]) . '</b>' . Http::e($c[2]) . '<a class="use-look" href="' . self::to('/app/?style=' . rawurlencode($c[0])) . '">Use this look</a></figcaption></figure>', $clips)) . '</div>';
     }
 
     private static function free(): array
@@ -139,12 +142,20 @@ final class Site
     {
         $f = self::free();
         $hero = array_map(fn ($i) => self::clip(self::CLIPS[$i]), [4, 2, 1, 0, 3]);
+        $sample = trim(Settings::get('sample_video_url'));
+        $sampleOk = $sample !== '' && (str_starts_with($sample, '/') || (str_starts_with($sample, 'https://') && str_starts_with($sample, rtrim(Env::get('APP_URL'), '/') . '/')));
+        $sampleBlock = $sampleOk
+            ? '<section class="white"><div class="in sample-film"><h2>Watch one finished sample clip</h2><p>Narrated voice, animated scenes and captions, made from one topic line.</p><video controls playsinline preload="metadata" poster="' . self::file('clips/subsea-cable-exploded.webp') . '" src="' . Http::e($sample) . '"></video></div></section>'
+            : '';
         $wave = fn (string $c, int $y, string $o) => "<path d=\"M0 $y Q60 " . ($y - 22) . " 120 $y T240 $y T360 $y T480 $y T600 $y T720 $y T840 $y T960 $y T1080 $y T1200 $y V80 H0 Z\" fill=\"$c\" fill-opacity=\"$o\"/>";
         self::shell('Explainer videos from one line of text',
             '<div class="hero"><div class="in"><h1>Explainer videos from one line of text</h1><p>Type a topic. The studio writes the script, checks its claims, records the voice and draws every scene. You get a finished vertical video, ready to post.</p>'
-            . '<div class="do">' . self::start() . '<a class="button quiet" href="' . self::to('/pricing') . '">See plans</a></div>'
-            . '<p class="note">No card needed.' . self::wait() . '</p></div>'
+            . '<form class="idea" method="get" action="' . self::to('/app/') . '"><input name="topic" maxlength="200" placeholder="Try: Why do cats always land on their feet?" aria-label="Your video topic"><button type="submit">Make your first video free</button></form>'
+            . '<div class="do"><a class="button quiet" href="' . self::to('/pricing') . '">See plans</a><a class="button quiet" href="' . self::to('/download') . '">Get the Android app</a></div>'
+            . '<p class="note">No card needed.' . self::wait() . '</p>'
+            . '<ul class="facts" aria-label="What is included"><li>12 sample looks</li><li>Natural voices included</li><li>Claims checked with sources</li><li>MP4, audio and captions</li></ul></div>'
             . '<div class="shore"><div class="fins">' . implode('', $hero) . '</div><svg viewBox="0 0 1200 80" preserveAspectRatio="none" aria-hidden="true">' . $wave('#0e5b66', 24, '.55') . $wave('#0a3a45', 48, '1') . '</svg></div></div>'
+            . $sampleBlock
             . '<section class="sea"><div class="in"><h2>From idea to video in four steps</h2><ol class="steps">'
             . '<li><h3>Type your topic</h3><p>One sentence is enough: "Why do cats always land on their feet?" Pick a look and a length.</p></li>'
             . '<li><h3>Read the script</h3><p>Change any line, or ask for a change in plain words. Claims we could not confirm are marked for you.</p></li>'
@@ -162,6 +173,67 @@ final class Site
         self::shell('Example looks', '<section class="plain"><div class="in"><h1>Example looks</h1><p>Sample clips made with looks you can choose in the studio. Your video uses your own topic, script and scenes.</p>' . self::looks(self::CLIPS) . '<p><br>' . self::start() . '</p></div></section>', 'Sample clips of the looks you can choose for your explainer videos.', path: '/examples');
     }
 
+    private static function safeHttps(string $url): string
+    {
+        $u = trim($url);
+        return preg_match('#^https://[^\s<>"\']+$#i', $u) ? $u : '';
+    }
+
+    private static function bundledApk(): ?array
+    {
+        $apk = dirname(__DIR__) . '/public/apk/shark-shorts.apk';
+        if (!is_file($apk)) {
+            return null;
+        }
+        $meta = json_decode((string) @file_get_contents(dirname(__DIR__) . '/public/apk/version.json'), true);
+        $bytes = is_array($meta) && !empty($meta['sizeBytes']) ? (int) $meta['sizeBytes'] : (int) filesize($apk);
+        return [
+            'url' => self::to('/apk/shark-shorts.apk'),
+            'version' => is_array($meta) && !empty($meta['version']) ? (string) $meta['version'] : '',
+            'mb' => $bytes > 0 ? round($bytes / 1048576, 1) . ' MB' : '',
+        ];
+    }
+
+    private static function download(): void
+    {
+        $local = self::bundledApk();
+        $mirror = self::safeHttps(Settings::get('android_apk_url'));
+        $apkUrl = $local ? $local['url'] : $mirror;
+        $apkNote = $local
+            ? 'Direct download from this server' . ($local['version'] !== '' ? ' · version ' . $local['version'] : '') . ($local['mb'] !== '' ? ' · ' . $local['mb'] : '') . '.'
+            : 'Opens our GitHub Releases page. Pick the file named shark-shorts-*.apk.';
+        $ios = self::safeHttps(Settings::get('ios_app_url'));
+        $androidCard = '<div class="plan featured"><span class="badge-top">Available now</span><h2>Android app</h2><span class="note">Use your account on your phone to write scripts, check voices and download finished videos.</span>'
+            . '<ul><li>Same account and videos as the website</li><li>No prices or payment links inside the phone app</li><li>Works after server upgrades on the same address</li></ul>'
+            . ($apkUrl !== ''
+                ? '<a class="button" href="' . ($local ? $apkUrl : Http::e($apkUrl)) . '"' . ($local ? ' download' : ' rel="noopener"') . '>Download Android APK</a>'
+                    . '<p class="note"><br>' . Http::e($apkNote) . ($local && $mirror !== '' ? ' <a href="' . Http::e($mirror) . '" rel="noopener">All releases on GitHub</a>.' : '') . '</p>'
+                : '<p class="note">The Android download link is not set yet. Use the web app below today.</p>')
+            . '</div>';
+        $pwaCard = '<div class="plan" data-pwa><h2>iPhone, iPad and Mac</h2><span class="note">Install the studio app straight from your browser, with no app store wait.</span>'
+            . '<div data-pwa-panel="ios" hidden><ol class="pwa-steps"><li>Open this studio in Safari.</li><li>Tap the <b>Share</b> button in Safari.</li><li>Tap <b>Add to Home Screen</b>, then <b>Add</b>.</li></ol><a class="button" href="' . self::to('/app/') . '">Open app in Safari</a></div>'
+            . '<div data-pwa-panel="mac" hidden><ol class="pwa-steps"><li>Open the studio in Safari.</li><li>In the top menu bar, click <b>File</b>, then <b>Add to Dock</b>.</li><li>Click <b>Add</b> to keep it in your Dock like a Mac app.</li></ol><a class="button" href="' . self::to('/app/') . '">Open app to add to Dock</a></div>'
+            . '<div data-pwa-panel="prompt" hidden><p class="note">Your browser can install this app in one click.</p><button type="button" class="button" data-pwa-install>Install app</button></div>'
+            . '<div data-pwa-panel="installed" hidden><p class="good">Already installed on this device.</p><a class="button quiet" href="' . self::to('/app/') . '">Open app</a></div>'
+            . '<div data-pwa-panel="generic"><ul><li><b>iPhone and iPad:</b> open in Safari, tap Share, then Add to Home Screen</li><li><b>Mac:</b> open in Safari, click File, then Add to Dock</li><li><b>Chrome or Edge:</b> click the install icon in the address bar</li></ul><a class="button quiet" href="' . self::to('/app/') . '">Open app to install</a></div>'
+            . '</div>';
+        $webCard = '<div class="plan"><h2>Use in any browser</h2><span class="note">Nothing to download on Windows, Linux, Mac or mobile.</span>'
+            . '<ul><li>Nothing to install or update</li><li>Full settings, plans and payment options</li><li>Your videos stay synced with the Android and installed apps</li></ul>'
+            . '<a class="button quiet" href="' . self::to('/app/') . '">Open web app</a></div>';
+        $iosStore = $ios !== ''
+            ? '<div class="packs"><h2>App Store</h2><p>Prefer the App Store on iPhone or iPad? <a href="' . Http::e($ios) . '" rel="noopener">Get Shark Shorts Studio on the App Store</a>.</p></div>'
+            : '';
+        $how = '<div class="split"><div><h2>How to install the Android APK</h2><ol>'
+            . '<li>Tap Download Android APK above to save the file to your phone.</li>'
+            . '<li>Open the downloaded file. If Android asks, allow your browser to install apps.</li>'
+            . '<li>Open Shark Shorts Studio and sign in with your email or Google account.</li></ol></div>'
+            . '<div><h2>Good to know</h2><p>The app connects to this service over HTTPS. Plans and upgrades stay on the website, and your finished videos stay synced across every device.</p>'
+            . '<p>If we move the service to a bigger server on the same web address, every installed app keeps working with no change.</p></div></div>';
+        self::shell('Download the app', '<section class="plain"><div class="in"><h1>Get Shark Shorts Studio</h1><p>Install it on Android, iPhone, iPad, Mac or any browser. Your account and videos stay together everywhere.</p>'
+            . '<div class="plans">' . $androidCard . $pwaCard . $webCard . '</div>' . $iosStore . '<br><br>' . $how . '</div></section>',
+            'Download the Shark Shorts Studio Android APK, install the app on iPhone, iPad or Mac, or open the web app.', path: '/download');
+    }
+
     private static function pricing(): void
     {
         $c = Billing::catalog();
@@ -171,8 +243,20 @@ final class Site
         $link = fn (array $change) => self::to('/pricing') . '?' . Http::e(http_build_query(array_merge(['ai' => $own ? 'own' : 'ours', 'per' => $year ? 'year' : 'month', 'in' => $cur], $change)));
         $tab = fn (string $label, bool $on, array $change) => '<a href="' . $link($change) . '"' . ($on ? ' aria-current="true"' : '') . " rel=\"nofollow\">$label</a>";
         $paid = array_filter($c['plans'], fn ($p) => !$p['free']);
+        $bestSave = 0;
+        foreach ($c['plans'] as $p) {
+            if ($p['family'] !== ($own ? 'own' : 'ours') || $p['free']) {
+                continue;
+            }
+            $mo = $p['prices']['month'][$cur]['amount'] ?? 0;
+            $yr = $p['prices']['year'][$cur]['amount'] ?? 0;
+            if ($mo > 0 && $yr > 0 && $yr < $mo * 12) {
+                $bestSave = max($bestSave, (int) round((1 - ($yr / ($mo * 12))) * 100));
+            }
+        }
+        $yearLabel = $bestSave >= 5 ? "Yearly (save $bestSave%)" : 'Yearly';
         $pick = '<div class="pick"><div>' . $tab('With our AI', !$own, ['ai' => 'ours']) . $tab('Bring your own AI', $own, ['ai' => 'own']) . '</div>'
-            . ($paid ? '<div>' . $tab('Monthly', !$year, ['per' => 'month']) . $tab('Yearly', $year, ['per' => 'year']) . '</div>' : '')
+            . ($paid ? '<div>' . $tab('Monthly', !$year, ['per' => 'month']) . $tab($yearLabel, $year, ['per' => 'year']) . '</div>' : '')
             . (count($c['currencies']) > 1 ? '<div>' . implode('', array_map(fn ($x) => $tab(Money::CURRENCIES[$x][0] . " $x", $x === $cur, ['in' => $x]), $c['currencies'])) . '</div>' : '') . '</div>';
         $cards = '';
         foreach ($c['plans'] as $p) {
@@ -183,6 +267,10 @@ final class Site
             if (!$p['free'] && !$price) {
                 continue;
             }
+            $mo = $p['prices']['month'][$cur]['amount'] ?? 0;
+            $yr = $p['prices']['year'][$cur]['amount'] ?? 0;
+            $savePct = ($year && $mo > 0 && $yr > 0 && $yr < $mo * 12) ? (int) round((1 - ($yr / ($mo * 12))) * 100) : 0;
+            $featured = !$p['free'] && str_ends_with($p['code'], '-creator');
             $tokens = $p['tokens'] === null ? ($own ? 'AI writing on your own account, no limit from us' : 'AI writing without a monthly limit') : 'AI writing: ' . number_format($p['tokens']) . ' tokens a month';
             $lines = [
                 $p['videos'] === null ? 'Videos without a monthly limit' : self::plural($p['videos'], 'video') . ' a month', 'Up to ' . self::length($p['maxSeconds']) . ' each', $tokens,
@@ -190,14 +278,18 @@ final class Site
             ];
             $li = implode('', array_map(fn ($x) => '<li>' . Http::e($x) . '</li>', $lines))
                 . ($p['priority'] ? '<li>Ahead of free videos in the queue</li>' : '') . ($p['watermark'] ? '<li class="less">Small "Made with Shark Shorts Studio" line on videos</li>' : '<li>No credit line on videos</li>');
-            $cards .= '<div class="plan"><h2>' . Http::e($p['name']) . '</h2><span class="note">' . Http::e($p['blurb']) . '</span><div class="cost">' . ($p['free'] ? 'Free' : Http::e($price['text'])) . '</div><span class="note">' . ($p['free'] ? 'No card needed. Stays free.' : ($year ? 'a year. Cancel any time.' : 'a month. Cancel any time.')) . '</span><ul>' . $li . '</ul>'
+            $costNote = $p['free'] ? 'No card needed. Stays free.' : ($year ? 'a year. Cancel any time.' . ($savePct >= 5 ? " Save $savePct% compared to monthly." : '') : 'a month. Cancel any time.');
+            $cards .= '<div class="plan' . ($featured ? ' featured' : '') . '">' . ($featured ? '<span class="badge-top">Popular choice</span>' : '') . '<h2>' . Http::e($p['name']) . '</h2><span class="note">' . Http::e($p['blurb']) . '</span><div class="cost">' . ($p['free'] ? 'Free' : Http::e($price['text'])) . '</div><span class="note">' . Http::e($costNote) . '</span><ul>' . $li . '</ul>'
                 . '<a class="button' . ($p['free'] ? ' quiet' : '') . '" href="' . self::to('/app/') . ($p['free'] ? ($own ? '?ai=own' : '') : '?' . Http::e(http_build_query(['plan' => $p['code'], 'per' => $year ? 'year' : 'month', 'in' => $cur]))) . '">' . ($p['free'] ? 'Start free' : 'Choose ' . Http::e($p['name'])) . '</a></div>';
         }
         $packs = '';
-        if (!$own && $c['packs']) {
-            $packs = '<div class="packs"><h2>Need a few more?</h2><p>Add a pack to any plan. Packs are used after your monthly amount and do not run out at the end of the month.</p><ul>' . implode('', array_map(fn ($p) => isset($p['prices'][$cur]) ? '<li><b>' . Http::e($p['name']) . '</b>, ' . Http::e($p['prices'][$cur]['text']) . ' once</li>' : '', $c['packs'])) . '</ul></div>';
+        $shownPacks = array_values(array_filter($c['packs'], fn ($p) => isset($p['prices'][$cur]) && (!$own || $p['videos'] > 0)));
+        if ($shownPacks) {
+            $packs = '<div class="packs"><h2>Need a few more?</h2><p>Add a pack to any plan. Packs are used after your monthly amount and do not run out at the end of the month.</p><ul>' . implode('', array_map(fn ($p) => '<li><b>' . Http::e($p['name']) . '</b>, ' . Http::e($p['prices'][$cur]['text']) . ' once</li>', $shownPacks)) . '</ul></div>';
         }
+        $payNote = $paid ? '<p class="note pay-note">Pay by card or bank transfer through Paystack. Have a discount code? Enter it when you choose a plan inside the studio.</p>' : '';
         self::shell('Pricing', '<section class="plain"><div class="in"><h1>Pay for the videos you make</h1><p>' . ($own ? 'Connect your own Claude, ChatGPT or Gemini account. You pay that company for the writing and pay us less.' : 'The AI is included, so there is nothing to set up.') . '</p>' . $pick . '<div class="plans">' . $cards . '</div>'
+            . $payNote
             . (!$paid ? '<p class="note"><br>Paid plans are coming soon. Everything on this page is free to use today.</p>' : '') . $packs
             . '<div class="split"><div><br><br><h2>What counts as a video</h2><p>A video counts when it is finished. Making the same video again after a change is free five times. If something fails on our side, it does not count.</p></div><div><br><br><h2>What tokens are</h2><p>AI companies measure writing in tokens, which are small pieces of words. A short script with its checks and drawings uses some tens of thousands. In the app you simply see how much of the month is left.</p></div></div></div></section>',
             'Plans for Shark Shorts Studio. Start free with no card, use our AI or bring your own.', path: '/pricing');

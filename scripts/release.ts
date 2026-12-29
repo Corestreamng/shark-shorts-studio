@@ -74,9 +74,20 @@ if (!packOnly) {
   await all([step("web app", "bash", ["scripts/build-saas.sh", url, "web"])]);
   if (android) {
     if (!existsSync(join(ROOT, "app", "android", "key.properties"))) stop("app/android/key.properties is missing, so the Android app cannot be signed. See docs/ANDROID.md, or add --no-android.");
-    await all([step("Android app", "bash", ["scripts/build-saas.sh", url, "android"])]);
+    await all([
+      step("Android app bundle (.aab)", "bash", ["scripts/build-saas.sh", url, "android"]),
+      step("Android APK (.apk)", "bash", ["scripts/build-saas.sh", url, "apk"]),
+    ]);
     mkdirSync(out, { recursive: true });
+    const apkSrc = join(ROOT, "app/build/app/outputs/flutter-apk/app-release.apk");
+    const apkSize = statSync(apkSrc).size;
     copyFileSync(join(ROOT, "app/build/app/outputs/bundle/release/app-release.aab"), join(out, `shark-shorts-${version}.aab`));
+    copyFileSync(apkSrc, join(out, `shark-shorts-${version}.apk`));
+    const apkDir = join(ROOT, "saas/public/apk");
+    mkdirSync(apkDir, { recursive: true });
+    copyFileSync(apkSrc, join(apkDir, "shark-shorts.apk"));
+    writeFileSync(join(apkDir, "version.json"), JSON.stringify({ version, file: "shark-shorts.apk", sizeBytes: apkSize }, null, 2) + "\n");
+    console.log(`  ✓ Android APK bundled at saas/public/apk/shark-shorts.apk (${Math.round(apkSize / 1e6)} MB) and copied to ${out}`);
   }
 }
 
@@ -114,6 +125,7 @@ async function cpanel() {
   const files = capture("git", ["ls-files", "--cached", "--others", "--exclude-standard"]).split("\n").filter(f => want.some(r => r.test(f)) && !not.some(r => r.test(f)) && existsSync(join(ROOT, f)));
   if (existsSync(join(ROOT, "saas/public/app/index.html"))) files.push(...capture("find", ["saas/public/app", "-type", "f"]).split("\n"));
   else if (!packOnly) stop("saas/public/app is missing");
+  if (existsSync(join(ROOT, "saas/public/apk/shark-shorts.apk"))) files.push(...capture("find", ["saas/public/apk", "-type", "f"]).split("\n"));
   const secret = files.find(f => /(^|\/)(\.env|key\.properties|.*\.jks|.*\.p8|admin_credentials\.json)$/.test(f));
   if (secret) stop(`refusing to pack ${secret}`);
   files.push("saas/RELEASE.json", "saas/MANIFEST");
@@ -148,7 +160,13 @@ async function vps() {
       await all([step(`image ${name}-${part}:${version}`, "docker", ["build", "-f", "saas/docker/Dockerfile", "--target", part, "--build-arg", `SAAS_URL=${url}`, "-t", `${name}-${part}:${version}`, "-t", `${name}-${part}:latest`, "."])]);
     }
     if (!packOnly) await all([step("the images work together", "bash", ["saas/docker/test.sh"], ROOT, { IMAGE: name, TAG: version })]);
-    if (args.includes("--push")) for (const part of ["web", "renderer"]) await all([step(`push ${part}`, "docker", ["push", "--all-tags", `${name}-${part}`])]);
+    if (args.includes("--push")) {
+      const pushLatest = !/-/.test(version) && !args.includes("--no-latest");
+      for (const part of ["web", "renderer"]) {
+        await all([step(`push ${part}:${version}`, "docker", ["push", `${name}-${part}:${version}`])]);
+        if (pushLatest) await all([step(`push ${part}:latest`, "docker", ["push", `${name}-${part}:latest`])]);
+      }
+    }
   } finally { rmSync(join(ROOT, "saas/RELEASE.json"), { force: true }); }
   console.log(`\n✓ ${name}-web:${version} and ${name}-renderer:${version}${args.includes("--push") ? " (pushed)" : ""}`);
 }
