@@ -74,10 +74,9 @@ if (!packOnly) {
   await all([step("web app", "bash", ["scripts/build-saas.sh", url, "web"])]);
   if (android) {
     if (!existsSync(join(ROOT, "app", "android", "key.properties"))) stop("app/android/key.properties is missing, so the Android app cannot be signed. See docs/ANDROID.md, or add --no-android.");
-    await all([
-      step("Android app bundle (.aab)", "bash", ["scripts/build-saas.sh", url, "android"]),
-      step("Android APK (.apk)", "bash", ["scripts/build-saas.sh", url, "apk"]),
-    ]);
+    // Build sequentially: two parallel Flutter/Gradle commands contend for the startup lock and double temp disk use.
+    await all([step("Android app bundle (.aab)", "bash", ["scripts/build-saas.sh", url, "android"])]);
+    await all([step("Android APK (.apk)", "bash", ["scripts/build-saas.sh", url, "apk"])]);
     mkdirSync(out, { recursive: true });
     const apkSrc = join(ROOT, "app/build/app/outputs/flutter-apk/app-release.apk");
     const apkSize = statSync(apkSrc).size;
