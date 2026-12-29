@@ -19,7 +19,8 @@ COPY app/assets app/assets
 COPY scripts scripts
 COPY src src
 # The free voice and the extra looks are part of the image, so a container never downloads anything.
-RUN npm run setup -- --voice kokoro --small --app skip && npm run explainer:setup && mkdir -p /opt/explainer-video/.shark
+RUN npm run setup -- --voice kokoro --small --app skip && npm run explainer:setup && mkdir -p /opt/explainer-video/.shark \
+  && node -e "import('./src/providers/tts.ts').then(m => { const n = m.kokoroVoices().length; console.log('kokoro voices cached:', n); if (!n) process.exit(1); })"
 
 FROM engine AS renderer
 RUN apt-get update && apt-get install -y --no-install-recommends chromium && rm -rf /var/lib/apt/lists/*

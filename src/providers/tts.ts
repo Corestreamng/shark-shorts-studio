@@ -160,7 +160,13 @@ export function kokoroVoices(): string[] {
   const cache = join(voicesDir(), "kokoro", "voices.json");
   if (existsSync(cache)) try { return JSON.parse(readFileSync(cache, "utf8")); } catch { /* rebuild */ }
   const r = spawnSync(k.python, ["-I", k.script], { env: toolEnv(), input: JSON.stringify({ model: k.model, voices: k.voices, list: true, items: [] }), encoding: "utf8" });
-  try { const v = JSON.parse(r.stdout.trim().split("\n").pop()!).voices as string[]; if (v.length) writeFileSync(cache, JSON.stringify(v)); return v; } catch { return []; }
+  try {
+    const v = JSON.parse(r.stdout.trim().split("\n").pop()!).voices as string[];
+    if (v.length) {
+      try { writeFileSync(cache, JSON.stringify(v)); } catch { /* read-only data dir (e.g. Docker www-data) */ }
+    }
+    return v;
+  } catch { return []; }
 }
 
 async function elevenlabs(text: string, outBase: string, o: TtsOpts): Promise<SceneVoice> {
