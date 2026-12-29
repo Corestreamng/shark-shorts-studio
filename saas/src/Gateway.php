@@ -283,7 +283,7 @@ final class Gateway
     /** The catalogue without the looks the admin has hidden. */
     private static function shownLooks(array $c): array
     {
-        $hidden = array_filter(array_map('trim', explode(',', Settings::get('hidden_looks'))));
+        $hidden = Styles::hidden();
         // Looks that need drawn pictures only work once the service has an image AI connected.
         $noImages = in_array(Env::get('ENGINE_IMAGE', 'placeholder'), ['placeholder', 'none', ''], true);
         $c['artStyles'] = array_values(array_filter($c['artStyles'] ?? [], fn ($x) => !in_array($x['id'] ?? '', $hidden, true) && !($noImages && ($x['graphics'] ?? '') === 'images')));

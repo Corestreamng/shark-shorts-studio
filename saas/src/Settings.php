@@ -22,6 +22,8 @@ final class Settings
         'privacy' => '',
         'terms' => '',
         'hidden_looks' => '',
+        'home_looks' => '',
+        'home_looks_meta' => '',
         'hidden_voices' => '',
         'voice_task' => '',
         'refunds' => '',

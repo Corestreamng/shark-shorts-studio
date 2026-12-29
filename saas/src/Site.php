@@ -108,9 +108,50 @@ final class Site
         return '<a class="button" href="' . self::to('/app/') . '">' . $label . '</a>';
     }
 
+    /** Clips shown on the home page and /examples: admin selection when saved, otherwise the 12 built-in samples. */
+    public static function homeClips(): array
+    {
+        $ids = Styles::homeIds();
+        if (!$ids) {
+            return self::CLIPS;
+        }
+        $builtin = [];
+        foreach (self::CLIPS as $c) {
+            $builtin[$c[0]] = $c;
+        }
+        $meta = Styles::homeMeta();
+        $out = [];
+        foreach ($ids as $id) {
+            if (isset($meta[$id])) {
+                $out[] = [$id, $meta[$id][0], $meta[$id][1]];
+            } elseif (isset($builtin[$id])) {
+                $out[] = $builtin[$id];
+            } else {
+                $out[] = [$id, ucwords(str_replace('-', ' ', $id)), ''];
+            }
+        }
+        return $out ?: self::CLIPS;
+    }
+
+    /** @return string[] style ids currently shown on the home page and /examples */
+    public static function homeStyleIds(): array
+    {
+        return array_column(self::homeClips(), 0);
+    }
+
+    private static function clipUrl(string $id, string $kind): string
+    {
+        $static = Styles::staticClipPath($id, $kind);
+        if ($static !== null) {
+            $ext = $kind === 'poster' ? 'webp' : 'mp4';
+            return self::file("clips/$id.$ext");
+        }
+        return self::to("/site/style/$id/$kind");
+    }
+
     private static function clip(array $c): string
     {
-        return '<video data-loop muted loop playsinline preload="none" poster="' . self::file("clips/{$c[0]}.webp") . '" src="' . self::file("clips/{$c[0]}.mp4") . '" aria-label="Sample clip: ' . Http::e($c[1]) . '"></video>';
+        return '<video data-loop muted loop playsinline preload="none" poster="' . self::clipUrl($c[0], 'poster') . '" src="' . self::clipUrl($c[0], 'preview') . '" aria-label="Sample clip: ' . Http::e($c[1]) . '"></video>';
     }
 
     private static function looks(array $clips): string
@@ -141,7 +182,12 @@ final class Site
     private static function home(): void
     {
         $f = self::free();
-        $hero = array_map(fn ($i) => self::clip(self::CLIPS[$i]), [4, 2, 1, 0, 3]);
+        $all = self::homeClips();
+        $n = count($all);
+        $heroIdx = $n >= 5 ? [4, 2, 1, 0, 3] : array_map(fn ($k) => $k % $n, range(0, min(4, $n - 1)));
+        $hero = array_map(fn ($i) => self::clip($all[$i]), $heroIdx);
+        $showcase = $n > 5 ? array_slice($all, 5, 6) : array_slice($all, 0, 6);
+        $lookCount = $n === 1 ? '1 sample look' : "$n sample looks";
         $sample = trim(Settings::get('sample_video_url'));
         $sampleOk = $sample !== '' && (str_starts_with($sample, '/') || (str_starts_with($sample, 'https://') && str_starts_with($sample, rtrim(Env::get('APP_URL'), '/') . '/')));
         $sampleBlock = $sampleOk
@@ -153,7 +199,7 @@ final class Site
             . '<form class="idea" method="get" action="' . self::to('/app/') . '"><input name="topic" maxlength="200" placeholder="Try: Why do cats always land on their feet?" aria-label="Your video topic"><button type="submit">Make your first video free</button></form>'
             . '<div class="do"><a class="button quiet" href="' . self::to('/pricing') . '">See plans</a><a class="button quiet" href="' . self::to('/download') . '">Get the Android app</a></div>'
             . '<p class="note">No card needed.' . self::wait() . '</p>'
-            . '<ul class="facts" aria-label="What is included"><li>12 sample looks</li><li>Natural voices included</li><li>Claims checked with sources</li><li>MP4, audio and captions</li></ul></div>'
+            . '<ul class="facts" aria-label="What is included"><li>' . $lookCount . '</li><li>Natural voices included</li><li>Claims checked with sources</li><li>MP4, audio and captions</li></ul></div>'
             . '<div class="shore"><div class="fins">' . implode('', $hero) . '</div><svg viewBox="0 0 1200 80" preserveAspectRatio="none" aria-hidden="true">' . $wave('#0e5b66', 24, '.55') . $wave('#0a3a45', 48, '1') . '</svg></div></div>'
             . $sampleBlock
             . '<section class="sea"><div class="in"><h2>From idea to video in four steps</h2><ol class="steps">'
@@ -161,7 +207,7 @@ final class Site
             . '<li><h3>Read the script</h3><p>Change any line, or ask for a change in plain words. Claims we could not confirm are marked for you.</p></li>'
             . '<li><h3>Choose the voice and pictures</h3><p>Hear it before you decide. Redraw one scene without touching the rest.</p></li>'
             . '<li><h3>Download and post</h3><p>A vertical video with captions, plus a title, a description and tags to paste.</p></li></ol></div></section>'
-            . '<section class="plain"><div class="in"><h2>Pick a look that fits the subject</h2><p>Every look is drawn and animated for your script. These are sample clips; your video uses your own words and scenes.</p>' . self::looks(array_slice(self::CLIPS, 5, 6)) . '<p><br><a href="' . self::to('/examples') . '">See more examples</a></p></div></section>'
+            . '<section class="plain"><div class="in"><h2>Pick a look that fits the subject</h2><p>Every look is drawn and animated for your script. These are sample clips; your video uses your own words and scenes.</p>' . self::looks($showcase) . '<p><br><a href="' . self::to('/examples') . '">See more examples</a></p></div></section>'
             . '<section class="white"><div class="in split"><div><h2>Start quickly, take control when you want it</h2><p>Simple view takes you from idea to video in one path. Pro view opens every setting on the same video. Switch at any time and keep your work.</p>' . self::start('Start free') . '</div><ul class="can">'
             . '<li><b>Your script, line by line</b>Edit the words, and only the changed parts are made again.</li><li><b>A voice at no extra cost</b>Natural voices are included in every plan.</li><li><b>Our AI or yours</b>Use the AI we provide, or connect your own account and pay less here.</li><li><b>Your files</b>Download the video, a version without sound, the voice and the captions.</li></ul></div></section>'
             . '<section class="plain"><div class="in split"><div><h2>What free includes</h2><p>' . self::plural((int) $f['videos'], 'finished video') . ' a month, each up to ' . self::length((int) $f['max_seconds']) . ($f['watermark'] ? ', with a small credit line' : '') . '. It stays free. It never turns into a paid plan by itself.</p><a class="button quiet" href="' . self::to('/pricing') . '">Compare plans</a></div><div>' . self::faq(4) . '<p><br><a href="' . self::to('/help') . '">More answers</a></p></div></div></section>',
@@ -170,7 +216,7 @@ final class Site
 
     private static function examples(): void
     {
-        self::shell('Example looks', '<section class="plain"><div class="in"><h1>Example looks</h1><p>Sample clips made with looks you can choose in the studio. Your video uses your own topic, script and scenes.</p>' . self::looks(self::CLIPS) . '<p><br>' . self::start() . '</p></div></section>', 'Sample clips of the looks you can choose for your explainer videos.', path: '/examples');
+        self::shell('Example looks', '<section class="plain"><div class="in"><h1>Example looks</h1><p>Sample clips made with looks you can choose in the studio. Your video uses your own topic, script and scenes.</p>' . self::looks(self::homeClips()) . '<p><br>' . self::start() . '</p></div></section>', 'Sample clips of the looks you can choose for your explainer videos.', path: '/examples');
     }
 
     private static function safeHttps(string $url): string

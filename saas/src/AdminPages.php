@@ -31,6 +31,7 @@ final class AdminPages
         . 'input,select,textarea{font:inherit;padding:7px 9px;border:1px solid #9bb7bb;border-radius:7px;max-width:100%;background:#fff;color:inherit}textarea{width:100%;min-height:80px}textarea.long{min-height:260px}label{display:block;margin:12px 0}label.in{display:inline-block;margin:6px 14px 6px 0}button{font:inherit;background:#0e5b66;color:#fff;border:0;border-radius:7px;padding:8px 15px;cursor:pointer}button.plain{background:#fff;color:#0e5b66;box-shadow:inset 0 0 0 1px #0e5b66}button.risk{background:#a3271c}form.row{display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap;margin:0}a{color:#0b5a66}:focus-visible{outline:3px solid #ffc857;outline-offset:1px}'
         . '.stats{display:flex;flex-wrap:wrap;background:#fff;border:1px solid #dbe8e8;border-radius:10px}.stats div{padding:14px 22px;border-right:1px solid #dbe8e8;flex:1 0 130px}.stats span{display:block;color:#48616b;font-size:13px}.stats strong{font-size:23px;font-variant-numeric:tabular-nums}.said{background:#d6f3e5;padding:10px 14px;border-radius:8px;margin-bottom:16px}.warn{background:#fff0c9;padding:10px 14px;border-radius:8px;margin:0 0 10px}.box{background:#fff;border:1px solid #dbe8e8;border-radius:10px;padding:16px 20px;margin:0 0 14px}.box h2{margin-top:0}pre{background:#0a1626;color:#dff3f0;padding:14px;border-radius:8px;overflow:auto;max-height:480px;font-size:13px;white-space:pre-wrap}.mute{color:#48616b}.bad{color:#a3271c}.ok{color:#0b7350}.meter{background:#dbe8e8;border-radius:4px;height:8px;width:130px;display:inline-block;overflow:hidden}.meter i{display:block;height:8px;background:#0e5b66}.meter i.hot{background:#c4541a}summary{cursor:pointer;font-weight:600}.chart{background:#fff;border:1px solid #dbe8e8;border-radius:10px;padding:14px}.chart svg{width:100%;height:150px;display:block}'
         . '.todo{list-style:none;margin:0 0 8px;padding:0}.todo li{background:#fff;border:1px solid #dbe8e8;border-left:4px solid #c4541a;border-radius:8px;margin:0 0 8px}.todo a{display:block;padding:12px 16px;text-decoration:none;color:inherit}.todo a:hover{background:#f1f7f7}.news{background:#0e5b66;color:#fff;padding:10px 16px;border-radius:8px;margin:8px 0}'
+        . '.sbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:12px 0}.sgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px;margin:14px 0}.scard{background:#fff;border:1px solid #dbe8e8;border-radius:10px;overflow:hidden;display:flex;flex-direction:column}.scard.off{opacity:.68}.sprev{aspect-ratio:9/16;max-height:240px;width:100%;background:#0a1626;display:flex;align-items:center;justify-content:center;overflow:hidden}.sprev video,.sprev img{width:100%;height:100%;object-fit:cover;display:block}.sswatch{width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:12px;text-align:center}.sdots{display:flex;gap:6px}.sdots i{display:block;width:22px;height:22px;border-radius:999px;border:1px solid rgba(255,255,255,.35)}.sbody{padding:10px 12px;display:flex;flex-direction:column;gap:6px;flex:1}.smeta{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:12px}.sbadge{background:#e4f2f2;color:#0e5b66;border-radius:999px;padding:2px 8px;font-weight:600}.sbadge.film{background:#0e5b66;color:#fff}.sbadge.pic{background:#fff0c9;color:#7a4e00}.stitle{font-weight:700;font-size:15px}.sblurb{font-size:13px;color:#48616b;flex:1}.schecks{border-top:1px solid #e6efef;padding-top:8px;display:flex;flex-direction:column;gap:4px}.schecks label{margin:0;font-size:13px;display:flex;align-items:center;gap:6px;cursor:pointer}.schecks label.dis{color:#7a9096;cursor:not-allowed}'
         . '@media(max-width:760px){body{display:block}aside{display:flex;flex-wrap:wrap;gap:2px;padding:8px}aside b,aside form{display:none}aside .g{display:contents}aside .gh{order:1;color:inherit;font-size:14px;padding:8px 10px;font-weight:400}aside .g.on .gh{background:#0e5b66;color:#fff}aside .pages{display:none}aside .g.on .pages{display:flex;order:2;width:100%;overflow-x:auto;border-top:1px solid #24424e;padding-top:4px;margin-top:4px}aside .g.solo .pages{display:none}aside a{white-space:nowrap}main{padding:16px}input,select,button{min-height:42px}}';
 
     private static function e(mixed $s): string
@@ -41,7 +42,7 @@ final class AdminPages
     private static function page(array $me, string $title, string $body, string $at = ''): void
     {
         header('Content-Type: text/html; charset=utf-8');
-        header("Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
+        header("Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; media-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
         $waiting = ['/admin/approvals' => self::waiting(), '/admin/support' => (int) Db::value('SELECT COUNT(*) FROM reports WHERE resolved = 0')];
         $now = $at ?: Http::path();
         $may = fn (string $p) => $me['role'] === 'admin' || Admin::MENU[$p][1];
@@ -626,10 +627,135 @@ final class AdminPages
             . '<h2>Add a Piper voice</h2><p>Each Piper voice has its own licence. Read its model card on huggingface.co/rhasspy/piper-voices before offering it for videos people earn from. It needs the Piper engine above.</p>' . self::search('Language or name, for example english') . $found);
     }
 
+    public static function styles(array $me): void
+    {
+        $catalog = Styles::catalog();
+        $all = $catalog['artStyles'] ?? [];
+        if (!$all) {
+            self::page($me, 'Styles', '<p class="warn">The style list could not be loaded from the engine. Check NODE_BIN and ENGINE_DIR in .env.</p>');
+            return;
+        }
+        $catLabels = [];
+        foreach ($catalog['styleCategories'] ?? [] as $c) {
+            if (isset($c['id'], $c['label'])) {
+                $catLabels[(string) $c['id']] = (string) $c['label'];
+            }
+        }
+        $hidden = array_flip(Styles::hidden());
+        $home = array_flip(Site::homeStyleIds());
+        $noImages = in_array(Env::get('ENGINE_IMAGE', 'placeholder'), ['placeholder', 'none', ''], true);
+
+        $q = strtolower(trim(self::get('q')));
+        $cat = self::get('cat');
+        $engine = self::get('engine');
+
+        $filtered = [];
+        $appCount = 0;
+        $homeCount = 0;
+        foreach ($all as $s) {
+            $id = (string) ($s['id'] ?? '');
+            if ($id === '') {
+                continue;
+            }
+            $inApp = !isset($hidden[$id]);
+            $onHome = isset($home[$id]);
+            if ($inApp) {
+                $appCount++;
+            }
+            if ($onHome) {
+                $homeCount++;
+            }
+            $eng = Styles::engineLabel($s);
+            $catId = (string) ($s['catalog']['category'] ?? '');
+            if ($cat !== '' && $catId !== $cat) {
+                continue;
+            }
+            if ($engine !== '' && strtolower($eng) !== strtolower($engine)) {
+                continue;
+            }
+            if ($q !== '') {
+                $hay = strtolower($id . ' ' . ($s['label'] ?? '') . ' ' . ($s['blurb'] ?? '') . ' ' . $eng . ' ' . implode(' ', (array) ($s['catalog']['tags'] ?? [])));
+                if (!str_contains($hay, $q)) {
+                    continue;
+                }
+            }
+            $filtered[] = $s;
+        }
+
+        $cards = '';
+        $hex = fn (mixed $v, string $fb) => is_string($v) && preg_match('/^#[0-9a-fA-F]{6}$/', $v) ? $v : $fb;
+        foreach ($filtered as $s) {
+            $id = (string) $s['id'];
+            $label = (string) ($s['label'] ?? $id);
+            $blurb = (string) ($s['blurb'] ?? '');
+            $eng = Styles::engineLabel($s);
+            $catId = (string) ($s['catalog']['category'] ?? '');
+            $catName = $catLabels[$catId] ?? $catId;
+            $inApp = !isset($hidden[$id]);
+            $onHome = isset($home[$id]);
+            $hasStaticPoster = Styles::staticClipPath($id, 'poster') !== null;
+            $hasStaticPreview = Styles::staticClipPath($id, 'preview') !== null;
+            $hasPoster = $hasStaticPoster || !empty($s['hasPoster']);
+            $hasPreview = $hasStaticPreview || !empty($s['hasPreview']);
+            $canHome = $hasPoster || $hasPreview;
+            $posterUrl = $hasStaticPoster ? rtrim((string) parse_url(Env::get('APP_URL'), PHP_URL_PATH), '/') . "/site/clips/$id.webp" : Admin::url("/admin/styles/$id/poster");
+            $previewUrl = $hasStaticPreview ? rtrim((string) parse_url(Env::get('APP_URL'), PHP_URL_PATH), '/') . "/site/clips/$id.mp4" : Admin::url("/admin/styles/$id/preview");
+
+            if ($hasPreview) {
+                $media = '<video controls muted loop playsinline preload="none"' . ($hasPoster ? ' poster="' . self::e($posterUrl) . '"' : '') . ' src="' . self::e($previewUrl) . '" aria-label="' . self::e($label) . ' preview"></video>';
+            } elseif ($hasPoster) {
+                $media = '<img src="' . self::e($posterUrl) . '" alt="' . self::e($label) . '" loading="lazy">';
+            } else {
+                $theme = (array) ($s['theme'] ?? []);
+                $g = $hex($theme['ground'] ?? null, '#0a1626');
+                $ink = $hex($theme['ink'] ?? null, '#f1f5f9');
+                $a1 = $hex($theme['accent'] ?? null, '#38bdf8');
+                $a2 = $hex($theme['accent2'] ?? null, '#ffd166');
+                $media = '<div class="sswatch" style="background:' . $g . ';color:' . $ink . '"><div class="sdots"><i style="background:' . $a1 . '"></i><i style="background:' . $a2 . '"></i><i style="background:' . $ink . '"></i></div><span style="font-size:12px;opacity:.85">' . self::e($eng) . '</span></div>';
+            }
+
+            $badgeCls = $eng === 'Film' ? ' film' : ($eng === 'Pictures' ? ' pic' : '');
+            $picNote = $eng === 'Pictures' && $noImages ? '<div class="mute" style="font-size:12px">Needs an image AI connected to appear in the app.</div>' : '';
+            $homeNote = !$canHome ? ' title="No sample clip or poster yet"' : '';
+            $homeLbl = $canHome ? 'Show on home' : 'Show on home (no clip)';
+            $homeBox = $canHome || $onHome
+                ? '<label><input type="checkbox" name="home[]" value="' . self::e($id) . '"' . ($onHome ? ' checked' : '') . '> ' . self::e($homeLbl) . '</label>'
+                : '<label class="dis"' . $homeNote . '><input type="checkbox" disabled> ' . self::e($homeLbl) . '</label>';
+
+            $cards .= '<div class="scard' . (!$inApp && !$onHome ? ' off' : '') . '">'
+                . '<div class="sprev">' . $media . '</div>'
+                . '<div class="sbody">'
+                . self::hid('all[]', $id)
+                . '<div class="smeta"><span class="sbadge' . $badgeCls . '">' . self::e($eng) . '</span><span class="mute">' . self::e($catName) . '</span></div>'
+                . '<div class="stitle">' . self::e($label) . '</div>'
+                . '<div class="sblurb">' . self::e($blurb) . '</div>'
+                . $picNote
+                . '<div class="mute" style="font-size:11px">' . self::e($id) . '</div>'
+                . '<div class="schecks">'
+                . '<label><input type="checkbox" name="app[]" value="' . self::e($id) . '"' . ($inApp ? ' checked' : '') . '> Show in app</label>'
+                . $homeBox
+                . '</div></div></div>';
+        }
+
+        $filterBar = self::search('Name, tag or id', [
+            'cat' => ['All categories', $catLabels],
+            'engine' => ['All types', ['film' => 'Film', 'sharkframes' => 'SharkFrames', 'pictures' => 'Pictures']],
+        ]);
+        $keep = self::hid('keep_q', self::get('q')) . self::hid('keep_cat', $cat) . self::hid('keep_engine', $engine);
+        $actions = '<div class="sbar"><button>Save changes</button><button class="plain" name="reset_home" value="1">Reset home to default 12</button>'
+            . '<span class="mute">Showing ' . count($filtered) . ' of ' . count($all) . ' · ' . $appCount . ' in app · ' . $homeCount . ' on home</span></div>';
+        $grid = $cards !== '' ? '<div class="sgrid">' . $cards . '</div>' : '<p class="mute">No styles match that filter.</p>';
+
+        self::page($me, 'Styles',
+            '<p>Preview each look and choose where it appears. <b>Show in app</b> controls what customers can pick when creating a video. <b>Show on home</b> controls the sample clips on the home page and Examples page. Existing videos always keep their style.</p>'
+            . $filterBar
+            . self::form($me, 'styles-offered', $keep . $actions . $grid . ($filtered ? $actions : '')));
+    }
+
     /** $draft: what was typed but not saved, to look at first. */
     public static function content(array $me, array $draft = []): void
     {
-        $f = '';
+        $f = '<p class="mute">To preview and pick styles visually for both the home page and the app, open <a href="' . Admin::url('/admin/styles') . '">Styles</a>.</p>';
         foreach (self::CONTENT as $k => $c) {
             $v = $draft[$k] ?? Settings::get($k);
             $f .= "<label>{$c[0]}<br>" . match ($c[1]) {

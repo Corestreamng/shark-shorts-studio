@@ -10,7 +10,7 @@ final class Admin
     public const MENU = [
         '/admin' => ['Today', true], '/admin/approvals' => ['Approvals', true], '/admin/customers' => ['Customers', true], '/admin/support' => ['Support', true], '/admin/jobs' => ['Jobs', true],
         '/admin/payments' => ['Payments', false], '/admin/plans' => ['Plans', false], '/admin/coupons' => ['Coupons', false], '/admin/tokens' => ['Tokens', false],
-        '/admin/payment-settings' => ['Payment settings', false], '/admin/ai' => ['AI', false], '/admin/voices' => ['Voices', false], '/admin/content' => ['Content', false], '/admin/emails' => ['Emails', false],
+        '/admin/payment-settings' => ['Payment settings', false], '/admin/ai' => ['AI', false], '/admin/voices' => ['Voices', false], '/admin/styles' => ['Styles', false], '/admin/content' => ['Content', false], '/admin/emails' => ['Emails', false],
         '/admin/staff' => ['Staff', false], '/admin/security' => ['My sign-in', true], '/admin/log' => ['Activity log', false],
     ];
 
@@ -20,7 +20,7 @@ final class Admin
         'Customers' => ['/admin/customers', '/admin/approvals', '/admin/support', '/admin/jobs'],
         'Money' => ['/admin/payments', '/admin/plans', '/admin/coupons', '/admin/payment-settings'],
         'AI' => ['/admin/ai', '/admin/voices', '/admin/tokens'],
-        'Site' => ['/admin/content', '/admin/emails'],
+        'Site' => ['/admin/styles', '/admin/content', '/admin/emails'],
         'Team' => ['/admin/staff', '/admin/security', '/admin/log'],
     ];
 
@@ -65,6 +65,10 @@ final class Admin
         }
         if (preg_match('#^/admin/(customers|jobs)/(\d+)$#', $path, $m)) {
             $m[1] === 'jobs' ? AdminPages::job($me, (int) $m[2]) : AdminPages::customer($me, (int) $m[2]);
+            return;
+        }
+        if (preg_match('#^/admin/styles/([a-z0-9][a-z0-9-]{0,80})/(poster|preview)$#', $path, $m) && $boss) {
+            Styles::media($m[1], $m[2]);
             return;
         }
         if ($path === '/admin/tokens.csv' && $boss) {
@@ -356,6 +360,95 @@ final class Admin
 
             case 'voice-sample':
                 self::voiceSample($post('voice', 100), $post('text', 300));
+                return;
+
+            case 'styles-offered':
+                if (!empty($_POST['reset_home'])) {
+                    Settings::set('home_looks', '');
+                    Settings::set('home_looks_meta', '');
+                    self::log($me, 'Reset home styles to default 12');
+                    self::go('/admin/styles', 'Home page reset to the 12 default styles.');
+                    return;
+                }
+                $validId = fn ($v) => is_string($v) && preg_match(Styles::SLUG, $v) === 1;
+                $visible = array_values(array_unique(array_filter((array) ($_POST['all'] ?? []), $validId)));
+                $appOn = array_values(array_unique(array_filter((array) ($_POST['app'] ?? []), $validId)));
+                $homeOn = array_values(array_unique(array_filter((array) ($_POST['home'] ?? []), $validId)));
+
+                $cat = Styles::catalog();
+                $allStyles = $cat['artStyles'] ?? [];
+                $byId = [];
+                foreach ($allStyles as $s) {
+                    if (is_string($s['id'] ?? null)) {
+                        $byId[$s['id']] = $s;
+                    }
+                }
+                $allIds = $byId ? array_keys($byId) : $visible;
+
+                // Merge against existing hidden_looks so filtering never overwrites other categories.
+                $hidden = array_flip(Styles::hidden());
+                foreach ($visible as $sid) {
+                    if (in_array($sid, $appOn, true)) {
+                        unset($hidden[$sid]);
+                    } else {
+                        $hidden[$sid] = true;
+                    }
+                }
+                $hiddenList = array_values(array_filter(array_keys($hidden), $validId));
+                if ($allIds && count(array_intersect($allIds, $hiddenList)) >= count($allIds)) {
+                    throw new HttpError(422, 'Leave at least one style turned on for the app.');
+                }
+
+                // Merge against current home selection (or the 12 defaults when unset).
+                $currentHome = array_flip(Site::homeStyleIds());
+                foreach ($visible as $sid) {
+                    if (in_array($sid, $homeOn, true)) {
+                        $currentHome[$sid] = true;
+                    } else {
+                        unset($currentHome[$sid]);
+                    }
+                }
+                // Preserve catalog ordering for predictable hero & showcase layout.
+                $homeList = [];
+                foreach ($allIds as $sid) {
+                    if (isset($currentHome[$sid])) {
+                        $homeList[] = $sid;
+                    }
+                }
+                foreach (array_keys($currentHome) as $sid) {
+                    if (!in_array($sid, $homeList, true) && $validId($sid)) {
+                        $homeList[] = $sid;
+                    }
+                }
+                if (!$homeList) {
+                    throw new HttpError(422, 'Choose at least one style for the home page, or reset to the default 12.');
+                }
+                $meta = Styles::homeMeta();
+                $savedMeta = [];
+                foreach ($homeList as $sid) {
+                    if (isset($byId[$sid])) {
+                        $savedMeta[$sid] = [(string) ($byId[$sid]['label'] ?? $sid), (string) ($byId[$sid]['blurb'] ?? '')];
+                    } elseif (isset($meta[$sid])) {
+                        $savedMeta[$sid] = $meta[$sid];
+                    }
+                }
+
+                Settings::set('hidden_looks', implode(',', $hiddenList));
+                Settings::set('home_looks', implode(',', $homeList));
+                Settings::set('home_looks_meta', (string) json_encode($savedMeta, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+                self::log($me, 'Changed available styles', count($hiddenList) . ' hidden in app, ' . count($homeList) . ' on home');
+                $back = '/admin/styles';
+                $keep = [];
+                foreach (['q', 'cat', 'engine'] as $k) {
+                    $val = $post("keep_$k", 80);
+                    if ($val !== '') {
+                        $keep[$k] = $val;
+                    }
+                }
+                if ($keep) {
+                    $back .= '?' . http_build_query($keep);
+                }
+                self::go($back, 'Saved.');
                 return;
 
             case 'model-price':

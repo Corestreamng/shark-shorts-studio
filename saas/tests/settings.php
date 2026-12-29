@@ -241,4 +241,32 @@ work();
 exec(PHP_BINARY . ' -r ' . escapeshellarg("require '$root/vendor/autoload.php'; App\\Env::load('$root'); App\\Voices::runTask();") . ' 2>&1', $out);
 check(!is_file("$piper/en_GB-alan-test.onnx") && str_contains(req('GET', '/admin/voices', headers: [$cookie])['body'], 'Last finished'), 'and the worker does it', $out);
 
+echo "admin styles\n";
+check(req('GET', '/admin/styles')['status'] === 401, 'styles admin requires sign-in');
+$sp = req('GET', '/admin/styles', headers: [$cookie]);
+check($sp['status'] === 200 && str_contains($sp['body'], 'Show in app') && str_contains($sp['body'], 'Show on home') && str_contains($sp['body'], 'storybook-paper-cutout'), 'Styles page lists styles with app and home checkboxes');
+check(str_contains($sp['body'], 'Film') && str_contains($sp['body'], 'SharkFrames') && str_contains($sp['body'], 'Pictures'), 'Styles page shows mixed engine badges');
+check(!preg_match('/doorlessai|explainer-video|crazy mei/i', $sp['body']), 'Styles page does not expose upstream repo names');
+check(req('GET', '/admin/styles/storybook-paper-cutout/poster', headers: [$cookie])['status'] === 200, 'admin can preview bundled style poster');
+check(req('GET', '/admin/styles/prism-vector-cosmos/poster', headers: [$cookie])['status'] === 200, 'admin can preview engine style poster');
+
+$post('styles-offered', [
+    'all' => ['storybook-paper-cutout', 'prism-vector-cosmos'],
+    'app' => ['prism-vector-cosmos'],
+    'home' => ['prism-vector-cosmos'],
+]);
+$catAfter = req('GET', '/api/catalog', token: $C)['json']['artStyles'] ?? [];
+$catIds = array_column($catAfter, 'id');
+check(!in_array('storybook-paper-cutout', $catIds, true) && in_array('prism-vector-cosmos', $catIds, true), 'unticking Show in app hides that style from customers', count($catIds));
+$homeAfter = req('GET', '/')['body'];
+$examplesAfter = req('GET', '/examples')['body'];
+check(!str_contains($homeAfter, 'storybook-paper-cutout.mp4') && !str_contains($examplesAfter, 'storybook-paper-cutout.mp4'), 'unticking Show on home removes the style from home and examples');
+check(str_contains($examplesAfter, '/site/style/prism-vector-cosmos/preview'), 'ticking Show on home adds the style to examples');
+check(req('GET', '/site/style/prism-vector-cosmos/poster')['status'] === 200, 'public home style poster serves for selected home style');
+check(req('GET', '/site/style/keynote-bento-wall/poster')['status'] === 404, 'public home style poster refuses unselected styles');
+
+$post('styles-offered', ['reset_home' => '1']);
+$homeReset = req('GET', '/')['body'];
+check(str_contains($homeReset, '12 sample looks') && str_contains($homeReset, 'storybook-paper-cutout.mp4'), 'resetting home restores the 12 default sample looks');
+
 finish();

@@ -150,6 +150,13 @@ final class App
             Site::receipt($x[1], $q('k'));
             return;
         }
+        if (in_array($m, ['GET', 'HEAD'], true) && preg_match('#^/site/style/([a-z0-9][a-z0-9-]{0,80})/(poster|preview)$#', $path, $x)) {
+            if (!in_array($x[1], Site::homeStyleIds(), true)) {
+                throw new HttpError(404, 'Not found');
+            }
+            Styles::media($x[1], $x[2]);
+            return;
+        }
         if (Site::handle($m, $path)) {
             return;
         }
