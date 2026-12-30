@@ -28,9 +28,12 @@ const STUCK_MS = Number(process.env.STUDIO_RENDER_STUCK_MS) || (process.env.STUD
 export function leanChrome(chrome: string, dir: string): string {
   const file = join(dir, "chrome-few-threads");
   if (chrome === file) return file;
-  // Keep only the 3 thread flags proven fastest on CloudLinux (200ms). Never pass --disable-features= here,
-  // because Chrome only honors the last one and it would wipe HyperFrames' site-per-process / throttling flags.
-  const text = `#!/bin/sh\nexec '${chrome.replaceAll("'", "'\\''")}' "$@" --renderer-process-limit=1 --num-raster-threads=1 --no-zygote\n`;
+  // On strict shared hosting (e.g. CloudLinux 100-thread LVE cap), multi-process Chrome uses ~77 threads on its own;
+  // STUDIO_CHROME_SINGLE_PROCESS=1 merges all Chrome processes into one (~30-40 threads) and was proven end-to-end on s948.
+  const flags = process.env.STUDIO_CHROME_SINGLE_PROCESS === "1"
+    ? "--single-process --no-zygote --num-raster-threads=1"
+    : "--renderer-process-limit=1 --num-raster-threads=1 --no-zygote";
+  const text = `#!/bin/sh\nexec '${chrome.replaceAll("'", "'\\''")}' "$@" ${flags}\n`;
   if (!existsSync(file) || readFileSync(file, "utf8") !== text) writeFileSync(file, text, { mode: 0o755 });
   return file;
 }

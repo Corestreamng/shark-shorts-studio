@@ -37,6 +37,9 @@ final class Engine
         // give slow screenshot-mode renders more headroom, and avoid launching a second pre-render Chrome for look review.
         if (Env::get('HOSTING_PROFILE', 'cpanel') === 'cpanel') {
             $env['HYPERFRAMES_CHROME_SANDBOX'] = '0';
+            $env['HYPERFRAMES_NO_TELEMETRY'] = '1';
+            $env['CI'] = '1';
+            $env['STUDIO_CHROME_SINGLE_PROCESS'] = '1';
             $env['STUDIO_RENDER_STUCK_MS'] = '420000';
             $env['STUDIO_SKIP_LOOK_ON_DISK'] = '1';
             $env['PRODUCER_ENABLE_STREAMING_ENCODE'] = 'false';

@@ -228,7 +228,7 @@ final class Worker
         if ($ownGroup) {
             array_unshift($cmd, '/usr/bin/setsid'); // own process group, so Chrome and ffmpeg stop with it
         }
-        $p = proc_open($cmd, [1 => ['pipe', 'w'], 2 => ['redirect', 1]], $pipes, Engine::userDir($uid), Engine::env($uid, $env + ['STUDIO_USAGE_FILE' => $usage]));
+        $p = proc_open($cmd, [0 => ['file', '/dev/null', 'r'], 1 => ['pipe', 'w'], 2 => ['redirect', 1]], $pipes, Engine::userDir($uid), Engine::env($uid, $env + ['STUDIO_USAGE_FILE' => $usage]));
         if (!is_resource($p)) {
             self::finish($j, $lines, 'error', null, 'The video maker could not start. We have been told about it. Try again a little later.');
             Mailer::alert('The engine could not start', "Job {$j['id']}. Check NODE_BIN in .env and the account's process limits.");
